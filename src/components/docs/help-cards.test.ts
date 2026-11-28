@@ -39,6 +39,7 @@ const OPT_OUT_ROUTES = [
     // I3 pages outside the issue/return/bundles cards.
     "/orgs/[slug]/d4h-i3/inspect",
     "/orgs/[slug]/d4h-i3/issued-types",
+    "/teams/[slug]/d4h-i3",
     // Self audit campaigns: unlinked and for system admins only.
     "/orgs/[slug]/d4h-i3/self-audit-campaigns",
     "/orgs/[slug]/d4h-i3/self-audit-campaigns/[campaign_id]",

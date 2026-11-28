@@ -153,6 +153,7 @@ export const Modules = {
         segment: "d4h",
         scope: "organization",
         href: (slug) => route("/orgs/[slug]/d4h", { slug }),
+        team: { href: (teamSlug) => route("/teams/[slug]/d4h", { slug: teamSlug }) },
     },
     forms: {
         id: "forms",
@@ -169,6 +170,7 @@ export const Modules = {
         scope: "organization",
         requires: "d4h",
         href: (slug) => route("/orgs/[slug]/d4h-i3", { slug }),
+        team: { href: (teamSlug) => route("/teams/[slug]/d4h-i3", { slug: teamSlug }) },
     },
     "d4h-nag": {
         id: "d4h-nag",

@@ -42,7 +42,7 @@ Every task's Done when includes `npm run check` **and** `npx vitest run src/comp
 
 ### Review group A: registry, links, team D4H pages
 
-- [ ] **Task 1: register D4H and I3 in team scope, with the gate**
+- [x] **Task 1: register D4H and I3 in team scope, with the gate**
   - **Files:** `src/lib/modules.ts`, `src/lib/modules.test.ts`, `src/components/team/team-d4h-not-linked.tsx` (new), `src/app/(wrapper)/(authenticated)/teams/[slug]/{d4h,d4h-i3}/{layout,loading}.tsx` (new), placeholder `page.tsx` for each module root (replaced in Tasks 2 and 5), help-card `routes`/opt-outs for the two roots
   - **Do:** Per Decisions (Registry, Team D4H gate). `loading.tsx` copies the org module's. Run `npx next typegen`.
   - **Done when:** `teamModules` on the real registry is `[d4h, d4h-i3, skill-track, team-admin]` in registry order; `moduleHref("d4h", { scope: "team", slug })` is `/teams/<slug>/d4h`; an unlinked team's `/teams/<slug>/d4h` shows the not-linked state.
