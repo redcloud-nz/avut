@@ -28,13 +28,14 @@ import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { useOrganization } from "@/hooks/use-organization";
+import { useTeamSlug } from "@/hooks/use-team";
 import { route } from "@/lib/routes";
 import { D4HEquipmentItem, D4HEquipmentStatus } from "@/lib/schemas/d4h/equipment-item";
 import { formatD4HMemberStatus } from "@/lib/schemas/d4h/member";
 import { D4HModule_OpenRecordInD4H_Button } from "@/modules/d4h/components/open-in-d4h-button";
 import { trpc } from "@/trpc/client";
 
-/** A D4H member of one team: their details and the equipment they hold. */
+/** A member of a team's linked D4H team: their details and the equipment they hold. */
 export function D4HModule_Member_Content({
     teamId,
     memberId,
@@ -43,7 +44,7 @@ export function D4HModule_Member_Content({
     memberId: number;
 }) {
     const organization = useOrganization();
-    const { slug } = organization;
+    const teamSlug = useTeamSlug();
 
     const { data: teams } = useSuspenseQuery(
         trpc.d4hApi.listAccessibleTeams.queryOptions({ organizationId: organization.id }),
@@ -169,20 +170,9 @@ export function D4HModule_Member_Content({
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
                 items={[
-                    { label: "Teams", href: route("/orgs/[slug]/d4h/teams", { slug }) },
-                    {
-                        label: team.title,
-                        href: route("/orgs/[slug]/d4h/teams/[d4h_team_id]", {
-                            slug,
-                            d4h_team_id: String(team.id),
-                        }),
-                    },
                     {
                         label: "Members",
-                        href: route("/orgs/[slug]/d4h/teams/[d4h_team_id]/members", {
-                            slug,
-                            d4h_team_id: String(team.id),
-                        }),
+                        href: route("/teams/[slug]/d4h/members", { slug: teamSlug }),
                     },
                 ]}
             />

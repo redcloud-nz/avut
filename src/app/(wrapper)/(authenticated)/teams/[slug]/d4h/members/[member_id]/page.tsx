@@ -6,17 +6,87 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+import { TRPCError } from "@trpc/server";
 
 import { Std } from "@/components/blocks/std";
+import { TITLE_SEPARATOR } from "@/lib/constants";
+import { D4HModule_Member_Content } from "@/modules/d4h/components/members/member-content";
+import { getTeamBySlug } from "@/server/cache/team";
+import { requireTeam } from "@/server/team-access";
+import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
-// The team layout's title template adds the team's name.
-export const metadata: Metadata = { title: "Member" };
+type Props = PageProps<"/teams/[slug]/d4h/members/[member_id]">;
 
-// Placeholder: the D4H member's page replaces this.
-export default function Team_D4H_Member_Page() {
+function parseId(value: string) {
+    const id = Number(value);
+    if (!Number.isInteger(id)) notFound();
+    return id;
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+    const { slug, member_id } = await props.params;
+    // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
+    const { organization, d4h } = await getTeamBySlug(slug);
+    if (!d4h) return {};
+
+    const memberId = parseId(member_id);
+
+    try {
+        const members = await fetchQuery(
+            trpc.d4hApi.listTeamMembers.queryOptions({
+                organizationId: organization.id,
+                teamId: d4h.d4hTeamId,
+            }),
+        );
+        const member = members.find((m) => m.id === memberId);
+        // The team layout's title template adds the team's name.
+        return { title: `${member?.name ?? "Member"} ${TITLE_SEPARATOR} D4H` };
+    } catch (error) {
+        // No D4H token: keep a usable title, and let the page's error boundary explain.
+        if (error instanceof TRPCError && error.code === "PRECONDITION_FAILED") {
+            return { title: `Member ${TITLE_SEPARATOR} D4H` };
+        }
+        throw error;
+    }
+}
+
+/** A member of the team's linked D4H team: their details and the equipment they hold. */
+export default async function Team_D4H_Member_Page(props: Props) {
+    const { slug, member_id } = await props.params;
+    // Cached per request, and already run by the team layout. Read here for the ids.
+    const { organization, team } = await requireTeam(slug);
+    // Unlinked: the client layout renders the not-linked state in place of this page.
+    if (!team.d4h) return null;
+
+    const teamId = team.d4h.d4hTeamId;
+    const memberId = parseId(member_id);
+
+    prefetch(trpc.d4hApi.listAccessibleTeams.queryOptions({ organizationId: organization.id }));
+    prefetch(trpc.d4hApi.listTeamMembers.queryOptions({ organizationId: organization.id, teamId }));
+    prefetch(
+        trpc.d4hApi.listMemberEquipment.queryOptions({
+            organizationId: organization.id,
+            teamId,
+            memberId,
+        }),
+    );
+    // The Open in D4H button's URL, so it renders with the page.
+    prefetch(
+        trpc.d4hApi.getD4HWebUrl.queryOptions({
+            organizationId: organization.id,
+            record: "member",
+            id: memberId,
+            teamId,
+        }),
+    );
+
     return (
-        <Std.ScrollContainer>
-            <Std.IndexPage title="Member" />
-        </Std.ScrollContainer>
+        <HydrateClient>
+            <Std.ScrollContainer>
+                <D4HModule_Member_Content teamId={teamId} memberId={memberId} />
+            </Std.ScrollContainer>
+        </HydrateClient>
     );
 }

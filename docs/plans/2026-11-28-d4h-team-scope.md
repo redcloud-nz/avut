@@ -50,7 +50,7 @@ Every task's Done when includes `npm run check` **and** `npx vitest run src/comp
   - **Files:** `teams/[slug]/d4h/page.tsx` (replacing the placeholder), `teams/[slug]/d4h/items/[item_id]/page.tsx`, `teams/[slug]/d4h/members/[member_id]/items/[item_id]/page.tsx`, the moved `_components/equipment-item-page.tsx`, `src/modules/d4h/components/teams/team-content.tsx`, `items/equipment-item-content.tsx`, `content/help/d4h.mdx` (`routes`)
   - **Do:** Each page mirrors its org counterpart's prefetches, with `requireTeam(slug)` for the ids, `team.d4h.d4hTeamId` for `teamId` (`return null` when unlinked), per Decisions ("Team pages use `requireTeam(slug)`"). Content components per Decisions: switcher removed, team-scope hrefs, trails and titles. Follow `docs/patterns/detail-page-data-fetching.md`. The member-item page lands here (it shares the helper); its Members crumbs point at Task 3's routes, so add those two routes as placeholder pages here (Task 3 fills them). The org pages stay until Task 7; mid-branch their components may link to team routes, which is fine.
   - **Done when:** the overview and both item pages render for a linked team whose D4H team the token reaches, with no switcher and the Decisions' trails; an unlinked team shows the not-linked state on the real overview page.
-- [ ] **Task 3: team-scope D4H members**
+- [x] **Task 3: team-scope D4H members**
   - **Files:** `teams/[slug]/d4h/members/page.tsx`, `teams/[slug]/d4h/members/[member_id]/page.tsx` (replacing Task 2's placeholders), `src/modules/d4h/components/members/{team-members-list,member-content}.tsx`, `content/help/d4h.mdx` (`routes`)
   - **Do:** As Task 2.
   - **Done when:** both pages render for a linked team, with no switcher and the Decisions' trails.
