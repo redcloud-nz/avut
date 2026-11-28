@@ -6,17 +6,79 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+import { TRPCError } from "@trpc/server";
 
 import { Std } from "@/components/blocks/std";
+import { TITLE_SEPARATOR } from "@/lib/constants";
+import { D4HI3Module_IssuedType_Content } from "@/modules/d4h-i3/components/issued-types/issued-type-content";
+import { getTeamBySlug } from "@/server/cache/team";
+import { requireTeam } from "@/server/team-access";
+import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
-// The team layout's title template adds the team's name.
-export const metadata: Metadata = { title: "Issued Type" };
+type Props = PageProps<"/teams/[slug]/d4h-i3/issued-types/[type_id]">;
 
-// Placeholder: the issued type's page replaces this.
-export default function Team_D4HI3_IssuedType_Page() {
+function parseId(value: string) {
+    const id = Number(value);
+    if (!Number.isInteger(id)) notFound();
+    return id;
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+    const { slug, type_id } = await props.params;
+    // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
+    const { organization, d4h } = await getTeamBySlug(slug);
+    if (!d4h) return {};
+
+    const typeId = parseId(type_id);
+
+    try {
+        const kinds = await fetchQuery(
+            trpc.d4hApi.listEquipmentKinds.queryOptions({ organizationId: organization.id }),
+        );
+        const kind = kinds.find((k) => k.id === typeId);
+        // The team layout's title template adds the team's name.
+        return { title: `${kind?.title ?? "Issued Type"} ${TITLE_SEPARATOR} D4H I3` };
+    } catch (error) {
+        // No D4H token: keep a usable title, and let the page's error boundary explain.
+        if (error instanceof TRPCError && error.code === "PRECONDITION_FAILED") {
+            return { title: `Issued Type ${TITLE_SEPARATOR} D4H I3` };
+        }
+        throw error;
+    }
+}
+
+/** The items of one equipment type issued to the members of the team's linked D4H team. */
+export default async function Team_D4HI3_IssuedType_Page(props: Props) {
+    const { slug, type_id } = await props.params;
+    // Cached per request, and already run by the team layout. Read here for the ids.
+    const { organization, team } = await requireTeam(slug);
+    // Unlinked: the client layout renders the not-linked state in place of this page.
+    if (!team.d4h) return null;
+
+    const teamId = team.d4h.d4hTeamId;
+    const typeId = parseId(type_id);
+
+    prefetch(trpc.d4hApi.listAccessibleTeams.queryOptions({ organizationId: organization.id }));
+    prefetch(trpc.d4hApi.listEquipmentKinds.queryOptions({ organizationId: organization.id }));
+    prefetch(
+        trpc.d4hApi.listTeamIssuedEquipment.queryOptions({
+            organizationId: organization.id,
+            teamId,
+        }),
+    );
+    prefetch(
+        trpc.d4hTasks.listReturnedItemIds.queryOptions({ organizationId: organization.id, teamId }),
+    );
+    // Not i3.listTemplates: plain members can view this page but not templates, so the content
+    // reads it with a permission-gated, non-suspense query instead.
+
     return (
-        <Std.ScrollContainer>
-            <Std.IndexPage title="Issued Type" />
-        </Std.ScrollContainer>
+        <HydrateClient>
+            <Std.ScrollContainer>
+                <D4HI3Module_IssuedType_Content teamId={teamId} typeId={typeId} />
+            </Std.ScrollContainer>
+        </HydrateClient>
     );
 }

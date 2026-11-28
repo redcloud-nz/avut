@@ -40,6 +40,7 @@ const OPT_OUT_ROUTES = [
     "/orgs/[slug]/d4h-i3/inspect",
     "/orgs/[slug]/d4h-i3/issued-types",
     "/teams/[slug]/d4h-i3",
+    "/teams/[slug]/d4h-i3/issued-types",
     "/teams/[slug]/d4h-i3/issued-types/[type_id]",
     // Self audit campaigns: unlinked and for system admins only.
     "/orgs/[slug]/d4h-i3/self-audit-campaigns",

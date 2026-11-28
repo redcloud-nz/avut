@@ -63,7 +63,7 @@ _End of review group A._ Visual checkpoint: D4H overview, members, a member, a m
 
 ### Review group B: I3 pages, org cleanup
 
-- [ ] **Task 5: team-scope I3 index and issued types**
+- [x] **Task 5: team-scope I3 index and issued types**
   - **Files:** `teams/[slug]/d4h-i3/page.tsx` (index, replacing the placeholder), `issued-types/page.tsx`, `issued-types/[type_id]/page.tsx`, `src/modules/d4h-i3/components/issued-types/{team-issued-types,issued-type-content}.tsx`, opt-outs for the issued-types routes and the index in `help-cards.test.ts` (unless a card fits)
   - **Do:** As Task 2, per Decisions.
   - **Done when:** both issued-types pages render for a linked team with no switcher; the index links to Issued Types and Bundles under their `<Protect>`s.
@@ -97,3 +97,5 @@ D4H team, member and item pages and the I3 issued types and bundle comparison mo
 ## Parked
 
 ## Review notes
+
+- (group A) `use-own-d4h-team-slug.ts` and `d4h-issued-type-link.tsx` read the nullable `TeamData.slug` and guard it. Add `useOptionalTeamSlug()` (the URL's slug, null outside a `TeamProvider`) to `src/hooks/use-team.tsx` and use it in both, dropping the guards.

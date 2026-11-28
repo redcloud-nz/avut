@@ -40,6 +40,7 @@ import {
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
+import { useTeamSlug } from "@/hooks/use-team";
 import { bestQuality, checkItemQuality, qualityRulesForTemplate } from "@/lib/i3-item-quality";
 import { route } from "@/lib/routes";
 import { D4HEquipmentStatus } from "@/lib/schemas/d4h/equipment-item";
@@ -100,8 +101,8 @@ function qualitySummary(incompleteCount: number, mismatchCount: number): string 
 }
 
 /**
- * The items of one equipment type issued to one D4H team's members, one row per item sorted by
- * holder, with a Returned badge on items waiting for their Retire task to be applied. For a user
+ * The items of one equipment type issued to the members of a team's linked D4H team, one row per
+ * item sorted by holder, with a Returned badge on items waiting for their Retire task to be applied. For a user
  * who can read I3 templates, items are also judged against the type's Active templates: a Check
  * column flags incomplete and non-matching records, with a count and an "only flagged" filter.
  */
@@ -113,7 +114,7 @@ export function D4HI3Module_IssuedType_Content({
     typeId: number;
 }) {
     const organization = useOrganization();
-    const { slug } = organization;
+    const teamSlug = useTeamSlug();
     const { formatDate } = usePreferences();
 
     const [showColumns, setShowColumns] = useState<Record<OptionalColumn, boolean>>({
@@ -201,14 +202,7 @@ export function D4HI3Module_IssuedType_Content({
                 items={[
                     {
                         label: "Issued Types",
-                        href: route("/orgs/[slug]/d4h-i3/issued-types", { slug }),
-                    },
-                    {
-                        label: team.title,
-                        href: route("/orgs/[slug]/d4h-i3/teams/[d4h_team_id]/issued-types", {
-                            slug,
-                            d4h_team_id: String(teamId),
-                        }),
+                        href: route("/teams/[slug]/d4h-i3/issued-types", { slug: teamSlug }),
                     },
                 ]}
             />

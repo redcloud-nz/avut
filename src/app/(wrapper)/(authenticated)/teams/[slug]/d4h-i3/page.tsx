@@ -5,18 +5,72 @@
  * Path: /teams/[slug]/d4h-i3
  */
 
+import { ChevronRightIcon } from "lucide-react";
 import { Metadata } from "next";
+import Link from "next/link";
 
 import { Std } from "@/components/blocks/std";
+import { Protect } from "@/components/protect";
+import {
+    Item,
+    ItemActions,
+    ItemContent,
+    ItemDescription,
+    ItemGroup,
+    ItemTitle,
+} from "@/components/ui/item";
+import { route } from "@/lib/routes";
+import { requireTeam } from "@/server/team-access";
 
 // The team layout's title template adds the team's name.
 export const metadata: Metadata = { title: "D4H I3" };
 
-// Placeholder: the I3 index (links to Issued Types and Bundles) replaces this.
-export default function Team_D4HI3_Page() {
+/** The team's I3 pages: its issued types and its bundle comparisons. */
+export default async function Team_D4HI3_Index_Page(props: PageProps<"/teams/[slug]/d4h-i3">) {
+    const { slug } = await props.params;
+    // Cached per request, and already run by the team layout.
+    const { team } = await requireTeam(slug);
+    // Unlinked: the client layout renders the not-linked state in place of this page.
+    if (!team.d4h) return null;
+
     return (
         <Std.ScrollContainer>
-            <Std.IndexPage title="D4H I3" />
+            <Std.IndexPage title="D4H I3">
+                <ItemGroup>
+                    <Protect permissions={{ i3Item: ["view"] }}>
+                        <Item variant="outline" asChild>
+                            <Link href={route("/teams/[slug]/d4h-i3/issued-types", { slug })}>
+                                <ItemContent>
+                                    <ItemTitle>Issued Types</ItemTitle>
+                                    <ItemDescription>
+                                        See which equipment types are issued to the team&apos;s
+                                        members, and who holds what
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                    </Protect>
+                    <Protect permissions={{ i3Bundle: ["view"] }}>
+                        <Item variant="outline" asChild>
+                            <Link href={route("/teams/[slug]/d4h-i3/bundles", { slug })}>
+                                <ItemContent>
+                                    <ItemTitle>Bundles</ItemTitle>
+                                    <ItemDescription>
+                                        Standard-issue kit lists, and which of the team&apos;s
+                                        members hold or are missing each item
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                    </Protect>
+                </ItemGroup>
+            </Std.IndexPage>
         </Std.ScrollContainer>
     );
 }

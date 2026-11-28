@@ -11,7 +11,6 @@ import * as R from "remeda";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
-import { D4HTeamPickerDialog } from "@/components/d4h/team-picker-dialog";
 import { D4HEquipmentCategoryLink } from "@/components/entity-links/d4h-equipment-category-link";
 import { D4HIssuedTypeLink } from "@/components/entity-links/d4h-issued-type-link";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
@@ -25,22 +24,21 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
 import { trpc } from "@/trpc/client";
 
 /**
- * The equipment types issued to one D4H team's members, grouped by category, with how many of
- * each are issued. Change team shows another team's.
+ * The equipment types issued to the members of a team's linked D4H team, grouped by category,
+ * with how many of each are issued (a team-scope I3 module list, so no trail).
  */
 export function D4HI3Module_TeamIssuedTypes({ teamId }: { teamId: number }) {
     const organization = useOrganization();
-    const { slug } = organization;
 
     const { data: teams } = useSuspenseQuery(
         trpc.d4hApi.listAccessibleTeams.queryOptions({ organizationId: organization.id }),
     );
 
-    // Check the team before reading its items, so an unknown team shows the not-found panel.
+    // Check the team before reading its items, so a team the token can't reach shows the
+    // not-found panel.
     const team = teams.find((t) => t.id === teamId);
     if (!team) notFound();
 
@@ -83,28 +81,8 @@ export function D4HI3Module_TeamIssuedTypes({ teamId }: { teamId: number }) {
 
     return (
         <Saratoga.Root>
-            <Saratoga.Breadcrumbs
-                items={[
-                    {
-                        label: "Issued Types",
-                        href: route("/orgs/[slug]/d4h-i3/issued-types", { slug }),
-                    },
-                ]}
-            />
             <Saratoga.Header>
-                <Saratoga.Title>Equipment Types issued to {team.title}</Saratoga.Title>
-                {teams.length > 1 && (
-                    <Saratoga.Actions>
-                        <D4HTeamPickerDialog
-                            section={(id) =>
-                                route("/orgs/[slug]/d4h-i3/teams/[d4h_team_id]/issued-types", {
-                                    slug,
-                                    d4h_team_id: String(id),
-                                })
-                            }
-                        />
-                    </Saratoga.Actions>
-                )}
+                <Saratoga.Title>Issued Types</Saratoga.Title>
             </Saratoga.Header>
             {groups.length === 0 ? (
                 <Empty>
