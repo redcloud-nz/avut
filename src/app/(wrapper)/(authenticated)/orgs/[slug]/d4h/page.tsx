@@ -43,19 +43,6 @@ export default async function D4H_Index_Page(props: PageProps<`/orgs/[slug]/d4h`
                         </Item>
                         <Protect permissions={{ d4hEquipment: ["view"] }}>
                             <Item variant="outline" asChild>
-                                <Link href={route("/orgs/[slug]/d4h/members", { slug })}>
-                                    <ItemContent>
-                                        <ItemTitle>Members</ItemTitle>
-                                        <ItemDescription>
-                                            A team&apos;s D4H members and their issued equipment.
-                                        </ItemDescription>
-                                    </ItemContent>
-                                    <ItemActions>
-                                        <ChevronRightIcon className="size-4" />
-                                    </ItemActions>
-                                </Link>
-                            </Item>
-                            <Item variant="outline" asChild>
                                 <Link href={route("/orgs/[slug]/d4h/categories", { slug })}>
                                     <ItemContent>
                                         <ItemTitle>Equipment Categories</ItemTitle>
