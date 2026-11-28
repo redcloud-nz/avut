@@ -7,17 +7,38 @@
 
 import { Metadata } from "next";
 
+import { Saratoga } from "@/components/blocks/saratoga";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
+import { D4HI3Module_TeamBundleList } from "@/modules/d4h-i3/components/bundles/team-bundles-list";
+import { requireTeam } from "@/server/team-access";
+import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 // The team layout's title template adds the team's name.
 export const metadata: Metadata = { title: `Bundles ${TITLE_SEPARATOR} D4H I3` };
 
-// Placeholder: the team's bundles list replaces this.
-export default function Team_D4HI3_Bundles_Page() {
+/** The organization's bundles, each linking to its comparison with the team's linked D4H team. */
+export default async function Team_D4HI3_Bundles_Page(
+    props: PageProps<"/teams/[slug]/d4h-i3/bundles">,
+) {
+    const { slug } = await props.params;
+    // Cached per request, and already run by the team layout. Read here for the ids.
+    const { organization, team } = await requireTeam(slug);
+    // Unlinked: the client layout renders the not-linked state in place of this page.
+    if (!team.d4h) return null;
+
+    prefetch(trpc.i3Bundles.listBundles.queryOptions({ organizationId: organization.id }));
+
     return (
-        <Std.ScrollContainer>
-            <Std.IndexPage title="Bundles" />
-        </Std.ScrollContainer>
+        <HydrateClient>
+            <Std.ScrollContainer>
+                <Saratoga.Root>
+                    <Saratoga.Header>
+                        <Saratoga.Title>Bundles</Saratoga.Title>
+                    </Saratoga.Header>
+                    <D4HI3Module_TeamBundleList />
+                </Saratoga.Root>
+            </Std.ScrollContainer>
+        </HydrateClient>
     );
 }

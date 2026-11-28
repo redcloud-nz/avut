@@ -67,7 +67,7 @@ _End of review group A._ Visual checkpoint: D4H overview, members, a member, a m
   - **Files:** `teams/[slug]/d4h-i3/page.tsx` (index, replacing the placeholder), `issued-types/page.tsx`, `issued-types/[type_id]/page.tsx`, `src/modules/d4h-i3/components/issued-types/{team-issued-types,issued-type-content}.tsx`, opt-outs for the issued-types routes and the index in `help-cards.test.ts` (unless a card fits)
   - **Do:** As Task 2, per Decisions.
   - **Done when:** both issued-types pages render for a linked team with no switcher; the index links to Issued Types and Bundles under their `<Protect>`s.
-- [ ] **Task 6: team-scope I3 bundles**
+- [x] **Task 6: team-scope I3 bundles**
   - **Files:** `teams/[slug]/d4h-i3/bundles/page.tsx`, `bundles/[bundle_id]/page.tsx`, `bundles/[bundle_id]/members/[member_id]/page.tsx`, `src/modules/d4h-i3/components/bundles/{bundle-matrix,bundle-member-comparison}.tsx`, `bundles/team-bundles-list.tsx` (new, or a `teamSlug`-driven mode of `bundles-list.tsx` if that stays simple), `content/help/d4h-i3/bundles.mdx` (`routes`)
   - **Do:** As Task 2, per Decisions (routes, trails, titles, permissions). The bundles list is read-only: name and description, linking to `/teams/<slug>/d4h-i3/bundles/<id>`, no create/edit/delete (`listBundles` already leaves out deleted bundles). Glorious matrix: no `Std.ScrollContainer`, `Glorious.Breadcrumbs` per AGENTS.md.
   - **Done when:** the three pages render for a linked team; the matrix (titled with the bundle's name) and member comparison show this team's members with no switcher; links stay under `/teams/<slug>/d4h-i3`.
