@@ -140,7 +140,7 @@ export function D4HI3Module_TeamIssuedTypes({ teamId }: { teamId: number }) {
                                     {group.types.map((type) => (
                                         <TableRow key={type.id}>
                                             <TableCell className="pl-6">
-                                                <D4HIssuedTypeLink teamId={teamId} type={type} />
+                                                <D4HIssuedTypeLink type={type} />
                                             </TableCell>
                                             <TableCell className="text-center">
                                                 {type.count}

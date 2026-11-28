@@ -40,13 +40,11 @@ import {
     D4HModule_OpenRecordInD4H_Button,
     ownerTeamId,
 } from "@/modules/d4h/components/open-in-d4h-button";
-import { useReachableTeamIds } from "@/modules/d4h/lib/use-reachable-team-ids";
 import { trpc } from "@/trpc/client";
 
 /** One D4H equipment model: its details and its current items across every team. */
 export function D4HModule_Model_Content({ modelId }: { modelId: number }) {
     const organization = useOrganization();
-    const reachableTeamIds = useReachableTeamIds();
     const { slug } = organization;
 
     const {
@@ -201,10 +199,7 @@ export function D4HModule_Model_Content({ modelId }: { modelId: number }) {
                             <DataItem>
                                 <DataItemTitle>Owner</DataItemTitle>
                                 <DataItemValue>
-                                    <D4HOwner
-                                        owner={model.owner}
-                                        linkable={reachableTeamIds.has(model.owner.id)}
-                                    />
+                                    <D4HOwner owner={model.owner} />
                                 </DataItemValue>
                             </DataItem>
                             <DataItem>

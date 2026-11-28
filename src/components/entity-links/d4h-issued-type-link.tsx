@@ -5,27 +5,29 @@
 
 "use client";
 
-import { useOrganization } from "@/hooks/use-organization";
+import { useOptionalTeam } from "@/hooks/use-team";
 import { route } from "@/lib/routes";
 import { D4HEquipmentKindRef } from "@/lib/schemas/d4h/equipment-kind";
 
 import { EntityLink } from "./entity-link";
 
 export type D4HIssuedTypeLinkProps = {
-    /** The D4H team whose members' issued items of this type the page lists. */
-    teamId: number;
     type: D4HEquipmentKindRef;
 };
 
-/** Links an equipment type to D4H I3's page of the items of that type issued to one team. */
-export function D4HIssuedTypeLink({ teamId, type }: D4HIssuedTypeLinkProps) {
-    const organization = useOrganization();
+/**
+ * Links an equipment type to D4H I3's page of the items of that type issued to the current team's
+ * linked D4H team. Outside team scope, or in a team with no D4H link, the title is plain text.
+ */
+export function D4HIssuedTypeLink({ type }: D4HIssuedTypeLinkProps) {
+    const team = useOptionalTeam();
+
+    if (!team?.slug || !team.d4h) return <>{type.title}</>;
 
     return (
         <EntityLink
-            href={route("/orgs/[slug]/d4h-i3/teams/[d4h_team_id]/issued-types/[type_id]", {
-                slug: organization.slug,
-                d4h_team_id: String(teamId),
+            href={route("/teams/[slug]/d4h-i3/issued-types/[type_id]", {
+                slug: team.slug,
                 type_id: String(type.id),
             })}
             title={type.title}

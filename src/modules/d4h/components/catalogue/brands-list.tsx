@@ -21,7 +21,6 @@ import { D4HOwner } from "@/components/d4h/d4h-owner";
 import { D4HEquipmentBrandLink } from "@/components/entity-links/d4h-equipment-brand-link";
 import { useOrganization } from "@/hooks/use-organization";
 import { D4HEquipmentBrand } from "@/lib/schemas/d4h/equipment-brand";
-import { useReachableTeamIds } from "@/modules/d4h/lib/use-reachable-team-ids";
 import { trpc } from "@/trpc/client";
 
 type BrandRow = D4HEquipmentBrand & { modelCount: number };
@@ -29,7 +28,6 @@ type BrandRow = D4HEquipmentBrand & { modelCount: number };
 /** Every D4H equipment brand the token reaches, org-wide, with its model count. */
 export function D4HModule_Brands_List() {
     const organization = useOrganization();
-    const reachableTeamIds = useReachableTeamIds();
 
     const { data: brands } = useSuspenseQuery(
         trpc.d4hApi.listEquipmentBrands.queryOptions({ organizationId: organization.id }),
@@ -65,18 +63,13 @@ export function D4HModule_Brands_List() {
                 }),
                 columnHelper.accessor("owner.title", {
                     header: "Owner",
-                    cell: (ctx) => (
-                        <D4HOwner
-                            owner={ctx.row.original.owner}
-                            linkable={reachableTeamIds.has(ctx.row.original.owner.id)}
-                        />
-                    ),
+                    cell: (ctx) => <D4HOwner owner={ctx.row.original.owner} />,
                     enableGlobalFilter: false,
                     enableSorting: true,
                     enableColumnFilter: false,
                 }),
             ]),
-        [reachableTeamIds],
+        [],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions

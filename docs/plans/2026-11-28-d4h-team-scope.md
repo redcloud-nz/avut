@@ -54,7 +54,7 @@ Every task's Done when includes `npm run check` **and** `npx vitest run src/comp
   - **Files:** `teams/[slug]/d4h/members/page.tsx`, `teams/[slug]/d4h/members/[member_id]/page.tsx` (replacing Task 2's placeholders), `src/modules/d4h/components/members/{team-members-list,member-content}.tsx`, `content/help/d4h.mdx` (`routes`)
   - **Do:** As Task 2.
   - **Done when:** both pages render for a linked team, with no switcher and the Decisions' trails.
-- [ ] **Task 4: scope-aware D4H entity links**
+- [x] **Task 4: scope-aware D4H entity links**
   - **Files:** `src/components/entity-links/{d4h-team-link,d4h-member-link,d4h-equipment-item-link,d4h-issued-type-link}.tsx`, `d4h-entity-links.test.tsx`, `docs/patterns/entity-link.md`, `src/components/d4h/d4h-owner.tsx` and its callers (drop `linkable`), callers of `D4HIssuedTypeLink` if its props change
   - **Do:** Per Decisions (Entity links). `D4HIssuedTypeLink` targets Task 5's route; if that doesn't exist yet, add `teams/[slug]/d4h-i3/issued-types/[type_id]/page.tsx` as a placeholder here (Task 5 fills it).
   - **Done when:** the test covers org scope (text), team scope own team (team href, member item and team item), team scope other team (text); clicking through the D4H team pages stays under `/teams/<slug>/d4h`.

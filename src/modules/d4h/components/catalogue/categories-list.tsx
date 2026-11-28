@@ -20,13 +20,11 @@ import { Saratoga } from "@/components/blocks/saratoga";
 import { D4HOwner } from "@/components/d4h/d4h-owner";
 import { D4HEquipmentCategoryLink } from "@/components/entity-links/d4h-equipment-category-link";
 import { useOrganization } from "@/hooks/use-organization";
-import { useReachableTeamIds } from "@/modules/d4h/lib/use-reachable-team-ids";
 import { trpc } from "@/trpc/client";
 
 /** Every D4H equipment category the token reaches, org-wide, with how many types each holds. */
 export function D4HModule_Categories_List() {
     const organization = useOrganization();
-    const reachableTeamIds = useReachableTeamIds();
 
     const [{ data: categories }, { data: kinds }] = useSuspenseQueries({
         queries: [
@@ -65,18 +63,13 @@ export function D4HModule_Categories_List() {
                 }),
                 columnHelper.accessor("owner.title", {
                     header: "Owner",
-                    cell: (ctx) => (
-                        <D4HOwner
-                            owner={ctx.row.original.owner}
-                            linkable={reachableTeamIds.has(ctx.row.original.owner.id)}
-                        />
-                    ),
+                    cell: (ctx) => <D4HOwner owner={ctx.row.original.owner} />,
                     enableGlobalFilter: false,
                     enableSorting: true,
                     enableColumnFilter: false,
                 }),
             ]),
-        [reachableTeamIds],
+        [],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
