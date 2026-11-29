@@ -10,6 +10,7 @@ import { Metadata } from "next";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HI3Module_TeamIssuedTypes } from "@/modules/d4h-i3/components/issued-types/team-issued-types";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -22,9 +23,11 @@ export default async function Team_D4HI3_IssuedTypes_Page(
 ) {
     const { slug } = await props.params;
     // Cached per request, and already run by the team layout. Read here for the ids.
-    const { organization, team } = await requireTeam(slug);
+    const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return null;
 
     const teamId = team.d4h.d4hTeamId;
 

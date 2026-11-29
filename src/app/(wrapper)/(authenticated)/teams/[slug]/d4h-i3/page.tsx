@@ -20,6 +20,7 @@ import {
     ItemTitle,
 } from "@/components/ui/item";
 import { route } from "@/lib/routes";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 
 // The team layout's title template adds the team's name.
@@ -29,9 +30,11 @@ export const metadata: Metadata = { title: "D4H I3" };
 export default async function Team_D4HI3_Index_Page(props: PageProps<"/teams/[slug]/d4h-i3">) {
     const { slug } = await props.params;
     // Cached per request, and already run by the team layout.
-    const { team } = await requireTeam(slug);
+    const { team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return null;
 
     return (
         <Std.ScrollContainer>

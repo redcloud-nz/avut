@@ -102,9 +102,10 @@ function qualitySummary(incompleteCount: number, mismatchCount: number): string 
 
 /**
  * The items of one equipment type issued to the members of a team's linked D4H team, one row per
- * item sorted by holder, with a Returned badge on items waiting for their Retire task to be applied. For a user
- * who can read I3 templates, items are also judged against the type's Active templates: a Check
- * column flags incomplete and non-matching records, with a count and an "only flagged" filter.
+ * item sorted by holder, with a Returned badge on items waiting for their Retire task to be
+ * applied. For a user who can read I3 templates, items are also judged against the type's Active
+ * templates: a Check column flags incomplete and non-matching records, with a count and an "only
+ * flagged" filter.
  */
 export function D4HI3Module_IssuedType_Content({
     teamId,

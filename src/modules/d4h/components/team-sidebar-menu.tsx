@@ -7,7 +7,7 @@
 
 import { NavSubItem } from "@/components/nav/nav-section";
 import { Protect } from "@/components/protect";
-import { useTeamSlug } from "@/hooks/use-team";
+import { useTeam, useTeamSlug } from "@/hooks/use-team";
 import { route } from "@/lib/routes";
 
 /**
@@ -16,6 +16,10 @@ import { route } from "@/lib/routes";
  */
 export function D4H_Team_Sidebar_Menu() {
     const slug = useTeamSlug();
+    const team = useTeam();
+
+    // Unlinked: just the section's own link, whose page explains.
+    if (!team.d4h) return null;
 
     return (
         <Protect permissions={{ d4hEquipment: ["view"] }}>

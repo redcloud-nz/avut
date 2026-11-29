@@ -12,6 +12,7 @@ import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { D4HI3Module_BundleMemberComparison } from "@/modules/d4h-i3/components/bundles/bundle-member-comparison";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -28,9 +29,11 @@ export default async function Team_D4HI3_BundleMemberComparison_Page(
 ) {
     const { slug, bundle_id, member_id } = await props.params;
     // Cached per request, and already run by the team layout. Read here for the ids.
-    const { organization, team } = await requireTeam(slug);
+    const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return null;
 
     const bundleId = I3BundleId.schema.parse(bundle_id);
     const teamId = team.d4h.d4hTeamId;

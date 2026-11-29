@@ -13,11 +13,10 @@ import { TRPCError } from "@trpc/server";
 
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
-import { enabledInSettings, isModuleUsable } from "@/lib/module-flags";
 import { D4HI3Module_IssuedType_Content } from "@/modules/d4h-i3/components/issued-types/issued-type-content";
 import { getOrganizationSettings } from "@/server/cache/organization-settings";
 import { getTeamBySlug } from "@/server/cache/team";
-import { resolveModuleFlags } from "@/server/module-flags";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -39,7 +38,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     const settings = await getOrganizationSettings(organization.id);
     // Flag evaluation uses `Math.random()`, which prerendering rejects until the render is dynamic.
     await connection();
-    if (!isModuleUsable(await resolveModuleFlags(), "d4h-i3", enabledInSettings(settings))) {
+    if (!(await isTeamModuleUsable(settings, "d4h-i3"))) {
         return { title: `Issued Type ${TITLE_SEPARATOR} D4H I3` };
     }
 
@@ -65,9 +64,11 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function Team_D4HI3_IssuedType_Page(props: Props) {
     const { slug, type_id } = await props.params;
     // Cached per request, and already run by the team layout. Read here for the ids.
-    const { organization, team } = await requireTeam(slug);
+    const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return null;
 
     const teamId = team.d4h.d4hTeamId;
     const typeId = parseId(type_id);

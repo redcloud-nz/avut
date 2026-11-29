@@ -9,6 +9,7 @@ import { Metadata } from "next";
 
 import { Std } from "@/components/blocks/std";
 import { D4HModule_Team_Content } from "@/modules/d4h/components/teams/team-content";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -19,9 +20,11 @@ export const metadata: Metadata = { title: "D4H" };
 export default async function Team_D4H_Page(props: PageProps<"/teams/[slug]/d4h">) {
     const { slug } = await props.params;
     // Cached per request, and already run by the team layout. Read here for the ids.
-    const { organization, team } = await requireTeam(slug);
+    const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "d4h"))) return null;
 
     const teamId = team.d4h.d4hTeamId;
 

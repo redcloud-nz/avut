@@ -39,9 +39,9 @@ import { D4HI3Module_BundleExcludedLines } from "./bundle-matrix";
 type IssuedItem = RouterOutput["d4hApi"]["listTeamIssuedEquipment"][number];
 
 /**
- * One member's row of a bundle comparison (team scope only): each comparable line, grouped by category, held or
- * missing, with the items that match. Reads D4H, so without a token the queries fail and the
- * error boundary explains.
+ * One member's row of a bundle comparison (team scope only): each comparable line, grouped by
+ * category, held or missing, with the items that match. Reads D4H, so without a token the queries
+ * fail and the error boundary explains.
  */
 export function D4HI3Module_BundleMemberComparison({
     bundleId,

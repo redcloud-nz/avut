@@ -5,17 +5,18 @@
 
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import { TRPCError } from "@trpc/server";
 
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
-import { enabledInSettings, isModuleUsable } from "@/lib/module-flags";
 import { D4HI3Module_ItemReturn_Card } from "@/modules/d4h-i3/components/equipment-item/item-return-action";
 import { D4HI3Module_ItemReturnedBadge } from "@/modules/d4h-i3/components/equipment-item/item-returned-badge";
 import { D4HModule_EquipmentItem_Content } from "@/modules/d4h/components/items/equipment-item-content";
+import { getOrganizationSettings } from "@/server/cache/organization-settings";
 import { getTeamBySlug } from "@/server/cache/team";
-import { resolveModuleFlags } from "@/server/module-flags";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -40,6 +41,14 @@ export async function equipmentItemMetadata({ slug, item_id }: ItemPageParams): 
     // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
     const { organization, d4h } = await getTeamBySlug(slug);
     if (!d4h) return {};
+
+    // D4H off for the org: the client gate shows that, so don't fetch (and throw) here.
+    const settings = await getOrganizationSettings(organization.id);
+    // Flag evaluation uses `Math.random()`, which prerendering rejects until the render is dynamic.
+    await connection();
+    if (!(await isTeamModuleUsable(settings, "d4h"))) {
+        return { title: `Item #${item_id} ${TITLE_SEPARATOR} D4H` };
+    }
 
     const itemId = parseId(item_id);
 
@@ -71,11 +80,8 @@ export async function D4HEquipmentItemPage({ slug, item_id, member_id }: ItemPag
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
-    const withI3 = isModuleUsable(
-        await resolveModuleFlags(),
-        "d4h-i3",
-        enabledInSettings(settings),
-    );
+    if (!(await isTeamModuleUsable(settings, "d4h"))) return null;
+    const withI3 = await isTeamModuleUsable(settings, "d4h-i3");
 
     const teamId = team.d4h.d4hTeamId;
     const itemId = parseId(item_id);
