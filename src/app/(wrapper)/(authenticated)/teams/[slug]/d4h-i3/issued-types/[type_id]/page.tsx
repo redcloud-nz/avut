@@ -7,13 +7,17 @@
 
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import { TRPCError } from "@trpc/server";
 
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
+import { enabledInSettings, isModuleUsable } from "@/lib/module-flags";
 import { D4HI3Module_IssuedType_Content } from "@/modules/d4h-i3/components/issued-types/issued-type-content";
+import { getOrganizationSettings } from "@/server/cache/organization-settings";
 import { getTeamBySlug } from "@/server/cache/team";
+import { resolveModuleFlags } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -30,6 +34,14 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
     const { organization, d4h } = await getTeamBySlug(slug);
     if (!d4h) return {};
+
+    // D4H I3 off for the org: the client gate shows that, so don't fetch (and throw) here.
+    const settings = await getOrganizationSettings(organization.id);
+    // Flag evaluation uses `Math.random()`, which prerendering rejects until the render is dynamic.
+    await connection();
+    if (!isModuleUsable(await resolveModuleFlags(), "d4h-i3", enabledInSettings(settings))) {
+        return { title: `Issued Type ${TITLE_SEPARATOR} D4H I3` };
+    }
 
     const typeId = parseId(type_id);
 

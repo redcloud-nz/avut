@@ -86,9 +86,7 @@ export function D4HI3Module_TeamIssuedTypes({ teamId }: { teamId: number }) {
             </Saratoga.Header>
             {groups.length === 0 ? (
                 <Empty>
-                    <EmptyDescription>
-                        No equipment is issued to members of {team.title}.
-                    </EmptyDescription>
+                    <EmptyDescription>No equipment is issued to members.</EmptyDescription>
                 </Empty>
             ) : (
                 <TablePanel>

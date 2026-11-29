@@ -17,7 +17,10 @@ import { D4HTeamLink } from "./d4h-team-link";
 let currentTeam: { slug: string; d4h: { d4hTeamId: number } | null } | null = null;
 
 vi.mock("@/hooks/use-organization", () => ({ useOrganization: () => ({ slug: "acme" }) }));
-vi.mock("@/hooks/use-team", () => ({ useOptionalTeam: () => currentTeam }));
+vi.mock("@/hooks/use-team", () => ({
+    useOptionalTeam: () => currentTeam,
+    useOptionalTeamSlug: () => currentTeam?.slug ?? null,
+}));
 
 /** Team scope for the team `rescue`, linked to D4H team 7. */
 function inTeamScope() {

@@ -61,3 +61,11 @@ export function useOptionalTeam(): TeamData | null {
 export function useTeamSlug(): string {
     return useTeamScope().teamSlug;
 }
+
+/**
+ * The current team scope's slug, from the URL, or null outside a `TeamProvider`. Never throws, so a
+ * component shared between the org and team scopes can link into team scope when it's in one.
+ */
+export function useOptionalTeamSlug(): string | null {
+    return useContext(TeamContext)?.teamSlug ?? null;
+}

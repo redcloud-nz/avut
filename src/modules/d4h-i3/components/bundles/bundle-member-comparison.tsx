@@ -11,7 +11,6 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { D4HEquipmentItemLink } from "@/components/entity-links/d4h-equipment-item-link";
 import { D4HMemberLink } from "@/components/entity-links/d4h-member-link";
-import { I3BundleLink } from "@/components/entity-links/i3-bundle-link";
 import { I3TemplateLink } from "@/components/entity-links/i3-template-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -117,8 +116,8 @@ export function D4HI3Module_BundleMemberComparison({
                 <Saratoga.Title>{member.name}</Saratoga.Title>
             </Saratoga.Header>
             <p className="text-sm text-muted-foreground">
-                {row.heldCount} of {columns.length} held · Bundle: <I3BundleLink bundle={bundle} />{" "}
-                · D4H Member: <D4HMemberLink member={member} />
+                {row.heldCount} of {columns.length} held · Bundle: {bundle.name} · D4H Member:{" "}
+                <D4HMemberLink member={member} />
             </p>
 
             {columns.length === 0 ? (

@@ -5,7 +5,7 @@
 
 "use client";
 
-import { useOptionalTeam } from "@/hooks/use-team";
+import { useOptionalTeam, useOptionalTeamSlug } from "@/hooks/use-team";
 
 /**
  * The current team scope's slug when `d4hTeamId` is the D4H team the team links to, else `null`.
@@ -14,6 +14,7 @@ import { useOptionalTeam } from "@/hooks/use-team";
  */
 export function useOwnD4HTeamSlug(d4hTeamId: number): string | null {
     const team = useOptionalTeam();
-    if (!team?.slug || team.d4h?.d4hTeamId !== d4hTeamId) return null;
-    return team.slug;
+    const teamSlug = useOptionalTeamSlug();
+    if (team?.d4h?.d4hTeamId !== d4hTeamId) return null;
+    return teamSlug;
 }

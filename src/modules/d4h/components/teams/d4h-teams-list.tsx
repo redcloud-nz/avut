@@ -31,7 +31,7 @@ const TEAM_VIEW: Permissions = { team: ["view"] };
 
 /**
  * The D4H teams the viewer's personal token can reach. With `team: ["view"]`, an AVUT Team
- * column shows the AVUT team linked to each, linking to that team's D4H page when the viewer
+ * column shows every AVUT team linked to each, linking to that team's D4H page when the viewer
  * holds a grant on it.
  */
 export function D4HModule_Teams_List() {
@@ -49,20 +49,24 @@ export function D4HModule_Teams_List() {
     const { data: teamGrants } = useSuspenseQuery(trpc.user.listTeamGrants.queryOptions());
 
     const rows = useMemo(() => {
-        const avutTeamByD4HTeamId = new Map<number, TeamData>();
+        // Several AVUT teams can link the same D4H team (`team_d4h` is unique only on `teamId`).
+        const avutTeamsByD4HTeamId = new Map<number, TeamData[]>();
         for (const team of avutTeams ?? []) {
-            if (team.d4h) avutTeamByD4HTeamId.set(team.d4h.d4hTeamId, team);
+            if (!team.d4h) continue;
+            const linked = avutTeamsByD4HTeamId.get(team.d4h.d4hTeamId);
+            if (linked) linked.push(team);
+            else avutTeamsByD4HTeamId.set(team.d4h.d4hTeamId, [team]);
         }
         const grantSlugByTeamId = new Map(teamGrants.map((g) => [g.team.id, g.team.slug]));
 
-        return d4hTeams.map((d4hTeam) => {
-            const avutTeam = avutTeamByD4HTeamId.get(d4hTeam.id) ?? null;
-            return {
-                ...d4hTeam,
-                avutTeam,
-                avutTeamSlug: avutTeam ? (grantSlugByTeamId.get(avutTeam.id) ?? null) : null,
-            };
-        });
+        return d4hTeams.map((d4hTeam) => ({
+            ...d4hTeam,
+            avutTeams: (avutTeamsByD4HTeamId.get(d4hTeam.id) ?? []).map((team) => ({
+                id: team.id,
+                name: team.name,
+                slug: grantSlugByTeamId.get(team.id) ?? null,
+            })),
+        }));
     }, [d4hTeams, avutTeams, teamGrants]);
 
     const columns = useMemo(
@@ -76,21 +80,28 @@ export function D4HModule_Teams_List() {
                     enableColumnFilter: false,
                 }),
                 canViewTeams
-                    ? columnHelper.accessor((row) => row.avutTeam?.name ?? "", {
+                    ? columnHelper.accessor((row) => row.avutTeams.map((t) => t.name).join(", "), {
                           id: "avutTeam",
                           header: "AVUT Team",
-                          cell: (ctx) => {
-                              const { avutTeam, avutTeamSlug } = ctx.row.original;
-                              if (!avutTeam) return null;
-                              if (avutTeamSlug === null) return avutTeam.name;
-                              return (
-                                  <EntityLink
-                                      href={route("/teams/[slug]/d4h", { slug: avutTeamSlug })}
-                                      title={avutTeam.name}
-                                      type="Team"
-                                  />
-                              );
-                          },
+                          cell: (ctx) => (
+                              <span className="flex flex-wrap gap-x-2">
+                                  {ctx.row.original.avutTeams.map((team) =>
+                                      // A bare `EntityLink`, not `TeamLink`: `TeamLink` goes to the
+                                      // team's org admin page, and this column is the way into the
+                                      // team's own D4H page, which needs a grant.
+                                      team.slug === null ? (
+                                          <span key={team.id}>{team.name}</span>
+                                      ) : (
+                                          <EntityLink
+                                              key={team.id}
+                                              href={route("/teams/[slug]/d4h", { slug: team.slug })}
+                                              title={team.name}
+                                              type="Team"
+                                          />
+                                      ),
+                                  )}
+                              </span>
+                          ),
                           enableGlobalFilter: true,
                           enableSorting: true,
                           enableColumnFilter: false,

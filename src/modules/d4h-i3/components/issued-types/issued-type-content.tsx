@@ -261,7 +261,7 @@ export function D4HI3Module_IssuedType_Content({
                     <EmptyDescription>
                         {filterFlagged && rows.length > 0
                             ? "No flagged items."
-                            : `No ${kind.title} is issued to members of ${team.title}.`}
+                            : `No ${kind.title} is issued to members.`}
                     </EmptyDescription>
                 </Empty>
             ) : (

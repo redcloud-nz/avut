@@ -5,7 +5,7 @@
 
 "use client";
 
-import { useOptionalTeam } from "@/hooks/use-team";
+import { useOptionalTeam, useOptionalTeamSlug } from "@/hooks/use-team";
 import { route } from "@/lib/routes";
 import { D4HEquipmentKindRef } from "@/lib/schemas/d4h/equipment-kind";
 
@@ -21,13 +21,14 @@ export type D4HIssuedTypeLinkProps = {
  */
 export function D4HIssuedTypeLink({ type }: D4HIssuedTypeLinkProps) {
     const team = useOptionalTeam();
+    const teamSlug = useOptionalTeamSlug();
 
-    if (!team?.slug || !team.d4h) return <>{type.title}</>;
+    if (!teamSlug || !team?.d4h) return <>{type.title}</>;
 
     return (
         <EntityLink
             href={route("/teams/[slug]/d4h-i3/issued-types/[type_id]", {
-                slug: team.slug,
+                slug: teamSlug,
                 type_id: String(type.id),
             })}
             title={type.title}
