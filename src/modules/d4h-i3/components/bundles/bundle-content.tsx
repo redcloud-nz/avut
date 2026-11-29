@@ -53,9 +53,6 @@ export function D4HI3Module_Bundle_Content({ bundleId }: { bundleId: I3BundleId 
                 <Saratoga.Title badges={<RecordStatusBadge status={bundle.status} />}>
                     {bundle.name}
                 </Saratoga.Title>
-                <Saratoga.Actions>
-                    <D4HI3Module_Bundle_Menu bundle={bundle} />
-                </Saratoga.Actions>
             </Saratoga.Header>
 
             {deleted && (
@@ -82,11 +79,14 @@ export function D4HI3Module_Bundle_Content({ bundleId }: { bundleId: I3BundleId 
                         label="I3 Bundle"
                         updatedAt={bundle.updatedAt}
                         action={
-                            !deleted && (
-                                <Protect permissions={{ i3Bundle: ["update"] }}>
-                                    <D4HI3Module_UpdateBundle_Dialog bundle={bundle} />
-                                </Protect>
-                            )
+                            <>
+                                {!deleted && (
+                                    <Protect permissions={{ i3Bundle: ["update"] }}>
+                                        <D4HI3Module_UpdateBundle_Dialog bundle={bundle} primary />
+                                    </Protect>
+                                )}
+                                <D4HI3Module_Bundle_Menu bundle={bundle} />
+                            </>
                         }
                     >
                         <CardContent>
