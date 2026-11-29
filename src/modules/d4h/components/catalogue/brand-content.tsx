@@ -36,13 +36,11 @@ import {
     D4HModule_OpenRecordInD4H_Button,
     ownerTeamId,
 } from "@/modules/d4h/components/open-in-d4h-button";
-import { useReachableTeamIds } from "@/modules/d4h/lib/use-reachable-team-ids";
 import { trpc } from "@/trpc/client";
 
 /** One D4H equipment brand: its details and its models. */
 export function D4HModule_Brand_Content({ brandId }: { brandId: number }) {
     const organization = useOrganization();
-    const reachableTeamIds = useReachableTeamIds();
     const { slug } = organization;
 
     const { data: brands } = useSuspenseQuery(
@@ -72,18 +70,13 @@ export function D4HModule_Brand_Content({ brandId }: { brandId: number }) {
                 }),
                 columnHelper.accessor("owner.title", {
                     header: "Owner",
-                    cell: (ctx) => (
-                        <D4HOwner
-                            owner={ctx.row.original.owner}
-                            linkable={reachableTeamIds.has(ctx.row.original.owner.id)}
-                        />
-                    ),
+                    cell: (ctx) => <D4HOwner owner={ctx.row.original.owner} />,
                     enableGlobalFilter: false,
                     enableSorting: true,
                     enableColumnFilter: false,
                 }),
             ]),
-        [reachableTeamIds],
+        [],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
@@ -129,10 +122,7 @@ export function D4HModule_Brand_Content({ brandId }: { brandId: number }) {
                             <DataItem>
                                 <DataItemTitle>Owner</DataItemTitle>
                                 <DataItemValue>
-                                    <D4HOwner
-                                        owner={brand.owner}
-                                        linkable={reachableTeamIds.has(brand.owner.id)}
-                                    />
+                                    <D4HOwner owner={brand.owner} />
                                 </DataItemValue>
                             </DataItem>
                             <DataItem>

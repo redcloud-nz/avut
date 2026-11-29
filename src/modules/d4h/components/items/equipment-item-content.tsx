@@ -35,6 +35,7 @@ import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { ActionsCardFocusFallback } from "@/components/ui/record-card-actions";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
+import { useTeamSlug } from "@/hooks/use-team";
 import { hasD4HTeamPermission } from "@/lib/d4h-permissions";
 import { route } from "@/lib/routes";
 import { D4HEquipmentListItem, D4HEquipmentStatus } from "@/lib/schemas/d4h/equipment-item";
@@ -55,7 +56,8 @@ import {
  * of the secondary column (an action card that mounts its own dialogs, since the item has no ⋮ to
  * host them), and `statusBadge` sits beside the D4H Status value.
  *
- * `memberId` is set on the member-scoped route, and only changes the breadcrumbs.
+ * Renders in team scope, for the team's linked D4H team. `memberId` is set on the member-scoped
+ * route, and only changes the breadcrumbs.
  */
 export function D4HModule_EquipmentItem_Content({
     teamId,
@@ -71,7 +73,7 @@ export function D4HModule_EquipmentItem_Content({
     statusBadge?: ReactNode;
 }) {
     const organization = useOrganization();
-    const slug = organization.slug;
+    const teamSlug = useTeamSlug();
     const { formatDate } = usePreferences();
 
     // The D4H Item card's pencil (or its tooltip wrapper), which every viewer sees: where a
@@ -108,28 +110,21 @@ export function D4HModule_EquipmentItem_Content({
     const team = teams.find((t) => t.id === teamId);
     if (!team) notFound();
 
-    const teamHref = route("/orgs/[slug]/d4h/teams/[d4h_team_id]", {
-        slug,
-        d4h_team_id: String(teamId),
-    });
-    // The member from the URL, even if the item has since moved to another holder or the member
-    // is no longer in the list.
-    const memberBreadcrumbs =
+    // A team item has no trail: its parent is the module root. A member's item shows the member
+    // from the URL, even if the item has since moved to another holder or the member is no
+    // longer in the list.
+    const breadcrumbs =
         memberId === undefined
-            ? []
+            ? null
             : [
                   {
                       label: "Members",
-                      href: route("/orgs/[slug]/d4h/teams/[d4h_team_id]/members", {
-                          slug,
-                          d4h_team_id: String(teamId),
-                      }),
+                      href: route("/teams/[slug]/d4h/members", { slug: teamSlug }),
                   },
                   {
                       label: members?.find((m) => m.id === memberId)?.name ?? `Member #${memberId}`,
-                      href: route("/orgs/[slug]/d4h/teams/[d4h_team_id]/members/[member_id]", {
-                          slug,
-                          d4h_team_id: String(teamId),
+                      href: route("/teams/[slug]/d4h/members/[member_id]", {
+                          slug: teamSlug,
                           member_id: String(memberId),
                       }),
                   },
@@ -151,13 +146,7 @@ export function D4HModule_EquipmentItem_Content({
 
     return (
         <Saratoga.Root>
-            <Saratoga.Breadcrumbs
-                items={[
-                    { label: "Teams", href: route("/orgs/[slug]/d4h/teams", { slug }) },
-                    { label: team.title, href: teamHref },
-                    ...memberBreadcrumbs,
-                ]}
-            />
+            {breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}
             <Saratoga.Header>
                 <Saratoga.Title>
                     <D4HItemRef value={item.ref} /> {item.kind.title}

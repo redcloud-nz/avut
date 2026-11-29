@@ -11,7 +11,6 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { D4HEquipmentItemLink } from "@/components/entity-links/d4h-equipment-item-link";
 import { D4HMemberLink } from "@/components/entity-links/d4h-member-link";
-import { I3BundleLink } from "@/components/entity-links/i3-bundle-link";
 import { I3TemplateLink } from "@/components/entity-links/i3-template-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +24,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { useOrganization } from "@/hooks/use-organization";
+import { useTeamSlug } from "@/hooks/use-team";
 import { compareBundle, groupColumnsByCategory, type BundleCell } from "@/lib/i3-bundle-compare";
 import type { ItemQualityResult } from "@/lib/i3-item-quality";
 import { route } from "@/lib/routes";
@@ -39,9 +39,9 @@ import { D4HI3Module_BundleExcludedLines } from "./bundle-matrix";
 type IssuedItem = RouterOutput["d4hApi"]["listTeamIssuedEquipment"][number];
 
 /**
- * One member's row of a bundle comparison: each comparable line, grouped by category, held or
- * missing, with the items that match. Reads D4H, so without a token the queries fail and the
- * error boundary explains.
+ * One member's row of a bundle comparison (team scope only): each comparable line, grouped by
+ * category, held or missing, with the items that match. Reads D4H, so without a token the queries
+ * fail and the error boundary explains.
  */
 export function D4HI3Module_BundleMemberComparison({
     bundleId,
@@ -52,9 +52,8 @@ export function D4HI3Module_BundleMemberComparison({
     teamId: number;
     memberId: number;
 }) {
-    const organization = useOrganization();
-    const { slug } = organization;
-    const organizationId = organization.id;
+    const organizationId = useOrganization().id;
+    const teamSlug = useTeamSlug();
 
     const {
         data: { bundle, lines },
@@ -100,20 +99,15 @@ export function D4HI3Module_BundleMemberComparison({
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
                 items={[
-                    { label: "I3 Bundles", href: route("/orgs/[slug]/d4h-i3/bundles", { slug }) },
                     {
-                        label: bundle.name,
-                        href: route("/orgs/[slug]/d4h-i3/bundles/[bundle_id]", {
-                            slug,
-                            bundle_id: bundle.id,
-                        }),
+                        label: "Bundles",
+                        href: route("/teams/[slug]/d4h-i3/bundles", { slug: teamSlug }),
                     },
                     {
-                        label: team.title,
-                        href: route("/orgs/[slug]/d4h-i3/bundles/[bundle_id]/teams/[d4h_team_id]", {
-                            slug,
+                        label: bundle.name,
+                        href: route("/teams/[slug]/d4h-i3/bundles/[bundle_id]", {
+                            slug: teamSlug,
                             bundle_id: bundle.id,
-                            d4h_team_id: String(teamId),
                         }),
                     },
                 ]}
@@ -122,8 +116,8 @@ export function D4HI3Module_BundleMemberComparison({
                 <Saratoga.Title>{member.name}</Saratoga.Title>
             </Saratoga.Header>
             <p className="text-sm text-muted-foreground">
-                {row.heldCount} of {columns.length} held · Bundle: <I3BundleLink bundle={bundle} />{" "}
-                · D4H Member: <D4HMemberLink member={member} />
+                {row.heldCount} of {columns.length} held · Bundle: {bundle.name} · D4H Member:{" "}
+                <D4HMemberLink member={member} />
             </p>
 
             {columns.length === 0 ? (

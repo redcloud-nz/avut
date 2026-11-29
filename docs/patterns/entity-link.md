@@ -24,7 +24,7 @@ directly:
 | D4H Equipment Item     | `D4HEquipmentItemLink`     | `item: D4HEquipmentItemRef`, optional `label` and `member`                         |
 | D4H Equipment Model    | `D4HEquipmentModelLink`    | `model: D4HEquipmentModelRef & Partial<Pick<D4HEquipmentModel, "owner">>`          |
 | D4H Equipment Type     | `D4HEquipmentTypeLink`     | `type: D4HEquipmentKindRef & Partial<Pick<D4HEquipmentKind, "owner">>`             |
-| D4H Issued Type        | `D4HIssuedTypeLink`        | `teamId: number`, `type: D4HEquipmentKindRef`                                      |
+| D4H Issued Type        | `D4HIssuedTypeLink`        | `type: D4HEquipmentKindRef`                                                        |
 | D4H Member             | `D4HMemberLink`            | `member: Omit<D4HMemberRef, "name"> & { name: string \| null }`                    |
 | D4H Team               | `D4HTeamLink`              | `team: D4HTeamRef`                                                                 |
 | I3 Bundle              | `I3BundleLink`             | `bundle: I3BundleRef`                                                              |
@@ -48,6 +48,13 @@ The D4H wrappers have a few quirks of their own:
 - Their `Ref`s are nested picks of the D4H records (`owner: {id}` is the team, a model's
   `brand: {id}` its brand), so a full `D4HMember`, `D4HEquipmentItem` or `D4HEquipmentModel`
   passes straight through.
+- `D4HTeamLink`, `D4HMemberLink`, `D4HEquipmentItemLink` and `D4HIssuedTypeLink` link only in
+  team scope, because their pages live only there (`/teams/[slug]/d4h…`,
+  `/teams/[slug]/d4h-i3/issued-types/…`). A team, member or item links only when its
+  `owner.id` (a team's own `id`) is the current team's linked D4H team
+  (`useOptionalTeam()?.d4h?.d4hTeamId`, via `useOwnD4HTeamSlug`); an issued type links in any
+  team with a D4H link. Everywhere else, org scope included, they render the same text unlinked.
+  So `D4HOwner` takes no `linkable` prop: `D4HTeamLink` decides.
 - `D4HMemberLink` renders plain `Member #<id>`, with no link, when `name` is `null`: the member
   isn't in the team's member list, so its page would 404.
 - `D4HEquipmentItemLink`'s text is `label ?? <D4HItemRef value={ref} />`. `D4HItemRef`

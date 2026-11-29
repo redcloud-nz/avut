@@ -7,25 +7,24 @@ routes:
   - "/orgs/[slug]/d4h/brands/[brand_id]"
   - "/orgs/[slug]/d4h/categories"
   - "/orgs/[slug]/d4h/categories/[category_id]"
-  - "/orgs/[slug]/d4h/members"
   - "/orgs/[slug]/d4h/models/[model_id]"
   - "/orgs/[slug]/d4h/tasks"
   - "/orgs/[slug]/d4h/teams"
-  - "/orgs/[slug]/d4h/teams/[d4h_team_id]"
-  - "/orgs/[slug]/d4h/teams/[d4h_team_id]/items/[item_id]"
-  - "/orgs/[slug]/d4h/teams/[d4h_team_id]/members"
-  - "/orgs/[slug]/d4h/teams/[d4h_team_id]/members/[member_id]"
-  - "/orgs/[slug]/d4h/teams/[d4h_team_id]/members/[member_id]/items/[item_id]"
   - "/orgs/[slug]/d4h/types/[type_id]"
+  - "/teams/[slug]/d4h"
+  - "/teams/[slug]/d4h/items/[item_id]"
+  - "/teams/[slug]/d4h/members"
+  - "/teams/[slug]/d4h/members/[member_id]"
+  - "/teams/[slug]/d4h/members/[member_id]/items/[item_id]"
 keyTerms: ["d4h"]
 ---
 
 D4H shows your D4H teams, members and equipment inside AVUT.
 
-- **Teams** lists the D4H teams you can see. A team's page links to its
-  **Members**.
-- **Members** asks you to pick a team, then lists that team's members. Use
-  **Change team** to switch. A member's page shows the equipment issued to them.
+- **Teams** lists the D4H teams you can see, with the AVUT team linked to each.
+- A D4H team's own pages live in the AVUT team linked to it, under **D4H** in
+  that team's sidebar: its overview, its **Members**, and each member's page
+  with the equipment issued to them.
 - **Equipment Categories** and **Equipment Brands** cover every team, with an
   **Owner** column for the team or organisation each belongs to. A category's
   page lists its types, and a type's page lists its items in every team, with

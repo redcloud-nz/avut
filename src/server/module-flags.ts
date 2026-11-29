@@ -96,3 +96,19 @@ export async function isOrganizationModuleUsable(
 
     return isModuleUsable(moduleFlags, moduleId, enabledInSettings(settings));
 }
+
+/**
+ * Whether `moduleId` is usable for a team's organization, given the org settings `requireTeam`
+ * returned: its flag is on for this deployment and the org has it enabled.
+ *
+ * The team-scope counterpart of {@link isOrganizationModuleUsable}, for the same reason: a team
+ * page renders in parallel with its module's client gate, so it checks this before starting D4H
+ * prefetches and returns `null` when it's false. Call it after a request read (`requireTeam`'s
+ * session read, or `connection()`): flag evaluation needs a dynamic render.
+ */
+export async function isTeamModuleUsable(
+    settings: OrganizationSettings,
+    moduleId: keyof OrganizationSettings["modules"],
+): Promise<boolean> {
+    return isModuleUsable(await resolveModuleFlags(), moduleId, enabledInSettings(settings));
+}

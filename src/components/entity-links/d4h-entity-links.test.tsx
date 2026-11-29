@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { render, screen } from "@testing-library/react";
 
@@ -11,20 +11,86 @@ import { D4HEquipmentItemLink } from "./d4h-equipment-item-link";
 import { D4HEquipmentModelLink } from "./d4h-equipment-model-link";
 import { D4HIssuedTypeLink } from "./d4h-issued-type-link";
 import { D4HMemberLink } from "./d4h-member-link";
+import { D4HTeamLink } from "./d4h-team-link";
+
+/** The current team scope's team, or null for org scope. */
+let currentTeam: { slug: string; d4h: { d4hTeamId: number } | null } | null = null;
 
 vi.mock("@/hooks/use-organization", () => ({ useOrganization: () => ({ slug: "acme" }) }));
+vi.mock("@/hooks/use-team", () => ({
+    useOptionalTeam: () => currentTeam,
+    useOptionalTeamSlug: () => currentTeam?.slug ?? null,
+}));
+
+/** Team scope for the team `rescue`, linked to D4H team 7. */
+function inTeamScope() {
+    currentTeam = { slug: "rescue", d4h: { d4hTeamId: 7 } };
+}
+
+afterEach(() => {
+    currentTeam = null;
+});
+
+describe("D4HTeamLink", () => {
+    const team = { id: 7, resourceType: "Team", title: "Rescue Team" } as const;
+
+    it("renders plain text in org scope", () => {
+        const { container } = render(<D4HTeamLink team={team} />);
+
+        expect(container).toHaveTextContent("Rescue Team");
+        expect(screen.queryByRole("link")).toBeNull();
+    });
+
+    it("links to the team's D4H page in its own team scope", () => {
+        inTeamScope();
+        render(<D4HTeamLink team={team} />);
+
+        expect(screen.getByRole("link", { name: "Rescue Team" })).toHaveAttribute(
+            "href",
+            "/teams/rescue/d4h",
+        );
+    });
+
+    it("renders plain text for another team's D4H team", () => {
+        inTeamScope();
+        render(<D4HTeamLink team={{ ...team, id: 8 }} />);
+
+        expect(screen.queryByRole("link")).toBeNull();
+    });
+});
 
 describe("D4HMemberLink", () => {
-    it("links a named member to its page under the member's team", () => {
+    it("renders the name as plain text in org scope", () => {
+        const { container } = render(
+            <D4HMemberLink member={{ id: 42, name: "Jo Bloggs", owner: { id: 7 } }} />,
+        );
+
+        expect(container).toHaveTextContent("Jo Bloggs");
+        expect(screen.queryByRole("link")).toBeNull();
+    });
+
+    it("links a member of the team's D4H team to its team-scope page", () => {
+        inTeamScope();
         render(<D4HMemberLink member={{ id: 42, name: "Jo Bloggs", owner: { id: 7 } }} />);
 
         expect(screen.getByRole("link", { name: "Jo Bloggs" })).toHaveAttribute(
             "href",
-            "/orgs/acme/d4h/teams/7/members/42",
+            "/teams/rescue/d4h/members/42",
         );
     });
 
+    it("renders plain text for a member of another team", () => {
+        inTeamScope();
+        const { container } = render(
+            <D4HMemberLink member={{ id: 42, name: "Jo Bloggs", owner: { id: 8 } }} />,
+        );
+
+        expect(container).toHaveTextContent("Jo Bloggs");
+        expect(screen.queryByRole("link")).toBeNull();
+    });
+
     it("renders plain Member #<id> with no link when the name is null", () => {
+        inTeamScope();
         const { container } = render(
             <D4HMemberLink member={{ id: 42, name: null, owner: { id: 7 } }} />,
         );
@@ -46,27 +112,53 @@ describe("D4HEquipmentModelLink", () => {
 });
 
 describe("D4HIssuedTypeLink", () => {
-    it("links to the type's issued items under the given team", () => {
-        render(<D4HIssuedTypeLink teamId={7} type={{ id: 12, title: "Helmet" }} />);
+    it("renders plain text in org scope", () => {
+        const { container } = render(<D4HIssuedTypeLink type={{ id: 12, title: "Helmet" }} />);
+
+        expect(container).toHaveTextContent("Helmet");
+        expect(screen.queryByRole("link")).toBeNull();
+    });
+
+    it("links to the type's issued items in team scope", () => {
+        inTeamScope();
+        render(<D4HIssuedTypeLink type={{ id: 12, title: "Helmet" }} />);
 
         expect(screen.getByRole("link", { name: "Helmet" })).toHaveAttribute(
             "href",
-            "/orgs/acme/d4h-i3/teams/7/issued-types/12",
+            "/teams/rescue/d4h-i3/issued-types/12",
         );
+    });
+
+    it("renders plain text in a team with no D4H link", () => {
+        currentTeam = { slug: "rescue", d4h: null };
+        render(<D4HIssuedTypeLink type={{ id: 12, title: "Helmet" }} />);
+
+        expect(screen.queryByRole("link")).toBeNull();
     });
 });
 
 describe("D4HEquipmentItemLink", () => {
-    it("renders # + the ref by default, linking under the item's own team", () => {
+    it("renders # + the ref as plain text in org scope", () => {
+        const { container } = render(
+            <D4HEquipmentItemLink item={{ id: 100, ref: "P5-1234", owner: { id: 7 } }} />,
+        );
+
+        expect(container).toHaveTextContent(/^#\s?P5-1234$/);
+        expect(screen.queryByRole("link")).toBeNull();
+    });
+
+    it("links to the team item page in its own team scope", () => {
+        inTeamScope();
         render(<D4HEquipmentItemLink item={{ id: 100, ref: "P5-1234", owner: { id: 7 } }} />);
 
         expect(screen.getByRole("link", { name: /^#\s?P5-1234$/ })).toHaveAttribute(
             "href",
-            "/orgs/acme/d4h/teams/7/items/100",
+            "/teams/rescue/d4h/items/100",
         );
     });
 
     it("links to the member-scoped page when given a member of the item's team", () => {
+        inTeamScope();
         render(
             <D4HEquipmentItemLink
                 item={{ id: 100, ref: "P5-1234", owner: { id: 7 } }}
@@ -76,25 +168,31 @@ describe("D4HEquipmentItemLink", () => {
 
         expect(screen.getByRole("link")).toHaveAttribute(
             "href",
-            "/orgs/acme/d4h/teams/7/members/42/items/100",
+            "/teams/rescue/d4h/members/42/items/100",
         );
     });
 
-    it("keeps the team-level page when the member is in another team", () => {
+    it("keeps the team item page when the member is in another team", () => {
+        inTeamScope();
         render(
             <D4HEquipmentItemLink
-                item={{ id: 100, ref: "P5-1234", owner: { id: 8 } }}
-                member={{ id: 42, owner: { id: 7 } }}
+                item={{ id: 100, ref: "P5-1234", owner: { id: 7 } }}
+                member={{ id: 42, owner: { id: 8 } }}
             />,
         );
 
-        expect(screen.getByRole("link")).toHaveAttribute(
-            "href",
-            "/orgs/acme/d4h/teams/8/items/100",
-        );
+        expect(screen.getByRole("link")).toHaveAttribute("href", "/teams/rescue/d4h/items/100");
+    });
+
+    it("renders plain text for another team's item", () => {
+        inTeamScope();
+        render(<D4HEquipmentItemLink item={{ id: 100, ref: "P5-1234", owner: { id: 8 } }} />);
+
+        expect(screen.queryByRole("link")).toBeNull();
     });
 
     it("renders the label when given", () => {
+        inTeamScope();
         render(
             <D4HEquipmentItemLink
                 item={{ id: 100, ref: "", owner: { id: 7 } }}
@@ -104,7 +202,7 @@ describe("D4HEquipmentItemLink", () => {
 
         expect(screen.getByRole("link", { name: "#1234 Helmet" })).toHaveAttribute(
             "href",
-            "/orgs/acme/d4h/teams/7/items/100",
+            "/teams/rescue/d4h/items/100",
         );
     });
 });

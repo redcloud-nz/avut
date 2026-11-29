@@ -6,12 +6,12 @@
 "use client";
 
 import { D4HItemRef } from "@/components/d4h/d4h-item-ref";
-import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
 import { D4HEquipmentItemRef } from "@/lib/schemas/d4h/equipment-item";
 import { D4HMemberRef } from "@/lib/schemas/d4h/member";
 
 import { EntityLink } from "./entity-link";
+import { useOwnD4HTeamSlug } from "./use-own-d4h-team-slug";
 
 export type D4HEquipmentItemLinkProps = {
     item: D4HEquipmentItemRef;
@@ -25,28 +25,27 @@ export type D4HEquipmentItemLinkProps = {
     member?: Pick<D4HMemberRef, "id" | "owner">;
 };
 
+/**
+ * Links a D4H equipment item to its page in the current team when the item belongs to the team's
+ * linked D4H team; anywhere else (org scope, another team) the text is plain.
+ */
 export function D4HEquipmentItemLink({ item, label, member }: D4HEquipmentItemLinkProps) {
-    const organization = useOrganization();
+    const teamSlug = useOwnD4HTeamSlug(item.owner.id);
+    const title = label ?? <D4HItemRef value={item.ref} />;
+
+    if (teamSlug === null) return <>{title}</>;
 
     const href =
         member && member.owner.id === item.owner.id
-            ? route("/orgs/[slug]/d4h/teams/[d4h_team_id]/members/[member_id]/items/[item_id]", {
-                  slug: organization.slug,
-                  d4h_team_id: String(item.owner.id),
+            ? route("/teams/[slug]/d4h/members/[member_id]/items/[item_id]", {
+                  slug: teamSlug,
                   member_id: String(member.id),
                   item_id: String(item.id),
               })
-            : route("/orgs/[slug]/d4h/teams/[d4h_team_id]/items/[item_id]", {
-                  slug: organization.slug,
-                  d4h_team_id: String(item.owner.id),
+            : route("/teams/[slug]/d4h/items/[item_id]", {
+                  slug: teamSlug,
                   item_id: String(item.id),
               });
 
-    return (
-        <EntityLink
-            href={href}
-            title={label ?? <D4HItemRef value={item.ref} />}
-            type="D4H Equipment Item"
-        />
-    );
+    return <EntityLink href={href} title={title} type="D4H Equipment Item" />;
 }

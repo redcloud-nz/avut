@@ -12,7 +12,6 @@ import { Fragment, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Glorious } from "@/components/blocks/glorious";
-import { D4HTeamPickerDialog } from "@/components/d4h/team-picker-dialog";
 import { I3TemplateLink } from "@/components/entity-links/i3-template-link";
 import { AlertWarningIcon } from "@/components/icons";
 import {
@@ -21,6 +20,7 @@ import {
 } from "@/components/ui/diagonal-column-header";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useOrganization } from "@/hooks/use-organization";
+import { useTeamSlug } from "@/hooks/use-team";
 import {
     compareBundle,
     groupColumnsByCategory,
@@ -53,10 +53,10 @@ const EXCLUDED_LABELS: Record<ExcludedReason, string> = {
 };
 
 /**
- * A bundle compared against one D4H team: a row per member and a column per comparable line,
- * grouped by category, each cell held (amber when its records fail the template's checks) or
- * missing. Lines that can't be compared are listed above the table. Reads D4H, so without a token
- * the queries fail and the error boundary explains.
+ * A bundle compared against the team's linked D4H team (team scope only): a row per member and a
+ * column per comparable line, grouped by category, each cell held (amber when its records fail the
+ * template's checks) or missing. Lines that can't be compared are listed above the table. Reads
+ * D4H, so without a token the queries fail and the error boundary explains.
  */
 export function D4HI3Module_BundleMatrix({
     bundleId,
@@ -65,9 +65,8 @@ export function D4HI3Module_BundleMatrix({
     bundleId: I3BundleId;
     teamId: number;
 }) {
-    const organization = useOrganization();
-    const { slug } = organization;
-    const organizationId = organization.id;
+    const organizationId = useOrganization().id;
+    const teamSlug = useTeamSlug();
 
     const {
         data: { bundle, lines },
@@ -109,39 +108,16 @@ export function D4HI3Module_BundleMatrix({
                 <Glorious.Breadcrumbs
                     items={[
                         {
-                            label: "I3 Bundles",
-                            href: route("/orgs/[slug]/d4h-i3/bundles", { slug }),
-                        },
-                        {
-                            label: bundle.name,
-                            href: route("/orgs/[slug]/d4h-i3/bundles/[bundle_id]", {
-                                slug,
-                                bundle_id: bundle.id,
-                            }),
+                            label: "Bundles",
+                            href: route("/teams/[slug]/d4h-i3/bundles", { slug: teamSlug }),
                         },
                     ]}
                 />
-                <Glorious.Title>Compared with {team.title}</Glorious.Title>
+                <Glorious.Title>{bundle.name}</Glorious.Title>
                 <Glorious.Subtitle>
                     {memberCount} {memberCount === 1 ? "member" : "members"} · {columns.length}{" "}
                     {columns.length === 1 ? "template" : "templates"}
                 </Glorious.Subtitle>
-                {teams.length > 1 && (
-                    <Glorious.Actions>
-                        <D4HTeamPickerDialog
-                            section={(id) =>
-                                route(
-                                    "/orgs/[slug]/d4h-i3/bundles/[bundle_id]/teams/[d4h_team_id]",
-                                    {
-                                        slug,
-                                        bundle_id: bundle.id,
-                                        d4h_team_id: String(id),
-                                    },
-                                )
-                            }
-                        />
-                    </Glorious.Actions>
-                )}
             </Glorious.Header>
 
             {columns.length > 0 && rows.length > 0 && <CellMarkLegend />}
@@ -221,11 +197,10 @@ export function D4HI3Module_BundleMatrix({
                         <tbody>
                             {rows.map((row) => {
                                 const memberHref = route(
-                                    "/orgs/[slug]/d4h-i3/bundles/[bundle_id]/teams/[d4h_team_id]/members/[member_id]",
+                                    "/teams/[slug]/d4h-i3/bundles/[bundle_id]/members/[member_id]",
                                     {
-                                        slug,
+                                        slug: teamSlug,
                                         bundle_id: bundle.id,
-                                        d4h_team_id: String(teamId),
                                         member_id: String(row.member.id),
                                     },
                                 );

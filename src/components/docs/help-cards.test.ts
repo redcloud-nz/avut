@@ -38,14 +38,14 @@ const OPT_OUT_ROUTES = [
     "/orgs/[slug]/admin/scripts",
     // I3 pages outside the issue/return/bundles cards.
     "/orgs/[slug]/d4h-i3/inspect",
-    "/orgs/[slug]/d4h-i3/issued-types",
+    "/teams/[slug]/d4h-i3",
+    "/teams/[slug]/d4h-i3/issued-types",
+    "/teams/[slug]/d4h-i3/issued-types/[type_id]",
     // Self audit campaigns: unlinked and for system admins only.
     "/orgs/[slug]/d4h-i3/self-audit-campaigns",
     "/orgs/[slug]/d4h-i3/self-audit-campaigns/[campaign_id]",
     "/orgs/[slug]/d4h-i3/self-audit-campaigns/[campaign_id]/differences",
     "/orgs/[slug]/d4h-i3/self-audit-campaigns/[campaign_id]/needs",
-    "/orgs/[slug]/d4h-i3/teams/[d4h_team_id]/issued-types",
-    "/orgs/[slug]/d4h-i3/teams/[d4h_team_id]/issued-types/[type_id]",
     "/orgs/[slug]/d4h-i3/templates",
     "/orgs/[slug]/d4h-i3/templates/[template_id]",
     "/orgs/[slug]/d4h-today",

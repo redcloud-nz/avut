@@ -11,7 +11,6 @@ import { notFound } from "next/navigation";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
-import { D4HTeamPickerDialog } from "@/components/d4h/team-picker-dialog";
 import { Protect } from "@/components/protect";
 import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
@@ -25,14 +24,18 @@ import {
 } from "@/components/ui/item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { useOrganization } from "@/hooks/use-organization";
+import { useTeamSlug } from "@/hooks/use-team";
 import { route } from "@/lib/routes";
 import { D4HModule_OpenRecordInD4H_Button } from "@/modules/d4h/components/open-in-d4h-button";
 import { trpc } from "@/trpc/client";
 
-/** A D4H team's index: its details and links to its team-scoped sections. */
+/**
+ * A team's D4H overview (the team-scope D4H module root): its linked D4H team's details and links
+ * to its sections.
+ */
 export function D4HModule_Team_Content({ teamId }: { teamId: number }) {
     const organization = useOrganization();
-    const { slug } = organization;
+    const teamSlug = useTeamSlug();
 
     const { data: teams } = useSuspenseQuery(
         trpc.d4hApi.listAccessibleTeams.queryOptions({ organizationId: organization.id }),
@@ -43,23 +46,10 @@ export function D4HModule_Team_Content({ teamId }: { teamId: number }) {
 
     return (
         <Saratoga.Root>
-            <Saratoga.Breadcrumbs
-                items={[{ label: "Teams", href: route("/orgs/[slug]/d4h/teams", { slug }) }]}
-            />
             <Saratoga.Header>
                 <Saratoga.Title>{team.title}</Saratoga.Title>
                 <Saratoga.Actions>
                     <D4HModule_OpenRecordInD4H_Button record="team" id={teamId} teamId={teamId} />
-                    {teams.length > 1 && (
-                        <D4HTeamPickerDialog
-                            section={(id) =>
-                                route("/orgs/[slug]/d4h/teams/[d4h_team_id]", {
-                                    slug,
-                                    d4h_team_id: String(id),
-                                })
-                            }
-                        />
-                    )}
                 </Saratoga.Actions>
             </Saratoga.Header>
             <div className="flex flex-col gap-4">
@@ -77,12 +67,7 @@ export function D4HModule_Team_Content({ teamId }: { teamId: number }) {
                 <Protect permissions={{ d4hEquipment: ["view"] }}>
                     <ItemGroup>
                         <Item asChild>
-                            <Link
-                                href={route("/orgs/[slug]/d4h/teams/[d4h_team_id]/members", {
-                                    slug,
-                                    d4h_team_id: String(team.id),
-                                })}
-                            >
+                            <Link href={route("/teams/[slug]/d4h/members", { slug: teamSlug })}>
                                 <ItemContent>
                                     <ItemTitle>Members</ItemTitle>
                                     <ItemDescription>
