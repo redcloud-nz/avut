@@ -41,7 +41,7 @@ A sent Self Audit Campaign can't be removed today: discard is Draft-only, and th
   - **Do:** Decisions 5, 6 and 7.
   - **Done when:** tests: a Deleted campaign is listed, recovered and purged (form instances and requests gone, `Purge` logged); a team with an Active or Archived campaign is blocked; a team with only Deleted campaigns purges and takes them with it, one `Purge` each (the existing `trash.test.ts` case that refuses even a Deleted campaign flips); the trash router hides and refuses `selfAuditCampaign` for a non-admin owner and allows a system admin. `npm run check` passes.
 
-- [ ] **3. Router procedures and effects**
+- [x] **3. Router procedures and effects** (feat(self-audit): archive, restore and delete procedures)
   - **Files:** `src/trpc/routers/self-audit-campaigns-router.ts` (+ test), `src/client/self-audit-campaigns-effects.ts`.
   - **Do:** `archiveCampaign`, `restoreCampaign`, `deleteCampaign` on `selfAuditProcedure`, each `{ campaignId }`; `status` in `SelfAuditCampaignSummary`. Effects invalidate the list and the campaign, and the trash list for delete. Follows `src/trpc/CLAUDE.md`.
   - **Done when:** router tests: each procedure calls through and is refused for a non-admin; `npm run check` passes.

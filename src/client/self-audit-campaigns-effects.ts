@@ -51,6 +51,16 @@ export const selfAuditCampaignsEffects = createEffects<"selfAuditCampaigns">()({
         invalidate(trpc.selfAuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.selfAuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
     ],
+    // Leaves the default (Active) list; the page shows its new status.
+    archiveCampaign: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.selfAuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.selfAuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+    ],
+    // Gone from the list, and into the Rubbish bin; its page navigates away (`meta.navigates`).
+    deleteCampaign: ({ organizationId }, { campaignId }) => [
+        ...campaignChanged(organizationId, campaignId),
+        invalidate(trpc.trash.listTrash.queryFilter({ organizationId })),
+    ],
     // Gone from the list; its page navigates away (`meta.navigates`).
     discardCampaign: ({ organizationId }, { campaignId }) =>
         campaignChanged(organizationId, campaignId),
@@ -58,6 +68,10 @@ export const selfAuditCampaignsEffects = createEffects<"selfAuditCampaigns">()({
         campaignChanged(organizationId, campaignId),
     // The request's delivery changes, and with it the campaign's counts.
     resendRequest: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.selfAuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.selfAuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+    ],
+    restoreCampaign: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.selfAuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.selfAuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
     ],
