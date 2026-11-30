@@ -758,6 +758,20 @@ export async function createCampaign(
     return { campaignId };
 }
 
+/**
+ * Refuse a write to a campaign that isn't Active: an archived or deleted one is read-only (decision
+ * 2 of `docs/plans/2026-11-30-self-audit-archive.md`).
+ *
+ * @throws ValidationError if the campaign isn't Active.
+ */
+function requireActive(campaign: { name: string; status: RecordStatus }): void {
+    if (campaign.status !== "Active") {
+        throw new ValidationError(
+            `Self Audit Campaign ${campaign.name} is ${campaign.status}, so it can't be changed.`,
+        );
+    }
+}
+
 // Send
 
 /** The pause between two sends, so one self audit campaign doesn't burst Resend (decision 14). */
@@ -832,7 +846,8 @@ async function loadSendContext(
 /**
  * Send one request's link: a fresh token, valid for `SELF_AUDIT_TOKEN_DAYS`, replacing any earlier
  * one (decision 1). Shared by send, add and resend. A withdrawn request is skipped: nothing is
- * written or sent, and the outcome is `Withdrawn`.
+ * written or sent, and the outcome is `Withdrawn`. So is one whose campaign is no longer Active
+ * (archived or deleted since it was read), with the outcome `Inactive`.
  *
  * The hash and expiry go on (`Pending`) just before the send, as in the nag runner, so the link
  * works even if the `Sent` write is lost: then it stays `Pending` and still counts as sent. On
@@ -844,16 +859,30 @@ async function sendRequest(
     request: SendableRequest,
     send: SelfAuditSendContext,
     deps: SelfAuditSendDeps,
-): Promise<"Sent" | "Failed" | "Withdrawn"> {
+): Promise<"Sent" | "Failed" | "Withdrawn" | "Inactive"> {
     const link = deps.createLinkToken();
     const expiresAt = addDays(new Date(), SELF_AUDIT_TOKEN_DAYS);
-    // Only while not withdrawn (decision 6 of the campaigns plan): a member withdrawn since the
-    // send read them gets no link, and no email.
+    // Only while not withdrawn (decision 6 of the campaigns plan), and while the campaign is
+    // Active: a member withdrawn, or a campaign archived or deleted, since the send read them gets
+    // no link, and no email.
     const { count } = await ctx.prisma.selfAuditRequest.updateMany({
-        where: { id: request.id, organizationId: ctx.organizationId, withdrawnAt: null },
+        where: {
+            id: request.id,
+            organizationId: ctx.organizationId,
+            withdrawnAt: null,
+            campaign: { status: "Active" },
+        },
         data: { tokenHash: link.hash, expiresAt, deliveryStatus: "Pending" },
     });
-    if (count === 0) return "Withdrawn";
+    if (count === 0) {
+        const current = await ctx.prisma.selfAuditRequest.findFirst({
+            where: { id: request.id, organizationId: ctx.organizationId },
+            select: { withdrawnAt: true, campaign: { select: { status: true } } },
+        });
+        return current && current.withdrawnAt === null && current.campaign.status !== "Active"
+            ? "Inactive"
+            : "Withdrawn";
+    }
 
     const result = await deps.sendEmail({
         from: NoReplyEmailAddress,
@@ -922,20 +951,26 @@ async function markFailed(ctx: OrgServiceContext, request: SendableRequest): Pro
 
 /**
  * Send each request its link in turn, `SEND_SPACING_MS` apart; one failure marks that request
- * `Failed` and the rest carry on (decision 14). Pass a context bound to the send's batch.
+ * `Failed` and the rest carry on (decision 14). Once the campaign is seen to be no longer Active,
+ * the loop stops: that request and the rest are left as they were, with no link sent, and count as
+ * `inactive`. Pass a context bound to the send's batch.
  */
 async function sendRequests(
     ctx: OrgServiceContext,
     requests: readonly SendableRequest[],
     send: SelfAuditSendContext,
     deps: SelfAuditSendDeps,
-): Promise<{ sent: number; failed: number; withdrawn: number }> {
-    const result = { sent: 0, failed: 0, withdrawn: 0 };
+): Promise<{ sent: number; failed: number; withdrawn: number; inactive: number }> {
+    const result = { sent: 0, failed: 0, withdrawn: 0, inactive: 0 };
     for (const [index, request] of requests.entries()) {
         // Spacing goes between sends, not before the first.
         if (index > 0) await deps.sleep(SEND_SPACING_MS);
         try {
             const outcome = await sendRequest(ctx, request, send, deps);
+            if (outcome === "Inactive") {
+                result.inactive = requests.length - index;
+                break;
+            }
             if (outcome === "Sent") result.sent++;
             else if (outcome === "Withdrawn") result.withdrawn++;
             else result.failed++;
@@ -974,8 +1009,8 @@ export type SelfAuditSendResult = {
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
  * @throws ConflictError if the campaign has already been sent.
- * @throws ValidationError if it has no members, or D4H has an email for none of them; nothing is
- * claimed or written.
+ * @throws ValidationError if it isn't Active, has no members, or D4H has an email for none of
+ * them; nothing is claimed or written.
  */
 export async function sendCampaign(
     ctx: OrgServiceContext,
@@ -998,6 +1033,7 @@ export async function sendCampaign(
             d4hTeamId: true,
             d4hTeamName: true,
             sentAt: true,
+            status: true,
             requests: { where: toSendWhere, select: { id: true } },
         },
     });
@@ -1006,6 +1042,7 @@ export async function sendCampaign(
         new ConflictError(`Self Audit Campaign ${campaign.name} has already been sent.`);
     const noMembers = () =>
         new ValidationError("Add members to the Self Audit Campaign before sending it.");
+    requireActive(campaign);
     if (campaign.sentAt !== null) throw alreadySent();
     if (campaign.requests.length === 0) throw noMembers();
 
@@ -1019,7 +1056,12 @@ export async function sendCampaign(
     const { batchId, claimed } = await ctx.prisma.$transaction(
         async (tx) => {
             const claim = await tx.selfAuditCampaign.updateMany({
-                where: { id: campaignId, organizationId: ctx.organizationId, sentAt: null },
+                where: {
+                    id: campaignId,
+                    organizationId: ctx.organizationId,
+                    sentAt: null,
+                    status: "Active",
+                },
                 data: { sentAt: new Date(), sentById: ctx.userId },
             });
             if (claim.count === 0) throw alreadySent();
@@ -1131,8 +1173,9 @@ export type SelfAuditResendResult = {
  * `self-audit-campaign-send` batch (decision 11).
  *
  * @throws NotFoundError if the request isn't in the organization.
- * @throws ValidationError if the request has no email (`NoEmail`), isn't sent yet (`Unsent`), or
- * is withdrawn.
+ * @throws ValidationError if the campaign isn't Active, or the request has no email (`NoEmail`),
+ * isn't sent yet (`Unsent`), or is withdrawn.
+ * @throws ConflictError if the campaign was archived or deleted since it was read.
  */
 export async function resendRequest(
     ctx: OrgServiceContext,
@@ -1147,10 +1190,13 @@ export async function resendRequest(
             memberName: true,
             deliveryStatus: true,
             withdrawnAt: true,
-            campaign: { select: { bundleName: true, d4hTeamName: true } },
+            campaign: {
+                select: { name: true, status: true, bundleName: true, d4hTeamName: true },
+            },
         },
     });
     if (!request) throw new NotFoundError(`SelfAuditRequest(id=${requestId}) not found.`);
+    requireActive(request.campaign);
     if (request.withdrawnAt !== null) {
         throw new ValidationError(
             `${request.memberName} is withdrawn; re-add them to send them a link again.`,
@@ -1181,9 +1227,15 @@ export async function resendRequest(
         send,
         deps,
     );
-    // Withdrawn between the read and the send: nothing was written or sent.
+    // Withdrawn, or the campaign archived or deleted, between the read and the send: nothing was
+    // written or sent.
     if (deliveryStatus === "Withdrawn") {
         throw new ValidationError(`${request.memberName} has been withdrawn.`);
+    }
+    if (deliveryStatus === "Inactive") {
+        throw new ConflictError(
+            `Self Audit Campaign ${request.campaign.name} was archived or deleted meanwhile, so no link was sent.`,
+        );
     }
     return { campaignId: SelfAuditCampaignId.schema.parse(request.campaignId), deliveryStatus };
 }
@@ -1192,11 +1244,12 @@ export async function resendRequest(
 
 /**
  * Lock the campaign row for this transaction, while it's still in the state it was read in
- * (`sentAt` unchanged: a Draft still a Draft). A send claims the same row, so a Draft's member
- * change and its send can't interleave: a change made first is seen by the send, and one made
- * after is refused.
+ * (`sentAt` unchanged: a Draft still a Draft) and still Active. A send claims the same row, so a
+ * Draft's member change and its send can't interleave: a change made first is seen by the send,
+ * and one made after is refused. Likewise an archive or delete.
  *
- * @throws ConflictError if the campaign was sent (or discarded) since it was read.
+ * @throws ConflictError if the campaign was sent (or discarded), archived or deleted since it was
+ * read.
  */
 async function lockCampaign(
     ctx: OrgServiceContext,
@@ -1204,7 +1257,12 @@ async function lockCampaign(
     campaign: { id: SelfAuditCampaignId; name: string; sentAt: Date | null },
 ): Promise<void> {
     const { count } = await tx.selfAuditCampaign.updateMany({
-        where: { id: campaign.id, organizationId: ctx.organizationId, sentAt: campaign.sentAt },
+        where: {
+            id: campaign.id,
+            organizationId: ctx.organizationId,
+            sentAt: campaign.sentAt,
+            status: "Active",
+        },
         data: { updatedAt: new Date() },
     });
     if (count === 0) {
@@ -1543,10 +1601,10 @@ export type SelfAuditAddResult = {
  *
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
- * @throws ValidationError if no member is given, one is already in the campaign (and not
- * withdrawn), one isn't in the D4H team, or the campaign would go over `SELF_AUDIT_RECIPIENTS_MAX`
- * members (withdrawn ones not counted).
- * @throws ConflictError if the campaign was sent since it was read.
+ * @throws ValidationError if the campaign isn't Active, no member is given, one is already in the
+ * campaign (and not withdrawn), one isn't in the D4H team, or the campaign would go over
+ * `SELF_AUDIT_RECIPIENTS_MAX` members (withdrawn ones not counted).
+ * @throws ConflictError if the campaign was sent, archived or deleted since it was read.
  */
 export async function addMembers(
     ctx: OrgServiceContext,
@@ -1570,12 +1628,14 @@ export async function addMembers(
             d4hTeamName: true,
             templates: true,
             sentAt: true,
+            status: true,
             requests: {
                 select: { id: true, d4hMemberId: true, memberName: true, withdrawnAt: true },
             },
         },
     });
     if (!campaign) throw new NotFoundError(`SelfAuditCampaign(id=${campaignId}) not found.`);
+    requireActive(campaign);
 
     const memberIds = [...new Set(d4hMemberIds)];
     // Checked before D4H is read, and again under the lock (below).
@@ -1729,7 +1789,7 @@ export async function addMembers(
  * the campaigns plan). Logged as one entry. Once sent, a member is withdrawn instead.
  *
  * @throws NotFoundError if the request isn't in the organization.
- * @throws ValidationError if the campaign has been sent.
+ * @throws ValidationError if the campaign has been sent, or isn't Active.
  * @throws ConflictError if it was sent since it was read.
  */
 export async function removeRequest(
@@ -1742,10 +1802,11 @@ export async function removeRequest(
             campaignId: true,
             memberName: true,
             formInstanceId: true,
-            campaign: { select: { name: true, sentAt: true } },
+            campaign: { select: { name: true, sentAt: true, status: true } },
         },
     });
     if (!request) throw new NotFoundError(`SelfAuditRequest(id=${requestId}) not found.`);
+    requireActive(request.campaign);
     if (request.campaign.sentAt !== null) {
         throw new ValidationError(
             `Self Audit Campaign ${request.campaign.name} has been sent: withdraw ${request.memberName} instead.`,
@@ -1779,8 +1840,9 @@ export async function removeRequest(
  * Re-adding them (`addMembers`) is the only way back to a link.
  *
  * @throws NotFoundError if the request isn't in the organization.
- * @throws ValidationError if the campaign is a Draft (remove the member instead), or the member is
- * already withdrawn.
+ * @throws ValidationError if the campaign is a Draft (remove the member instead) or isn't Active,
+ * or the member is already withdrawn.
+ * @throws ConflictError if the campaign was archived or deleted since it was read.
  */
 export async function withdrawRequest(
     ctx: OrgServiceContext,
@@ -1792,10 +1854,11 @@ export async function withdrawRequest(
             campaignId: true,
             memberName: true,
             withdrawnAt: true,
-            campaign: { select: { name: true, sentAt: true } },
+            campaign: { select: { name: true, sentAt: true, status: true } },
         },
     });
     if (!request) throw new NotFoundError(`SelfAuditRequest(id=${requestId}) not found.`);
+    requireActive(request.campaign);
     if (request.campaign.sentAt === null) {
         throw new ValidationError(
             `Self Audit Campaign ${request.campaign.name} is a Draft: remove ${request.memberName} instead.`,
@@ -1807,12 +1870,27 @@ export async function withdrawRequest(
     const campaignId = SelfAuditCampaignId.schema.parse(request.campaignId);
 
     await ctx.prisma.$transaction(async (tx) => {
-        // Only while not withdrawn: a withdraw that ran meanwhile isn't logged twice.
+        // Only while not withdrawn, and the campaign still Active: a withdraw that ran meanwhile
+        // isn't logged twice, and an archive or delete that ran meanwhile refuses it.
         const { count } = await tx.selfAuditRequest.updateMany({
-            where: { id: requestId, organizationId: ctx.organizationId, withdrawnAt: null },
+            where: {
+                id: requestId,
+                organizationId: ctx.organizationId,
+                withdrawnAt: null,
+                campaign: { status: "Active" },
+            },
             data: { withdrawnAt: new Date(), tokenHash: null, expiresAt: null },
         });
         if (count === 0) {
+            const current = await tx.selfAuditRequest.findFirst({
+                where: { id: requestId, organizationId: ctx.organizationId },
+                select: { withdrawnAt: true },
+            });
+            if (current?.withdrawnAt === null) {
+                throw new ConflictError(
+                    `Self Audit Campaign ${request.campaign.name} changed meanwhile. Refresh and try again.`,
+                );
+            }
             throw new ValidationError(`${request.memberName} is already withdrawn.`);
         }
         await ctx.logEvent(
@@ -2219,7 +2297,8 @@ export const defaultSelfAuditApplyDeps: SelfAuditApplyDeps = {
  *
  * @throws NotFoundError if the request isn't in the organization, or the token doesn't reach the
  * campaign's D4H team.
- * @throws ValidationError if the member is withdrawn or hasn't submitted.
+ * @throws ValidationError if the campaign isn't Active, or the member is withdrawn or hasn't
+ * submitted.
  */
 export async function applyFixes(
     ctx: OrgServiceContext,
@@ -2241,10 +2320,11 @@ export async function applyFixes(
             submittedData: true,
             withdrawnAt: true,
             formInstanceId: true,
-            campaign: { select: { name: true, d4hTeamId: true, templates: true } },
+            campaign: { select: { name: true, status: true, d4hTeamId: true, templates: true } },
         },
     });
     if (!record) throw new NotFoundError(`SelfAuditRequest(id=${requestId}) not found.`);
+    requireActive(record.campaign);
     if (record.withdrawnAt !== null) {
         throw new ValidationError(`${record.memberName} has been withdrawn.`);
     }

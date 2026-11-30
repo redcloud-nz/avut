@@ -31,7 +31,7 @@ A sent Self Audit Campaign can't be removed today: discard is Draft-only, and th
   - **Do:** Decisions 1, 3, 8 and 9. Follows `src/server/services/CLAUDE.md` and `docs/patterns/transactional-writes.md`.
   - **Done when:** tests: archive a sent campaign (status, log entry) / rejected on a Draft / rejected when already archived; restore; delete from Active and from Archived / rejected on a Draft; recover a Deleted one to Active / rejected when not Deleted; a lost race is a `ConflictError` with no log entry; `listCampaigns` omits Deleted and carries `status`. `npm run check` passes.
 
-- [ ] **1b. Service: Active-only writes and links**
+- [x] **1b. Service: Active-only writes and links** (feat(self-audit): keep archived and deleted campaigns read-only). Notes: `applyFixes` checks status only up front (its writes go to D4H, so an archive mid-apply doesn't stop it); a send or add cut short by an archive just reports fewer sent.
   - **Files:** `src/server/services/self-audit-campaigns.ts` (+ test), `src/server/services/self-audit-public.ts` (+ test).
   - **Do:** Decisions 2 and 4.
   - **Done when:** tests: send, resend, add, remove, withdraw and apply fixes each rejected on an Archived campaign; the send loop's inactive-campaign outcome is distinct from Withdrawn; a link on an archived campaign is `LINK_NOT_VALID` and works again after restore. `npm run check` passes.
