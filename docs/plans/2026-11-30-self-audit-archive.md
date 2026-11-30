@@ -58,7 +58,7 @@ A sent Self Audit Campaign can't be removed today: discard is Draft-only, and th
   - **Do:** Decision 11's ⋮, dialogs and Status row. Delete's confirm says the campaign goes to the Rubbish bin and its links stop working.
   - **Done when:** the ⋮ shows Discard on a Draft, Archive + Delete when sent, Restore + Delete when archived, nothing when deleted; `npm run check` passes.
 
-- [ ] **5b. Campaign page: read-only when not Active** `visual`
+- [x] **5b. Campaign page: read-only when not Active** `visual` (feat(self-audit): campaign pages read-only unless Active). Notes: the notice sits just under the record card, above the status strip; a read-only Differences page hides the fix checkboxes as well as Apply.
   - **Files:** `campaign-content.tsx`, `campaign-differences.tsx`.
   - **Do:** Decision 11's hidden write actions, notice, `strandedAction` and Apply fixes.
   - **Done when:** an archived campaign shows no write actions, the notice, and no Apply fixes; a stale `?action=resend…` on it is cleared; `npm run check` passes.

@@ -88,7 +88,10 @@ export function D4HI3Module_SelfAuditCampaignDifferences({
                 fallback={<D4HI3Module_SelfAuditCampaign_NoD4HAlert />}
             >
                 <Suspense fallback={<CardLoadingFallback />}>
-                    <DifferencesBody campaignId={campaignId} />
+                    <DifferencesBody
+                        campaignId={campaignId}
+                        canApply={campaign.status === "Active"}
+                    />
                 </Suspense>
             </D4HI3Module_SelfAuditCampaign_D4HGate>
         </Saratoga.Root>
@@ -99,9 +102,16 @@ export function D4HI3Module_SelfAuditCampaignDifferences({
  * The members' cards, those with differences first, then the ones matching D4H. Hosts
  * `?action=apply&requestId=…`; the selection lives here, per member, and the dialog gets the
  * differences selected when Apply was pressed. A reload loses the selection, so the param it
- * strands is cleared.
+ * strands is cleared. On a campaign that isn't Active (`canApply` false) the differences are shown
+ * read-only: no selection and no Apply.
  */
-function DifferencesBody({ campaignId }: { campaignId: SelfAuditCampaignId }) {
+function DifferencesBody({
+    campaignId,
+    canApply,
+}: {
+    campaignId: SelfAuditCampaignId;
+    canApply: boolean;
+}) {
     const organization = useOrganization();
 
     const { data } = useSuspenseQuery(
@@ -158,10 +168,14 @@ function DifferencesBody({ campaignId }: { campaignId: SelfAuditCampaignId }) {
         void setRequestId(null, { history: "replace" });
     }
 
-    // Opened with nothing confirmed (a reload, a pasted link, Forward after an apply): clear it.
+    // Opened with nothing confirmed (a reload, a pasted link, Forward after an apply), or on a
+    // campaign that can't be changed: clear it.
     const strandedAction =
         action === "apply" &&
-        (confirming === null || confirming.applied || confirming.member.requestId !== requestId);
+        (!canApply ||
+            confirming === null ||
+            confirming.applied ||
+            confirming.member.requestId !== requestId);
     useEffect(() => {
         if (strandedAction) closeApply();
         // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the param becomes stranded
@@ -210,6 +224,7 @@ function DifferencesBody({ campaignId }: { campaignId: SelfAuditCampaignId }) {
                         <MemberCard
                             key={member.requestId}
                             member={member}
+                            canApply={canApply}
                             selected={selectedOf(member)}
                             onToggle={(key, checked) => toggle(member, key, checked)}
                             onApply={() => openApply(member)}
@@ -256,6 +271,7 @@ function DifferencesBody({ campaignId }: { campaignId: SelfAuditCampaignId }) {
                     }}
                     open={
                         action === "apply" &&
+                        canApply &&
                         requestId === confirming.member.requestId &&
                         !confirming.applied
                     }
@@ -266,14 +282,19 @@ function DifferencesBody({ campaignId }: { campaignId: SelfAuditCampaignId }) {
     );
 }
 
-/** One member's differences, each with what applying it would do, and their Apply button. */
+/**
+ * One member's differences, each with what applying it would do, and their Apply button. Without
+ * `canApply`, just the differences: no checkboxes and no Apply.
+ */
 function MemberCard({
     member,
+    canApply,
     selected,
     onToggle,
     onApply,
 }: {
     member: Member;
+    canApply: boolean;
     selected: readonly SelfAuditDifference[];
     onToggle: (key: string, checked: boolean) => void;
     onApply: () => void;
@@ -300,20 +321,22 @@ function MemberCard({
                         const checkboxId = `${idPrefix}-${difference.key}`;
                         return (
                             <li key={difference.key} className="flex items-start gap-3">
-                                <Checkbox
-                                    id={checkboxId}
-                                    className="mt-0.5"
-                                    checked={selectedKeys.includes(difference.key)}
-                                    disabled={difference.state !== "selectable"}
-                                    onCheckedChange={(checked) =>
-                                        onToggle(difference.key, checked === true)
-                                    }
-                                    aria-label={
-                                        difference.state === "selectable"
-                                            ? undefined
-                                            : `${difference.label}: ${outcomeOf(difference)}`
-                                    }
-                                />
+                                {canApply && (
+                                    <Checkbox
+                                        id={checkboxId}
+                                        className="mt-0.5"
+                                        checked={selectedKeys.includes(difference.key)}
+                                        disabled={difference.state !== "selectable"}
+                                        onCheckedChange={(checked) =>
+                                            onToggle(difference.key, checked === true)
+                                        }
+                                        aria-label={
+                                            difference.state === "selectable"
+                                                ? undefined
+                                                : `${difference.label}: ${outcomeOf(difference)}`
+                                        }
+                                    />
+                                )}
                                 <div className="flex min-w-0 grow flex-col gap-1 text-sm sm:flex-row sm:justify-between sm:gap-4">
                                     <label htmlFor={checkboxId} className="flex flex-col gap-0.5">
                                         <span className="flex flex-wrap items-center gap-2 font-medium">
@@ -333,11 +356,13 @@ function MemberCard({
                     })}
                 </ul>
             </CardContent>
-            <CardFooter className="justify-end">
-                <Button disabled={selected.length === 0 || applying} onClick={onApply}>
-                    Apply selected ({selected.length})
-                </Button>
-            </CardFooter>
+            {canApply && (
+                <CardFooter className="justify-end">
+                    <Button disabled={selected.length === 0 || applying} onClick={onApply}>
+                        Apply selected ({selected.length})
+                    </Button>
+                </CardFooter>
+            )}
         </Card>
     );
 }
