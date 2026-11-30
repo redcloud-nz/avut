@@ -80,3 +80,6 @@ Rubbish bin may now list Self Audit Campaigns (system admins only). Otherwise no
 
 - `self-audit-campaigns-router.ts`: move `deleteCampaign` above `discardCampaign` (alphabetical order).
 - `sendRequests` stopping on `Inactive` (self-audit-campaigns.ts ~969): the unreached requests keep `Pending` with no token, so after a restore they read as sent. Mark them `Failed` (as `markFailed` does) so Resend applies, and carry the `inactive` count in `SelfAuditSendResult`/`SelfAuditAddResult` and the router output so the toast can say how many weren't sent.
+- Delete and Discard dialogs open from the card ⋮ but have no focus fallback on Cancel/Escape: give both a `returnFocusRef` prop like archive/restore, pass `menuTriggerRef`, fix the "needs no fallback" comment (`mutation-dialog.md` → Returning focus without a DialogTrigger).
+- `campaign-differences.tsx`: `<label htmlFor={checkboxId}>` points at a checkbox that isn't rendered when `!canApply`; drop `htmlFor` then.
+- `campaign-content.tsx` `isRequestAction` repeats the request verbs: derive `RequestAction` and the parser list from one `REQUEST_ACTIONS` const and use it there.
