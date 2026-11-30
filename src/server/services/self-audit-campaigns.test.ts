@@ -45,15 +45,20 @@ import { createOrganizationMockContext } from "@/test/trpc-helpers";
 import {
     addMembers,
     applyFixes,
+    archiveCampaign,
     buildSelfAuditSnapshot,
     createCampaign,
+    deleteCampaign,
     discardCampaign,
     listAddableMembers,
+    listCampaigns,
     listDifferences,
     listTeams,
+    recoverCampaign,
     removeRequest,
     requireCampaignById,
     resendRequest,
+    restoreCampaign,
     SEND_SPACING_MS,
     sendCampaign,
     snapshotCampaignMembers,
@@ -2443,6 +2448,139 @@ describe("campaigns", () => {
             expect(
                 await db.selfAuditRequest.findUniqueOrThrow({ where: { id: ids[44] } }),
             ).toMatchObject({ tokenHash: null, deliveryStatus: "Pending" });
+        });
+    });
+
+    describe("archive, restore, delete, recover", () => {
+        async function sentCampaign() {
+            const { campaignId } = await draftWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
+            return campaignId;
+        }
+
+        const statusOfCampaign = async (campaignId: SelfAuditCampaignId) =>
+            (await db.selfAuditCampaign.findUniqueOrThrow({ where: { id: campaignId } })).status;
+
+        const entriesOf = (campaignId: SelfAuditCampaignId, action: string) =>
+            db.logEntry.findMany({
+                where: { objectId: campaignId, objectType: "SelfAuditCampaign", action },
+            });
+
+        it("archives a sent campaign, logging one Archive entry", async () => {
+            const campaignId = await sentCampaign();
+
+            expect(await archiveCampaign(ctx(), campaignId)).toEqual({ campaignId });
+
+            expect(await statusOfCampaign(campaignId)).toBe("Archived");
+            expect(await entriesOf(campaignId, "Archive")).toHaveLength(1);
+            expect(await requireCampaignById(ctx(), campaignId)).toMatchObject({
+                status: "Archived",
+            });
+        });
+
+        it("refuses to archive a Draft, or a campaign already archived", async () => {
+            const { campaignId: draftId } = await draftWithMembers();
+            await expect(archiveCampaign(ctx(), draftId)).rejects.toBeInstanceOf(ValidationError);
+            expect(await statusOfCampaign(draftId)).toBe("Active");
+
+            const campaignId = await sentCampaign();
+            await archiveCampaign(ctx(), campaignId);
+            await expect(archiveCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
+                ValidationError,
+            );
+            expect(await entriesOf(campaignId, "Archive")).toHaveLength(1);
+        });
+
+        it("restores an Archived campaign to Active, and refuses an Active one", async () => {
+            const campaignId = await sentCampaign();
+            await expect(restoreCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
+                ValidationError,
+            );
+            await archiveCampaign(ctx(), campaignId);
+
+            expect(await restoreCampaign(ctx(), campaignId)).toEqual({ campaignId });
+
+            expect(await statusOfCampaign(campaignId)).toBe("Active");
+            expect(await entriesOf(campaignId, "Restore")).toHaveLength(1);
+        });
+
+        it("deletes an Active or an Archived campaign, keeping its requests", async () => {
+            const activeId = await sentCampaign();
+            const archivedId = await sentCampaign();
+            await archiveCampaign(ctx(), archivedId);
+
+            for (const campaignId of [activeId, archivedId]) {
+                expect(await deleteCampaign(ctx(), campaignId)).toEqual({ campaignId });
+                expect(await statusOfCampaign(campaignId)).toBe("Deleted");
+                expect(await entriesOf(campaignId, "Delete")).toHaveLength(1);
+                expect(await requestsOf(campaignId)).toHaveLength(4);
+            }
+        });
+
+        it("refuses to delete a Draft, or a campaign already deleted", async () => {
+            const { campaignId: draftId } = await draftWithMembers();
+            await expect(deleteCampaign(ctx(), draftId)).rejects.toBeInstanceOf(ValidationError);
+            expect(await statusOfCampaign(draftId)).toBe("Active");
+
+            const campaignId = await sentCampaign();
+            await deleteCampaign(ctx(), campaignId);
+            await expect(deleteCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(ValidationError);
+        });
+
+        it("recovers a Deleted campaign to Active, and refuses one that isn't Deleted", async () => {
+            const campaignId = await sentCampaign();
+            await expect(recoverCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
+                ValidationError,
+            );
+            await archiveCampaign(ctx(), campaignId);
+            await expect(recoverCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
+                ValidationError,
+            );
+            await deleteCampaign(ctx(), campaignId);
+
+            expect(await recoverCampaign(ctx(), campaignId)).toEqual({ campaignId });
+
+            expect(await statusOfCampaign(campaignId)).toBe("Active");
+            expect(await entriesOf(campaignId, "Recover")).toHaveLength(1);
+        });
+
+        it("refuses a change that lost a race, writing no log entry", async () => {
+            const campaignId = await sentCampaign();
+            await archiveCampaign(ctx(), campaignId);
+            // This archive read the campaign before the other one landed.
+            const findFirst = db.selfAuditCampaign.findFirst.bind(db.selfAuditCampaign);
+            const spy = vi
+                .spyOn(db.selfAuditCampaign, "findFirst")
+                .mockImplementationOnce(((args: Parameters<typeof findFirst>[0]) =>
+                    findFirst(args).then((campaign) =>
+                        campaign ? { ...campaign, status: "Active" } : campaign,
+                    )) as unknown as typeof findFirst);
+            try {
+                await expect(archiveCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
+                    ConflictError,
+                );
+            } finally {
+                spy.mockRestore();
+            }
+            expect(await statusOfCampaign(campaignId)).toBe("Archived");
+            expect(await entriesOf(campaignId, "Archive")).toHaveLength(1);
+        });
+
+        it("lists Active and Archived campaigns with their status, leaving out Deleted ones", async () => {
+            const activeId = await sentCampaign();
+            const archivedId = await sentCampaign();
+            const deletedId = await sentCampaign();
+            await archiveCampaign(ctx(), archivedId);
+            await deleteCampaign(ctx(), deletedId);
+
+            const listed = await listCampaigns(ctx());
+
+            expect(listed.find((c) => c.id === activeId)).toMatchObject({ status: "Active" });
+            expect(listed.find((c) => c.id === archivedId)).toMatchObject({ status: "Archived" });
+            expect(listed.some((c) => c.id === deletedId)).toBe(false);
+            expect(await requireCampaignById(ctx(), deletedId)).toMatchObject({
+                status: "Deleted",
+            });
         });
     });
 });

@@ -70,6 +70,7 @@ import {
     type SelfAuditNeedsSource,
 } from "@/lib/self-audit-needs";
 import { EMPTY_ANSWER } from "@/lib/self-audit-validate";
+import type { RecordStatus } from "@/lib/validation";
 import { toD4HCredentialRef } from "@/server/d4h-access-token";
 import {
     expireD4HTeamMembers,
@@ -432,6 +433,8 @@ export type SelfAuditCampaignSummary = {
     bundleName: string;
     /** Null while a Draft. */
     sentAt: Date | null;
+    /** `Archived` or `Deleted` only once sent: a Draft is always `Active`. */
+    status: RecordStatus;
     /** Null while a Draft, or once the sender's account is purged. */
     sentByName: string | null;
     createdAt: Date;
@@ -495,6 +498,7 @@ const campaignSelect = {
     d4hTeamName: true,
     bundleName: true,
     sentAt: true,
+    status: true,
     createdAt: true,
     updatedAt: true,
     team: { select: { id: true, name: true } },
@@ -509,6 +513,7 @@ function toCampaignSummary(
         d4hTeamName: string;
         bundleName: string;
         sentAt: Date | null;
+        status: RecordStatus;
         createdAt: Date;
         updatedAt: Date;
         team: { id: string; name: string };
@@ -523,6 +528,7 @@ function toCampaignSummary(
         d4hTeamName: campaign.d4hTeamName,
         bundleName: campaign.bundleName,
         sentAt: campaign.sentAt,
+        status: campaign.status,
         sentByName: campaign.sentBy?.name ?? null,
         createdAt: campaign.createdAt,
         updatedAt: campaign.updatedAt,
@@ -530,10 +536,13 @@ function toCampaignSummary(
     };
 }
 
-/** The organization's self audit campaigns, newest first, each with its counts by status. */
+/**
+ * The organization's self audit campaigns, newest first, each with its counts by status. Deleted
+ * ones are left out: they're in the Rubbish bin.
+ */
 export async function listCampaigns(ctx: OrgServiceContext): Promise<SelfAuditCampaignSummary[]> {
     const campaigns = await ctx.prisma.selfAuditCampaign.findMany({
-        where: { organizationId: ctx.organizationId },
+        where: { organizationId: ctx.organizationId, status: { not: "Deleted" } },
         select: campaignSelect,
         orderBy: { createdAt: "desc" },
     });
@@ -544,7 +553,8 @@ export async function listCampaigns(ctx: OrgServiceContext): Promise<SelfAuditCa
 }
 
 /**
- * A self audit campaign with its requests, by member name.
+ * A self audit campaign with its requests, by member name. Returns a Deleted one too: the Rubbish
+ * bin links to its page.
  *
  * @throws NotFoundError if the self audit campaign isn't in the organization.
  */
@@ -1869,6 +1879,148 @@ export async function discardCampaign(
         );
     });
     return { campaignId };
+}
+
+// Archive, restore, delete, recover
+
+/** A status change of a sent campaign: the statuses it's allowed from, and what it logs. */
+type StatusChange = {
+    from: readonly RecordStatus[];
+    to: RecordStatus;
+    action: "Archive" | "Restore" | "Delete" | "Recover";
+    /** As the refusal reads: "can't be <verb>". */
+    verb: string;
+};
+
+/**
+ * Move a sent campaign from one of `change.from` to `change.to`, logged as one entry (decisions 3
+ * and 8 of `docs/plans/2026-11-30-self-audit-archive.md`). Guarded on the status it was read in,
+ * so a change that lands meanwhile writes no log entry. Touches no D4H.
+ *
+ * @throws NotFoundError if the campaign isn't in the organization.
+ * @throws ValidationError if it's a Draft, or its status isn't one of `change.from`.
+ * @throws ConflictError if its status changed since it was read.
+ */
+async function changeStatus(
+    ctx: OrgServiceContext,
+    campaignId: SelfAuditCampaignId,
+    change: StatusChange,
+): Promise<{ campaignId: SelfAuditCampaignId }> {
+    const campaign = await ctx.prisma.selfAuditCampaign.findFirst({
+        where: { id: campaignId, organizationId: ctx.organizationId },
+        select: { name: true, sentAt: true, status: true },
+    });
+    if (!campaign) throw new NotFoundError(`SelfAuditCampaign(id=${campaignId}) not found.`);
+    if (campaign.sentAt === null) {
+        throw new ValidationError(
+            `Self Audit Campaign ${campaign.name} is a Draft, so it can't be ${change.verb}.`,
+        );
+    }
+    if (!change.from.includes(campaign.status)) {
+        throw new ValidationError(
+            `Self Audit Campaign ${campaign.name} is ${campaign.status}, so it can't be ${change.verb}.`,
+        );
+    }
+
+    await ctx.prisma.$transaction(async (tx) => {
+        // Only while still as read: a change that ran meanwhile isn't logged twice.
+        const { count } = await tx.selfAuditCampaign.updateMany({
+            where: {
+                id: campaignId,
+                organizationId: ctx.organizationId,
+                status: campaign.status,
+                sentAt: { not: null },
+            },
+            data: { status: change.to },
+        });
+        if (count === 0) {
+            throw new ConflictError(
+                `Self Audit Campaign ${campaign.name} changed meanwhile. Refresh and try again.`,
+            );
+        }
+        await ctx.logEvent(
+            { action: change.action, objectType: "SelfAuditCampaign", objectId: campaignId },
+            tx,
+        );
+    });
+    return { campaignId };
+}
+
+/**
+ * Archive a sent, Active campaign. It's read-only until restored.
+ *
+ * @throws NotFoundError if the campaign isn't in the organization.
+ * @throws ValidationError if it's a Draft, or isn't Active.
+ * @throws ConflictError if its status changed since it was read.
+ */
+export async function archiveCampaign(
+    ctx: OrgServiceContext,
+    campaignId: SelfAuditCampaignId,
+): Promise<{ campaignId: SelfAuditCampaignId }> {
+    return await changeStatus(ctx, campaignId, {
+        from: ["Active"],
+        to: "Archived",
+        action: "Archive",
+        verb: "archived",
+    });
+}
+
+/**
+ * Restore an Archived campaign to Active.
+ *
+ * @throws NotFoundError if the campaign isn't in the organization.
+ * @throws ValidationError if it's a Draft, or isn't Archived (a Deleted one is recovered instead).
+ * @throws ConflictError if its status changed since it was read.
+ */
+export async function restoreCampaign(
+    ctx: OrgServiceContext,
+    campaignId: SelfAuditCampaignId,
+): Promise<{ campaignId: SelfAuditCampaignId }> {
+    return await changeStatus(ctx, campaignId, {
+        from: ["Archived"],
+        to: "Active",
+        action: "Restore",
+        verb: "restored",
+    });
+}
+
+/**
+ * Delete a sent campaign, Active or Archived, to the Rubbish bin. Its requests and answers are
+ * kept. A Draft is discarded instead.
+ *
+ * @throws NotFoundError if the campaign isn't in the organization.
+ * @throws ValidationError if it's a Draft, or already Deleted.
+ * @throws ConflictError if its status changed since it was read.
+ */
+export async function deleteCampaign(
+    ctx: OrgServiceContext,
+    campaignId: SelfAuditCampaignId,
+): Promise<{ campaignId: SelfAuditCampaignId }> {
+    return await changeStatus(ctx, campaignId, {
+        from: ["Active", "Archived"],
+        to: "Deleted",
+        action: "Delete",
+        verb: "deleted",
+    });
+}
+
+/**
+ * Recover a Deleted campaign from the Rubbish bin, to Active.
+ *
+ * @throws NotFoundError if the campaign isn't in the organization.
+ * @throws ValidationError if it isn't Deleted.
+ * @throws ConflictError if its status changed since it was read.
+ */
+export async function recoverCampaign(
+    ctx: OrgServiceContext,
+    campaignId: SelfAuditCampaignId,
+): Promise<{ campaignId: SelfAuditCampaignId }> {
+    return await changeStatus(ctx, campaignId, {
+        from: ["Deleted"],
+        to: "Active",
+        action: "Recover",
+        verb: "recovered",
+    });
 }
 
 // Differences from D4H

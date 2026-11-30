@@ -26,7 +26,7 @@ A sent Self Audit Campaign can't be removed today: discard is Draft-only, and th
 
 ### Review group 1: data layer
 
-- [ ] **1a. Service: archive, restore, delete, recover; status in the summary**
+- [x] **1a. Service: archive, restore, delete, recover; status in the summary** (feat(self-audit): archive, restore, delete and recover sent campaigns)
   - **Files:** `src/server/services/self-audit-campaigns.ts` (+ test).
   - **Do:** Decisions 1, 3, 8 and 9. Follows `src/server/services/CLAUDE.md` and `docs/patterns/transactional-writes.md`.
   - **Done when:** tests: archive a sent campaign (status, log entry) / rejected on a Draft / rejected when already archived; restore; delete from Active and from Archived / rejected on a Draft; recover a Deleted one to Active / rejected when not Deleted; a lost race is a `ConflictError` with no log entry; `listCampaigns` omits Deleted and carries `status`. `npm run check` passes.
