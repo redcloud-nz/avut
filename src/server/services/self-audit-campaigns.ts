@@ -952,8 +952,9 @@ async function markFailed(ctx: OrgServiceContext, request: SendableRequest): Pro
 /**
  * Send each request its link in turn, `SEND_SPACING_MS` apart; one failure marks that request
  * `Failed` and the rest carry on (decision 14). Once the campaign is seen to be no longer Active,
- * the loop stops: that request and the rest are left as they were, with no link sent, and count as
- * `inactive`. Pass a context bound to the send's batch.
+ * the loop stops: that request and the rest get no link, and are marked `Failed` so that, if the
+ * campaign is restored, they read as unsent and Resend applies. They count as `inactive`. Pass a
+ * context bound to the send's batch.
  */
 async function sendRequests(
     ctx: OrgServiceContext,
@@ -968,7 +969,10 @@ async function sendRequests(
         try {
             const outcome = await sendRequest(ctx, request, send, deps);
             if (outcome === "Inactive") {
-                result.inactive = requests.length - index;
+                const unreached = requests.slice(index);
+                result.inactive = unreached.length;
+                // Best effort, as below: left `Pending`, they'd read as sent after a restore.
+                for (const rest of unreached) await markFailed(ctx, rest).catch(() => {});
                 break;
             }
             if (outcome === "Sent") result.sent++;
@@ -991,6 +995,8 @@ export type SelfAuditSendResult = {
     failed: number;
     /** Members not sent one because D4H, refreshed at send, has no email for them. */
     noEmail: number;
+    /** Members not sent one because the campaign was archived or deleted during the send. */
+    inactive: number;
 };
 
 /**
@@ -1004,7 +1010,8 @@ export type SelfAuditSendResult = {
  * Then one transaction claims the campaign (sets `sentAt` and `sentById`, only while it's still a
  * Draft), moves each member to `Pending` (or `NoEmail`), and opens the `self-audit-campaign-send`
  * batch that every entry joins. Only then are the links sent, one at a time. A send cut short
- * leaves the rest `Pending`, with no link, for `resendRequest`.
+ * leaves the rest `Pending`, with no link, for `resendRequest`; one cut short by the campaign being
+ * archived or deleted marks the rest `Failed` (`inactive`).
  *
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
@@ -1149,8 +1156,13 @@ export async function sendCampaign(
         bundleName: campaign.bundleName,
         teamName: campaign.d4hTeamName,
     });
-    const { sent, failed } = await sendRequests(withBatch(ctx, batchId), sendable, send, deps);
-    return { campaignId, sent, failed, noEmail: claimed.length - sendable.length };
+    const { sent, failed, inactive } = await sendRequests(
+        withBatch(ctx, batchId),
+        sendable,
+        send,
+        deps,
+    );
+    return { campaignId, sent, failed, noEmail: claimed.length - sendable.length, inactive };
 }
 
 // Resend
@@ -1584,6 +1596,8 @@ export type SelfAuditAddResult = {
     failed: number;
     /** Added with no email in D4H, so not emailed. */
     noEmail: number;
+    /** Not emailed because the campaign was archived or deleted while they were being sent. */
+    inactive: number;
 };
 
 /**
@@ -1774,14 +1788,19 @@ export async function addMembers(
 
     const noEmail = chosen.filter(({ member }) => member.email === null).length;
     if (toSend.length === 0) {
-        return { campaignId, added: chosen.length, sent: 0, failed: 0, noEmail };
+        return { campaignId, added: chosen.length, sent: 0, failed: 0, noEmail, inactive: 0 };
     }
     const send = await loadSendContext(ctx, {
         bundleName: campaign.bundleName,
         teamName: campaign.d4hTeamName,
     });
-    const { sent, failed } = await sendRequests(withBatch(ctx, batchId), toSend, send, deps);
-    return { campaignId, added: chosen.length, sent, failed, noEmail };
+    const { sent, failed, inactive } = await sendRequests(
+        withBatch(ctx, batchId),
+        toSend,
+        send,
+        deps,
+    );
+    return { campaignId, added: chosen.length, sent, failed, noEmail, inactive };
 }
 
 /**

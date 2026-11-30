@@ -338,7 +338,10 @@ function MemberCard({
                                     />
                                 )}
                                 <div className="flex min-w-0 grow flex-col gap-1 text-sm sm:flex-row sm:justify-between sm:gap-4">
-                                    <label htmlFor={checkboxId} className="flex flex-col gap-0.5">
+                                    <label
+                                        htmlFor={canApply ? checkboxId : undefined}
+                                        className="flex flex-col gap-0.5"
+                                    >
                                         <span className="flex flex-wrap items-center gap-2 font-medium">
                                             {difference.label}
                                             <Badge variant="outline">

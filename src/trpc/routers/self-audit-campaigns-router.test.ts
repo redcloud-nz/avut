@@ -710,7 +710,7 @@ describe("selfAuditCampaignsRouter", () => {
 
             const result = await admin().sendCampaign({ organizationId: T.org, campaignId });
 
-            expect(result).toEqual({ campaignId, sent: 1, failed: 0, noEmail: 1 });
+            expect(result).toEqual({ campaignId, sent: 1, failed: 0, noEmail: 1, inactive: 0 });
             expect(sendEmail).toHaveBeenCalledTimes(1);
             expect(sendEmail).toHaveBeenCalledWith(
                 expect.objectContaining({ to: "john@example.com" }),
@@ -858,7 +858,14 @@ describe("selfAuditCampaignsRouter", () => {
                 campaignId,
                 d4hMemberIds: [42, 43],
             });
-            expect(result).toEqual({ campaignId, added: 2, sent: 0, failed: 0, noEmail: 1 });
+            expect(result).toEqual({
+                campaignId,
+                added: 2,
+                sent: 0,
+                failed: 0,
+                noEmail: 1,
+                inactive: 0,
+            });
             expect(sendEmail).not.toHaveBeenCalled();
             const campaign = await admin().getCampaign({ organizationId: T.org, campaignId });
             expect(campaign.requests.map((r) => [r.memberName, r.status])).toEqual([

@@ -64,17 +64,14 @@ import { D4HI3Module_RestoreSelfAuditCampaign_Dialog } from "./restore-campaign-
 import { D4HI3Module_SendSelfAuditCampaign_Dialog } from "./send-campaign-dialog";
 import { D4HI3Module_WithdrawSelfAuditRequest_Dialog } from "./withdraw-request-dialog";
 
-type RequestAction = "view-answers" | "resend" | "remove" | "withdraw" | "re-add";
-type PageAction = "add-members" | "send" | "discard" | "archive" | "restore" | "delete";
+const REQUEST_ACTIONS = ["view-answers", "resend", "remove", "withdraw", "re-add"] as const;
+const PAGE_ACTIONS = ["add-members", "send", "discard", "archive", "restore", "delete"] as const;
+
+type RequestAction = (typeof REQUEST_ACTIONS)[number];
+type PageAction = (typeof PAGE_ACTIONS)[number];
 
 function isRequestAction(action: RequestAction | PageAction): action is RequestAction {
-    return (
-        action === "view-answers" ||
-        action === "resend" ||
-        action === "remove" ||
-        action === "withdraw" ||
-        action === "re-add"
-    );
+    return (REQUEST_ACTIONS as readonly string[]).includes(action);
 }
 
 /**
@@ -156,19 +153,7 @@ export function D4HI3Module_SelfAuditCampaign_Content({
 
     const [action, setAction] = useQueryState(
         "action",
-        parseAsStringLiteral([
-            "view-answers",
-            "resend",
-            "remove",
-            "withdraw",
-            "re-add",
-            "add-members",
-            "send",
-            "discard",
-            "archive",
-            "restore",
-            "delete",
-        ] as const),
+        parseAsStringLiteral([...REQUEST_ACTIONS, ...PAGE_ACTIONS]),
     );
     const [requestId, setRequestId] = useQueryState("requestId", parseAsString);
     const target = campaign.requests.find((request) => request.id === requestId) ?? null;
@@ -518,12 +503,14 @@ export function D4HI3Module_SelfAuditCampaign_Content({
             {canDiscard && (
                 <D4HI3Module_DiscardSelfAuditCampaign_Dialog
                     campaign={campaign}
+                    returnFocusRef={menuTriggerRef}
                     open={action === "discard"}
                     onOpenChange={(open) => handlePageActionOpenChange("discard", open)}
                 />
             )}
             {/* Archive and restore stay mounted as the status flips, so their close outlives the
-                refetch. Delete navigates away, so it needs no fallback for focus. */}
+                refetch. Delete and Discard navigate away on success, but Cancel and Escape stay
+                on the page, so they return focus to the ⋮ too. */}
             <D4HI3Module_ArchiveSelfAuditCampaign_Dialog
                 campaign={campaign}
                 returnFocusRef={menuTriggerRef}
@@ -538,6 +525,7 @@ export function D4HI3Module_SelfAuditCampaign_Content({
             />
             <D4HI3Module_DeleteSelfAuditCampaign_Dialog
                 campaign={campaign}
+                returnFocusRef={menuTriggerRef}
                 open={action === "delete" && canDelete}
                 onOpenChange={(open) => handlePageActionOpenChange("delete", open)}
             />

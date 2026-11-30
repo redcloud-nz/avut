@@ -130,7 +130,7 @@ function AddMembers_Body({
                 logger.error("Failed to add self-audit members", error);
                 toast.error(`Failed to add members: ${error.message}`);
             },
-            onSuccess({ added, sent, failed, noEmail }) {
+            onSuccess({ added, sent, failed, noEmail, inactive }) {
                 const members = `${added} member${added === 1 ? "" : "s"}`;
                 if (isDraft) {
                     toast.success(
@@ -139,9 +139,10 @@ function AddMembers_Body({
                             : `Added ${members}.`,
                     );
                 } else {
-                    const outcome = describeSendOutcome({ sent, failed, noEmail });
-                    if (failed > 0 || noEmail > 0) toast.warning(`Added ${members}: ${outcome}.`);
-                    else toast.success(`Added ${members}: ${outcome}.`);
+                    const outcome = describeSendOutcome({ sent, failed, noEmail, inactive });
+                    if (failed > 0 || noEmail > 0 || inactive > 0) {
+                        toast.warning(`Added ${members}: ${outcome}.`);
+                    } else toast.success(`Added ${members}: ${outcome}.`);
                 }
                 onDone();
             },

@@ -709,7 +709,7 @@ describe("campaigns", () => {
             const result = await send(campaignId, deps);
 
             // Ana's email is gone from D4H, and Lee still has none.
-            expect(result).toEqual({ campaignId, sent: 2, failed: 0, noEmail: 2 });
+            expect(result).toEqual({ campaignId, sent: 2, failed: 0, noEmail: 2, inactive: 0 });
             expect(deps.sendEmail).toHaveBeenCalledTimes(2);
             expect(deps.sendEmail.mock.calls.map(([args]) => args.to)).toEqual([
                 "john@example.com",
@@ -1198,7 +1198,14 @@ describe("campaigns", () => {
 
             const result = await add(campaignId, [42, 43], deps);
 
-            expect(result).toEqual({ campaignId, added: 2, sent: 0, failed: 0, noEmail: 1 });
+            expect(result).toEqual({
+                campaignId,
+                added: 2,
+                sent: 0,
+                failed: 0,
+                noEmail: 1,
+                inactive: 0,
+            });
             expect(deps.sendEmail).not.toHaveBeenCalled();
             const requests = await db.selfAuditRequest.findMany({
                 where: { campaignId },
@@ -1248,7 +1255,14 @@ describe("campaigns", () => {
 
             const result = await add(campaignId, [46], deps);
 
-            expect(result).toEqual({ campaignId, added: 1, sent: 1, failed: 0, noEmail: 0 });
+            expect(result).toEqual({
+                campaignId,
+                added: 1,
+                sent: 1,
+                failed: 0,
+                noEmail: 0,
+                inactive: 0,
+            });
             expect(deps.sendEmail.mock.calls.map(([args]) => args.to)).toEqual(["mia@example.com"]);
             const mia = (await requestsOf(campaignId)).find((r) => r.d4hMemberId === 46)!;
             expect(mia).toMatchObject({ deliveryStatus: "Sent", withdrawnAt: null });
@@ -1296,7 +1310,14 @@ describe("campaigns", () => {
 
             const result = await add(campaignId, [43], deps);
 
-            expect(result).toEqual({ campaignId, added: 1, sent: 1, failed: 0, noEmail: 0 });
+            expect(result).toEqual({
+                campaignId,
+                added: 1,
+                sent: 1,
+                failed: 0,
+                noEmail: 0,
+                inactive: 0,
+            });
             expect(deps.sendEmail.mock.calls.map(([args]) => args.to)).toEqual([
                 "ana.new@example.com",
             ]);
@@ -2747,12 +2768,75 @@ describe("campaigns", () => {
 
             const result = await sendCampaign(ctx(), { accessToken, campaignId }, deps);
 
-            expect(result).toMatchObject({ sent: 1, failed: 0 });
+            expect(result).toMatchObject({ sent: 1, failed: 0, inactive: 1 });
             expect(deps.sendEmail).toHaveBeenCalledTimes(1);
+            // Marked Failed, not left Pending, so it doesn't read as sent after a restore.
             expect(
                 await db.selfAuditRequest.findUniqueOrThrow({ where: { id: ids[44] } }),
-            ).toMatchObject({ tokenHash: null, deliveryStatus: "Pending", withdrawnAt: null });
-            expect(await db.logEntry.count({ where: { objectId: ids[44] } })).toBe(0);
+            ).toMatchObject({
+                tokenHash: null,
+                expiresAt: null,
+                deliveryStatus: "Failed",
+                withdrawnAt: null,
+            });
+            const entries = await db.logEntry.findMany({ where: { objectId: ids[44] } });
+            expect(entries).toEqual([
+                expect.objectContaining({
+                    action: "Update",
+                    description: "Self-audit failed to send to Kim Tan (kim@example.com)",
+                }),
+            ]);
+        });
+
+        it("marks every request a stopped send didn't reach Failed, and counts them inactive", async () => {
+            const { campaignId, ids } = await draftWithMembers();
+            const deps = makeDeps();
+            // Archived just before the first link is written: nobody is sent one.
+            const updateMany = db.selfAuditRequest.updateMany.bind(db.selfAuditRequest);
+            type UpdateManyArgs = Parameters<typeof updateMany>[0];
+            const spy = vi.spyOn(db.selfAuditRequest, "updateMany").mockImplementation((async (
+                args: UpdateManyArgs,
+            ) => {
+                if (args.data.tokenHash) {
+                    await db.selfAuditCampaign.update({
+                        where: { id: campaignId },
+                        data: { status: "Archived" },
+                    });
+                }
+                return updateMany(args);
+            }) as unknown as typeof updateMany);
+            let result;
+            try {
+                result = await sendCampaign(ctx(), { accessToken, campaignId }, deps);
+            } finally {
+                spy.mockRestore();
+            }
+
+            expect(result).toMatchObject({ sent: 0, failed: 0, inactive: 2 });
+            expect(deps.sendEmail).not.toHaveBeenCalled();
+            for (const id of [ids[42], ids[44]]) {
+                expect(
+                    await db.selfAuditRequest.findUniqueOrThrow({ where: { id } }),
+                ).toMatchObject({ tokenHash: null, deliveryStatus: "Failed" });
+            }
+        });
+
+        it("lets a member a stopped send didn't reach be resent once restored", async () => {
+            const { campaignId, ids } = await draftWithMembers();
+            const deps = makeDeps();
+            deps.sendEmail.mockImplementationOnce(async () => {
+                await db.selfAuditCampaign.update({
+                    where: { id: campaignId },
+                    data: { status: "Archived" },
+                });
+                return { ok: true as const };
+            });
+            await sendCampaign(ctx(), { accessToken, campaignId }, deps);
+            await restoreCampaign(ctx(), campaignId);
+
+            expect(await resendRequest(ctx(), ids[44], makeDeps())).toMatchObject({
+                deliveryStatus: "Sent",
+            });
         });
 
         it("works again once restored", async () => {

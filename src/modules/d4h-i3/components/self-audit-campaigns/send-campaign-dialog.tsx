@@ -66,9 +66,9 @@ export function D4HI3Module_SendSelfAuditCampaign_Dialog({
                     toast.error(`Failed to send campaign: ${error.message}`);
                 }
             },
-            onSuccess({ sent, failed, noEmail }) {
-                const outcome = describeSendOutcome({ sent, failed, noEmail });
-                if (failed > 0 || noEmail > 0) {
+            onSuccess({ sent, failed, noEmail, inactive }) {
+                const outcome = describeSendOutcome({ sent, failed, noEmail, inactive });
+                if (failed > 0 || noEmail > 0 || inactive > 0) {
                     toast.warning(
                         <>
                             Sent <ObjectName>{campaign.name}</ObjectName>: {outcome}.

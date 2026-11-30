@@ -75,6 +75,7 @@ const SelfAuditSendResult = z.object({
     sent: z.number(),
     failed: z.number(),
     noEmail: z.number(),
+    inactive: z.number(),
 });
 
 /** A campaign a member change was made to. */
@@ -84,7 +85,8 @@ export const selfAuditCampaignsRouter = createTrpcRouter({
     /**
      * Add members of the campaign's D4H team, or re-add withdrawn ones. On a Draft they wait for
      * the send; on a sent campaign they're emailed at once. Returns how many were added, sent,
-     * failed, or had no email.
+     * failed, had no email, or weren't sent because the campaign was archived or deleted
+     * meanwhile.
      *
      * @throws TRPCError(PRECONDITION_FAILED) if the caller has no personal D4H token here.
      * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization, or the token doesn't
@@ -107,6 +109,7 @@ export const selfAuditCampaignsRouter = createTrpcRouter({
                 sent: z.number(),
                 failed: z.number(),
                 noEmail: z.number(),
+                inactive: z.number(),
             }),
         )
         .mutation(async ({ ctx, input: { campaignId, d4hMemberIds } }) => {
@@ -180,20 +183,6 @@ export const selfAuditCampaignsRouter = createTrpcRouter({
         }),
 
     /**
-     * Discard a Draft: delete it with its members and their forms.
-     *
-     * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization.
-     * @throws TRPCError(BAD_REQUEST) if it has been sent.
-     * @throws TRPCError(CONFLICT) if it was sent meanwhile.
-     */
-    discardCampaign: selfAuditProcedure
-        .input(z.object({ campaignId: SelfAuditCampaignId.schema }))
-        .output(SelfAuditCampaignRef)
-        .mutation(async ({ ctx, input: { campaignId } }) => {
-            return SelfAuditCampaigns.discardCampaign(ctx, campaignId);
-        }),
-
-    /**
      * Delete a sent campaign (Active or Archived) to the Rubbish bin; its links stop working.
      *
      * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization.
@@ -205,6 +194,20 @@ export const selfAuditCampaignsRouter = createTrpcRouter({
         .output(SelfAuditCampaignRef)
         .mutation(async ({ ctx, input: { campaignId } }) => {
             return SelfAuditCampaigns.deleteCampaign(ctx, campaignId);
+        }),
+
+    /**
+     * Discard a Draft: delete it with its members and their forms.
+     *
+     * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization.
+     * @throws TRPCError(BAD_REQUEST) if it has been sent.
+     * @throws TRPCError(CONFLICT) if it was sent meanwhile.
+     */
+    discardCampaign: selfAuditProcedure
+        .input(z.object({ campaignId: SelfAuditCampaignId.schema }))
+        .output(SelfAuditCampaignRef)
+        .mutation(async ({ ctx, input: { campaignId } }) => {
+            return SelfAuditCampaigns.discardCampaign(ctx, campaignId);
         }),
 
     /**
@@ -399,7 +402,8 @@ export const selfAuditCampaignsRouter = createTrpcRouter({
     /**
      * Send a Draft self audit campaign: refresh each member's name and email from D4H (those
      * added with no email too), mark the campaign sent, then email each of them their own link,
-     * one at a time. Returns how many were sent, failed, or had no email.
+     * one at a time. Returns how many were sent, failed, had no email,
+     * or weren't sent because the campaign was archived or deleted meanwhile.
      *
      * @throws TRPCError(PRECONDITION_FAILED) if the caller has no personal D4H token here.
      * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization, or the token doesn't
