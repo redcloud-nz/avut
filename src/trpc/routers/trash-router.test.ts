@@ -296,6 +296,15 @@ describe("trash.listTrash", () => {
             makeCaller(T.outsiderUser, null).listTrash({ organizationId: T.org }),
         ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
+
+    it("lists for an owner, whose stored role includes `owner`", async () => {
+        const ownerUser = nanoId16();
+        await db.organizationUser.create({
+            data: { id: nanoId16(), organizationId: T.org, userId: ownerUser, role: "owner,admin" },
+        });
+        const rows = await makeCaller(ownerUser).listTrash({ organizationId: T.org });
+        expect(rows.find((r) => r.id === T.deletedTeam)).toBeDefined();
+    });
 });
 
 describe("trash.recoverRecord / trash.purgeRecord", () => {

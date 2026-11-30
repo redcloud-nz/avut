@@ -7,8 +7,7 @@ import * as z from "zod";
 
 import { TRPCError } from "@trpc/server";
 
-import { hasAnyRoleWithPermissions } from "@/lib/permissions";
-import { OrganizationRole } from "@/lib/schemas/organization-role";
+import { hasAnyRoleWithPermissions, parseStoredRoles, type Role } from "@/lib/permissions";
 import {
     TrashableEntities,
     TrashableEntityIdSchema,
@@ -36,7 +35,7 @@ async function callerRoles(ctx: AuthenticatedOrganizationContext) {
         },
         select: { role: true },
     });
-    return orgUser ? z.array(OrganizationRole.schema).parse(orgUser.role.split(",")) : [];
+    return orgUser ? parseStoredRoles(orgUser.role) : [];
 }
 
 /**
@@ -44,11 +43,7 @@ async function callerRoles(ctx: AuthenticatedOrganizationContext) {
  * permission (#258), or, for an entity with no org permission resource (`"systemAdmin"`), being a
  * system admin.
  */
-function canDelete(
-    ctx: AuthenticatedOrganizationContext,
-    roles: OrganizationRole[],
-    type: TrashableEntityId,
-) {
+function canDelete(ctx: AuthenticatedOrganizationContext, roles: Role[], type: TrashableEntityId) {
     const { permission } = TrashableEntities[type];
     if (permission === "systemAdmin") return ctx.auth.user.role === "admin";
     return hasAnyRoleWithPermissions(roles, { [permission]: ["delete"] });
