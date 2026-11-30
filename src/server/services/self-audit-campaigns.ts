@@ -934,7 +934,11 @@ async function sendRequest(
 }
 
 /** Mark a request `Failed`, its token cleared, logging the outcome with the write. */
-async function markFailed(ctx: OrgServiceContext, request: SendableRequest): Promise<void> {
+async function markFailed(
+    ctx: OrgServiceContext,
+    request: SendableRequest,
+    description = `Self-audit failed to send to ${request.memberName} (${request.email})`,
+): Promise<void> {
     await ctx.prisma.$transaction([
         ctx.prisma.selfAuditRequest.update({
             where: { id: request.id, organizationId: ctx.organizationId },
@@ -944,7 +948,7 @@ async function markFailed(ctx: OrgServiceContext, request: SendableRequest): Pro
             action: "Update",
             objectType: "SelfAuditRequest",
             objectId: request.id,
-            description: `Self-audit failed to send to ${request.memberName} (${request.email})`,
+            description,
         }),
     ]);
 }
@@ -972,7 +976,13 @@ async function sendRequests(
                 const unreached = requests.slice(index);
                 result.inactive = unreached.length;
                 // Best effort, as below: left `Pending`, they'd read as sent after a restore.
-                for (const rest of unreached) await markFailed(ctx, rest).catch(() => {});
+                for (const rest of unreached) {
+                    await markFailed(
+                        ctx,
+                        rest,
+                        `Self-audit not sent to ${rest.memberName} (${rest.email}): the campaign was archived or deleted`,
+                    ).catch(() => {});
+                }
                 break;
             }
             if (outcome === "Sent") result.sent++;

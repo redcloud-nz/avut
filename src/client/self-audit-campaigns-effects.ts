@@ -46,13 +46,13 @@ export const selfAuditCampaignsEffects = createEffects<"selfAuditCampaigns">()({
         invalidate(trpc.d4hApi.listEquipmentKindItems.queryFilter({ organizationId })),
         invalidate(trpc.d4hApi.listEquipmentItemContents.queryFilter({ organizationId })),
     ],
-    // The new Draft joins the list. Its page isn't cached yet, but any entry for it is refetched.
-    createCampaign: ({ organizationId }, { campaignId }) => [
+    // Leaves the default (Active) list; the page shows its new status.
+    archiveCampaign: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.selfAuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.selfAuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
     ],
-    // Leaves the default (Active) list; the page shows its new status.
-    archiveCampaign: ({ organizationId }, { campaignId }) => [
+    // The new Draft joins the list. Its page isn't cached yet, but any entry for it is refetched.
+    createCampaign: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.selfAuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.selfAuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
     ],

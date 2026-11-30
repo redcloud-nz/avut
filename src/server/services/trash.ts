@@ -184,6 +184,9 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
             // The team's Deleted campaigns go with it, each with its own `Purge` entry. The deletes
             // keep to Deleted ones, so a campaign recovered in between stays, still points at the
             // team, and fails the team delete (`NoAction`), rolling the whole purge back.
+            // Deliberately (#589): this needs only the team's delete permission, not the system
+            // admin a campaign's own purge needs, and ignores each campaign's own retention, so a
+            // campaign deleted yesterday goes with a team whose window has passed.
             const campaigns = await ctx.prisma.selfAuditCampaign.findMany({
                 where: { ...deletedIn(ctx), teamId: id },
                 select: { id: true, name: true },

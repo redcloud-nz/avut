@@ -2783,7 +2783,8 @@ describe("campaigns", () => {
             expect(entries).toEqual([
                 expect.objectContaining({
                     action: "Update",
-                    description: "Self-audit failed to send to Kim Tan (kim@example.com)",
+                    description:
+                        "Self-audit not sent to Kim Tan (kim@example.com): the campaign was archived or deleted",
                 }),
             ]);
         });
