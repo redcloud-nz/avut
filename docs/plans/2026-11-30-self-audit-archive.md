@@ -75,3 +75,8 @@ Rubbish bin may now list Self Audit Campaigns (system admins only). Otherwise no
 ## Parked
 
 - Move Add members and Send from `Saratoga.Actions` into an `ActionsCard` in the secondary column, per `docs/patterns/detail-page-actions.md`.
+
+## Review notes
+
+- `self-audit-campaigns-router.ts`: move `deleteCampaign` above `discardCampaign` (alphabetical order).
+- `sendRequests` stopping on `Inactive` (self-audit-campaigns.ts ~969): the unreached requests keep `Pending` with no token, so after a restore they read as sent. Mark them `Failed` (as `markFailed` does) so Resend applies, and carry the `inactive` count in `SelfAuditSendResult`/`SelfAuditAddResult` and the router output so the toast can say how many weren't sent.
