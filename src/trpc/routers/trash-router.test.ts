@@ -9,6 +9,7 @@ import { nanoId16 } from "@/lib/id";
 import { I3TemplateId } from "@/lib/schemas/i3-template";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { PersonId } from "@/lib/schemas/person";
+import { SelfAuditCampaignId } from "@/lib/schemas/self-audit";
 import { SkillId } from "@/lib/schemas/skill";
 import { SkillGroupId } from "@/lib/schemas/skill-group";
 import { SkillPackageId } from "@/lib/schemas/skill-package";
@@ -388,5 +389,105 @@ describe("trash.recoverRecord / trash.purgeRecord", () => {
                 id: T.recoverTeam,
             }),
         ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+});
+
+describe("trash: Self Audit Campaigns are for system admins only", () => {
+    const T = {
+        org: OrganizationId.create(),
+        orgAdminUser: UserId.create(),
+        systemAdminUser: UserId.create(),
+        team: TeamId.create(),
+        toRecover: SelfAuditCampaignId.create(),
+        toPurge: SelfAuditCampaignId.create(),
+    };
+
+    const db = createMockPrisma();
+
+    beforeAll(async () => {
+        await db.organization.create({
+            data: { id: T.org, name: "Acme", slug: "acme-3", createdAt: new Date() },
+        });
+        await db.team.create({
+            data: { id: T.team, organizationId: T.org, name: "Rescue", tags: [], properties: {} },
+        });
+        for (const [id, name] of [
+            [T.toRecover, "Recruit Nov 2026"],
+            [T.toPurge, "Responder Nov 2026"],
+        ] as const) {
+            await db.selfAuditCampaign.create({
+                data: {
+                    id,
+                    organizationId: T.org,
+                    name,
+                    teamId: T.team,
+                    d4hTeamId: 1,
+                    d4hTeamName: "Rescue Team",
+                    bundleName: "Responder",
+                    templates: [],
+                    status: "Deleted",
+                    sentAt: new Date("2026-11-01T00:00:00.000Z"),
+                },
+            });
+        }
+        // An org admin who isn't a system admin, and a system admin who is a plain member.
+        for (const [userId, role] of [
+            [T.orgAdminUser, "admin"],
+            [T.systemAdminUser, "member"],
+        ] as const) {
+            await db.organizationUser.create({
+                data: { id: nanoId16(), organizationId: T.org, userId, role },
+            });
+        }
+    });
+
+    function makeCaller(userId: string, role: "user" | "admin") {
+        return trashRouter.createCaller(
+            createAuthenticatedMockContext({
+                user: { id: userId, role },
+                permissions: { organization: ["view"] },
+                prisma: db,
+            }),
+        );
+    }
+
+    it("hides them from, and refuses them to, an org admin who isn't a system admin", async () => {
+        const orgAdmin = makeCaller(T.orgAdminUser, "user");
+        const rows = await orgAdmin.listTrash({ organizationId: T.org });
+        expect(rows.filter((r) => r.type === "selfAuditCampaign")).toEqual([]);
+
+        const input = { organizationId: T.org, type: "selfAuditCampaign" as const, id: T.toPurge };
+        await expect(orgAdmin.purgeRecord(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+        await expect(orgAdmin.recoverRecord(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+        expect((await db.selfAuditCampaign.findUnique({ where: { id: T.toPurge } }))?.status).toBe(
+            "Deleted",
+        );
+    });
+
+    it("lists, recovers and purges them for a system admin", async () => {
+        const admin = makeCaller(T.systemAdminUser, "admin");
+        const rows = await admin.listTrash({ organizationId: T.org });
+        expect(rows.map((r) => [r.type, r.id]).sort()).toEqual(
+            [
+                ["selfAuditCampaign", T.toPurge],
+                ["selfAuditCampaign", T.toRecover],
+            ].sort(),
+        );
+
+        await admin.recoverRecord({
+            organizationId: T.org,
+            type: "selfAuditCampaign",
+            id: T.toRecover,
+        });
+        expect(
+            (await db.selfAuditCampaign.findUnique({ where: { id: T.toRecover } }))?.status,
+        ).toBe("Active");
+
+        await admin.purgeRecord({
+            organizationId: T.org,
+            type: "selfAuditCampaign",
+            id: T.toPurge,
+        });
+        expect(await db.selfAuditCampaign.findUnique({ where: { id: T.toPurge } })).toBeNull();
     });
 });

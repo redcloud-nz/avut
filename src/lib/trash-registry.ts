@@ -21,7 +21,8 @@ export type TrashableEntityId =
     | "i3Bundle"
     | "skillPackage"
     | "skillGroup"
-    | "skill";
+    | "skill"
+    | "selfAuditCampaign";
 
 export const TrashableEntityIdSchema = z.enum([
     "person",
@@ -32,6 +33,7 @@ export const TrashableEntityIdSchema = z.enum([
     "skillPackage",
     "skillGroup",
     "skill",
+    "selfAuditCampaign",
 ] satisfies TrashableEntityId[]);
 
 interface TrashableEntityDef {
@@ -50,9 +52,15 @@ interface TrashableEntityDef {
         | "I3Bundle"
         | "SkillPackage"
         | "SkillGroup"
-        | "Skill";
-    /** The permission resource name — restoring or listing a row gates on `{ [permission]: ["delete"] }`. */
-    permission: "person" | "team" | "i3Template" | "i3Bundle" | "skillPackage";
+        | "Skill"
+        | "SelfAuditCampaign";
+    /**
+     * The permission resource name — restoring or listing a row gates on
+     * `{ [permission]: ["delete"] }`. `"systemAdmin"` is for an entity with no org permission
+     * resource (Self Audit Campaigns are for system admins only): it gates on the caller being a
+     * system admin (`user.role === "admin"`) instead.
+     */
+    permission: "person" | "team" | "i3Template" | "i3Bundle" | "skillPackage" | "systemAdmin";
     /**
      * Link to the entity's own detail page, or `null` if it isn't addressable by a single id —
      * `SkillGroup`/`Skill`'s detail page is keyed by (packageId, id), not a single id, so the
@@ -128,6 +136,17 @@ export const TrashableEntities = {
         objectType: "Skill",
         permission: "skillPackage",
         href: null,
+    },
+    selfAuditCampaign: {
+        id: "selfAuditCampaign",
+        label: "Self Audit Campaign",
+        objectType: "SelfAuditCampaign",
+        permission: "systemAdmin",
+        href: (slug, id) =>
+            route("/orgs/[slug]/d4h-i3/self-audit-campaigns/[campaign_id]", {
+                slug,
+                campaign_id: id,
+            }),
     },
 } satisfies Record<TrashableEntityId, TrashableEntityDef>;
 
