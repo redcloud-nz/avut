@@ -48,7 +48,7 @@ A sent Self Audit Campaign can't be removed today: discard is Draft-only, and th
 
 ### Review group 2: UI (visual checkpoint at the end)
 
-- [ ] **4. List: archived campaigns behind the filter** `visual` `mechanical`
+- [x] **4. List: archived campaigns behind the filter** `visual` `mechanical` (feat(self-audit): archived campaigns behind the list's status filter)
   - **Files:** `src/modules/d4h-i3/components/self-audit-campaigns/campaign-list.tsx`, `campaign-labels.ts` if the labels live there.
   - **Do:** Decision 10 as confirmed, following `teams-list.tsx`'s status column and default `columnFilters`.
   - **Done when:** the list hides Archived by default and shows it through the filter; `npm run check` passes.
