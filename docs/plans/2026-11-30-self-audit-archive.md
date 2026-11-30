@@ -74,7 +74,7 @@ Rubbish bin may now list Self Audit Campaigns (system admins only). Otherwise no
 
 ## Parked
 
-- Move Add members and Send from `Saratoga.Actions` into an `ActionsCard` in the secondary column, per `docs/patterns/detail-page-actions.md`.
+- Move Add members and Send from `Saratoga.Actions` into an `ActionsCard` in the secondary column, per `docs/patterns/detail-page-actions.md`. Dropped (user, 2026-12-01).
 
 ## Review notes
 
