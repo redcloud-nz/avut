@@ -46,10 +46,20 @@ export const selfAuditCampaignsEffects = createEffects<"selfAuditCampaigns">()({
         invalidate(trpc.d4hApi.listEquipmentKindItems.queryFilter({ organizationId })),
         invalidate(trpc.d4hApi.listEquipmentItemContents.queryFilter({ organizationId })),
     ],
+    // Leaves the default (Active) list; the page shows its new status.
+    archiveCampaign: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.selfAuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.selfAuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+    ],
     // The new Draft joins the list. Its page isn't cached yet, but any entry for it is refetched.
     createCampaign: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.selfAuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.selfAuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+    ],
+    // Gone from the list, and into the Rubbish bin; its page navigates away (`meta.navigates`).
+    deleteCampaign: ({ organizationId }, { campaignId }) => [
+        ...campaignChanged(organizationId, campaignId),
+        invalidate(trpc.trash.listTrash.queryFilter({ organizationId })),
     ],
     // Gone from the list; its page navigates away (`meta.navigates`).
     discardCampaign: ({ organizationId }, { campaignId }) =>
@@ -58,6 +68,10 @@ export const selfAuditCampaignsEffects = createEffects<"selfAuditCampaigns">()({
         campaignChanged(organizationId, campaignId),
     // The request's delivery changes, and with it the campaign's counts.
     resendRequest: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.selfAuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.selfAuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+    ],
+    restoreCampaign: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.selfAuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.selfAuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
     ],

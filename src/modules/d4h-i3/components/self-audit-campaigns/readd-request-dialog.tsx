@@ -68,10 +68,17 @@ export function D4HI3Module_ReaddSelfAuditRequest_Dialog({
                     toast.error(`Failed to re-add member: ${error.message}`);
                 }
             },
-            onSuccess({ sent, noEmail }) {
+            onSuccess({ sent, noEmail, inactive }) {
                 const name = <ObjectName>{request.memberName}</ObjectName>;
                 if (sent > 0) {
                     toast.success(<>{name} re-added and emailed a new link.</>);
+                } else if (inactive > 0) {
+                    toast.warning(
+                        <>
+                            {name} re-added, but the campaign was archived or deleted before their
+                            link was sent.
+                        </>,
+                    );
                 } else if (noEmail > 0) {
                     toast.warning(
                         <>{name} re-added, but they have no email in D4H, so no link was sent.</>,

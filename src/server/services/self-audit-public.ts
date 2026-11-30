@@ -98,11 +98,14 @@ const requestSelect = {
  */
 async function findRequestByToken(ctx: PublicContext, { slug, token }: SelfAuditLink) {
     const request = await ctx.prisma.selfAuditRequest.findFirst({
-        // Withdrawing clears the token too; this keeps a withdrawn request dead regardless.
+        // Withdrawing clears the token too; this keeps a withdrawn request dead regardless. An
+        // archived or deleted campaign's links stop working, but keep their tokens, so restoring
+        // it brings back any link that hasn't expired.
         where: {
             tokenHash: hashLinkToken(token),
             expiresAt: { gt: new Date() },
             withdrawnAt: null,
+            campaign: { status: "Active" },
         },
         select: requestSelect,
     });

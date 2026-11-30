@@ -5,7 +5,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ComponentProps, useEffect } from "react";
+import { ComponentProps, RefObject, useEffect } from "react";
 import { toast } from "sonner";
 
 import { useMutation } from "@tanstack/react-query";
@@ -31,18 +31,21 @@ import { trpc } from "@/trpc/client";
 
 /**
  * `?action=discard`: delete a Draft with its members, then go back to the list. Host-driven: the
- * campaign's page owns the param and only offers this on a Draft.
+ * campaign's page owns the param and only offers this, from the record card's ⋮, on a Draft.
  */
 export function D4HI3Module_DiscardSelfAuditCampaign_Dialog({
     campaign,
+    returnFocusRef,
     ...props
 }: ComponentProps<typeof AlertDialog> & {
     campaign: { id: SelfAuditCampaignId; name: string };
+    /** The record card's ⋮, for focus to return to on Cancel once the Discard item has gone. */
+    returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
     const logger = useLogger("I3", "DiscardSelfAuditCampaign");
     const organization = useOrganization();
     const router = useRouter();
-    const returnFocus = useReturnFocus();
+    const returnFocus = useReturnFocus(returnFocusRef);
 
     const mutation = useMutation(
         trpc.selfAuditCampaigns.discardCampaign.mutationOptions({

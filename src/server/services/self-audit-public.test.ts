@@ -146,6 +146,7 @@ describe("self-audit by token", () => {
         team: TeamId.create(),
         check: SelfAuditCampaignId.create(),
         orphanCheck: SelfAuditCampaignId.create(),
+        archivedCheck: SelfAuditCampaignId.create(),
     };
     const db = createMockPrisma();
     const ctx = { prisma: db };
@@ -180,6 +181,7 @@ describe("self-audit by token", () => {
         for (const [id, sentById] of [
             [S.check, S.sender],
             [S.orphanCheck, null],
+            [S.archivedCheck, S.sender],
         ] as const) {
             await db.selfAuditCampaign.create({
                 data: {
@@ -276,6 +278,25 @@ describe("self-audit by token", () => {
         it("is not-found under another organisation's slug", async () => {
             const { token } = await seedRequest();
             await expectNotFound(token, "other-org");
+            expect(await getSelfAuditByToken(ctx, { slug: "acme", token })).toMatchObject({
+                state: "ok",
+            });
+        });
+
+        it("is not-found while its campaign is archived or deleted, and works again once it's Active", async () => {
+            const { token } = await seedRequest({ campaignId: S.archivedCheck });
+            for (const status of ["Archived", "Deleted"] as const) {
+                await db.selfAuditCampaign.update({
+                    where: { id: S.archivedCheck },
+                    data: { status },
+                });
+                await expectNotFound(token);
+            }
+
+            await db.selfAuditCampaign.update({
+                where: { id: S.archivedCheck },
+                data: { status: "Active" },
+            });
             expect(await getSelfAuditByToken(ctx, { slug: "acme", token })).toMatchObject({
                 state: "ok",
             });

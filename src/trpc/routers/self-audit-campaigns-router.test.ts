@@ -564,6 +564,7 @@ describe("selfAuditCampaignsRouter", () => {
                     d4hTeamName: "Rescue Team",
                     bundleName: "Responder",
                     sentAt,
+                    status: "Active",
                     sentByName: "Sam Admin",
                     createdAt: sentAt,
                     updatedAt: expect.any(Date),
@@ -709,7 +710,7 @@ describe("selfAuditCampaignsRouter", () => {
 
             const result = await admin().sendCampaign({ organizationId: T.org, campaignId });
 
-            expect(result).toEqual({ campaignId, sent: 1, failed: 0, noEmail: 1 });
+            expect(result).toEqual({ campaignId, sent: 1, failed: 0, noEmail: 1, inactive: 0 });
             expect(sendEmail).toHaveBeenCalledTimes(1);
             expect(sendEmail).toHaveBeenCalledWith(
                 expect.objectContaining({ to: "john@example.com" }),
@@ -857,7 +858,14 @@ describe("selfAuditCampaignsRouter", () => {
                 campaignId,
                 d4hMemberIds: [42, 43],
             });
-            expect(result).toEqual({ campaignId, added: 2, sent: 0, failed: 0, noEmail: 1 });
+            expect(result).toEqual({
+                campaignId,
+                added: 2,
+                sent: 0,
+                failed: 0,
+                noEmail: 1,
+                inactive: 0,
+            });
             expect(sendEmail).not.toHaveBeenCalled();
             const campaign = await admin().getCampaign({ organizationId: T.org, campaignId });
             expect(campaign.requests.map((r) => [r.memberName, r.status])).toEqual([
@@ -917,6 +925,29 @@ describe("selfAuditCampaignsRouter", () => {
             ).rejects.toMatchObject({ code: "BAD_REQUEST" });
         });
 
+        it("archives, restores and deletes a sent campaign", async () => {
+            const campaignId = await draftWithMembers();
+            await admin().sendCampaign({ organizationId: T.org, campaignId });
+            const status = async () =>
+                (await admin().getCampaign({ organizationId: T.org, campaignId })).status;
+
+            expect(await admin().archiveCampaign({ organizationId: T.org, campaignId })).toEqual({
+                campaignId,
+            });
+            expect(await status()).toBe("Archived");
+            expect(await admin().restoreCampaign({ organizationId: T.org, campaignId })).toEqual({
+                campaignId,
+            });
+            expect(await status()).toBe("Active");
+            expect(await admin().deleteCampaign({ organizationId: T.org, campaignId })).toEqual({
+                campaignId,
+            });
+            expect(await status()).toBe("Deleted");
+            await expect(
+                admin().archiveCampaign({ organizationId: T.org, campaignId }),
+            ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        });
+
         it("is PRECONDITION_FAILED to list or add without a personal D4H token", async () => {
             const campaignId = await draftWithMembers();
             vi.mocked(getConfiguredD4HAccessToken).mockRejectedValue(
@@ -940,6 +971,9 @@ describe("selfAuditCampaignsRouter", () => {
                 () => owner().removeRequest({ organizationId: T.org, requestId }),
                 () => owner().withdrawRequest({ organizationId: T.org, requestId }),
                 () => owner().discardCampaign({ organizationId: T.org, campaignId }),
+                () => owner().archiveCampaign({ organizationId: T.org, campaignId }),
+                () => owner().restoreCampaign({ organizationId: T.org, campaignId }),
+                () => owner().deleteCampaign({ organizationId: T.org, campaignId }),
             ]) {
                 await expect(call()).rejects.toMatchObject({ code: "FORBIDDEN" });
             }

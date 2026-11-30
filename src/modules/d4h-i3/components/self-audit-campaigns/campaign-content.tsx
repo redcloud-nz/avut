@@ -7,7 +7,7 @@
 import { ClipboardListIcon, GitCompareIcon } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
@@ -23,6 +23,7 @@ import { Saratoga } from "@/components/blocks/saratoga";
 import { ClientOnly } from "@/components/client-only";
 import { TeamLink } from "@/components/entity-links/team-link";
 import { DropdownMenuTriggerIcon, ObjectIcons } from "@/components/icons";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -36,7 +37,9 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { type MenuActionProps } from "@/components/ui/menu-action";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
+import { RecordCardMenu } from "@/components/ui/record-card-actions";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
 import { route } from "@/lib/routes";
@@ -48,18 +51,28 @@ import type {
 import { trpc } from "@/trpc/client";
 
 import { D4HI3Module_AddSelfAuditMembers_Dialog } from "./add-members-dialog";
+import { D4HI3Module_ArchiveSelfAuditCampaign_Dialog } from "./archive-campaign-dialog";
 import { STATUS_BADGES, STATUS_LABELS, STATUS_ORDER } from "./campaign-labels";
 import { D4HI3Module_SelfAuditCampaignMember_Dialog } from "./campaign-member-dialog";
 import { D4HI3Module_ResendSelfAudit_Dialog } from "./campaign-resend-dialog";
 import { D4HI3Module_SelfAuditCampaign_StatusStrip } from "./campaign-status-strip";
+import { D4HI3Module_DeleteSelfAuditCampaign_Dialog } from "./delete-campaign-dialog";
 import { D4HI3Module_DiscardSelfAuditCampaign_Dialog } from "./discard-campaign-dialog";
 import { D4HI3Module_ReaddSelfAuditRequest_Dialog } from "./readd-request-dialog";
 import { D4HI3Module_RemoveSelfAuditRequest_Dialog } from "./remove-request-dialog";
+import { D4HI3Module_RestoreSelfAuditCampaign_Dialog } from "./restore-campaign-dialog";
 import { D4HI3Module_SendSelfAuditCampaign_Dialog } from "./send-campaign-dialog";
 import { D4HI3Module_WithdrawSelfAuditRequest_Dialog } from "./withdraw-request-dialog";
 
-type RequestAction = "view-answers" | "resend" | "remove" | "withdraw" | "re-add";
-type PageAction = "add-members" | "send" | "discard";
+const REQUEST_ACTIONS = ["view-answers", "resend", "remove", "withdraw", "re-add"] as const;
+const PAGE_ACTIONS = ["add-members", "send", "discard", "archive", "restore", "delete"] as const;
+
+type RequestAction = (typeof REQUEST_ACTIONS)[number];
+type PageAction = (typeof PAGE_ACTIONS)[number];
+
+function isRequestAction(action: RequestAction | PageAction): action is RequestAction {
+    return (REQUEST_ACTIONS as readonly string[]).includes(action);
+}
 
 /**
  * A request whose link can be resent: it was sent (or tried), and isn't withdrawn. Read from the
@@ -114,9 +127,14 @@ function lastActivityOf(request: {
 /**
  * A self audit campaign's page: the campaign's record, its members by status, and the members
  * table, which the status strip filters. Hosts the page's dialogs, `?action=add-members` and, on a
- * Draft, `?action=send` and `?action=discard`, and the per-request ones, `?action=…&requestId=…`:
+ * Draft, `?action=send`; the record card's ⋮ ones, `?action=discard` on a Draft, `archive` on a
+ * sent Active campaign, `restore` on an Archived one and `delete` on either; and the per-request
+ * ones, `?action=…&requestId=…`:
  * `view-answers` and, as the member's state allows, `resend`, `remove` (Draft), `withdraw` (sent)
  * and `re-add` (withdrawn).
+ *
+ * Only an Active campaign can be changed: on an Archived or Deleted one the write actions are
+ * hidden, a notice says why, and a param for one of them is cleared.
  */
 export function D4HI3Module_SelfAuditCampaign_Content({
     campaignId,
@@ -135,16 +153,7 @@ export function D4HI3Module_SelfAuditCampaign_Content({
 
     const [action, setAction] = useQueryState(
         "action",
-        parseAsStringLiteral([
-            "view-answers",
-            "resend",
-            "remove",
-            "withdraw",
-            "re-add",
-            "add-members",
-            "send",
-            "discard",
-        ] as const),
+        parseAsStringLiteral([...REQUEST_ACTIONS, ...PAGE_ACTIONS]),
     );
     const [requestId, setRequestId] = useQueryState("requestId", parseAsString);
     const target = campaign.requests.find((request) => request.id === requestId) ?? null;
@@ -162,19 +171,71 @@ export function D4HI3Module_SelfAuditCampaign_Content({
     }
 
     const isDraft = campaign.sentAt === null;
+    // Archived and Deleted campaigns are read-only: the server refuses their writes.
+    const isActive = campaign.status === "Active";
+    // A Draft can only be discarded; a sent campaign is archived, restored or deleted by status.
+    const canDiscard = isDraft;
+    const canArchive = !isDraft && campaign.status === "Active";
+    const canRestore = !isDraft && campaign.status === "Archived";
+    const canDelete = !isDraft && campaign.status !== "Deleted";
+
+    // The record card's ⋮, hidden-not-disabled: only what the campaign's state allows now.
+    const menuTriggerRef = useRef<HTMLButtonElement>(null);
+    const recordActions: MenuActionProps[] = [];
+    if (canDiscard) {
+        recordActions.push({
+            verb: "delete",
+            label: "Discard draft",
+            icon: <ObjectIcons.Delete />,
+            onSelect: () => handlePageActionOpenChange("discard", true),
+            destructive: true,
+        });
+    }
+    if (canArchive) {
+        recordActions.push({
+            verb: "archive",
+            label: "Archive",
+            icon: <ObjectIcons.Archive />,
+            onSelect: () => handlePageActionOpenChange("archive", true),
+        });
+    }
+    if (canRestore) {
+        recordActions.push({
+            verb: "restore",
+            label: "Restore",
+            icon: <ObjectIcons.Restore />,
+            onSelect: () => handlePageActionOpenChange("restore", true),
+        });
+    }
+    if (canDelete) {
+        recordActions.push({
+            verb: "delete",
+            label: "Delete",
+            icon: <ObjectIcons.Delete />,
+            onSelect: () => handlePageActionOpenChange("delete", true),
+            destructive: true,
+        });
+    }
     // A send tries every member of a Draft: `NoEmail` ones are checked against D4H again.
     const sendCount = campaign.counts.Unsent + campaign.counts.NoEmail;
 
     // A param whose dialog can't open (a stale link, a back navigation, or the action's own
     // success) is cleared, so it can't open the dialog later when the state comes round again.
     const strandedAction =
-        (action === "send" && !isDraft) ||
-        (action === "withdraw" && !(target && !isDraft && isWithdrawable(target))) ||
-        (action === "re-add" && !(target && !isDraft && isReaddable(target)));
+        (action === "add-members" && !isActive) ||
+        (action === "send" && !(isDraft && isActive)) ||
+        (action === "resend" && !isActive) ||
+        (action === "remove" && !isActive) ||
+        (action === "withdraw" && !(isActive && target && !isDraft && isWithdrawable(target))) ||
+        (action === "re-add" && !(isActive && target && !isDraft && isReaddable(target))) ||
+        (action === "discard" && !canDiscard) ||
+        (action === "archive" && !canArchive) ||
+        (action === "restore" && !canRestore) ||
+        (action === "delete" && !canDelete);
     useEffect(() => {
-        if (!strandedAction) return;
-        if (action === "send") handlePageActionOpenChange("send", false);
-        else closeRequestAction();
+        if (!strandedAction || action === null) return;
+        if (isRequestAction(action)) closeRequestAction();
+        else handlePageActionOpenChange(action, false);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a param becomes stranded
     }, [strandedAction]);
 
@@ -241,6 +302,7 @@ export function D4HI3Module_SelfAuditCampaign_Content({
                             <RequestMenu
                                 request={ctx.row.original}
                                 isDraft={isDraft}
+                                isActive={isActive}
                                 onAction={(next) => openRequestAction(next, ctx.row.original.id)}
                             />
                         </div>
@@ -249,7 +311,7 @@ export function D4HI3Module_SelfAuditCampaign_Content({
                 }),
             ]),
         // eslint-disable-next-line react-hooks/exhaustive-deps -- openRequestAction only closes over stable nuqs setters
-        [formatDateTime, isDraft],
+        [formatDateTime, isDraft, isActive],
     );
 
     const table = useReactTable({
@@ -315,23 +377,16 @@ export function D4HI3Module_SelfAuditCampaign_Content({
                             </Link>
                         </Button>
                     )}
-                    {isDraft && (
+                    {isActive && (
                         <Button
-                            variant="destructive"
-                            onClick={() => handlePageActionOpenChange("discard", true)}
+                            variant="outline"
+                            onClick={() => handlePageActionOpenChange("add-members", true)}
                         >
-                            <ObjectIcons.Delete />
-                            <span className="sr-only md:not-sr-only">Discard draft</span>
+                            <ObjectIcons.Create />
+                            <span className="sr-only md:not-sr-only">Add members</span>
                         </Button>
                     )}
-                    <Button
-                        variant="outline"
-                        onClick={() => handlePageActionOpenChange("add-members", true)}
-                    >
-                        <ObjectIcons.Create />
-                        <span className="sr-only md:not-sr-only">Add members</span>
-                    </Button>
-                    {isDraft && (
+                    {isDraft && isActive && (
                         <Button
                             disabled={sendCount === 0}
                             onClick={() => handlePageActionOpenChange("send", true)}
@@ -341,7 +396,18 @@ export function D4HI3Module_SelfAuditCampaign_Content({
                     )}
                 </Saratoga.Actions>
             </Saratoga.Header>
-            <RecordCard label="Self Audit Campaign" updatedAt={campaign.updatedAt}>
+            <RecordCard
+                label="Self Audit Campaign"
+                updatedAt={campaign.updatedAt}
+                action={
+                    <RecordCardMenu
+                        actions={recordActions}
+                        category="Self Audit Campaigns"
+                        primary
+                        triggerRef={menuTriggerRef}
+                    />
+                }
+            >
                 <CardContent>
                     <DataList>
                         <RecordCardId label="ID" id={campaign.id} />
@@ -358,6 +424,10 @@ export function D4HI3Module_SelfAuditCampaign_Content({
                         <DataItem>
                             <DataItemTitle>Bundle</DataItemTitle>
                             <DataItemValue>{campaign.bundleName}</DataItemValue>
+                        </DataItem>
+                        <DataItem>
+                            <DataItemTitle>Status</DataItemTitle>
+                            <DataItemValue>{campaign.status}</DataItemValue>
                         </DataItem>
                         <DataItem>
                             <DataItemTitle>Sent</DataItemTitle>
@@ -384,6 +454,22 @@ export function D4HI3Module_SelfAuditCampaign_Content({
                     </DataList>
                 </CardContent>
             </RecordCard>
+            {campaign.status === "Archived" && (
+                <Alert variant="info">
+                    <AlertTitle>
+                        This campaign is archived and its links don&rsquo;t work. Restore it to
+                        change it.
+                    </AlertTitle>
+                </Alert>
+            )}
+            {campaign.status === "Deleted" && (
+                <Alert variant="warning">
+                    <AlertTitle>
+                        This campaign is in the Rubbish bin and its links don&rsquo;t work. Recover
+                        it from the Rubbish bin to change it.
+                    </AlertTitle>
+                </Alert>
+            )}
             <D4HI3Module_SelfAuditCampaign_StatusStrip
                 counts={campaign.counts}
                 activeStatus={activeStatus}
@@ -400,7 +486,7 @@ export function D4HI3Module_SelfAuditCampaign_Content({
 
             <D4HI3Module_AddSelfAuditMembers_Dialog
                 campaign={campaign}
-                open={action === "add-members"}
+                open={action === "add-members" && isActive}
                 onOpenChange={(open) => handlePageActionOpenChange("add-members", open)}
             />
             {/* Mounted on a sent campaign too, so it outlives the send that ends the Draft. */}
@@ -411,16 +497,38 @@ export function D4HI3Module_SelfAuditCampaign_Content({
                     memberCount: sendCount,
                     noEmailCount: campaign.counts.NoEmail,
                 }}
-                open={action === "send" && isDraft}
+                open={action === "send" && isDraft && isActive}
                 onOpenChange={(open) => handlePageActionOpenChange("send", open)}
             />
-            {isDraft && (
+            {canDiscard && (
                 <D4HI3Module_DiscardSelfAuditCampaign_Dialog
                     campaign={campaign}
+                    returnFocusRef={menuTriggerRef}
                     open={action === "discard"}
                     onOpenChange={(open) => handlePageActionOpenChange("discard", open)}
                 />
             )}
+            {/* Archive and restore stay mounted as the status flips, so their close outlives the
+                refetch. Delete and Discard navigate away on success, but Cancel and Escape stay
+                on the page, so they return focus to the ⋮ too. */}
+            <D4HI3Module_ArchiveSelfAuditCampaign_Dialog
+                campaign={campaign}
+                returnFocusRef={menuTriggerRef}
+                open={action === "archive" && canArchive}
+                onOpenChange={(open) => handlePageActionOpenChange("archive", open)}
+            />
+            <D4HI3Module_RestoreSelfAuditCampaign_Dialog
+                campaign={campaign}
+                returnFocusRef={menuTriggerRef}
+                open={action === "restore" && canRestore}
+                onOpenChange={(open) => handlePageActionOpenChange("restore", open)}
+            />
+            <D4HI3Module_DeleteSelfAuditCampaign_Dialog
+                campaign={campaign}
+                returnFocusRef={menuTriggerRef}
+                open={action === "delete" && canDelete}
+                onOpenChange={(open) => handlePageActionOpenChange("delete", open)}
+            />
             {target && (
                 <D4HI3Module_SelfAuditCampaignMember_Dialog
                     request={target}
@@ -431,14 +539,14 @@ export function D4HI3Module_SelfAuditCampaign_Content({
             {target && isResendable(target) && (
                 <D4HI3Module_ResendSelfAudit_Dialog
                     request={target}
-                    open={action === "resend"}
+                    open={action === "resend" && isActive}
                     onOpenChange={(open) => (open ? undefined : closeRequestAction())}
                 />
             )}
             {target && isDraft && (
                 <D4HI3Module_RemoveSelfAuditRequest_Dialog
                     request={target}
-                    open={action === "remove"}
+                    open={action === "remove" && isActive}
                     onOpenChange={(open) => (open ? undefined : closeRequestAction())}
                 />
             )}
@@ -447,7 +555,7 @@ export function D4HI3Module_SelfAuditCampaign_Content({
             {target && !isDraft && (
                 <D4HI3Module_WithdrawSelfAuditRequest_Dialog
                     request={target}
-                    open={action === "withdraw" && isWithdrawable(target)}
+                    open={action === "withdraw" && isActive && isWithdrawable(target)}
                     onOpenChange={(open) => (open ? undefined : closeRequestAction())}
                 />
             )}
@@ -455,7 +563,7 @@ export function D4HI3Module_SelfAuditCampaign_Content({
                 <D4HI3Module_ReaddSelfAuditRequest_Dialog
                     campaignId={campaign.id}
                     request={target}
-                    open={action === "re-add" && isReaddable(target)}
+                    open={action === "re-add" && isActive && isReaddable(target)}
                     onOpenChange={(open) => (open ? undefined : closeRequestAction())}
                 />
             )}
@@ -463,10 +571,14 @@ export function D4HI3Module_SelfAuditCampaign_Content({
     );
 }
 
-/** A member row's ⋮ menu: the actions that open the page's per-request dialogs. */
+/**
+ * A member row's ⋮ menu: the actions that open the page's per-request dialogs. On a campaign that
+ * isn't Active, only View.
+ */
 function RequestMenu({
     request,
     isDraft,
+    isActive,
     onAction,
 }: {
     request: {
@@ -476,6 +588,7 @@ function RequestMenu({
         withdrawnAt: Date | null;
     };
     isDraft: boolean;
+    isActive: boolean;
     onAction: (action: RequestAction) => void;
 }) {
     return (
@@ -495,18 +608,18 @@ function RequestMenu({
                     <DropdownMenuItem onClick={() => onAction("view-answers")}>
                         View
                     </DropdownMenuItem>
-                    {isResendable(request) && (
+                    {isActive && isResendable(request) && (
                         <DropdownMenuItem onClick={() => onAction("resend")}>
                             Resend
                         </DropdownMenuItem>
                     )}
-                    {isReaddable(request) && (
+                    {isActive && isReaddable(request) && (
                         <DropdownMenuItem onClick={() => onAction("re-add")}>
                             Re-add
                         </DropdownMenuItem>
                     )}
                 </DropdownMenuGroup>
-                {isDraft && (
+                {isActive && isDraft && (
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem variant="destructive" onClick={() => onAction("remove")}>
@@ -514,7 +627,7 @@ function RequestMenu({
                         </DropdownMenuItem>
                     </>
                 )}
-                {!isDraft && isWithdrawable(request) && (
+                {isActive && !isDraft && isWithdrawable(request) && (
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem

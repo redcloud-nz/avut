@@ -19,7 +19,6 @@ import {
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { TeamLink } from "@/components/entity-links/team-link";
-import { Badge } from "@/components/ui/badge";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
 import { route } from "@/lib/routes";
@@ -63,16 +62,19 @@ export function D4HI3Module_SelfAuditCampaignList() {
                     cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
                     enableColumnFilter: false,
                 }),
-                col.accessor((row) => (row.sentAt ? "Sent" : "Draft"), {
-                    id: "status",
+                col.accessor("status", {
                     header: "Status",
-                    cell: (ctx) =>
-                        ctx.getValue() === "Sent" ? (
-                            <Badge variant="secondary">Sent</Badge>
-                        ) : (
-                            <Badge variant="outline">Draft</Badge>
-                        ),
-                    enableColumnFilter: false,
+                    cell: (ctx) => ctx.getValue(),
+                    enableColumnFilter: true,
+                    enableSorting: false,
+                    enableGlobalFilter: false,
+                    filterFn: Kaga.filterFns.oneOf,
+                    meta: {
+                        columnOptions: [
+                            { label: "Active", value: "Active" },
+                            { label: "Archived", value: "Archived" },
+                        ],
+                    },
                 }),
                 col.accessor("sentAt", {
                     header: "Sent",
@@ -81,7 +83,7 @@ export function D4HI3Module_SelfAuditCampaignList() {
                         return sentAt ? (
                             <time dateTime={sentAt.toISOString()}>{formatDateTime(sentAt)}</time>
                         ) : (
-                            "—"
+                            "Draft"
                         );
                     },
                     enableColumnFilter: false,
@@ -105,6 +107,7 @@ export function D4HI3Module_SelfAuditCampaignList() {
         getSortedRowModel: getSortedRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         initialState: {
+            columnFilters: [{ id: "status", value: ["Active"] }],
             pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
         },
     });

@@ -45,15 +45,20 @@ import { createOrganizationMockContext } from "@/test/trpc-helpers";
 import {
     addMembers,
     applyFixes,
+    archiveCampaign,
     buildSelfAuditSnapshot,
     createCampaign,
+    deleteCampaign,
     discardCampaign,
     listAddableMembers,
+    listCampaigns,
     listDifferences,
     listTeams,
+    recoverCampaign,
     removeRequest,
     requireCampaignById,
     resendRequest,
+    restoreCampaign,
     SEND_SPACING_MS,
     sendCampaign,
     snapshotCampaignMembers,
@@ -704,7 +709,7 @@ describe("campaigns", () => {
             const result = await send(campaignId, deps);
 
             // Ana's email is gone from D4H, and Lee still has none.
-            expect(result).toEqual({ campaignId, sent: 2, failed: 0, noEmail: 2 });
+            expect(result).toEqual({ campaignId, sent: 2, failed: 0, noEmail: 2, inactive: 0 });
             expect(deps.sendEmail).toHaveBeenCalledTimes(2);
             expect(deps.sendEmail.mock.calls.map(([args]) => args.to)).toEqual([
                 "john@example.com",
@@ -1193,7 +1198,14 @@ describe("campaigns", () => {
 
             const result = await add(campaignId, [42, 43], deps);
 
-            expect(result).toEqual({ campaignId, added: 2, sent: 0, failed: 0, noEmail: 1 });
+            expect(result).toEqual({
+                campaignId,
+                added: 2,
+                sent: 0,
+                failed: 0,
+                noEmail: 1,
+                inactive: 0,
+            });
             expect(deps.sendEmail).not.toHaveBeenCalled();
             const requests = await db.selfAuditRequest.findMany({
                 where: { campaignId },
@@ -1243,7 +1255,14 @@ describe("campaigns", () => {
 
             const result = await add(campaignId, [46], deps);
 
-            expect(result).toEqual({ campaignId, added: 1, sent: 1, failed: 0, noEmail: 0 });
+            expect(result).toEqual({
+                campaignId,
+                added: 1,
+                sent: 1,
+                failed: 0,
+                noEmail: 0,
+                inactive: 0,
+            });
             expect(deps.sendEmail.mock.calls.map(([args]) => args.to)).toEqual(["mia@example.com"]);
             const mia = (await requestsOf(campaignId)).find((r) => r.d4hMemberId === 46)!;
             expect(mia).toMatchObject({ deliveryStatus: "Sent", withdrawnAt: null });
@@ -1291,7 +1310,14 @@ describe("campaigns", () => {
 
             const result = await add(campaignId, [43], deps);
 
-            expect(result).toEqual({ campaignId, added: 1, sent: 1, failed: 0, noEmail: 0 });
+            expect(result).toEqual({
+                campaignId,
+                added: 1,
+                sent: 1,
+                failed: 0,
+                noEmail: 0,
+                inactive: 0,
+            });
             expect(deps.sendEmail.mock.calls.map(([args]) => args.to)).toEqual([
                 "ana.new@example.com",
             ]);
@@ -2261,6 +2287,24 @@ describe("campaigns", () => {
                 NotFoundError,
             );
         });
+
+        it("rejects a campaign that isn't Active, touching no D4H", async () => {
+            await db.selfAuditCampaign.update({
+                where: { id: A.campaign },
+                data: { status: "Archived" },
+            });
+            const deps = makeDeps();
+            try {
+                await expect(apply([K.lost], deps)).rejects.toThrow(ValidationError);
+            } finally {
+                await db.selfAuditCampaign.update({
+                    where: { id: A.campaign },
+                    data: { status: "Active" },
+                });
+            }
+            expect(deps.fetchWhoami).not.toHaveBeenCalled();
+            expect(deps.patchD4HEquipmentItem).not.toHaveBeenCalled();
+        });
     });
 
     describe("listAddableMembers", () => {
@@ -2443,6 +2487,368 @@ describe("campaigns", () => {
             expect(
                 await db.selfAuditRequest.findUniqueOrThrow({ where: { id: ids[44] } }),
             ).toMatchObject({ tokenHash: null, deliveryStatus: "Pending" });
+        });
+    });
+
+    describe("archive, restore, delete, recover", () => {
+        async function sentCampaign() {
+            const { campaignId } = await draftWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
+            return campaignId;
+        }
+
+        const statusOfCampaign = async (campaignId: SelfAuditCampaignId) =>
+            (await db.selfAuditCampaign.findUniqueOrThrow({ where: { id: campaignId } })).status;
+
+        const entriesOf = (campaignId: SelfAuditCampaignId, action: string) =>
+            db.logEntry.findMany({
+                where: { objectId: campaignId, objectType: "SelfAuditCampaign", action },
+            });
+
+        it("archives a sent campaign, logging one Archive entry", async () => {
+            const campaignId = await sentCampaign();
+
+            expect(await archiveCampaign(ctx(), campaignId)).toEqual({ campaignId });
+
+            expect(await statusOfCampaign(campaignId)).toBe("Archived");
+            expect(await entriesOf(campaignId, "Archive")).toHaveLength(1);
+            expect(await requireCampaignById(ctx(), campaignId)).toMatchObject({
+                status: "Archived",
+            });
+        });
+
+        it("refuses to archive a Draft, or a campaign already archived", async () => {
+            const { campaignId: draftId } = await draftWithMembers();
+            await expect(archiveCampaign(ctx(), draftId)).rejects.toBeInstanceOf(ValidationError);
+            expect(await statusOfCampaign(draftId)).toBe("Active");
+
+            const campaignId = await sentCampaign();
+            await archiveCampaign(ctx(), campaignId);
+            await expect(archiveCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
+                ValidationError,
+            );
+            expect(await entriesOf(campaignId, "Archive")).toHaveLength(1);
+        });
+
+        it("restores an Archived campaign to Active, and refuses an Active one", async () => {
+            const campaignId = await sentCampaign();
+            await expect(restoreCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
+                ValidationError,
+            );
+            await archiveCampaign(ctx(), campaignId);
+
+            expect(await restoreCampaign(ctx(), campaignId)).toEqual({ campaignId });
+
+            expect(await statusOfCampaign(campaignId)).toBe("Active");
+            expect(await entriesOf(campaignId, "Restore")).toHaveLength(1);
+        });
+
+        it("deletes an Active or an Archived campaign, keeping its requests", async () => {
+            const activeId = await sentCampaign();
+            const archivedId = await sentCampaign();
+            await archiveCampaign(ctx(), archivedId);
+
+            for (const campaignId of [activeId, archivedId]) {
+                expect(await deleteCampaign(ctx(), campaignId)).toEqual({ campaignId });
+                expect(await statusOfCampaign(campaignId)).toBe("Deleted");
+                expect(await entriesOf(campaignId, "Delete")).toHaveLength(1);
+                expect(await requestsOf(campaignId)).toHaveLength(4);
+            }
+        });
+
+        it("refuses to delete a Draft, or a campaign already deleted", async () => {
+            const { campaignId: draftId } = await draftWithMembers();
+            await expect(deleteCampaign(ctx(), draftId)).rejects.toBeInstanceOf(ValidationError);
+            expect(await statusOfCampaign(draftId)).toBe("Active");
+
+            const campaignId = await sentCampaign();
+            await deleteCampaign(ctx(), campaignId);
+            await expect(deleteCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(ValidationError);
+        });
+
+        it("recovers a Deleted campaign to Active, and refuses one that isn't Deleted", async () => {
+            const campaignId = await sentCampaign();
+            await expect(recoverCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
+                ValidationError,
+            );
+            await archiveCampaign(ctx(), campaignId);
+            await expect(recoverCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
+                ValidationError,
+            );
+            await deleteCampaign(ctx(), campaignId);
+
+            expect(await recoverCampaign(ctx(), campaignId)).toEqual({ campaignId });
+
+            expect(await statusOfCampaign(campaignId)).toBe("Active");
+            expect(await entriesOf(campaignId, "Recover")).toHaveLength(1);
+        });
+
+        it("refuses a change that lost a race, writing no log entry", async () => {
+            const campaignId = await sentCampaign();
+            await archiveCampaign(ctx(), campaignId);
+            // This archive read the campaign before the other one landed.
+            const findFirst = db.selfAuditCampaign.findFirst.bind(db.selfAuditCampaign);
+            const spy = vi
+                .spyOn(db.selfAuditCampaign, "findFirst")
+                .mockImplementationOnce(((args: Parameters<typeof findFirst>[0]) =>
+                    findFirst(args).then((campaign) =>
+                        campaign ? { ...campaign, status: "Active" } : campaign,
+                    )) as unknown as typeof findFirst);
+            try {
+                await expect(archiveCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
+                    ConflictError,
+                );
+            } finally {
+                spy.mockRestore();
+            }
+            expect(await statusOfCampaign(campaignId)).toBe("Archived");
+            expect(await entriesOf(campaignId, "Archive")).toHaveLength(1);
+        });
+
+        it("lists Active and Archived campaigns with their status, leaving out Deleted ones", async () => {
+            const activeId = await sentCampaign();
+            const archivedId = await sentCampaign();
+            const deletedId = await sentCampaign();
+            await archiveCampaign(ctx(), archivedId);
+            await deleteCampaign(ctx(), deletedId);
+
+            const listed = await listCampaigns(ctx());
+
+            expect(listed.find((c) => c.id === activeId)).toMatchObject({ status: "Active" });
+            expect(listed.find((c) => c.id === archivedId)).toMatchObject({ status: "Archived" });
+            expect(listed.some((c) => c.id === deletedId)).toBe(false);
+            expect(await requireCampaignById(ctx(), deletedId)).toMatchObject({
+                status: "Deleted",
+            });
+        });
+    });
+
+    describe("read-only unless Active", () => {
+        /** A sent campaign, archived, and its requests' ids. */
+        async function archivedCampaign() {
+            const { campaignId, ids } = await draftWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
+            await archiveCampaign(ctx(), campaignId);
+            return { campaignId, ids };
+        }
+
+        /** A Draft set straight to `status` (the service never archives a Draft). */
+        async function inactiveDraft(status: "Archived" | "Deleted" = "Archived") {
+            const { campaignId, ids } = await draftWithMembers();
+            await db.selfAuditCampaign.update({ where: { id: campaignId }, data: { status } });
+            return { campaignId, ids };
+        }
+
+        /** The next request read sees its campaign as still Active, as one made before an archive. */
+        function readCampaignAsActive() {
+            type Read = { campaign: { status: string } } | null;
+            const findFirst = db.selfAuditRequest.findFirst.bind(db.selfAuditRequest);
+            return vi.spyOn(db.selfAuditRequest, "findFirst").mockImplementationOnce(((
+                args: Parameters<typeof findFirst>[0],
+            ) =>
+                findFirst(args).then((found) => {
+                    const request = found as unknown as Read;
+                    return request
+                        ? { ...request, campaign: { ...request.campaign, status: "Active" } }
+                        : request;
+                })) as unknown as typeof findFirst);
+        }
+
+        it("refuses to send an archived or deleted Draft, claiming nothing and emailing nobody", async () => {
+            for (const status of ["Archived", "Deleted"] as const) {
+                const { campaignId } = await inactiveDraft(status);
+                const deps = makeDeps();
+
+                await expect(
+                    sendCampaign(ctx(), { accessToken, campaignId }, deps),
+                ).rejects.toBeInstanceOf(ValidationError);
+
+                expect(deps.sendEmail).not.toHaveBeenCalled();
+                expect(
+                    await db.selfAuditCampaign.findUniqueOrThrow({ where: { id: campaignId } }),
+                ).toMatchObject({ sentAt: null });
+            }
+        });
+
+        it("refuses to resend on an archived campaign, sending nothing", async () => {
+            const { ids } = await archivedCampaign();
+            const deps = makeDeps();
+
+            await expect(resendRequest(ctx(), ids[42], deps)).rejects.toBeInstanceOf(
+                ValidationError,
+            );
+            expect(deps.sendEmail).not.toHaveBeenCalled();
+        });
+
+        it("refuses to add or re-add members to an archived campaign, adding nobody", async () => {
+            const { campaignId, ids } = await draftWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
+            await withdrawRequest(ctx(), ids[44]);
+            await archiveCampaign(ctx(), campaignId);
+            const deps = makeDeps();
+
+            for (const d4hMemberIds of [[46], [44]]) {
+                await expect(
+                    addMembers(ctx(), { accessToken, campaignId, d4hMemberIds }, deps),
+                ).rejects.toBeInstanceOf(ValidationError);
+            }
+            expect(deps.sendEmail).not.toHaveBeenCalled();
+            const requests = await requestsOf(campaignId);
+            expect(requests).toHaveLength(4);
+            expect(requests.find((r) => r.id === ids[44])!.withdrawnAt).not.toBeNull();
+        });
+
+        it("refuses to remove a member from an archived Draft", async () => {
+            const { campaignId, ids } = await inactiveDraft();
+
+            await expect(removeRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ValidationError);
+            expect(await requestsOf(campaignId)).toHaveLength(4);
+        });
+
+        it("refuses to withdraw a member of an archived campaign", async () => {
+            const { ids } = await archivedCampaign();
+
+            await expect(withdrawRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ValidationError);
+            expect(
+                await db.selfAuditRequest.findUniqueOrThrow({ where: { id: ids[42] } }),
+            ).toMatchObject({ withdrawnAt: null });
+        });
+
+        it("refuses a withdraw whose campaign was archived meanwhile, as a conflict", async () => {
+            const { ids } = await archivedCampaign();
+            // This withdraw read the campaign before the archive landed.
+            const spy = readCampaignAsActive();
+            try {
+                await expect(withdrawRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ConflictError);
+            } finally {
+                spy.mockRestore();
+            }
+            expect(
+                await db.selfAuditRequest.findUniqueOrThrow({ where: { id: ids[42] } }),
+            ).toMatchObject({ withdrawnAt: null });
+            expect(
+                await db.logEntry.count({
+                    where: { objectId: ids[42], description: { contains: "withdrawn" } },
+                }),
+            ).toBe(0);
+        });
+
+        it("refuses a resend whose campaign was archived meanwhile, as a conflict, not a withdrawal", async () => {
+            const { ids } = await archivedCampaign();
+            const before = await db.selfAuditRequest.findUniqueOrThrow({ where: { id: ids[42] } });
+            // This resend read the campaign before the archive landed.
+            const spy = readCampaignAsActive();
+            const deps = makeDeps();
+            try {
+                const error = await resendRequest(ctx(), ids[42], deps).catch(
+                    (caught: unknown) => caught,
+                );
+                expect(error).toBeInstanceOf(ConflictError);
+                expect((error as Error).message).toContain("archived or deleted");
+            } finally {
+                spy.mockRestore();
+            }
+            expect(deps.sendEmail).not.toHaveBeenCalled();
+            expect(
+                await db.selfAuditRequest.findUniqueOrThrow({ where: { id: ids[42] } }),
+            ).toMatchObject({ tokenHash: before.tokenHash, deliveryStatus: "Sent" });
+        });
+
+        it("stops a send in progress once the campaign is archived", async () => {
+            const { campaignId, ids } = await draftWithMembers();
+            const deps = makeDeps();
+            // The campaign is archived while John's email goes.
+            deps.sendEmail.mockImplementationOnce(async () => {
+                await db.selfAuditCampaign.update({
+                    where: { id: campaignId },
+                    data: { status: "Archived" },
+                });
+                return { ok: true as const };
+            });
+
+            const result = await sendCampaign(ctx(), { accessToken, campaignId }, deps);
+
+            expect(result).toMatchObject({ sent: 1, failed: 0, inactive: 1 });
+            expect(deps.sendEmail).toHaveBeenCalledTimes(1);
+            // Marked Failed, not left Pending, so it doesn't read as sent after a restore.
+            expect(
+                await db.selfAuditRequest.findUniqueOrThrow({ where: { id: ids[44] } }),
+            ).toMatchObject({
+                tokenHash: null,
+                expiresAt: null,
+                deliveryStatus: "Failed",
+                withdrawnAt: null,
+            });
+            const entries = await db.logEntry.findMany({ where: { objectId: ids[44] } });
+            expect(entries).toEqual([
+                expect.objectContaining({
+                    action: "Update",
+                    description:
+                        "Self-audit not sent to Kim Tan (kim@example.com): the campaign was archived or deleted",
+                }),
+            ]);
+        });
+
+        it("marks every request a stopped send didn't reach Failed, and counts them inactive", async () => {
+            const { campaignId, ids } = await draftWithMembers();
+            const deps = makeDeps();
+            // Archived just before the first link is written: nobody is sent one.
+            const updateMany = db.selfAuditRequest.updateMany.bind(db.selfAuditRequest);
+            type UpdateManyArgs = Parameters<typeof updateMany>[0];
+            const spy = vi.spyOn(db.selfAuditRequest, "updateMany").mockImplementation((async (
+                args: UpdateManyArgs,
+            ) => {
+                if (args.data.tokenHash) {
+                    await db.selfAuditCampaign.update({
+                        where: { id: campaignId },
+                        data: { status: "Archived" },
+                    });
+                }
+                return updateMany(args);
+            }) as unknown as typeof updateMany);
+            let result;
+            try {
+                result = await sendCampaign(ctx(), { accessToken, campaignId }, deps);
+            } finally {
+                spy.mockRestore();
+            }
+
+            expect(result).toMatchObject({ sent: 0, failed: 0, inactive: 2 });
+            expect(deps.sendEmail).not.toHaveBeenCalled();
+            for (const id of [ids[42], ids[44]]) {
+                expect(
+                    await db.selfAuditRequest.findUniqueOrThrow({ where: { id } }),
+                ).toMatchObject({ tokenHash: null, deliveryStatus: "Failed" });
+            }
+        });
+
+        it("lets a member a stopped send didn't reach be resent once restored", async () => {
+            const { campaignId, ids } = await draftWithMembers();
+            const deps = makeDeps();
+            deps.sendEmail.mockImplementationOnce(async () => {
+                await db.selfAuditCampaign.update({
+                    where: { id: campaignId },
+                    data: { status: "Archived" },
+                });
+                return { ok: true as const };
+            });
+            await sendCampaign(ctx(), { accessToken, campaignId }, deps);
+            await restoreCampaign(ctx(), campaignId);
+
+            expect(await resendRequest(ctx(), ids[44], makeDeps())).toMatchObject({
+                deliveryStatus: "Sent",
+            });
+        });
+
+        it("works again once restored", async () => {
+            const { campaignId, ids } = await archivedCampaign();
+            await restoreCampaign(ctx(), campaignId);
+            const deps = makeDeps();
+
+            expect(await resendRequest(ctx(), ids[42], deps)).toMatchObject({
+                deliveryStatus: "Sent",
+            });
+            expect(await withdrawRequest(ctx(), ids[44])).toEqual({ campaignId });
         });
     });
 });
