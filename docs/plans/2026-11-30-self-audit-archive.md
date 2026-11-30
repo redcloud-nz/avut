@@ -53,7 +53,7 @@ A sent Self Audit Campaign can't be removed today: discard is Draft-only, and th
   - **Do:** Decision 10 as confirmed, following `teams-list.tsx`'s status column and default `columnFilters`.
   - **Done when:** the list hides Archived by default and shows it through the filter; `npm run check` passes.
 
-- [ ] **5a. Campaign page: record card ⋮ and its dialogs** `visual`
+- [x] **5a. Campaign page: record card ⋮ and its dialogs** `visual` (feat(self-audit): archive, restore and delete from the campaign card's menu). Notes: Discard takes the `delete` hotkey verb (no `discard` verb; never shown with Delete); dialogs mount in `campaign-content.tsx` as the page's others do.
   - **Files:** `campaign-content.tsx`, new `archive-campaign-dialog.tsx`, `restore-campaign-dialog.tsx`, `delete-campaign-dialog.tsx`, `discard-campaign-dialog.tsx` (opened from the ⋮ now), in `src/modules/d4h-i3/components/self-audit-campaigns/`.
   - **Do:** Decision 11's ⋮, dialogs and Status row. Delete's confirm says the campaign goes to the Rubbish bin and its links stop working.
   - **Done when:** the ⋮ shows Discard on a Draft, Archive + Delete when sent, Restore + Delete when archived, nothing when deleted; `npm run check` passes.

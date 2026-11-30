@@ -31,7 +31,7 @@ import { trpc } from "@/trpc/client";
 
 /**
  * `?action=discard`: delete a Draft with its members, then go back to the list. Host-driven: the
- * campaign's page owns the param and only offers this on a Draft.
+ * campaign's page owns the param and only offers this, from the record card's ⋮, on a Draft.
  */
 export function D4HI3Module_DiscardSelfAuditCampaign_Dialog({
     campaign,
