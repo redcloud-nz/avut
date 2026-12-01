@@ -26,6 +26,8 @@ interface OrganizationInviteTemplateProps {
     invitation: { id: string; email: string };
     organization: AuthOrganization;
     inviter: { user: { name: string; email: string } };
+    /** The team the invitation grants access to, for an invitation sent from team admin. */
+    team?: { name: string } | null;
 }
 
 const SAMPLE_PROPS = {
@@ -52,6 +54,7 @@ export default function OrganizationInviteTemplate({
     invitation = SAMPLE_PROPS.invitation,
     organization = SAMPLE_PROPS.organization,
     inviter = SAMPLE_PROPS.inviter,
+    team = null,
 }: OrganizationInviteTemplateProps) {
     const acceptUrl = `${baseUrl}/invitations/${invitation.id}`;
 
@@ -74,7 +77,9 @@ export default function OrganizationInviteTemplate({
                             Your invitation to join {organization.name}
                         </Heading>
                         <Text className="text-[14px] text-black leading-6">
-                            {`Hello. You have been invited by ${inviter.user.name} (${inviter.user.email}) to join "${organization.name}" on AVUT.`}
+                            {team
+                                ? `Hello. You have been invited by ${inviter.user.name} (${inviter.user.email}) to join the team "${team.name}" in "${organization.name}" on AVUT.`
+                                : `Hello. You have been invited by ${inviter.user.name} (${inviter.user.email}) to join "${organization.name}" on AVUT.`}
                         </Text>
                         <Section className="mt-8 mb-8 text-center">
                             <Button
