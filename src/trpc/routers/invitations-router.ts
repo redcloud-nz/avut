@@ -444,11 +444,8 @@ function teamRefs(teamId: TeamId): LogEntryRef[] {
 
 /**
  * Invite `email` to the organization as a `member`, naming the team whose access accepting it
- * grants. With `resend`, refreshes the address's pending invitation instead.
- *
- * Better Auth types `teamId` only when its own teams feature is on, which AVUT doesn't use
- * (teams are AVUT's `Team`). Its request schema accepts the field regardless and stores it on the
- * invitation, so the body is built apart from the call to get past the excess-property check.
+ * grants (`teamId` is an `additionalField` in `src/server/auth.ts`). With `resend`, refreshes the
+ * address's pending invitation instead.
  */
 async function sendTeamInvitation(args: {
     headers: Headers;
@@ -457,12 +454,14 @@ async function sendTeamInvitation(args: {
     email: string;
     resend: boolean;
 }): Promise<{ id: string }> {
-    const body = {
-        email: args.email,
-        role: "member" as const,
-        organizationId: args.organizationId,
-        teamId: args.teamId,
-        resend: args.resend,
-    };
-    return await auth.api.createInvitation({ headers: args.headers, body });
+    return await auth.api.createInvitation({
+        headers: args.headers,
+        body: {
+            email: args.email,
+            role: "member",
+            organizationId: args.organizationId,
+            teamId: args.teamId,
+            resend: args.resend,
+        },
+    });
 }

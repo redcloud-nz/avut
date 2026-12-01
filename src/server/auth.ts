@@ -254,6 +254,15 @@ export const auth = betterAuth({
                             input: true,
                             required: false,
                         },
+                        // Better Auth has its own `teamId` here, but only in its schema while its
+                        // teams feature is on, and the adapter drops fields outside the schema.
+                        // AVUT's teams are its own `Team`, so declare it: team admin's
+                        // invitations (#614) name the team whose access accepting them grants.
+                        teamId: {
+                            type: "string",
+                            input: true,
+                            required: false,
+                        },
                     },
                 },
             },
