@@ -25,7 +25,7 @@ const teamCaches = (vars: { organizationId: string; teamId: string }) => [
             teamId: vars.teamId,
         }),
     ),
-    // A D4H sync adds and withdraws memberships, which drive the Access card's "On roster" badge.
+    // A D4H sync adds and withdraws memberships, which drive the access list's "Team member" badge.
     invalidate(
         trpc.teamUsers.listTeamUsers.queryFilter({
             organizationId: vars.organizationId,
@@ -50,7 +50,7 @@ export const teamsEffects = createEffects<"teams">()({
         invalidate(
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
         ),
-        // The scope switcher's Teams group lists Active, slugged teams by name.
+        // The scope switcher lists Active, slugged teams by name, under their org.
         invalidate(trpc.user.listTeamGrants.queryFilter()),
     ],
     restoreTeam: (vars, { updated }) => [
@@ -65,7 +65,7 @@ export const teamsEffects = createEffects<"teams">()({
         invalidate(
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
         ),
-        // The scope switcher's Teams group lists Active, slugged teams by name.
+        // The scope switcher lists Active, slugged teams by name, under their org.
         invalidate(trpc.user.listTeamGrants.queryFilter()),
     ],
     recoverTeam: (vars, { updated }) => [
@@ -82,7 +82,7 @@ export const teamsEffects = createEffects<"teams">()({
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
         ),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
-        // The scope switcher's Teams group lists Active, slugged teams by name.
+        // The scope switcher lists Active, slugged teams by name, under their org.
         invalidate(trpc.user.listTeamGrants.queryFilter()),
     ],
     createTeam: (vars) => [
@@ -94,7 +94,7 @@ export const teamsEffects = createEffects<"teams">()({
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
         ),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
-        // The scope switcher's Teams group lists Active, slugged teams by name.
+        // The scope switcher lists Active, slugged teams by name, under their org.
         invalidate(trpc.user.listTeamGrants.queryFilter()),
     ],
     // Linking imports nobody, so the memberships are untouched; the first sync refreshes them.
@@ -137,7 +137,7 @@ export const teamsEffects = createEffects<"teams">()({
                 personId: vars.personId,
             }),
         ),
-        // The team's access list shows an "On roster" badge per user.
+        // The team's access list shows a "Team member" badge per user.
         invalidate(
             trpc.teamUsers.listTeamUsers.queryFilter({
                 organizationId: vars.organizationId,
@@ -159,7 +159,7 @@ export const teamsEffects = createEffects<"teams">()({
             }),
         ),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
-        // The team's access list shows an "On roster" badge per user.
+        // The team's access list shows a "Team member" badge per user.
         invalidate(
             trpc.teamUsers.listTeamUsers.queryFilter({
                 organizationId: vars.organizationId,
@@ -181,7 +181,7 @@ export const teamsEffects = createEffects<"teams">()({
             }),
         ),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
-        // The team's access list shows an "On roster" badge per user.
+        // The team's access list shows a "Team member" badge per user.
         invalidate(
             trpc.teamUsers.listTeamUsers.queryFilter({
                 organizationId: vars.organizationId,
@@ -208,7 +208,7 @@ export const teamsEffects = createEffects<"teams">()({
             }),
         ),
         invalidate(trpc.skillCheckSessions.getSession.pathFilter()),
-        // The scope switcher's Teams group lists Active, slugged teams by name.
+        // The scope switcher lists Active, slugged teams by name, under their org.
         invalidate(trpc.user.listTeamGrants.queryFilter()),
     ],
 });

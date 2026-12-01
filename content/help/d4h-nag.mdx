@@ -6,6 +6,9 @@ routes:
   - "/orgs/[slug]/d4h-nag/opt-outs"
   - "/orgs/[slug]/d4h-nag/rules/[rule_id]"
   - "/orgs/[slug]/d4h-nag/runs/[run_id]"
+  - "/teams/[slug]/d4h-nag"
+  - "/teams/[slug]/d4h-nag/rules/[rule_id]"
+  - "/teams/[slug]/d4h-nag/runs/[run_id]"
 keyTerms: ["d4h", "team"]
 ---
 
@@ -22,6 +25,10 @@ upcoming D4H exercise is still **Requested**, asking them to answer in D4H.
   its **Outcome**. No one is reminded about the same exercise twice.
 - **Opt-outs** lists members who've stopped their reminders, from the link in
   every email, or because an admin added them with **Add Opt-out**.
+
+Each team linked to D4H also has its own **Rules** page, with that team's rules
+and their runs. **New Rule** there adds a rule for that team. Opt-outs are
+managed in the organisation.
 
 The reminders read D4H with the organisation token chosen under organisation
 settings › **Modules** › **D4H Attendance Reminders**. Replies go to the

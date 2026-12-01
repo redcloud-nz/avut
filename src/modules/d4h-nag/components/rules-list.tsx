@@ -24,7 +24,8 @@ import { TeamLink } from "@/components/entity-links/team-link";
 import { Protect } from "@/components/protect";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
+import { useOptionalTeam } from "@/hooks/use-team";
 import type { D4HNagRuleListItem } from "@/lib/schemas/d4h-nag";
 import { describeWindow } from "@/modules/d4h-nag/lib/describe-window";
 import { describePausedReason } from "@/modules/d4h-nag/lib/paused-reason";
@@ -32,14 +33,20 @@ import { trpc } from "@/trpc/client";
 
 import { D4HNag_CreateRule_Dialog } from "./create-rule-dialog";
 
-/** The organization's reminder rules. */
+/**
+ * The organization's reminder rules. In team scope, only the team's, without the team's name (the
+ * team is the scope).
+ */
 export function D4HNag_Rules_List() {
     const organization = useOrganization();
+    const team = useOptionalTeam();
+    const scopedRoute = useScopedRoute();
     const { formatRelativeDateTime } = usePreferences();
 
     const { data: rules } = useSuspenseQuery(
-        trpc.d4hNag.listRules.queryOptions({ organizationId: organization.id }),
+        trpc.d4hNag.listRules.queryOptions({ organizationId: organization.id, teamId: team?.id }),
     );
+    const inTeam = team !== null;
 
     const columns = useMemo(
         () =>
@@ -48,16 +55,21 @@ export function D4HNag_Rules_List() {
                     header: "When",
                     cell: (ctx) => (
                         <EntityLink
-                            href={route("/orgs/[slug]/d4h-nag/rules/[rule_id]", {
-                                slug: organization.slug,
-                                rule_id: ctx.row.original.id,
-                            })}
+                            href={scopedRoute(
+                                {
+                                    organization: "/orgs/[slug]/d4h-nag/rules/[rule_id]",
+                                    team: "/teams/[slug]/d4h-nag/rules/[rule_id]",
+                                },
+                                { rule_id: ctx.row.original.id },
+                            )}
                             title={ctx.getValue()}
                             type="Reminder rule"
                         >
-                            <span className="text-muted-foreground">
-                                {ctx.row.original.team.name}
-                            </span>
+                            {!inTeam && (
+                                <span className="text-muted-foreground">
+                                    {ctx.row.original.team.name}
+                                </span>
+                            )}
                         </EntityLink>
                     ),
                     // Week order (Sunday first, as `weekday` counts), then hour.
@@ -68,14 +80,19 @@ export function D4HNag_Rules_List() {
                     enableGlobalFilter: true,
                     enableColumnFilter: false,
                 }),
-                columnHelper.accessor((row) => row.team.name, {
-                    id: "team",
-                    header: "Team",
-                    cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                }),
+                // The team is the scope in team scope.
+                ...(inTeam
+                    ? []
+                    : [
+                          columnHelper.accessor((row) => row.team.name, {
+                              id: "team",
+                              header: "Team",
+                              cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
+                              enableSorting: true,
+                              enableGlobalFilter: true,
+                              enableColumnFilter: false,
+                          }),
+                      ]),
                 columnHelper.accessor("lookAheadHours", {
                     header: "Window",
                     cell: (ctx) => describeWindow(ctx.getValue()),
@@ -115,10 +132,13 @@ export function D4HNag_Rules_List() {
                         const when = formatRelativeDateTime(lastRun.startedAt);
                         return (
                             <Link
-                                href={route("/orgs/[slug]/d4h-nag/runs/[run_id]", {
-                                    slug: organization.slug,
-                                    run_id: lastRun.id,
-                                })}
+                                href={scopedRoute(
+                                    {
+                                        organization: "/orgs/[slug]/d4h-nag/runs/[run_id]",
+                                        team: "/teams/[slug]/d4h-nag/runs/[run_id]",
+                                    },
+                                    { run_id: lastRun.id },
+                                )}
                                 className="hover:underline"
                             >
                                 {lastRun.status === "Completed"
@@ -133,7 +153,7 @@ export function D4HNag_Rules_List() {
                     enableColumnFilter: false,
                 }),
             ]),
-        [formatRelativeDateTime, organization.slug],
+        [formatRelativeDateTime, inTeam, scopedRoute],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
@@ -146,7 +166,7 @@ export function D4HNag_Rules_List() {
         getPaginationRowModel: getPaginationRowModel(),
         globalFilterFn: "includesString",
         initialState: {
-            sorting: [{ id: "team", desc: false }],
+            sorting: [{ id: inTeam ? "schedule" : "team", desc: false }],
             pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
         },
     });

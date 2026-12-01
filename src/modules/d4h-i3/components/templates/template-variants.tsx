@@ -12,7 +12,6 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { D4HEquipmentBrandLink } from "@/components/entity-links/d4h-equipment-brand-link";
 import { D4HEquipmentModelLink } from "@/components/entity-links/d4h-equipment-model-link";
 import { ObjectIcons } from "@/components/icons";
-import { Protect } from "@/components/protect";
 import { Show } from "@/components/show";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,8 +24,10 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { variantUsesOtherRecords } from "@/lib/i3-template-fit";
+import type { Permissions } from "@/lib/permissions";
 import { I3Template } from "@/lib/schemas/i3-template";
 import { useOrganisationOnlyId } from "@/modules/d4h-i3/lib/use-organisation-only-id";
 import { trpc } from "@/trpc/client";
@@ -36,8 +37,19 @@ import { D4HI3Module_DeleteVariant_Dialog } from "./delete-variant";
 import { D4HI3Module_OtherRecords_Marker } from "./other-records-flag";
 import { D4HI3Module_UpdateVariant_Dialog } from "./update-variant";
 
-export function D4HI3Module_Template_Variants_List({ template }: { template: I3Template }) {
+const UPDATE_PERMISSION = { i3Template: ["update"] } as const satisfies Permissions;
+
+/** A template's variants. `readOnly` (team scope) leaves out every control. */
+export function D4HI3Module_Template_Variants_List({
+    template,
+    readOnly = false,
+}: {
+    template: I3Template;
+    readOnly?: boolean;
+}) {
     const organization = useOrganization();
+    const canUpdate = useHasPermission(UPDATE_PERMISSION);
+    const editable = !readOnly && canUpdate;
 
     const { data: variants } = useSuspenseQuery(
         trpc.i3.listTemplateVariants.queryOptions({
@@ -76,11 +88,11 @@ export function D4HI3Module_Template_Variants_List({ template }: { template: I3T
         <Card>
             <CardHeader>
                 <CardTitle>Variants</CardTitle>
-                <CardAction>
-                    <Protect permissions={{ i3Template: ["update"] }}>
+                {editable && (
+                    <CardAction>
                         <D4HI3Module_Template_AddVariant_Dialog template={template} />
-                    </Protect>
-                </CardAction>
+                    </CardAction>
+                )}
             </CardHeader>
             <CardContent>
                 <Show
@@ -90,9 +102,15 @@ export function D4HI3Module_Template_Variants_List({ template }: { template: I3T
                             <EmptyHeader>
                                 <EmptyTitle>No variants yet</EmptyTitle>
                                 <EmptyDescription>
-                                    You have not added any variants to this template yet. Click the
-                                    <ObjectIcons.Create className="inline-block mx-1 size-4" />
-                                    button to add a variant.
+                                    This template has no variants.
+                                    {editable && (
+                                        <>
+                                            {" "}
+                                            Click the
+                                            <ObjectIcons.Create className="inline-block mx-1 size-4" />
+                                            button to add one.
+                                        </>
+                                    )}
                                 </EmptyDescription>
                             </EmptyHeader>
                         </Empty>
@@ -104,7 +122,7 @@ export function D4HI3Module_Template_Variants_List({ template }: { template: I3T
                                 <TableHeadCell>Name</TableHeadCell>
                                 <TableHeadCell>Brand</TableHeadCell>
                                 <TableHeadCell>Model</TableHeadCell>
-                                <TableHeadCell></TableHeadCell>
+                                {editable && <TableHeadCell></TableHeadCell>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -158,28 +176,36 @@ export function D4HI3Module_Template_Variants_List({ template }: { template: I3T
                                                 "—"
                                             )}
                                         </TableCell>
-                                        <TableCell className="p-0">
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                aria-label={`Update ${variant.name}`}
-                                                onClick={() =>
-                                                    openVariantAction("update-variant", variant.id)
-                                                }
-                                            >
-                                                <ObjectIcons.Edit />
-                                            </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                aria-label={`Delete ${variant.name}`}
-                                                onClick={() =>
-                                                    openVariantAction("delete-variant", variant.id)
-                                                }
-                                            >
-                                                <ObjectIcons.Delete />
-                                            </Button>
-                                        </TableCell>
+                                        {editable && (
+                                            <TableCell className="p-0">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    aria-label={`Update ${variant.name}`}
+                                                    onClick={() =>
+                                                        openVariantAction(
+                                                            "update-variant",
+                                                            variant.id,
+                                                        )
+                                                    }
+                                                >
+                                                    <ObjectIcons.Edit />
+                                                </Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    aria-label={`Delete ${variant.name}`}
+                                                    onClick={() =>
+                                                        openVariantAction(
+                                                            "delete-variant",
+                                                            variant.id,
+                                                        )
+                                                    }
+                                                >
+                                                    <ObjectIcons.Delete />
+                                                </Button>
+                                            </TableCell>
+                                        )}
                                     </TableRow>
                                 );
                             })}
@@ -187,7 +213,7 @@ export function D4HI3Module_Template_Variants_List({ template }: { template: I3T
                     </Table>
                 </Show>
             </CardContent>
-            {activeVariant && (
+            {editable && activeVariant && (
                 <D4HI3Module_UpdateVariant_Dialog
                     template={template}
                     variant={activeVariant}
@@ -195,7 +221,7 @@ export function D4HI3Module_Template_Variants_List({ template }: { template: I3T
                     onOpenChange={(open) => (open ? undefined : closeVariantAction())}
                 />
             )}
-            {activeVariant && (
+            {editable && activeVariant && (
                 <D4HI3Module_DeleteVariant_Dialog
                     template={template}
                     variant={activeVariant}

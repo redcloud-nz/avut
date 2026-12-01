@@ -15,7 +15,7 @@ import { createEffects, invalidate } from "@/trpc/mutation-effector";
 const owningRouter = {
     person: () => [trpc.personnel.pathFilter()],
     // Skill check sessions show their team; purging it leaves them org-wide (`SetNull`). The
-    // scope switcher's Teams group lists the caller's granted teams. A purge takes the team's
+    // scope switcher lists the caller's granted teams. A purge takes the team's
     // Deleted self-audit campaigns with it.
     team: () => [
         trpc.teams.pathFilter(),

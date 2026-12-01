@@ -41,8 +41,11 @@ export default async function AdminModule_Team_Page(props: Props) {
     const teamId = TeamId.schema.parse(team_id);
 
     prefetch(trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }));
-    // The Access card shows only behind `member: ["view"]`. Without it the prefetch would fail
-    // FORBIDDEN on every visit, for a query nothing on the page reads.
+    prefetch(
+        trpc.teams.listTeamMemberships.queryOptions({ organizationId: organization.id, teamId }),
+    );
+    // The Related section's Users tile shows only behind `member: ["view"]`. Without it the
+    // prefetch would fail FORBIDDEN on every visit, for a query nothing on the page reads.
     if (hasAnyRoleWithPermissions(roles, { member: ["view"] })) {
         prefetch(
             trpc.teamUsers.listTeamUsers.queryOptions({ organizationId: organization.id, teamId }),

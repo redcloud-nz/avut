@@ -17,6 +17,7 @@ import { LayoutDashboardIcon } from "lucide-react";
 import { ReactNode } from "react";
 
 import { NavCollapsible, NavItem, NavSection } from "@/components/nav/nav-section";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { useTeamSlug } from "@/hooks/use-team";
 import { teamModules, type TeamScopedModule } from "@/lib/modules";
@@ -40,6 +41,9 @@ const TEAM_MODULE_SIDEBAR: Partial<Record<TeamScopedModule["id"], ReactNode>> = 
 export function TeamSidebar_Modules() {
     const organization = useOrganization();
     const teamSlug = useTeamSlug();
+    // Every D4H Attendance Reminders page needs `d4hNag: ["view"]`, which only owners and admins
+    // hold, so the module is hidden from everyone else, as in the org sidebar.
+    const canViewD4HNag = useHasPermission({ d4hNag: ["view"] });
 
     return (
         <NavSection>
@@ -50,6 +54,7 @@ export function TeamSidebar_Modules() {
             />
             {teamModules
                 .filter((mod) => mod.alwaysOn || organization.isModuleEnabled(mod.id))
+                .filter((mod) => mod.id !== "d4h-nag" || canViewD4HNag)
                 .map((mod) => {
                     const Icon = mod.icon;
                     const href = mod.href(teamSlug);
