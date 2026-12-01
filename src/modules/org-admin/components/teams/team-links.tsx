@@ -4,53 +4,34 @@
  */
 "use client";
 
-import { ChevronRightIcon } from "lucide-react";
-import Link from "next/link";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
-import { useId } from "react";
-
-import { useQuery } from "@tanstack/react-query";
 
 import { ObjectIcons } from "@/components/icons";
 import { Protect } from "@/components/protect";
+import { Teams_Related_Section } from "@/components/teams/team-related-section";
 import { Button } from "@/components/ui/button";
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemGroup,
-    ItemTitle,
-} from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
 import { TeamData } from "@/lib/schemas/team";
-import { trpc } from "@/trpc/client";
 
+/** Org admin's Related section for a team, with **Add** for a new member. */
 export function AdminModule_TeamLinks_Card({ team }: { team: TeamData }) {
     const organization = useOrganization();
-    const headingId = useId();
 
     const [, setAction] = useQueryState(
         "action",
         parseAsStringLiteral(["add-membership"] as const),
     );
 
-    const teamMembersQuery = useQuery(
-        trpc.teams.listTeamMemberships.queryOptions({
-            organizationId: organization.id,
-            teamId: team.id,
-        }),
-    );
+    const params = { slug: organization.slug, team_id: team.id };
 
     return (
-        <section aria-labelledby={headingId} className="space-y-2">
-            <div className="flex min-h-8 items-center justify-between gap-2 pl-1">
-                <h2 id={headingId} className="text-base font-medium">
-                    Related
-                </h2>
-                {team.status === "Active" && (
+        <Teams_Related_Section
+            teamId={team.id}
+            membersHref={route("/orgs/[slug]/admin/teams/[team_id]/members", params)}
+            usersHref={route("/orgs/[slug]/admin/teams/[team_id]/users", params)}
+            action={
+                team.status === "Active" && (
                     <Protect permissions={{ team: ["update"] }}>
                         <Button
                             variant="outline"
@@ -61,32 +42,8 @@ export function AdminModule_TeamLinks_Card({ team }: { team: TeamData }) {
                             <span className="sr-only md:not-sr-only">Add</span>
                         </Button>
                     </Protect>
-                )}
-            </div>
-            {teamMembersQuery.isLoading && <Skeleton className="h-16 w-full" />}
-            <ItemGroup className="gap-2">
-                {teamMembersQuery.data && (
-                    <Item variant="outline" role="listitem" asChild>
-                        <Link
-                            href={route("/orgs/[slug]/admin/teams/[team_id]/members", {
-                                slug: organization.slug,
-                                team_id: team.id,
-                            })}
-                        >
-                            <ItemContent>
-                                <ItemTitle>{teamMembersQuery.data.length} Personnel</ItemTitle>
-                                <ItemDescription>assigned to this team</ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                                <ChevronRightIcon
-                                    aria-hidden
-                                    className="text-muted-foreground size-4"
-                                />
-                            </ItemActions>
-                        </Link>
-                    </Item>
-                )}
-            </ItemGroup>
-        </section>
+                )
+            }
+        />
     );
 }
