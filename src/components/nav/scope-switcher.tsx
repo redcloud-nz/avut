@@ -7,6 +7,7 @@
 
 import { Building2Icon, ChevronsUpDown, ShieldIcon, UserIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
+import { Fragment } from "react";
 
 import { useSuspenseQueries } from "@tanstack/react-query";
 
@@ -22,6 +23,7 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentScope } from "@/hooks/use-current-scope";
+import { groupTeamsByOrganization } from "@/lib/org-team-groups";
 import { route } from "@/lib/routes";
 import { trpc } from "@/trpc/client";
 
@@ -57,9 +59,9 @@ export function ScopeSwitcher_Skeleton() {
 /**
  * Always-rendered scope switcher: the persistent indicator of which of the four scope roots
  * (an organization, a team the caller is granted, the user's own `/user`, or the site-wide
- * `/system`) the current route is in, and a way to jump directly to any of them. The Teams group
- * lists the caller's grants on slugged, Active teams (`user.listTeamGrants`) and is hidden when
- * there are none. Replaces the old org-only module switcher
+ * `/system`) the current route is in, and a way to jump directly to any of them. Lists each
+ * org with the caller's grants on its slugged, Active teams (`user.listTeamGrants`) indented
+ * below it (`groupTeamsByOrganization`); an org the caller can't open is a plain label. Replaces the old org-only module switcher
  * (`OrgModuleListMenu`) — module-level navigation within a scope is a separate concern, not
  * this component's job.
  */
@@ -74,8 +76,7 @@ export function ScopeSwitcher() {
         ],
     });
 
-    // Name each team's org only when the caller is in more than one, so teams can't be confused.
-    const showTeamOrg = memberships.length > 1;
+    const groups = groupTeamsByOrganization(memberships, teamGrants);
 
     const CurrentIcon = currentScope ? ScopeIcons[currentScope.scope] : Building2Icon;
     let currentLabel: string;
@@ -114,47 +115,52 @@ export function ScopeSwitcher() {
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent size="trigger">
-                        <DropdownMenuGroup>
-                            <DropdownMenuLabel>Organisations</DropdownMenuLabel>
-                            {memberships.map((membership) => (
-                                <DropdownMenuItem key={membership.organization.id} asChild>
-                                    <Link
-                                        href={route("/orgs/[slug]", {
-                                            slug: membership.organization.slug,
-                                        })}
-                                    >
-                                        <Building2Icon />
-                                        {membership.organization.name}
-                                    </Link>
-                                </DropdownMenuItem>
-                            ))}
-                        </DropdownMenuGroup>
-                        {teamGrants.length > 0 && (
+                        {groups.length > 0 && (
                             <>
-                                <DropdownMenuSeparator />
                                 <DropdownMenuGroup>
-                                    <DropdownMenuLabel>Teams</DropdownMenuLabel>
-                                    {teamGrants.map((grant) => (
-                                        <DropdownMenuItem key={grant.team.id} asChild>
-                                            <Link
-                                                href={route("/teams/[slug]", {
-                                                    slug: grant.team.slug,
-                                                })}
-                                            >
-                                                <UsersIcon />
-                                                <span className="truncate">{grant.team.name}</span>
-                                                {showTeamOrg && (
-                                                    <span className="ml-auto truncate text-xs text-muted-foreground">
-                                                        {grant.organization.name}
+                                    {groups.map((group) => (
+                                        <Fragment key={group.organization.id}>
+                                            {group.canOpen ? (
+                                                <DropdownMenuItem asChild>
+                                                    <Link
+                                                        href={route("/orgs/[slug]", {
+                                                            slug: group.organization.slug,
+                                                        })}
+                                                    >
+                                                        <Building2Icon />
+                                                        <span className="truncate">
+                                                            {group.organization.name}
+                                                        </span>
+                                                    </Link>
+                                                </DropdownMenuItem>
+                                            ) : (
+                                                <DropdownMenuLabel className="flex items-center gap-1.5 font-normal text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0">
+                                                    <Building2Icon />
+                                                    <span className="truncate">
+                                                        {group.organization.name}
                                                     </span>
-                                                )}
-                                            </Link>
-                                        </DropdownMenuItem>
+                                                </DropdownMenuLabel>
+                                            )}
+                                            {group.teams.map((team) => (
+                                                <DropdownMenuItem key={team.id} inset asChild>
+                                                    <Link
+                                                        href={route("/teams/[slug]", {
+                                                            slug: team.slug,
+                                                        })}
+                                                    >
+                                                        <UsersIcon />
+                                                        <span className="truncate">
+                                                            {team.name}
+                                                        </span>
+                                                    </Link>
+                                                </DropdownMenuItem>
+                                            ))}
+                                        </Fragment>
                                     ))}
                                 </DropdownMenuGroup>
+                                <DropdownMenuSeparator />
                             </>
                         )}
-                        <DropdownMenuSeparator />
                         <DropdownMenuGroup>
                             <DropdownMenuItem asChild>
                                 <Link href="/user">
