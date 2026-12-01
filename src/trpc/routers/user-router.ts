@@ -555,7 +555,7 @@ export const userRouter = createTrpcRouter({
     /**
      * The caller's team grants that lead into a team scope (`/teams/[slug]`), across all their
      * organizations: teams with a slug that are Active, ordered by org name then team name. The
-     * scope switcher's Teams group lists them.
+     * scope switcher and the user dashboard list them under their org.
      */
     listTeamGrants: authenticatedProcedure
         .output(z.array(TeamUserData.scopeGrantSchema))

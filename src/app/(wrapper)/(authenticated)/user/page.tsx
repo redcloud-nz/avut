@@ -33,6 +33,7 @@ export const metadata = {
 
 export default function UserDashboard_Page() {
     prefetch(trpc.user.listMemberships.queryOptions());
+    prefetch(trpc.user.listTeamGrants.queryOptions());
     prefetch(trpc.user.listInvitations.queryOptions());
     prefetch(trpc.user.getActivityStats.queryOptions());
 

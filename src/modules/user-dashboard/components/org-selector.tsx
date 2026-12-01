@@ -5,8 +5,9 @@
 
 "use client";
 
-import { Building2Icon, ChevronRightIcon } from "lucide-react";
+import { Building2Icon, ChevronRightIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
+import { Fragment } from "react";
 
 import { useSuspenseQueries } from "@tanstack/react-query";
 
@@ -23,14 +24,22 @@ import {
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
 import { systemModules } from "@/lib/modules";
+import { groupTeamsByOrganization, type OrgTeamGroup } from "@/lib/org-team-groups";
 import { route } from "@/lib/routes";
 import { OrganizationRole } from "@/lib/schemas/organization-role";
 import { trpc } from "@/trpc/client";
+import type { RouterOutput } from "@/trpc/routers/_app";
 
 export function OrgSelector_Card() {
-    const [{ data: session }, { data: memberships }] = useSuspenseQueries({
-        queries: [trpc.user.getSession.queryOptions(), trpc.user.listMemberships.queryOptions()],
+    const [{ data: session }, { data: memberships }, { data: teamGrants }] = useSuspenseQueries({
+        queries: [
+            trpc.user.getSession.queryOptions(),
+            trpc.user.listMemberships.queryOptions(),
+            trpc.user.listTeamGrants.queryOptions(),
+        ],
     });
+
+    const groups = groupTeamsByOrganization(memberships, teamGrants);
 
     return (
         <Card>
@@ -39,7 +48,7 @@ export function OrgSelector_Card() {
             </CardHeader>
             <CardContent>
                 <Show
-                    when={memberships.length > 0}
+                    when={groups.length > 0}
                     fallback={
                         <Empty>
                             <EmptyHeader>
@@ -51,25 +60,25 @@ export function OrgSelector_Card() {
                         </Empty>
                     }
                 >
-                    {memberships.map((membership) => (
-                        <Item key={membership.organization.id} asChild>
-                            <Link
-                                href={route("/orgs/[slug]", { slug: membership.organization.slug })}
-                            >
-                                <ItemMedia>
-                                    <Building2Icon className="size-5" />
-                                </ItemMedia>
-                                <ItemContent>
-                                    <ItemTitle>{membership.organization.name}</ItemTitle>
-                                    <ItemDescription>
-                                        {OrganizationRole.formatList(membership.roles)}
-                                    </ItemDescription>
-                                </ItemContent>
-                                <ItemActions>
-                                    <ChevronRightIcon className="size-4" />
-                                </ItemActions>
-                            </Link>
-                        </Item>
+                    {groups.map((group) => (
+                        <Fragment key={group.organization.id}>
+                            <OrgRow group={group} />
+                            {group.teams.map((team) => (
+                                <Item key={team.id} size="sm" className="pl-10" asChild>
+                                    <Link href={route("/teams/[slug]", { slug: team.slug })}>
+                                        <ItemMedia>
+                                            <UsersIcon className="size-4" />
+                                        </ItemMedia>
+                                        <ItemContent>
+                                            <ItemTitle>{team.name}</ItemTitle>
+                                        </ItemContent>
+                                        <ItemActions>
+                                            <ChevronRightIcon className="size-4" />
+                                        </ItemActions>
+                                    </Link>
+                                </Item>
+                            ))}
+                        </Fragment>
                     ))}
                 </Show>
 
@@ -102,6 +111,43 @@ export function OrgSelector_Card() {
                 </Show>
             </CardContent>
         </Card>
+    );
+}
+
+type OrgGroup = OrgTeamGroup<
+    RouterOutput["user"]["listMemberships"][number],
+    RouterOutput["user"]["listTeamGrants"][number]
+>;
+
+/** An org's row: a link to the org scope with the caller's roles, or a plain row when they can't open it. */
+function OrgRow({ group }: { group: OrgGroup }) {
+    const body = (
+        <>
+            <ItemMedia>
+                <Building2Icon className="size-5" />
+            </ItemMedia>
+            <ItemContent>
+                <ItemTitle>{group.organization.name}</ItemTitle>
+                {group.membership && group.membership.roles.length > 0 && (
+                    <ItemDescription>
+                        {OrganizationRole.formatList(group.membership.roles)}
+                    </ItemDescription>
+                )}
+            </ItemContent>
+        </>
+    );
+
+    if (!group.canOpen) return <Item>{body}</Item>;
+
+    return (
+        <Item asChild>
+            <Link href={route("/orgs/[slug]", { slug: group.organization.slug })}>
+                {body}
+                <ItemActions>
+                    <ChevronRightIcon className="size-4" />
+                </ItemActions>
+            </Link>
+        </Item>
     );
 }
 
