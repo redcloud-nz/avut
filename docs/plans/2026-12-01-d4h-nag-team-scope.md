@@ -73,8 +73,9 @@ D4H Attendance Reminders now also lives in each D4H-linked team (`/teams/<slug>/
 
 ## Parked
 
-- Decide whether to remove D4H reminder opt-outs altogether (the public page, email link token, runner skip check, `D4HNagOptOut`, the org Opt-outs page). Raised by the user 2026-12-01 while planning #611.
+- Filed as #619. Decide whether to remove D4H reminder opt-outs altogether (the public page, email link token, runner skip check, `D4HNagOptOut`, the org Opt-outs page). Raised by the user 2026-12-01 while planning #611.
 
 ## Review notes
 
 - (group A) `src/trpc/routers/d4h-nag-router.test.ts` "lists every team's rules without a teamId" relies on test order: teamB's only rule is `ruleToDelete`, which the opt-out-by-token block deletes (fixtures seeded once in `beforeAll`). Give teamB a rule nothing deletes, or assert on rule ids no test removes.
+- (group B) `teams/[slug]/d4h-nag/rules/[rule_id]/page.tsx`: start the `listRuns` prefetch before awaiting `getRule`'s `fetchQuery` (still after the early returns), so the two don't run one after the other.

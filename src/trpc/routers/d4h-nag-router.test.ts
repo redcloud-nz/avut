@@ -79,6 +79,8 @@ describe("d4hNagRouter", () => {
         ruleRunnable: D4HNagRuleId.create(),
         rulePaused: D4HNagRuleId.create(),
         ruleToDelete: D4HNagRuleId.create(),
+        /** teamB's rule that no test deletes, so teamB always has one. */
+        ruleKeptB: D4HNagRuleId.create(),
         runA: D4HNagRunId.create(),
         runB: D4HNagRunId.create(),
         runUnlinked: D4HNagRunId.create(),
@@ -165,6 +167,7 @@ describe("d4hNagRouter", () => {
             { id: T.ruleRunnable, teamId: T.teamA },
             { id: T.rulePaused, teamId: T.teamA, enabled: false },
             { id: T.ruleToDelete, teamId: T.teamB },
+            { id: T.ruleKeptB, teamId: T.teamB, enabled: false },
         ];
         for (const rule of rules) {
             await db.d4HNagRule.create({

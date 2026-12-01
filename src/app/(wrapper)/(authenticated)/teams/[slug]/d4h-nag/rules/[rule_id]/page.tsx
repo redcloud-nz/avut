@@ -58,14 +58,15 @@ export default async function Team_D4HNag_Rule_Page(props: Props) {
 
     const ruleId = D4HNagRuleId.schema.parse(rule_id);
 
+    // Started before awaiting `getRule`, so the two reads run side by side.
+    prefetch(trpc.d4hNag.listRuns.queryOptions({ organizationId: organization.id, ruleId }));
+
     // Lands in the request-scoped cache, so the content's `getRule` read is a hit.
     const rule = await fetchQuery(
         trpc.d4hNag.getRule.queryOptions({ organizationId: organization.id, ruleId }),
     );
     // Another team's rule isn't shown from this one (unlike Skill Track's foreign sessions).
     if (rule.team.id !== team.id) notFound();
-
-    prefetch(trpc.d4hNag.listRuns.queryOptions({ organizationId: organization.id, ruleId }));
 
     return (
         <HydrateClient>
