@@ -9,7 +9,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 
-import { useQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Protect } from "@/components/protect";
 import {
@@ -20,7 +20,6 @@ import {
     ItemGroup,
     ItemTitle,
 } from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useOrganization } from "@/hooks/use-organization";
 import type { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
@@ -29,7 +28,8 @@ import { trpc } from "@/trpc/client";
  * A team detail page's **Related** section, in the secondary column: a tile counting the team's
  * personnel, linking to its Members page, and (behind `member: ["view"]`) a tile counting the
  * users with access, linking to its Users page. Shared by org admin and team admin, which pass
- * their own hrefs and, in `action`, any button for the heading.
+ * their own hrefs and, in `action`, any button for the heading. The page prefetches both
+ * counts (the users one only for `member: ["view"]`).
  */
 export function Teams_Related_Section({
     teamId,
@@ -45,7 +45,7 @@ export function Teams_Related_Section({
     const organization = useOrganization();
     const headingId = useId();
 
-    const membershipsQuery = useQuery(
+    const { data: memberships } = useSuspenseQuery(
         trpc.teams.listTeamMemberships.queryOptions({ organizationId: organization.id, teamId }),
     );
 
@@ -58,14 +58,11 @@ export function Teams_Related_Section({
                 {action}
             </div>
             <ItemGroup className="gap-2">
-                {membershipsQuery.isLoading && <Skeleton className="h-16 w-full" />}
-                {membershipsQuery.data && (
-                    <RelatedTile
-                        href={membersHref}
-                        title={`${membershipsQuery.data.length} Personnel`}
-                        description="assigned to this team"
-                    />
-                )}
+                <RelatedTile
+                    href={membersHref}
+                    title={`${memberships.length} Personnel`}
+                    description="assigned to this team"
+                />
                 <Protect permissions={{ member: ["view"] }}>
                     <UsersTile teamId={teamId} href={usersHref} />
                 </Protect>
@@ -77,17 +74,14 @@ export function Teams_Related_Section({
 function UsersTile({ teamId, href }: { teamId: TeamId; href: Route }) {
     const organization = useOrganization();
 
-    const usersQuery = useQuery(
+    const { data: users } = useSuspenseQuery(
         trpc.teamUsers.listTeamUsers.queryOptions({ organizationId: organization.id, teamId }),
     );
-
-    if (usersQuery.isLoading) return <Skeleton className="h-16 w-full" />;
-    if (!usersQuery.data) return null;
 
     return (
         <RelatedTile
             href={href}
-            title={`${usersQuery.data.length} ${usersQuery.data.length === 1 ? "User" : "Users"}`}
+            title={`${users.length} ${users.length === 1 ? "User" : "Users"}`}
             description="with access to this team"
         />
     );
