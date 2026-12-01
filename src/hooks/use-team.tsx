@@ -18,8 +18,9 @@ const TeamContext = createContext<TeamScope | null>(null);
 
 /**
  * Provides the team-scoped subtree (`/teams/[slug]`) with the team, as `requireTeam` loaded it in
- * the team layout, and the URL's slug. Unlike `OrganizationProvider`, it carries the data itself
- * rather than keying a query: the team is a server snapshot, so a team-scope edit must call
+ * the team layout, and the URL's slug. Unlike `OrganizationProvider`, which takes a promise and
+ * keys its queries, it carries the data itself, already loaded (the team layout still awaits
+ * `requireTeam`): the team is a server snapshot, so a team-scope edit must call
  * `router.refresh()` to show its change here.
  *
  * Team pages also sit inside an `OrganizationProvider` for the team's org, so `<Protect>`,

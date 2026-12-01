@@ -102,7 +102,7 @@
 
 ### Group C — developer docs
 
-- [ ] **8. Pattern docs follow the new shape** · `mechanical`
+- [x] **8. Pattern docs follow the new shape** — docs(nav): pattern docs follow the promise-passing layouts · `mechanical`
   - **Files:** `docs/patterns/route-access-control.md`, `docs/patterns/detail-page-data-fetching.md`, the `src/hooks/use-organization.tsx` and `use-current-user.tsx` docstrings.
   - **Do:** carry over the pattern-doc edits from `docs/static-frames-spike` (`git diff integration...docs/static-frames-spike -- docs/patterns`), limited to what this branch makes true:
     - Layouts no longer await.
@@ -134,7 +134,7 @@ None yet.
 - [x] **Group A1 (`eslint.config.mjs`):** the `useSession` restriction shares its block's `ignores`, which include `impersonation-banner.tsx`, and it doesn't catch `useQuery(sessionQueryOptions())`. Either add a `no-restricted-syntax` selector for `useQuery` called with `sessionQueryOptions()` / `trpc.user.getSession.queryOptions()`, or say in the config comment that it's a known gap.
 - [x] **Group A1 (`src/modules/d4h-i3/components/form-shared.tsx`):** the `ErrorBoundary` around `UserNameFieldValue_Name` swallows Next interrupts (a redirect or 403) from the session query. Rethrow them from the fallback (`unstable_rethrow` or an `isNextRouterError` check).
 - [x] **Group A2 (`src/hooks/use-organization.tsx`):** a `router.refresh()` no longer updates the org's three keys. The old layout's `HydrateClient` re-hydrated them; a new context promise only offers `initialData`, which is ignored once the key exists. Give `OrganizationProvider` the same new-promise effect as `CurrentUserProvider` (fb41b62e), keyed by the resolved org id, so changes made elsewhere arrive on refresh as they did on `integration`.
-- **Task 8:** `use-team.tsx`'s docstring ("Unlike `OrganizationProvider`, it carries the data itself rather than keying a query") is half stale.
+- [x] **Task 8:** `use-team.tsx`'s docstring ("Unlike `OrganizationProvider`, it carries the data itself rather than keying a query") is half stale.
 - [x] **Group A2 (gate layouts):** the sibling gate is copied five times (`admin`, `d4h`, `d4h-i3`, `skill-package-builder` layouts and `D4HNag_ModuleGate`). Extract one shared `src/components/organization-module-gate.tsx` (`<OrganizationModuleGate moduleId message />`, carrying the `ClientOnly`/`Suspense` wrapper and the docstring), and render `{children}<OrganizationModuleGate … />` from each layout; delete `D4HNag_ModuleGate` if nothing else needs it.
 - [x] **Group A2 (`teams/[slug]/{d4h,d4h-i3,skill-track}/layout.tsx`):** "never suspends" → "never waits on a fetch" (a `Promise.resolve` passed from a Server Component can still suspend briefly while its chunk streams).
 - [x] **Group B (`scope-switcher.tsx`, `sidebar-menu-boundary.tsx`):** both `ErrorBoundary`s swallow a `NEXT_REDIRECT` rejection of the org promise (stale session, closed account). Use `fallbackRender` and rethrow redirect digests only; keep catching the 404. Also skip `console.error` in `SidebarMenuBoundary` for `NEXT_HTTP_ERROR_FALLBACK` digests.
@@ -142,5 +142,5 @@ None yet.
 - [x] **Group B (`notifications-menu.tsx`):** the sr-only "(N unread)" needs a leading space (`{" "}`).
 - [x] **Group B (`app-navbar.tsx`, `help-button.tsx`):** comments should say Help also falls back because its `?help=` setter reads `useSearchParams()`, on every route during prerender.
 - [x] **Group B (`use-current-user.tsx`):** "nothing else hydrates the two keys" → the provider doesn't rely on other hydration (page-level `HydrateClient`s can still dehydrate them).
-- **Task 8:** `docs/patterns/detail-page-data-fetching.md` ~l.102 still says the authenticated layout renders `Std.SidebarInset` and the navbar.
-- **Task 8:** `orgs/[slug]/loading.tsx`'s comment still describes the org layout's "blocking `requireOrganization` call" (stale since task 4).
+- [x] **Task 8:** `docs/patterns/detail-page-data-fetching.md` ~l.102 still says the authenticated layout renders `Std.SidebarInset` and the navbar.
+- [x] **Task 8:** `orgs/[slug]/loading.tsx`'s comment still describes the org layout's "blocking `requireOrganization` call" (stale since task 4).

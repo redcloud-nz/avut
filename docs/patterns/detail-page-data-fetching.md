@@ -99,8 +99,8 @@ Key points:
   `personnel.getLinkedUser`, `teams.listTeamMemberships`) is `prefetch`-only, never
   awaited in `page.tsx` at all.
 - **`page.tsx` renders `Std.ScrollContainer`, and nothing else of the shell.** The
-  authenticated layout already renders `Std.SidebarInset` and the one navbar
-  (`AppNavbar`), so a page renders neither, and there's no page-level navbar or
+  scope's frame (`ScopeShell`, rendered by each scope's layout) already renders
+  `Std.SidebarInset` and the one navbar (`AppNavbar`), so a page renders neither, and there's no page-level navbar or
   breadcrumb strip: the trail is part of the page body (see
   [Page shell](#page-shell-scrollcontainer-and-the-trail)).
 - **No `<Suspense>` wrapper here.** `Std.ScrollContainer` wraps its children in its own
@@ -109,6 +109,19 @@ Key points:
   it, `Std.SidebarInset`'s `<Suspense fallback={<PageLoadingSpinner />}>` catches anything
   that suspends outside a `ScrollContainer` (see `src/components/blocks/std.tsx`). Don't
   add a third.
+- **The layouts above the page don't wait.** The current user and the org reach the page as
+  promises from their layouts, so the frame is already painted when the page's data
+  suspends. An unconverted page like this one falls back to its `loading.tsx` (or the
+  `Std.ScrollContainer` spinner) inside that frame. Read the current user with suspense
+  (`useCurrentUser()`, `useSuspenseQuery`), never plain `useSession()`, which renders its
+  pending state on the server and mismatches on hydration. Every reader of the org's keys
+  (`getOrganization`, `getOrganizationSettings`, `getMyRoles`) goes through
+  `useOrganization()`: a plain `useQuery` on those keys creates them empty during server
+  rendering, and the layout's seed can't fill them.
+- **A static route's frame arrives in the build-time static shell.** On `/user`,
+  `(wrapper)/loading.tsx`'s spinner is in the raw HTML, but it is swapped for the frame
+  (`$RC`) within that same static shell, so a viewer sees the frame. That's expected until
+  #487 re-checks `loading.tsx`.
 
 ### Variant: full-height pages (`Glorious` reports and matrices)
 
