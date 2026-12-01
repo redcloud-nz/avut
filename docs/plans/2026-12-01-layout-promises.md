@@ -27,7 +27,7 @@
 
 ### Group A1 — current user and session readers
 
-- [ ] **1. `fetchQuery` maps UNAUTHORIZED to the sign-in redirect**
+- [x] **1. `fetchQuery` maps UNAUTHORIZED to the sign-in redirect** — feat(trpc): map UNAUTHORIZED in fetchQuery to the sign-in redirect
   - **Files:** `src/trpc/server.tsx`, plus a small helper module and its test (for example `src/trpc/trpc-error-interrupts.ts`).
   - **Do:** wherever `fetchQuery` maps a tRPC `NOT_FOUND`/`FORBIDDEN` error to `notFound()`/`forbidden()`, map `UNAUTHORIZED` to the same redirect `requireSession()` uses (review §3.4 and §5.6). Extract the TRPCError → interrupt mapping into the helper, so the test doesn't import `server.tsx`, which drags in `routers/_app`, auth and prisma (`.claude/rules/testing.md`). Spike: the `src/trpc/server.tsx` hunks of `3cf2e60e`/`18a14b00`. Ignore the `HydrateAfter`/`loadOrganization` code, which was dropped.
   - **Done when:** the helper test covers NOT_FOUND, FORBIDDEN, UNAUTHORIZED and a passthrough error. `npm run check` passes.
