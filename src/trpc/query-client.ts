@@ -32,7 +32,7 @@ function trpcHttpStatusOf(error: unknown): number | undefined {
 }
 
 /**
- * The key prefix of `trpc.user.getSession` (the session query behind `useSession()`). Spelled
+ * The key prefix of `trpc.user.getSession` (the session query behind `sessionQueryOptions()`). Spelled
  * out as tRPC's `[path, { type }]` key shape, because this module also runs on the server and
  * can't import the client `trpc` proxy. `query-client.test.ts` checks it against the proxy.
  */

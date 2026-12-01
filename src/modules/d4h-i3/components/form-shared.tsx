@@ -5,11 +5,11 @@
 
 "use client";
 
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { ErrorBoundary } from "react-error-boundary";
 
 import { useMutation } from "@tanstack/react-query";
 
-import { useSession } from "@/client/auth-queries";
 import {
     deleteDraftFormInstanceMutation,
     saveDraftFormInstanceMutation,
@@ -19,6 +19,7 @@ import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Field, FieldTitle } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { I3FormStatusBadge } from "@/components/ui/status-badge";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useDebouncedAutosave } from "@/hooks/use-debounced-autosave";
 import { usePreferences } from "@/hooks/use-preferences";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
@@ -38,19 +39,24 @@ export function formatItemCount(count: number): string {
  * @param className - Classes for the name, e.g. to line it up with the field beside it.
  */
 export function UserNameFieldValue({ className }: { className?: string }) {
-    const { data, error, isPending } = useSession();
+    return (
+        <ErrorBoundary
+            fallback={
+                <Alert variant="warning" className="min-w-1/2">
+                    <AlertTitle>Unable to load user information.</AlertTitle>
+                </Alert>
+            }
+        >
+            <Suspense fallback={<Skeleton className="min-w-1/2 h-8" />}>
+                <UserNameFieldValue_Name className={className} />
+            </Suspense>
+        </ErrorBoundary>
+    );
+}
 
-    if (isPending) {
-        return <Skeleton className="min-w-1/2 h-8" />;
-    } else if (error) {
-        return (
-            <Alert variant="warning" className="min-w-1/2">
-                <AlertTitle>Unable to load user information.</AlertTitle>
-            </Alert>
-        );
-    } else if (data) {
-        return <div className={className}>{data.user.name}</div>;
-    }
+function UserNameFieldValue_Name({ className }: { className?: string }) {
+    const user = useCurrentUser();
+    return user ? <div className={className}>{user.name}</div> : null;
 }
 
 /**

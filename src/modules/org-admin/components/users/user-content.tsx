@@ -11,13 +11,13 @@ import { useRef } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { useSession } from "@/client/auth-queries";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { Protect } from "@/components/protect";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
 import { OrganizationRole } from "@/lib/schemas/organization-role";
@@ -34,7 +34,7 @@ import { trpc } from "@/trpc/client";
 export function AdminModule_User_Content({ userId }: { userId: UserId }) {
     const organization = useOrganization();
     const slug = organization.slug;
-    const { data: session } = useSession();
+    const currentUser = useCurrentUser();
 
     // The User card's pencil: where Link person and Unlink return focus once their button is gone.
     const editButtonRef = useRef<HTMLButtonElement>(null);
@@ -79,7 +79,7 @@ export function AdminModule_User_Content({ userId }: { userId: UserId }) {
                                         userId={userId}
                                         member={member}
                                         linkedPerson={linkedPerson}
-                                        currentUserId={session?.user.id}
+                                        currentUserId={currentUser?.id}
                                         returnFocusRef={editButtonRef}
                                     />
                                 </>

@@ -20,7 +20,6 @@ import {
     linkedAccountsQueryOptions,
     requestPasswordResetMutationOptions,
     resetPasswordMutationOptions,
-    useSession,
 } from "@/client/auth-queries";
 import { Alert } from "@/components/ui/alert";
 import { Button, MutationButton } from "@/components/ui/button";
@@ -38,8 +37,8 @@ import {
 import { DialogBoundary } from "@/components/ui/dialog-boundary";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { RainbowSpinner } from "@/components/ui/loading";
 import { PasswordInput } from "@/components/ui/password-input";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { authQueryKeys } from "@/lib/auth-query-keys";
 import {
     ConfirmPasswordSchema,
@@ -107,11 +106,12 @@ function Password_DialogBody({ onDone }: { onDone: () => void }) {
  * none, so no server-only endpoint is needed — the same mutation that backs `/auth/forgot-password`.
  */
 function SetPassword_DialogBody({ onDone }: { onDone: () => void }) {
-    const sessionQuery = useSession();
+    // Suspends, if at all, into the dialog's `DialogBoundary`.
+    const currentUser = useCurrentUser();
     const queryClient = useQueryClient();
     const [codeSent, setCodeSent] = useState(false);
 
-    const email = sessionQuery.data?.user.email;
+    const email = currentUser?.email;
 
     const sendCode = useMutation({
         ...requestPasswordResetMutationOptions(),
@@ -159,9 +159,7 @@ function SetPassword_DialogBody({ onDone }: { onDone: () => void }) {
                         password set. Set one to be able to sign in with your email address.
                     </Alert>
 
-                    {sessionQuery.isPending ? (
-                        <RainbowSpinner className="mx-auto" />
-                    ) : !email ? (
+                    {!email ? (
                         <Alert variant="destructive">
                             Could not determine your email address. Please reload the page.
                         </Alert>

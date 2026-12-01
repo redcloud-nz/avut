@@ -9,7 +9,6 @@ import { useRef } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { useUser } from "@/client/auth-queries";
 import { OrgUserLink } from "@/components/entity-links/org-user-link";
 import { ObjectIcons } from "@/components/icons";
 import { Protect } from "@/components/protect";
@@ -24,6 +23,7 @@ import {
     ItemGroup,
     ItemTitle,
 } from "@/components/ui/item";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useOrganization } from "@/hooks/use-organization";
 import { TeamData } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
@@ -47,7 +47,7 @@ export function Teams_TeamAccess_Card({
     onSelfRevoked?: () => void;
 }) {
     const organization = useOrganization();
-    const { data: currentUser } = useUser();
+    const currentUser = useCurrentUser();
 
     const [action, setAction] = useQueryState(
         "action",

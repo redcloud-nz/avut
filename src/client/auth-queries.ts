@@ -10,7 +10,7 @@ import { authClient } from "@/client/auth-client";
 import { authQueryKeys } from "@/lib/auth-query-keys";
 import { trpc, type RouterOutput } from "@/trpc/client";
 
-/** The shape `useSession()`/`useUser()` resolve to — `trpc.user.getSession`'s output. */
+/** The session `sessionQueryOptions()` resolves to — `trpc.user.getSession`'s output. */
 export type SessionData = NonNullable<RouterOutput["user"]["getSession"]>;
 
 /**
@@ -30,20 +30,19 @@ export function sessionQueryOptions() {
 }
 
 /**
- * Read the current session.
+ * Read the current session without suspending, for the two readers that need its pending and
+ * error states: `SessionWatcher` (renders nothing, and must ignore an offline refetch error) and
+ * `SignOut` (a public page with no session from the server). Everywhere else, read with suspense:
+ * `useCurrentUser()` from `@/hooks/use-current-user`, or `useSuspenseQuery(sessionQueryOptions())`.
+ * A plain `useQuery` renders its pending state on the server and mismatches when it hydrates
+ * (lint).
  *
- * Prefer this over Better Auth's own `authClient.useSession()`, which keeps its own
- * nanostore cache with no relationship to React Query — a second copy of the session that
+ * Both this and the suspense readers beat Better Auth's own `authClient.useSession()`, which keeps
+ * its own nanostore cache with no relationship to React Query — a second copy of the session that
  * goes stale independently, cannot be hydrated from the server, and survives sign-out.
  */
 export function useSession() {
     return useQuery(sessionQueryOptions());
-}
-
-/** Read the current user, if any. */
-export function useUser() {
-    const { data, ...rest } = useSession();
-    return { ...rest, data: data?.user };
 }
 
 /**

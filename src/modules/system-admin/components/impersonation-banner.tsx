@@ -11,8 +11,8 @@ import { toast } from "sonner";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 
 import { authClient } from "@/client/auth-client";
+import { sessionQueryOptions } from "@/client/auth-queries";
 import { MutationButton } from "@/components/ui/button";
-import { trpc } from "@/trpc/client";
 
 /**
  * App-wide banner shown whenever the current session is an admin impersonating another
@@ -36,7 +36,7 @@ import { trpc } from "@/trpc/client";
  * `--impersonation-h` to its height, which pushes the sidebar and `Std.SidebarInset` down (#87).
  */
 export function ImpersonationBanner() {
-    const { data } = useSuspenseQuery(trpc.user.getSession.queryOptions());
+    const { data } = useSuspenseQuery(sessionQueryOptions());
 
     const impersonatedBy = data?.session?.impersonatedBy;
     const user = data?.user;

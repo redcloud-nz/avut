@@ -10,6 +10,7 @@ import Link from "next/link";
 
 import { useSuspenseQueries } from "@tanstack/react-query";
 
+import { sessionQueryOptions } from "@/client/auth-queries";
 import { Show } from "@/components/show";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -29,7 +30,7 @@ import { trpc } from "@/trpc/client";
 
 export function OrgSelector_Card() {
     const [{ data: session }, { data: memberships }] = useSuspenseQueries({
-        queries: [trpc.user.getSession.queryOptions(), trpc.user.listMemberships.queryOptions()],
+        queries: [sessionQueryOptions(), trpc.user.listMemberships.queryOptions()],
     });
 
     return (

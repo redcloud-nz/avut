@@ -9,11 +9,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { useUser } from "@/client/auth-queries";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 import { SystemAdmin_User_ActionsCard, SystemAdmin_UserActions_Menu } from "./user-actions-menu";
 
-vi.mock("@/client/auth-queries", () => ({ useUser: vi.fn() }));
+vi.mock("@/hooks/use-current-user", () => ({ useCurrentUser: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
@@ -27,7 +27,7 @@ vi.mock("@/client/auth-client", () => ({
     },
 }));
 
-const mockUseUser = vi.mocked(useUser);
+const mockUseCurrentUser = vi.mocked(useCurrentUser);
 
 const OTHER_ID = "0000000000000001";
 const SELF_ID = "0000000000000002";
@@ -77,8 +77,8 @@ function renderPage(user: MenuUser) {
 describe("SystemAdmin_UserActions_Menu", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mockUseUser.mockReturnValue({ data: { id: SELF_ID } } as unknown as ReturnType<
-            typeof useUser
+        mockUseCurrentUser.mockReturnValue({ id: SELF_ID } as unknown as ReturnType<
+            typeof useCurrentUser
         >);
     });
 
@@ -88,8 +88,8 @@ describe("SystemAdmin_UserActions_Menu", () => {
         expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
 
-    it("renders no action card until the signed-in operator is known", () => {
-        mockUseUser.mockReturnValue({ data: undefined } as unknown as ReturnType<typeof useUser>);
+    it("renders no action card when there is no signed-in operator", () => {
+        mockUseCurrentUser.mockReturnValue(null);
         renderPage(makeUser());
 
         expect(screen.queryByRole("button", { name: /Impersonate/ })).not.toBeInTheDocument();

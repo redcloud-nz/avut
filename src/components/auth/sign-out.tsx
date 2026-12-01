@@ -7,6 +7,7 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+// eslint-disable-next-line no-restricted-imports -- a public page with no session from the server; it waits on the pending state itself
 import { signOut, useSession } from "@/client/auth-queries";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

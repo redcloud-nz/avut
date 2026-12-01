@@ -10,7 +10,6 @@ import { toast } from "sonner";
 
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 
-import { sessionQueryOptions } from "@/client/auth-queries";
 import { userNotesEffects } from "@/client/user-notes-effects";
 import type { SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { ObjectIcons } from "@/components/icons";
@@ -19,6 +18,7 @@ import { NoteEditor } from "@/components/notes/note-editor";
 import { isNoteNotFound, NoteGoneBoundary } from "@/components/notes/note-gone-boundary";
 import { notesBreadcrumbs } from "@/components/notes/notes-breadcrumbs";
 import { RecordCardEditButton, RecordCardMenu } from "@/components/ui/record-card-actions";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { route } from "@/lib/routes";
 import { UserNoteData, UserNoteId } from "@/lib/schemas/user-note";
 import { trpc } from "@/trpc/client";
@@ -31,12 +31,11 @@ import { UserNotes_DeleteNote_Dialog } from "./delete-user-note-dialog";
  * (see `NoteGoneBoundary`).
  */
 export function UserNote_Content({ noteId }: { noteId: UserNoteId }) {
-    // The session is loaded by the authenticated layout, so this doesn't suspend.
-    const { data: session } = useSuspenseQuery(sessionQueryOptions());
-    if (!session) throw new Error("Personal notes need a signed-in user.");
+    const currentUser = useCurrentUser();
+    if (!currentUser) throw new Error("Personal notes need a signed-in user.");
 
     return (
-        <NoteGoneBoundary scopeId={session.user.id} noteId={noteId} listHref="/user/notes">
+        <NoteGoneBoundary scopeId={currentUser.id} noteId={noteId} listHref="/user/notes">
             <UserNote_Body noteId={noteId} />
         </NoteGoneBoundary>
     );

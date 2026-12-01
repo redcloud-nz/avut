@@ -10,6 +10,7 @@ import Link from "next/link";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
+import { sessionQueryOptions } from "@/client/auth-queries";
 import {
     PersonalD4HAccessTokensIcon,
     PersonalProfileIcon,
@@ -31,14 +32,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WhatsNewMenuItem } from "@/components/whats-new/whats-new-button";
 import { signOutUrl } from "@/lib/auth-redirect";
 import { getUserInitials } from "@/lib/utils";
-import { trpc } from "@/trpc/client";
 
 export function UserMenu_Skeleton() {
     return <Skeleton className="size-8 rounded-md" />;
 }
 
 export function UserMenu() {
-    const { data: session } = useSuspenseQuery(trpc.user.getSession.queryOptions());
+    const { data: session } = useSuspenseQuery(sessionQueryOptions());
 
     if (!session) return null;
 

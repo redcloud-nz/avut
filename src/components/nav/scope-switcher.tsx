@@ -10,6 +10,7 @@ import Link from "next/link";
 
 import { useSuspenseQueries } from "@tanstack/react-query";
 
+import { sessionQueryOptions } from "@/client/auth-queries";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -68,7 +69,7 @@ export function ScopeSwitcher() {
 
     const [{ data: session }, { data: memberships }, { data: teamGrants }] = useSuspenseQueries({
         queries: [
-            trpc.user.getSession.queryOptions(),
+            sessionQueryOptions(),
             trpc.user.listMemberships.queryOptions(),
             trpc.user.listTeamGrants.queryOptions(),
         ],
