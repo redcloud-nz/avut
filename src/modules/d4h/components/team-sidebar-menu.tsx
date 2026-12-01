@@ -22,8 +22,22 @@ export function D4H_Team_Sidebar_Menu() {
     if (!team.d4h) return null;
 
     return (
-        <Protect permissions={{ d4hEquipment: ["view"] }}>
-            <NavSubItem label="Members" href={route("/teams/[slug]/d4h/members", { slug })} />
-        </Protect>
+        <>
+            <NavSubItem label="Team" href={route("/teams/[slug]/d4h/team", { slug })} />
+            <Protect permissions={{ d4hEquipment: ["view"] }}>
+                <NavSubItem label="Members" href={route("/teams/[slug]/d4h/members", { slug })} />
+                <NavSubItem
+                    label="Equipment Categories"
+                    href={route("/teams/[slug]/d4h/categories", { slug })}
+                />
+                <NavSubItem
+                    label="Equipment Brands"
+                    href={route("/teams/[slug]/d4h/brands", { slug })}
+                />
+            </Protect>
+            <Protect permissions={{ d4hTask: ["view"] }}>
+                <NavSubItem label="Tasks" href={route("/teams/[slug]/d4h/tasks", { slug })} />
+            </Protect>
+        </>
     );
 }

@@ -30,7 +30,8 @@ import {
 } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { D4HEquipmentModel } from "@/lib/schemas/d4h/equipment-model";
 import {
     D4HModule_OpenRecordInD4H_Button,
@@ -41,13 +42,20 @@ import { trpc } from "@/trpc/client";
 /** One D4H equipment brand: its details and its models. */
 export function D4HModule_Brand_Content({ brandId }: { brandId: number }) {
     const organization = useOrganization();
-    const { slug } = organization;
+    const scopeTeamId = useScopeD4HTeamId() ?? undefined;
+    const scopedRoute = useScopedRoute();
 
     const { data: brands } = useSuspenseQuery(
-        trpc.d4hApi.listEquipmentBrands.queryOptions({ organizationId: organization.id }),
+        trpc.d4hApi.listEquipmentBrands.queryOptions({
+            organizationId: organization.id,
+            teamId: scopeTeamId,
+        }),
     );
     const { data: allModels } = useSuspenseQuery(
-        trpc.d4hApi.listEquipmentModels.queryOptions({ organizationId: organization.id }),
+        trpc.d4hApi.listEquipmentModels.queryOptions({
+            organizationId: organization.id,
+            teamId: scopeTeamId,
+        }),
     );
 
     const brand = brands.find((b) => b.id === brandId);
@@ -97,7 +105,16 @@ export function D4HModule_Brand_Content({ brandId }: { brandId: number }) {
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
                 items={[
-                    { label: "Equipment Brands", href: route("/orgs/[slug]/d4h/brands", { slug }) },
+                    {
+                        label: "Equipment Brands",
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h/brands",
+                                team: "/teams/[slug]/d4h/brands",
+                            },
+                            {},
+                        ),
+                    },
                 ]}
             />
             <Saratoga.Header>
@@ -106,7 +123,7 @@ export function D4HModule_Brand_Content({ brandId }: { brandId: number }) {
                     <D4HModule_OpenRecordInD4H_Button
                         record="brand"
                         id={brand.id}
-                        teamId={ownerTeamId(brand.owner)}
+                        teamId={ownerTeamId(brand.owner) ?? scopeTeamId}
                     />
                 </Saratoga.Actions>
             </Saratoga.Header>

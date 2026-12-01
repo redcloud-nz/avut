@@ -30,7 +30,8 @@ import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { D4HEquipmentStatus } from "@/lib/schemas/d4h/equipment-item";
 import {
     D4HModule_OpenRecordInD4H_Button,
@@ -38,13 +39,18 @@ import {
 } from "@/modules/d4h/components/open-in-d4h-button";
 import { trpc } from "@/trpc/client";
 
-/** One D4H equipment type: its details and its current items across every team. */
+/** One D4H equipment type: its details and its current items in the scope's teams. */
 export function D4HModule_Type_Content({ typeId }: { typeId: number }) {
     const organization = useOrganization();
-    const { slug } = organization;
+    const scopeTeamId = useScopeD4HTeamId() ?? undefined;
+    const inTeamScope = scopeTeamId !== undefined;
+    const scopedRoute = useScopedRoute();
 
     const { data: kinds } = useSuspenseQuery(
-        trpc.d4hApi.listEquipmentKinds.queryOptions({ organizationId: organization.id }),
+        trpc.d4hApi.listEquipmentKinds.queryOptions({
+            organizationId: organization.id,
+            teamId: scopeTeamId,
+        }),
     );
 
     // Check the type before reading its items, so an unknown type shows the not-found panel.
@@ -54,6 +60,7 @@ export function D4HModule_Type_Content({ typeId }: { typeId: number }) {
     const { data: items } = useSuspenseQuery(
         trpc.d4hApi.listEquipmentKindItems.queryOptions({
             organizationId: organization.id,
+            teamId: scopeTeamId,
             kindId: typeId,
         }),
     );
@@ -74,16 +81,21 @@ export function D4HModule_Type_Content({ typeId }: { typeId: number }) {
                     enableSorting: true,
                     enableColumnFilter: false,
                 }),
-                columnHelper.accessor("team.title", {
-                    header: "Team",
-                    cell: (ctx) => {
-                        const { team } = ctx.row.original;
-                        return <D4HTeamLink team={{ ...team, resourceType: "Team" }} />;
-                    },
-                    enableGlobalFilter: true,
-                    enableSorting: true,
-                    enableColumnFilter: false,
-                }),
+                // In team scope every row is the scope's team, so the column says nothing.
+                ...(inTeamScope
+                    ? []
+                    : [
+                          columnHelper.accessor("team.title", {
+                              header: "Team",
+                              cell: (ctx) => {
+                                  const { team } = ctx.row.original;
+                                  return <D4HTeamLink team={{ ...team, resourceType: "Team" }} />;
+                              },
+                              enableGlobalFilter: true,
+                              enableSorting: true,
+                              enableColumnFilter: false,
+                          }),
+                      ]),
                 columnHelper.accessor(
                     (item) =>
                         item.holder ? (item.holder.name ?? `Member #${item.holder.id}`) : "",
@@ -155,7 +167,7 @@ export function D4HModule_Type_Content({ typeId }: { typeId: number }) {
                     },
                 }),
             ]),
-        [],
+        [inTeamScope],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
@@ -178,14 +190,23 @@ export function D4HModule_Type_Content({ typeId }: { typeId: number }) {
                 items={[
                     {
                         label: "Equipment Categories",
-                        href: route("/orgs/[slug]/d4h/categories", { slug }),
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h/categories",
+                                team: "/teams/[slug]/d4h/categories",
+                            },
+                            {},
+                        ),
                     },
                     {
                         label: kind.category.title,
-                        href: route("/orgs/[slug]/d4h/categories/[category_id]", {
-                            slug,
-                            category_id: String(kind.category.id),
-                        }),
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h/categories/[category_id]",
+                                team: "/teams/[slug]/d4h/categories/[category_id]",
+                            },
+                            { category_id: String(kind.category.id) },
+                        ),
                     },
                 ]}
             />
@@ -195,7 +216,7 @@ export function D4HModule_Type_Content({ typeId }: { typeId: number }) {
                     <D4HModule_OpenRecordInD4H_Button
                         record="type"
                         id={kind.id}
-                        teamId={ownerTeamId(kind.owner)}
+                        teamId={ownerTeamId(kind.owner) ?? scopeTeamId}
                     />
                 </Saratoga.Actions>
             </Saratoga.Header>

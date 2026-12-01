@@ -62,15 +62,23 @@ The D4H wrappers have a few quirks of their own:
   because D4H refs are free text and some already start with `#`. Use it wherever a ref renders
   outside a plain string. Pass `label` only when the call site holds a ready-made label and no
   ref. `EntityLink`'s `title` is a `ReactNode` for this.
+- `D4HEquipmentCategoryLink`, `D4HEquipmentTypeLink`, `D4HEquipmentBrandLink` and
+  `D4HEquipmentModelLink` follow the scope: they link to the team's catalogue pages
+  (`/teams/[slug]/d4h/{categories,types,brands,models}/…`) in team scope and the org's
+  (`/orgs/[slug]/d4h/…`) in org scope (`useD4HCatalogueLinkScope` + `scopedRoute()`). In team
+  scope, a record whose `owner` is another D4H team links to the org page, since the team's
+  catalogue doesn't have it; pass `owner` when you have it. They render only inside one of those
+  two scopes (they throw elsewhere).
 - A catalogue record's `owner` (category, type, brand, model) is the resolved owner with its
   `title`, which the hover card shows. A caller building the ref from a template's snapshot
   titles adds the owner it looked up, or leaves it out.
 - D4H brand and model ids on an item can be `null`; render those as plain text at the call
   site rather than building a link.
 
-Each wrapper resolves its own route via `route()`, sources `organization.slug` from
-`useOrganization()` internally (callers don't need it in scope just to render a link — drop
-it from `useMemo` deps if it's no longer used for anything else), and renders whatever
+Each wrapper resolves its own route internally, so callers don't need a slug in scope just to
+render a link (drop it from `useMemo` deps if it's no longer used for anything else). The
+`route()` wrappers source `organization.slug` from `useOrganization()`; the catalogue links above
+take the slug from the current scope. Each renders whatever
 enrichment field it has as the `HoverCardContent` body:
 
 ```tsx

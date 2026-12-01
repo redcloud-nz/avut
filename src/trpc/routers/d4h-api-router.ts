@@ -67,11 +67,25 @@ const D4HEquipmentItemRow = D4HEquipmentListItem.schema.extend({
 });
 
 /**
- * The current items `fetchTeamItems` lists, in every D4H team the token reaches, each with the
- * team that owns it and, when it's issued to a person, who holds it.
+ * The D4H teams a catalogue procedure reads: every team the token reaches when `teamId` is
+ * undefined, otherwise just that team. A `teamId` the token can't reach is not found.
+ */
+function catalogueTeams<T extends { id: number }>(d4HTeams: readonly T[], teamId?: number): T[] {
+    if (teamId === undefined) return [...d4HTeams];
+    const team = d4HTeams.find((t) => t.id === teamId);
+    if (!team) throw new NotFoundError(`D4H team ${teamId} not found.`);
+    return [team];
+}
+
+/**
+ * The current items `fetchTeamItems` lists, in every D4H team the token reaches (or only
+ * `teamId`, see {@link catalogueTeams}), each with the team that owns it and, when it's issued to
+ * a person, who holds it.
  *
  * An item listed under more than one team is kept once and attributed to its `owner` team, or to
- * the team that listed it when the token can't reach the owner.
+ * the team that listed it when the token can't reach the owner. With `teamId`, only the items that
+ * team owns are kept (a team's list can include items another team owns, whose item page would be
+ * not found), so every row is attributed to that team.
  *
  * Holder names come from the owning team's (cached) member list, never from the item's
  * `location`, which keeps only the holder's type and id. A team's members are fetched only when
@@ -81,18 +95,21 @@ const D4HEquipmentItemRow = D4HEquipmentListItem.schema.extend({
 async function listItemsAcrossTeams(
     accessToken: D4HAccessToken_ServerOnly,
     fetchTeamItems: (teamId: number) => Promise<D4HEquipmentListItem[]>,
+    teamId?: number,
 ): Promise<z.infer<typeof D4HEquipmentItemRow>[]> {
     const credentialRef = toD4HCredentialRef(accessToken);
     const { d4HTeams } = await getD4HTokenMetadata(credentialRef);
 
     const listed = (
         await Promise.all(
-            d4HTeams.map(async (listingTeam) => {
+            catalogueTeams(d4HTeams, teamId).map(async (listingTeam) => {
                 const teamItems = await fetchTeamItems(listingTeam.id);
-                return teamItems.map((item) => ({
-                    item,
-                    team: d4HTeams.find((team) => team.id === item.owner.id) ?? listingTeam,
-                }));
+                return teamItems
+                    .filter((item) => teamId === undefined || item.owner.id === teamId)
+                    .map((item) => ({
+                        item,
+                        team: d4HTeams.find((team) => team.id === item.owner.id) ?? listingTeam,
+                    }));
             }),
         )
     ).flat();
@@ -216,13 +233,14 @@ export const d4hApiRouter = createTrpcRouter({
         }),
 
     /**
-     * One equipment model, found in any D4H team the token reaches, with its brand's title and
-     * its current items across those teams (see {@link listItemsAcrossTeams}). A model owned by the
-     * organisation has no team, so none is asked for. The brand's title is `null` when no reachable
-     * team lists the brand.
+     * One equipment model, found in any D4H team the token reaches (or only `teamId`, see
+     * {@link catalogueTeams}), with its brand's title and its current items across those teams
+     * (see {@link listItemsAcrossTeams}; with `teamId`, only the items that team owns). A model
+     * owned by the organisation has no team, so none is asked for. The brand's title is `null`
+     * when no team read lists the brand.
      */
     getEquipmentModel: organizationProcedure({ d4hEquipment: ["view"] })
-        .input(z.object({ modelId: z.number() }))
+        .input(z.object({ modelId: z.number(), teamId: z.number().int().optional() }))
         .output(
             z.object({
                 model: D4HEquipmentModel.schema.extend({
@@ -233,23 +251,27 @@ export const d4hApiRouter = createTrpcRouter({
                 items: z.array(D4HEquipmentItemRow),
             }),
         )
-        .query(async ({ ctx, input: { modelId } }) => {
+        .query(async ({ ctx, input: { modelId, teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
             const metadata = await getD4HTokenMetadata(toD4HCredentialRef(accessToken));
+            const teams = catalogueTeams(metadata.d4HTeams, teamId);
 
             const [models, brands, items] = await Promise.all([
                 Promise.all(
-                    metadata.d4HTeams.map((team) =>
+                    teams.map((team) =>
                         fetchD4HTeamEquipmentModels(accessToken, team.id, metadata),
                     ),
                 ).then((lists) => lists.flat()),
                 Promise.all(
-                    metadata.d4HTeams.map((team) =>
+                    teams.map((team) =>
                         fetchD4HTeamEquipmentBrands(accessToken, team.id, metadata),
                     ),
                 ).then((lists) => lists.flat()),
-                listItemsAcrossTeams(accessToken, (teamId) =>
-                    fetchD4HEquipmentItemsByModel(accessToken, teamId, modelId),
+                listItemsAcrossTeams(
+                    accessToken,
+                    (listingTeamId) =>
+                        fetchD4HEquipmentItemsByModel(accessToken, listingTeamId, modelId),
+                    teamId,
                 ),
             ]);
 
@@ -301,20 +323,23 @@ export const d4hApiRouter = createTrpcRouter({
         }),
 
     /**
-     * Lists all equipment brands in the D4H system that are accessible to the organization.
+     * Lists the equipment brands in every D4H team the token reaches, or only in `teamId` (see
+     * {@link catalogueTeams}). Each record's owner is resolved against every team and
+     * organisation the token reaches.
      */
     listEquipmentBrands: organizationProcedure({
         d4hEquipment: ["view"],
     })
+        .input(z.object({ teamId: z.number().int().optional() }))
         .output(z.array(D4HEquipmentBrand.schema))
-        .query(async ({ ctx }) => {
+        .query(async ({ ctx, input: { teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
 
             const metadata = await getD4HTokenMetadata(toD4HCredentialRef(accessToken));
 
             const brands = (
                 await Promise.all(
-                    metadata.d4HTeams.map((team) =>
+                    catalogueTeams(metadata.d4HTeams, teamId).map((team) =>
                         fetchD4HTeamEquipmentBrands(accessToken, team.id, metadata),
                     ),
                 )
@@ -324,20 +349,23 @@ export const d4hApiRouter = createTrpcRouter({
         }),
 
     /**
-     * Lists all equipment categories in the D4H system that are accessible to the organization.
+     * Lists the equipment categories in every D4H team the token reaches, or only in `teamId` (see
+     * {@link catalogueTeams}). Each record's owner is resolved against every team and
+     * organisation the token reaches.
      */
     listEquipmentCategories: organizationProcedure({
         d4hEquipment: ["view"],
     })
+        .input(z.object({ teamId: z.number().int().optional() }))
         .output(z.array(D4HEquipmentCategory.schema))
-        .query(async ({ ctx }) => {
+        .query(async ({ ctx, input: { teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
 
             const metadata = await getD4HTokenMetadata(toD4HCredentialRef(accessToken));
 
             const categories = (
                 await Promise.all(
-                    metadata.d4HTeams.map((team) =>
+                    catalogueTeams(metadata.d4HTeams, teamId).map((team) =>
                         fetchD4HTeamEquipmentCategories(accessToken, team.id, metadata),
                     ),
                 )
@@ -367,35 +395,40 @@ export const d4hApiRouter = createTrpcRouter({
         }),
 
     /**
-     * The current items of one equipment kind, in every D4H team the token reaches: see
-     * {@link listItemsAcrossTeams}.
+     * The current items of one equipment kind, in every D4H team the token reaches, or only the
+     * items `teamId` owns: see {@link listItemsAcrossTeams}.
      */
     listEquipmentKindItems: organizationProcedure({ d4hEquipment: ["view"] })
-        .input(z.object({ kindId: z.number() }))
+        .input(z.object({ kindId: z.number(), teamId: z.number().int().optional() }))
         .output(z.array(D4HEquipmentItemRow))
-        .query(async ({ ctx, input: { kindId } }) => {
+        .query(async ({ ctx, input: { kindId, teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
 
-            return listItemsAcrossTeams(accessToken, (teamId) =>
-                fetchD4HEquipmentItemsByKind(accessToken, teamId, kindId),
+            return listItemsAcrossTeams(
+                accessToken,
+                (listingTeamId) => fetchD4HEquipmentItemsByKind(accessToken, listingTeamId, kindId),
+                teamId,
             );
         }),
 
     /**
-     * Lists all equipment kinds in the D4H system that are accessible to the organization.
+     * Lists the equipment kinds in every D4H team the token reaches, or only in `teamId` (see
+     * {@link catalogueTeams}). Each record's owner is resolved against every team and
+     * organisation the token reaches.
      */
     listEquipmentKinds: organizationProcedure({
         d4hEquipment: ["view"],
     })
+        .input(z.object({ teamId: z.number().int().optional() }))
         .output(z.array(D4HEquipmentKind.schema))
-        .query(async ({ ctx }) => {
+        .query(async ({ ctx, input: { teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
 
             const metadata = await getD4HTokenMetadata(toD4HCredentialRef(accessToken));
 
             const kinds = (
                 await Promise.all(
-                    metadata.d4HTeams.map((team) =>
+                    catalogueTeams(metadata.d4HTeams, teamId).map((team) =>
                         fetchD4HTeamEquipmentKinds(accessToken, team.id, metadata),
                     ),
                 )
@@ -405,20 +438,23 @@ export const d4hApiRouter = createTrpcRouter({
         }),
 
     /**
-     * Lists all equipment models in the D4H system that are accessible to the organization.
+     * Lists the equipment models in every D4H team the token reaches, or only in `teamId` (see
+     * {@link catalogueTeams}). Each record's owner is resolved against every team and
+     * organisation the token reaches.
      */
     listEquipmentModels: organizationProcedure({
         d4hEquipment: ["view"],
     })
+        .input(z.object({ teamId: z.number().int().optional() }))
         .output(z.array(D4HEquipmentModel.schema))
-        .query(async ({ ctx }) => {
+        .query(async ({ ctx, input: { teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
 
             const metadata = await getD4HTokenMetadata(toD4HCredentialRef(accessToken));
 
             const models = (
                 await Promise.all(
-                    metadata.d4HTeams.map((team) =>
+                    catalogueTeams(metadata.d4HTeams, teamId).map((team) =>
                         fetchD4HTeamEquipmentModels(accessToken, team.id, metadata),
                     ),
                 )
