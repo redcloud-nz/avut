@@ -8,6 +8,7 @@ routes:
   - "/orgs/[slug]/admin/teams/[team_id]/history"
   - "/orgs/[slug]/admin/teams/[team_id]/members"
   - "/orgs/[slug]/admin/teams/[team_id]/members/[person_id]"
+  - "/orgs/[slug]/admin/teams/[team_id]/users"
 keyTerms: ["team", "person", "d4h"]
 ---
 
@@ -15,13 +16,13 @@ keyTerms: ["team", "person", "d4h"]
 report on a team's skills. The list shows **Active** teams; owners and admins
 add one with **New Team**.
 
-A team's **Related** card shows how many personnel are on it. Open it for the
-member list, where **New Member** adds someone. Open a member to see the
+A team's **Related** section shows how many personnel are on it. Open that for
+the member list, where **New Member** adds someone. Open a member to see the
 membership, and use **Remove from team**, in the Membership card's menu (⋮), to
 take them off; the membership goes to the Rubbish bin.
 
 Change the team's details with the pencil on its **Team** card, and add someone
-with **Add** on the **Related** card. The Team card's menu (⋮) has **Archive**
+with **Add** beside **Related**. The Team card's menu (⋮) has **Archive**
 and **Delete**. Archiving keeps the members and history, but the team takes no
 new members and stops syncing with D4H; **Restore** undoes it. Deleting moves
 the team to the Rubbish bin. **Updated**, at the foot of the Team card, opens
@@ -29,11 +30,12 @@ the team's history: every change made to it.
 
 **Slug and access.** A team can have an optional **Slug**, set with the Team
 card's pencil. It's unique across AVUT, and setting one gives the team its own
-space; clear it to turn that off. The **Access** card lists the users who can
-use that space. Owners and admins grant access with **+** and revoke it from a
-user's row; being an admin doesn't give access on its own. Access is separate
-from the roster: a user whose person is on the team shows an **On roster**
-badge, but being on the roster doesn't grant access.
+space; clear it to turn that off. The **Users** tile, under **Related**, counts
+the users who can use that space; open it for the list. There, owners and
+admins grant access with **Grant Access** and revoke it from a user's row;
+being an admin doesn't give access on its own. Access is separate
+from membership: a user whose person is on the team shows a **Team member**
+badge, but being a member doesn't grant access.
 
 **D4H.** With the D4H integration on, owners and admins can link an active team
 with **Link to D4H team**, beside the team's record. Pick a D4H team your

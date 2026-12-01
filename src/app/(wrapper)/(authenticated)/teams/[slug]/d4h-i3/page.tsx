@@ -26,7 +26,7 @@ import { requireTeam } from "@/server/team-access";
 // The team layout's title template adds the team's name.
 export const metadata: Metadata = { title: "D4H I3" };
 
-/** The team's I3 pages: its issued types and its bundle comparisons. */
+/** The team's I3 pages: its issued types, the bundles and their comparisons, and the templates. */
 export default async function Team_D4HI3_Index_Page(props: PageProps<"/teams/[slug]/d4h-i3">) {
     const { slug } = await props.params;
     // Cached per request, and already run by the team layout.
@@ -64,6 +64,22 @@ export default async function Team_D4HI3_Index_Page(props: PageProps<"/teams/[sl
                                     <ItemDescription>
                                         Standard-issue kit lists, and which of the team&apos;s
                                         members hold or are missing each item
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                    </Protect>
+                    <Protect permissions={{ i3Template: ["view"] }}>
+                        <Item variant="outline" asChild>
+                            <Link href={route("/teams/[slug]/d4h-i3/templates", { slug })}>
+                                <ItemContent>
+                                    <ItemTitle>Templates</ItemTitle>
+                                    <ItemDescription>
+                                        The equipment templates bundles are made of, and their
+                                        variants
                                     </ItemDescription>
                                 </ItemContent>
                                 <ItemActions>

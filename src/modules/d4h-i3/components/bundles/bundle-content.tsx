@@ -17,19 +17,25 @@ import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { RecordStatusBadge } from "@/components/ui/status-badge";
+import { useCurrentScope } from "@/hooks/use-current-scope";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { trpc } from "@/trpc/client";
 
 import { D4HI3Module_Bundle_Lines } from "./bundle-lines";
 import { D4HI3Module_Bundle_Menu } from "./bundle-menu";
+import { D4HI3Module_TeamBundleCompare_ActionsCard } from "./team-bundle-compare";
 import { D4HI3Module_UpdateBundle_Dialog } from "./update-bundle";
 
-/** A bundle's page. Reads no D4H data, so it works for an organization with no D4H token. */
+/**
+ * A bundle's page. Reads no D4H data, so it works for an organization with no D4H token. In team
+ * scope it's read-only, with the team's shorter trail label and a card linking to the comparison.
+ */
 export function D4HI3Module_Bundle_Content({ bundleId }: { bundleId: I3BundleId }) {
     const organization = useOrganization();
-    const slug = organization.slug;
+    const scopedRoute = useScopedRoute();
+    const readOnly = useCurrentScope()?.scope === "team";
 
     const {
         data: { bundle, lines },
@@ -46,7 +52,16 @@ export function D4HI3Module_Bundle_Content({ bundleId }: { bundleId: I3BundleId 
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
                 items={[
-                    { label: "I3 Bundles", href: route("/orgs/[slug]/d4h-i3/bundles", { slug }) },
+                    {
+                        label: readOnly ? "Bundles" : "I3 Bundles",
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h-i3/bundles",
+                                team: "/teams/[slug]/d4h-i3/bundles",
+                            },
+                            {},
+                        ),
+                    },
                 ]}
             />
             <Saratoga.Header>
@@ -58,18 +73,22 @@ export function D4HI3Module_Bundle_Content({ bundleId }: { bundleId: I3BundleId 
             {deleted && (
                 <Alert variant="warning">
                     <AlertTitle>This bundle is in the Rubbish bin</AlertTitle>
-                    <AlertDescription>Recover it to change it.</AlertDescription>
-                    <Protect permissions={{ i3Bundle: ["delete"] }}>
-                        <AlertAction>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setAction("recover", { history: "push" })}
-                            >
-                                <ObjectIcons.Recover /> Recover
-                            </Button>
-                        </AlertAction>
-                    </Protect>
+                    {!readOnly && (
+                        <>
+                            <AlertDescription>Recover it to change it.</AlertDescription>
+                            <Protect permissions={{ i3Bundle: ["delete"] }}>
+                                <AlertAction>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setAction("recover", { history: "push" })}
+                                    >
+                                        <ObjectIcons.Recover /> Recover
+                                    </Button>
+                                </AlertAction>
+                            </Protect>
+                        </>
+                    )}
                 </Alert>
             )}
 
@@ -79,14 +98,19 @@ export function D4HI3Module_Bundle_Content({ bundleId }: { bundleId: I3BundleId 
                         label="I3 Bundle"
                         updatedAt={bundle.updatedAt}
                         action={
-                            <>
-                                {!deleted && (
-                                    <Protect permissions={{ i3Bundle: ["update"] }}>
-                                        <D4HI3Module_UpdateBundle_Dialog bundle={bundle} primary />
-                                    </Protect>
-                                )}
-                                <D4HI3Module_Bundle_Menu bundle={bundle} />
-                            </>
+                            readOnly ? undefined : (
+                                <>
+                                    {!deleted && (
+                                        <Protect permissions={{ i3Bundle: ["update"] }}>
+                                            <D4HI3Module_UpdateBundle_Dialog
+                                                bundle={bundle}
+                                                primary
+                                            />
+                                        </Protect>
+                                    )}
+                                    <D4HI3Module_Bundle_Menu bundle={bundle} />
+                                </>
+                            )
                         }
                     >
                         <CardContent>
@@ -105,8 +129,13 @@ export function D4HI3Module_Bundle_Content({ bundleId }: { bundleId: I3BundleId 
                             </DataList>
                         </CardContent>
                     </RecordCard>
-                    <D4HI3Module_Bundle_Lines bundle={bundle} lines={lines} />
+                    <D4HI3Module_Bundle_Lines bundle={bundle} lines={lines} readOnly={readOnly} />
                 </Saratoga.Column>
+                {readOnly && (
+                    <Saratoga.Column slot="secondary">
+                        <D4HI3Module_TeamBundleCompare_ActionsCard bundleId={bundle.id} />
+                    </Saratoga.Column>
+                )}
             </Saratoga.Columns>
         </Saratoga.Root>
     );

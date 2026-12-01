@@ -18,7 +18,7 @@ export default async function Team_Index_Page(props: PageProps<"/teams/[slug]">)
     // `team: ["view"]` itself.
     const { organization, team, roles } = await requireTeam(slug);
 
-    // The roster card shows only behind `team: ["view"]`. Without it the prefetch would fail
+    // The Members section shows only behind `team: ["view"]`. Without it the prefetch would fail
     // FORBIDDEN on every visit, for a query nothing on the page reads.
     if (hasAnyRoleWithPermissions(roles, { team: ["view"] })) {
         prefetch(

@@ -111,9 +111,16 @@ export function D4HI3Module_BundleMatrix({
                             label: "Bundles",
                             href: route("/teams/[slug]/d4h-i3/bundles", { slug: teamSlug }),
                         },
+                        {
+                            label: bundle.name,
+                            href: route("/teams/[slug]/d4h-i3/bundles/[bundle_id]", {
+                                slug: teamSlug,
+                                bundle_id: bundle.id,
+                            }),
+                        },
                     ]}
                 />
-                <Glorious.Title>{bundle.name}</Glorious.Title>
+                <Glorious.Title>Bundle Comparison</Glorious.Title>
                 <Glorious.Subtitle>
                     {memberCount} {memberCount === 1 ? "member" : "members"} · {columns.length}{" "}
                     {columns.length === 1 ? "template" : "templates"}
@@ -197,7 +204,7 @@ export function D4HI3Module_BundleMatrix({
                         <tbody>
                             {rows.map((row) => {
                                 const memberHref = route(
-                                    "/teams/[slug]/d4h-i3/bundles/[bundle_id]/members/[member_id]",
+                                    "/teams/[slug]/d4h-i3/bundles/[bundle_id]/compare/members/[member_id]",
                                     {
                                         slug: teamSlug,
                                         bundle_id: bundle.id,

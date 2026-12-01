@@ -37,16 +37,19 @@ const UPDATE_PERMISSION = { i3Bundle: ["update"] } as const satisfies Permission
 /**
  * A bundle's lines, one row each with its category in the first column. `lines` arrive sorted by
  * category title, category id, then template name, with lines that have no D4H type last.
+ * `readOnly` (team scope) leaves out every control.
  */
 export function D4HI3Module_Bundle_Lines({
     bundle,
     lines,
+    readOnly = false,
 }: {
     bundle: I3Bundle;
     lines: I3BundleLine[];
+    readOnly?: boolean;
 }) {
     const canUpdate = useHasPermission(UPDATE_PERMISSION);
-    const editable = bundle.status !== "Deleted" && canUpdate;
+    const editable = !readOnly && bundle.status !== "Deleted" && canUpdate;
 
     const [action, setAction] = useQueryState(
         "action",
