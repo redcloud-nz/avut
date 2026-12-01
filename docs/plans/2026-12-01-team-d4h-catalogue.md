@@ -116,7 +116,7 @@ that team, and keep only items with`item.owner.id === teamId`(as`filterTeamIssue
 
 ### Review group 3: team-scope components (visual)
 
-- [ ] **Task 5: scope-aware catalogue components** `visual`
+- [x] **Task 5: scope-aware catalogue components** — feat(d4h): scope-aware catalogue components `visual`
   - **Files:** `src/modules/d4h/components/catalogue/{categories-list,category-content,brands-list,brand-content,type-content,model-content}.tsx`
   - **Do:** Each passes `teamId: useScopeD4HTeamId() ?? undefined` in every `queryOptions` input
     (matching the page prefetches, so the keys hit), and builds its breadcrumbs with
@@ -171,3 +171,5 @@ Team D4H section gains Equipment Categories, Equipment Brands (with category, ty
 ## Review notes
 
 - Group 1 (Task 1): add `teamId` tests for `listEquipmentBrands` and `listEquipmentModels` (union without `teamId`, one team with it, NOT_FOUND for an unreachable team), as for categories and kinds; a table over all four list procedures is fine.
+- Group 2 (Task 3): rename the local `categorys` → `categories` in `teams/[slug]/d4h/categories/[category_id]/page.tsx`; keep `content/help/d4h.mdx` routes alphabetical (team `models/[model_id]` after `members/[member_id]/items/[item_id]`).
+- Group 2 (Task 4): `docs/patterns/entity-link.md` still says each wrapper sources `organization.slug` from `useOrganization()`; limit that to the `route()` wrappers and say the catalogue links take the slug from the scope via `useScopedRoute()`. Add a small test for `useScopeD4HTeamId` (org → `undefined`, linked team → id, unlinked team → `null`).
