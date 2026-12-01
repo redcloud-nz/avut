@@ -102,7 +102,7 @@ that team, and keep only items with`item.owner.id === teamId`(as`filterTeamIssue
     `npx next typegen`. Follows `docs/patterns/detail-page-data-fetching.md`.
   - **Done when:** `npm run check -- --all` passes (it includes the help-card test).
 
-- [ ] **Task 4: scope-aware catalogue entity links**
+- [x] **Task 4: scope-aware catalogue entity links** — feat(d4h): scope-aware catalogue entity links
   - **Files:** new `src/hooks/use-scope-d4h-team-id.ts`;
     `src/components/entity-links/d4h-equipment-{category,type,brand,model}-link.tsx`;
     `src/components/entity-links/d4h-entity-links.test.tsx`; `docs/patterns/entity-link.md`

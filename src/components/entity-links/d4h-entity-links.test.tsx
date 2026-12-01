@@ -7,8 +7,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { render, screen } from "@testing-library/react";
 
+import { D4HEquipmentBrandLink } from "./d4h-equipment-brand-link";
+import { D4HEquipmentCategoryLink } from "./d4h-equipment-category-link";
 import { D4HEquipmentItemLink } from "./d4h-equipment-item-link";
 import { D4HEquipmentModelLink } from "./d4h-equipment-model-link";
+import { D4HEquipmentTypeLink } from "./d4h-equipment-type-link";
 import { D4HIssuedTypeLink } from "./d4h-issued-type-link";
 import { D4HMemberLink } from "./d4h-member-link";
 import { D4HTeamLink } from "./d4h-team-link";
@@ -17,6 +20,13 @@ import { D4HTeamLink } from "./d4h-team-link";
 let currentTeam: { slug: string; d4h: { d4hTeamId: number } | null } | null = null;
 
 vi.mock("@/hooks/use-organization", () => ({ useOrganization: () => ({ slug: "acme" }) }));
+// vitest has no `PathnameContext`, so the scope comes from `currentTeam` rather than the URL.
+vi.mock("@/hooks/use-current-scope", () => ({
+    useCurrentScope: () =>
+        currentTeam
+            ? { scope: "team", slug: currentTeam.slug }
+            : { scope: "organization", slug: "acme" },
+}));
 vi.mock("@/hooks/use-team", () => ({
     useOptionalTeam: () => currentTeam,
     useOptionalTeamSlug: () => currentTeam?.slug ?? null,
@@ -100,13 +110,44 @@ describe("D4HMemberLink", () => {
     });
 });
 
-describe("D4HEquipmentModelLink", () => {
-    it("links to the model's own page", () => {
-        render(<D4HEquipmentModelLink model={{ id: 9, title: "Vector" }} />);
+describe.each([
+    {
+        name: "D4HEquipmentCategoryLink",
+        element: <D4HEquipmentCategoryLink category={{ id: 9, title: "Vector" }} />,
+        segment: "categories",
+    },
+    {
+        name: "D4HEquipmentTypeLink",
+        element: <D4HEquipmentTypeLink type={{ id: 9, title: "Vector" }} />,
+        segment: "types",
+    },
+    {
+        name: "D4HEquipmentBrandLink",
+        element: <D4HEquipmentBrandLink brand={{ id: 9, title: "Vector" }} />,
+        segment: "brands",
+    },
+    {
+        name: "D4HEquipmentModelLink",
+        element: <D4HEquipmentModelLink model={{ id: 9, title: "Vector" }} />,
+        segment: "models",
+    },
+])("$name", ({ element, segment }) => {
+    it("links to the org page in org scope", () => {
+        render(element);
 
         expect(screen.getByRole("link", { name: "Vector" })).toHaveAttribute(
             "href",
-            "/orgs/acme/d4h/models/9",
+            `/orgs/acme/d4h/${segment}/9`,
+        );
+    });
+
+    it("links to the team page in team scope", () => {
+        inTeamScope();
+        render(element);
+
+        expect(screen.getByRole("link", { name: "Vector" })).toHaveAttribute(
+            "href",
+            `/teams/rescue/d4h/${segment}/9`,
         );
     });
 });

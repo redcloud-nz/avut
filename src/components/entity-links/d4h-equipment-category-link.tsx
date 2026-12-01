@@ -5,8 +5,7 @@
 
 "use client";
 
-import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import {
     D4HEquipmentCategory,
     D4HEquipmentCategoryRef,
@@ -19,16 +18,23 @@ export type D4HEquipmentCategoryLinkProps = {
     category: D4HEquipmentCategoryRef & Partial<Pick<D4HEquipmentCategory, "owner">>;
 };
 
+/**
+ * Links to the category's page in the current scope: the team's D4H pages in team scope,
+ * the org's in org scope.
+ */
 export function D4HEquipmentCategoryLink({ category }: D4HEquipmentCategoryLinkProps) {
-    const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
     const { owner } = category;
 
     return (
         <EntityLink
-            href={route("/orgs/[slug]/d4h/categories/[category_id]", {
-                slug: organization.slug,
-                category_id: String(category.id),
-            })}
+            href={scopedRoute(
+                {
+                    organization: "/orgs/[slug]/d4h/categories/[category_id]",
+                    team: "/teams/[slug]/d4h/categories/[category_id]",
+                },
+                { category_id: String(category.id) },
+            )}
             title={category.title}
             type="D4H Equipment Category"
         >

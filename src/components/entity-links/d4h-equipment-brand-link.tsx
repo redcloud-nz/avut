@@ -5,8 +5,7 @@
 
 "use client";
 
-import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { D4HEquipmentBrand, D4HEquipmentBrandRef } from "@/lib/schemas/d4h/equipment-brand";
 
 import { EntityLink } from "./entity-link";
@@ -16,16 +15,23 @@ export type D4HEquipmentBrandLinkProps = {
     brand: D4HEquipmentBrandRef & Partial<Pick<D4HEquipmentBrand, "owner">>;
 };
 
+/**
+ * Links to the brand's page in the current scope: the team's D4H pages in team scope,
+ * the org's in org scope.
+ */
 export function D4HEquipmentBrandLink({ brand }: D4HEquipmentBrandLinkProps) {
-    const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
     const { owner } = brand;
 
     return (
         <EntityLink
-            href={route("/orgs/[slug]/d4h/brands/[brand_id]", {
-                slug: organization.slug,
-                brand_id: String(brand.id),
-            })}
+            href={scopedRoute(
+                {
+                    organization: "/orgs/[slug]/d4h/brands/[brand_id]",
+                    team: "/teams/[slug]/d4h/brands/[brand_id]",
+                },
+                { brand_id: String(brand.id) },
+            )}
             title={brand.title}
             type="D4H Equipment Brand"
         >
