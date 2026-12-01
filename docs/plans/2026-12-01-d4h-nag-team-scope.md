@@ -54,7 +54,7 @@ _End of review group A._
   - **Files:** `teams/[slug]/d4h-nag/rules/[rule_id]/page.tsx`, `teams/[slug]/d4h-nag/runs/[run_id]/page.tsx`, `src/modules/d4h-nag/components/{rule-content,delete-rule-dialog,runs-table,run-content}.tsx`, `content/help/d4h-nag.mdx` (`routes`)
   - **Do:** Pages mirror the org pages' prefetches (`getRule` + `listRuns`; `getRun`), per Decisions (Team gate, A rule or run of another team, Rule page, Delete rule, Run page). Follow `docs/patterns/detail-page-data-fetching.md`. The `Rules` crumb points at Task 2's placeholder root.
   - **Done when:** both pages render for a linked team's rule and run, with scoped crumbs and links and no Team row; deleting a rule returns to `/teams/<slug>/d4h-nag`; a rule or run of another team is a 404; the org rule and run pages are unchanged apart from the rule crumb's label.
-- [ ] **Task 4: team rules list and New Rule** · `visual`
+- [x] **Task 4: team rules list and New Rule** — feat(d4h-nag): team rules list and New Rule · `visual`
   - **Files:** `teams/[slug]/d4h-nag/page.tsx` (replacing the placeholder), `src/modules/d4h-nag/components/{rules-list,create-rule-dialog}.tsx`, `content/help/d4h-nag.mdx` (card text), `AGENTS.md`
   - **Do:** The page prefetches `listRules` with `teamId`, per Decisions (Team gate, Rules list, New Rule, Help card, AGENTS.md). Follow `docs/patterns/mutation-dialog.md`.
   - **Done when:** the list shows only this team's rules, with no Team column, linking to the team rule and run pages; New Rule creates a rule for this team with no picker and lands on the team-scope rule page; the org list and dialog are unchanged; `npm run check -- --all` passes.

@@ -32,14 +32,18 @@ import { DialogBoundary } from "@/components/ui/dialog-boundary";
 import { useActionHotkeys } from "@/hooks/use-action-hotkeys";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
+import { useOptionalTeam } from "@/hooks/use-team";
+import type { D4HNagEligibleTeam } from "@/lib/schemas/d4h-nag";
+import type { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
 import { D4HNag_RuleFormFields, D4HNagRuleFormSchema } from "./rule-form";
 
 /**
  * `?action=create` — self-triggered (Recipe A): the trigger button lives here. A successful
- * create navigates to the new rule's page, which is the whole close.
+ * create navigates to the new rule's page, which is the whole close. In team scope the rule is
+ * the team's, with no team picker.
  */
 export function D4HNag_CreateRule_Dialog() {
     const [action, setAction] = useQueryState("action", parseAsStringLiteral(["create"] as const));
@@ -84,18 +88,32 @@ export function D4HNag_CreateRule_Dialog() {
 }
 
 function CreateRule_Body() {
+    const team = useOptionalTeam();
+    return team ? <CreateRule_Form teamId={team.id} /> : <CreateRule_OrgForm />;
+}
+
+/** Org scope: the rule's team is picked from the teams that can have one. */
+function CreateRule_OrgForm() {
     const organization = useOrganization();
-    const router = useRouter();
 
     const { data: teams } = useSuspenseQuery(
         trpc.d4hNag.listEligibleTeams.queryOptions({ organizationId: organization.id }),
     );
 
+    return <CreateRule_Form teamId={teams.length === 1 ? teams[0].id : undefined} teams={teams} />;
+}
+
+/** The form. Without `teams` (team scope) there's no team picker, and `teamId` is the team's. */
+function CreateRule_Form({ teamId, teams }: { teamId?: TeamId; teams?: D4HNagEligibleTeam[] }) {
+    const organization = useOrganization();
+    const router = useRouter();
+    const scopedRoute = useScopedRoute();
+
     const formId = useId();
     const form = useForm({
         resolver: zodResolver(D4HNagRuleFormSchema),
         defaultValues: {
-            teamId: teams.length === 1 ? teams[0].id : undefined,
+            teamId,
             weekday: 1,
             hour: 19,
             lookAheadHours: 24,
@@ -113,10 +131,13 @@ function CreateRule_Body() {
             onSuccess({ created }) {
                 toast.success("Rule created");
                 router.push(
-                    route("/orgs/[slug]/d4h-nag/rules/[rule_id]", {
-                        slug: organization.slug,
-                        rule_id: created.id,
-                    }),
+                    scopedRoute(
+                        {
+                            organization: "/orgs/[slug]/d4h-nag/rules/[rule_id]",
+                            team: "/teams/[slug]/d4h-nag/rules/[rule_id]",
+                        },
+                        { rule_id: created.id },
+                    ),
                 );
             },
         }),
@@ -139,7 +160,8 @@ function CreateRule_Body() {
                 <MutationButton
                     type="submit"
                     form={formId}
-                    disabled={teams.length === 0}
+                    // Org scope only: with no eligible team, there's nothing to pick.
+                    disabled={teams?.length === 0}
                     status={mutation.status}
                     text={{ idle: "Create", pending: "Creating", success: "Created" }}
                 />
