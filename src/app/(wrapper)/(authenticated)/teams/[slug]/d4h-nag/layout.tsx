@@ -18,6 +18,12 @@ export default function Team_D4HNag_Layout(props: LayoutProps<"/teams/[slug]/d4h
     // The not-linked state is a UX state, not access control: the procedures are the check. Each
     // page also returns `null` server-side when the team is unlinked, so this is what renders.
     return (
-        <D4HNag_ModuleGate>{team.d4h ? props.children : <TeamD4H_NotLinked />}</D4HNag_ModuleGate>
+        <D4HNag_ModuleGate>
+            {team.d4h ? (
+                props.children
+            ) : (
+                <TeamD4H_NotLinked description="Reminders go to the linked D4H team's members about its exercises, so they can't be set up until the team is linked." />
+            )}
+        </D4HNag_ModuleGate>
     );
 }
