@@ -6,18 +6,22 @@
 import Image from "next/image";
 import { Suspense } from "react";
 
-import { PageHelpButton } from "@/components/docs/help-button";
+import { PageHelpButton, PageHelpButton_Disabled } from "@/components/docs/help-button";
 import { ModeToggle } from "@/components/nav/mode-toggle";
 import { NotificationsMenu } from "@/components/nav/notifications-menu";
-import { UserMenu, UserMenu_Skeleton } from "@/components/nav/user-menu";
+import { UserMenu } from "@/components/nav/user-menu";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 /**
  * The app's one navbar, rendered once by the authenticated layout above the page's own
- * `<Suspense>`, so it stays up while a page loads. It carries no page data: its two
- * suspending parts (user menu, Help) each sit in their own `<Suspense>`; notifications reads with
- * a plain `useQuery`, so it never suspends.
+ * `<Suspense>`, so it stays up while a page loads. It carries no page data.
+ *
+ * It's part of the static frame, buttons included. Neither the notifications nor the user menu
+ * reads data to render its button: only the unread dot (browser-only) and the dropdowns' contents
+ * (mounted when opened) do, so nothing here waits or shifts. Help is the one part that depends on
+ * the route (`usePathname()`, which suspends while prerendering routes with unknown params); it
+ * shows disabled until then, and on pages with no help card.
  *
  * Layout: everything sits in the page column, the same centred `max-w-5xl` that
  * `Std.ScrollContainer` gives `Saratoga.Root` below. The wrapper reserves the same scrollbar
@@ -52,16 +56,15 @@ export function AppNavbar() {
                     <div className="-mr-2 ml-auto flex items-center gap-1">
                         <NotificationsMenu />
                         <ModeToggle />
-                        <Suspense fallback={<UserMenu_Skeleton />}>
-                            <UserMenu />
-                        </Suspense>
-                        {/* Hidden while it's the last child, i.e. on pages with no help card. */}
+                        <UserMenu />
                         <Separator
                             orientation="vertical"
-                            className="mx-1 last:hidden data-vertical:h-5 data-vertical:self-center"
+                            className="mx-1 data-vertical:h-5 data-vertical:self-center"
                         />
-                        {/* `usePathname()` suspends during prerender on routes with unknown params. */}
-                        <Suspense fallback={null}>
+                        {/* Always there: disabled on pages with no help card, and while
+                            `usePathname()` suspends (prerendering routes with unknown params), so
+                            the buttons before it never move. */}
+                        <Suspense fallback={<PageHelpButton_Disabled />}>
                             <PageHelpButton />
                         </Suspense>
                     </div>

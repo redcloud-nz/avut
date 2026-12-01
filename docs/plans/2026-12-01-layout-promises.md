@@ -68,7 +68,7 @@
 
 ### Group B — the frame (visual)
 
-- [ ] **6. Static navbar** · `visual`
+- [x] **6. Static navbar** · `visual` — feat(nav): static navbar
   - **Files:** `src/components/nav/app-navbar.tsx`, `notifications-menu.tsx`, `user-menu.tsx`, `src/components/docs/help-button.tsx`.
   - **Do:** review §4.4. Spike: `48fa3e1c`, plus the `user-menu.tsx` hunks of `89d999ed`/`3d07ad0e`.
     - The bell and the user-menu trigger are static. Only the unread dot (`ClientOnly`) and the identity row read data.
