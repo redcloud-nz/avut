@@ -51,7 +51,7 @@
 
 ### Group A2 — the org context as a promise
 
-- [ ] **4. Org and team layouts pass the org context as a promise; `useOrganization()` seeds with `initialData`**
+- [x] **4. Org and team layouts pass the org context as a promise; `useOrganization()` seeds with `initialData`** — feat(org): org and team layouts pass the org context as a promise
   - **Files:** `src/hooks/use-organization.tsx`, `src/app/(wrapper)/(authenticated)/orgs/[slug]/layout.tsx`, `src/app/(wrapper)/(authenticated)/teams/[slug]/layout.tsx`.
   - **Do:** review §4.3.
     - `resolveOrganizationContext(params)` returns `{ organization, settings, roles, moduleFlags }` (`requireOrganization` plus `connection().then(resolveModuleFlags)`).
@@ -133,3 +133,5 @@ None yet.
 
 - **Group A1 (`eslint.config.mjs`):** the `useSession` restriction shares its block's `ignores`, which include `impersonation-banner.tsx`, and it doesn't catch `useQuery(sessionQueryOptions())`. Either add a `no-restricted-syntax` selector for `useQuery` called with `sessionQueryOptions()` / `trpc.user.getSession.queryOptions()`, or say in the config comment that it's a known gap.
 - **Group A1 (`src/modules/d4h-i3/components/form-shared.tsx`):** the `ErrorBoundary` around `UserNameFieldValue_Name` swallows Next interrupts (a redirect or 403) from the session query. Rethrow them from the fallback (`unstable_rethrow` or an `isNextRouterError` check).
+- **Group A2 (`src/hooks/use-organization.tsx`):** a `router.refresh()` no longer updates the org's three keys. The old layout's `HydrateClient` re-hydrated them; a new context promise only offers `initialData`, which is ignored once the key exists. Give `OrganizationProvider` the same new-promise effect as `CurrentUserProvider` (fb41b62e), keyed by the resolved org id, so changes made elsewhere arrive on refresh as they did on `integration`.
+- **Task 8:** `use-team.tsx`'s docstring ("Unlike `OrganizationProvider`, it carries the data itself rather than keying a query") is half stale.

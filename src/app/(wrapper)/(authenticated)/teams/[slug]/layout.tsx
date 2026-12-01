@@ -15,7 +15,6 @@ import { TITLE_SEPARATOR } from "@/lib/constants";
 import { getTeamBySlug } from "@/server/cache/team";
 import { resolveModuleFlags } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
-import { getServerQueryClient, HydrateClient, trpc } from "@/trpc/server";
 
 // NOTE: metadata generation deliberately uses the plain cached lookup rather than `requireTeam`,
 // as the org layout does: `generateMetadata` must not redirect. The entry gate lives in the layout
@@ -37,38 +36,24 @@ export default async function Team_Layout(props: LayoutProps<"/teams/[slug]">) {
     const { team, organization, settings, roles } = await requireTeam(slug);
     const moduleFlags = await resolveModuleFlags();
 
-    // `requireTeam` already loaded the org's data, so seed the query cache with it rather than
-    // re-fetching through `prefetch`: `useOrganization` then reads these entries on the client
-    // instead of firing its own requests. The team itself goes to `TeamProvider` as a prop, which
-    // `useTeam` returns without a query.
-    const queryClient = getServerQueryClient();
-    queryClient.setQueryData(
-        trpc.organizations.getOrganization.queryKey({ organizationId: organization.id }),
-        organization,
-    );
-    queryClient.setQueryData(
-        trpc.settings.getOrganizationSettings.queryKey({ organizationId: organization.id }),
-        settings,
-    );
-    queryClient.setQueryData(
-        trpc.organizations.getMyRoles.queryKey({ organizationId: organization.id }),
-        roles,
-    );
-
+    // Still awaits `requireTeam` (converting it and its module gates is #487). It has already
+    // loaded the org's data, so that goes to `OrganizationProvider` as an already-resolved promise,
+    // which `useOrganization` uses as its queries' `initialData`. The team itself goes to
+    // `TeamProvider` as a prop, which `useTeam` returns without a query.
     return (
-        <HydrateClient>
-            <OrganizationProvider organizationId={organization.id} moduleFlags={moduleFlags}>
-                <TeamProvider team={team} teamSlug={slug}>
-                    {/*
-                     * Portals into the sidebar shell in `(authenticated)/layout.tsx`, as the org
-                     * layout's does — see `sidebar-portal.tsx`.
-                     */}
-                    <SidebarPortal>
-                        <TeamSidebar_Modules />
-                    </SidebarPortal>
-                    {props.children}
-                </TeamProvider>
-            </OrganizationProvider>
-        </HydrateClient>
+        <OrganizationProvider
+            context={Promise.resolve({ organization, settings, roles, moduleFlags })}
+        >
+            <TeamProvider team={team} teamSlug={slug}>
+                {/*
+                 * Portals into the sidebar shell in `(authenticated)/layout.tsx`, as the org
+                 * layout's does — see `sidebar-portal.tsx`.
+                 */}
+                <SidebarPortal>
+                    <TeamSidebar_Modules />
+                </SidebarPortal>
+                {props.children}
+            </TeamProvider>
+        </OrganizationProvider>
     );
 }
