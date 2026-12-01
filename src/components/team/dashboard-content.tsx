@@ -4,6 +4,8 @@
  */
 "use client";
 
+import { useId } from "react";
+
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
@@ -49,7 +51,8 @@ export function Team_Dashboard_Content() {
 }
 
 /**
- * The team's `Active` memberships of `Active` people (an archived or binned person keeps their
+ * The **Members** section, a heading over outlined rows laid out like org admin's Related: the
+ * team's `Active` memberships of `Active` people (an archived or binned person keeps their
  * membership's status), read through the org procedure and its `team: ["view"]` check.
  */
 export function RosterCard({
@@ -62,45 +65,44 @@ export function RosterCard({
     const { data: memberships } = useSuspenseQuery(
         trpc.teams.listTeamMemberships.queryOptions({ organizationId, teamId }),
     );
+    const headingId = useId();
     const roster = memberships.filter(
         (membership) => membership.status === "Active" && membership.person.status === "Active",
     );
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Roster</CardTitle>
-            </CardHeader>
-            <CardContent>
-                {roster.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                        No one is on this team&apos;s roster yet.
-                    </p>
-                ) : (
-                    <ItemGroup>
-                        {roster.map((entry) => {
-                            const d4hDetails = [entry.d4h?.d4hPosition, entry.d4h?.d4hRef].filter(
-                                Boolean,
-                            );
+        <section aria-labelledby={headingId} className="space-y-2">
+            <div className="flex min-h-8 items-center pl-1">
+                <h2 id={headingId} className="text-base font-medium">
+                    Members
+                </h2>
+            </div>
+            {roster.length === 0 ? (
+                <p className="text-sm text-muted-foreground pl-1">
+                    No one is a member of this team yet.
+                </p>
+            ) : (
+                <ItemGroup className="gap-2">
+                    {roster.map((entry) => {
+                        const d4hDetails = [entry.d4h?.d4hPosition, entry.d4h?.d4hRef].filter(
+                            Boolean,
+                        );
 
-                            return (
-                                <Item key={entry.id} variant="outline" size="sm">
-                                    <ItemContent>
-                                        {/* Plain text, not a `PersonLink`: that goes to org admin. */}
-                                        <ItemTitle>{entry.person.name}</ItemTitle>
-                                        {d4hDetails.length > 0 && (
-                                            <ItemDescription>
-                                                {d4hDetails.join(" · ")}
-                                            </ItemDescription>
-                                        )}
-                                    </ItemContent>
-                                </Item>
-                            );
-                        })}
-                    </ItemGroup>
-                )}
-            </CardContent>
-        </Card>
+                        return (
+                            <Item key={entry.id} variant="outline" size="sm" role="listitem">
+                                <ItemContent>
+                                    {/* Plain text, not a `PersonLink`: that goes to org admin. */}
+                                    <ItemTitle>{entry.person.name}</ItemTitle>
+                                    {d4hDetails.length > 0 && (
+                                        <ItemDescription>{d4hDetails.join(" · ")}</ItemDescription>
+                                    )}
+                                </ItemContent>
+                            </Item>
+                        );
+                    })}
+                </ItemGroup>
+            )}
+        </section>
     );
 }
 

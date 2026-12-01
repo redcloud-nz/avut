@@ -60,6 +60,6 @@ describe("RosterCard", () => {
 
         render(<RosterCard organizationId={OrganizationId.create()} teamId={TeamId.create()} />);
 
-        expect(screen.getByText("No one is on this team's roster yet.")).toBeTruthy();
+        expect(screen.getByText("No one is a member of this team yet.")).toBeTruthy();
     });
 });

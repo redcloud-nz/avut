@@ -9,9 +9,7 @@ import { useRef } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Protect } from "@/components/protect";
 import { Teams_D4HCard, Teams_D4HLink_ActionsCard } from "@/components/teams/d4h-link-card";
-import { Teams_TeamAccess_Card } from "@/components/teams/team-access-card";
 import { Teams_Details_Card } from "@/components/teams/team-details-card";
 import { RecordStatusBadge } from "@/components/ui/status-badge";
 import { useOrganization } from "@/hooks/use-organization";
@@ -59,10 +57,6 @@ export function AdminModule_Team_Content({ teamId }: { teamId: TeamId }) {
                         triggerRef={editButtonRef}
                         menu={<AdminModule_Team_Menu team={team} />}
                     />
-
-                    <Protect permissions={{ member: ["view"] }}>
-                        <Teams_TeamAccess_Card team={team} />
-                    </Protect>
 
                     <Teams_D4HCard team={team} returnFocusRef={editButtonRef} />
                 </Saratoga.Column>

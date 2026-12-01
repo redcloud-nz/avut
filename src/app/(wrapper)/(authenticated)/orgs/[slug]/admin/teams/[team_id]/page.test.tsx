@@ -22,7 +22,12 @@ vi.mock("@/trpc/server", () => ({
     HydrateClient: ({ children }: { children: React.ReactNode }) => children,
     prefetch: mocks.prefetch,
     trpc: {
-        teams: { getTeam: { queryOptions: (input: unknown) => ["teams.getTeam", input] } },
+        teams: {
+            getTeam: { queryOptions: (input: unknown) => ["teams.getTeam", input] },
+            listTeamMemberships: {
+                queryOptions: (input: unknown) => ["teams.listTeamMemberships", input],
+            },
+        },
         teamUsers: {
             listTeamUsers: {
                 queryOptions: (input: unknown) => ["teamUsers.listTeamUsers", input],
@@ -55,11 +60,18 @@ describe("AdminModule_Team_Page", () => {
         mocks.prefetch.mockReset();
     });
 
-    it("prefetches the team's access list for a caller who can view members", async () => {
-        expect(await renderPageAs(["admin"])).toEqual(["teams.getTeam", "teamUsers.listTeamUsers"]);
+    it("prefetches the team, its memberships and its access list for a caller who can view members", async () => {
+        expect(await renderPageAs(["admin"])).toEqual([
+            "teams.getTeam",
+            "teams.listTeamMemberships",
+            "teamUsers.listTeamUsers",
+        ]);
     });
 
     it("skips the access list for a caller who can't view members", async () => {
-        expect(await renderPageAs(["skills-assessor"])).toEqual(["teams.getTeam"]);
+        expect(await renderPageAs(["skills-assessor"])).toEqual([
+            "teams.getTeam",
+            "teams.listTeamMemberships",
+        ]);
     });
 });

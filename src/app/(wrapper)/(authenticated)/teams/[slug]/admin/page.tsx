@@ -25,8 +25,8 @@ export default async function TeamAdmin_Overview_Page(props: PageProps<"/teams/[
 
     prefetch(trpc.teams.getTeam.queryOptions(ids));
     prefetch(trpc.teams.listTeamMemberships.queryOptions(ids));
-    // The Access card shows only behind `member: ["view"]`. Without it the prefetch would fail
-    // FORBIDDEN on every visit, for a query nothing on the page reads.
+    // The Related section's Users tile shows only behind `member: ["view"]`. Without it the
+    // prefetch would fail FORBIDDEN on every visit, for a query nothing on the page reads.
     if (hasAnyRoleWithPermissions(roles, { member: ["view"] })) {
         prefetch(trpc.teamUsers.listTeamUsers.queryOptions(ids));
     }

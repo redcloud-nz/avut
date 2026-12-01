@@ -11,21 +11,18 @@ import { useRef } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Protect } from "@/components/protect";
 import { Teams_D4HCard, Teams_D4HLink_ActionsCard } from "@/components/teams/d4h-link-card";
-import { Teams_TeamAccess_Card } from "@/components/teams/team-access-card";
 import { Teams_Details_Card } from "@/components/teams/team-details-card";
+import { Teams_Related_Section } from "@/components/teams/team-related-section";
 import { useOrganization } from "@/hooks/use-organization";
 import { useTeam, useTeamSlug } from "@/hooks/use-team";
 import { route } from "@/lib/routes";
 import type { TeamData } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
-import { TeamAdmin_MembersLink_Card } from "./members-link-card";
-
 /**
- * Team admin's overview (`/teams/[slug]/admin`): the team's details, access grants and D4H link,
- * written through the org procedures with the team's ids.
+ * Team admin's overview (`/teams/[slug]/admin`): the team's details and D4H link, with Related
+ * tiles for its members and users, written through the org procedures with the team's ids.
  *
  * The team is read through `teams.getTeam`, so the mutation effects refresh this page. The team
  * layout's snapshot (`useTeam()`, the sidebar and the window title) only updates on
@@ -75,16 +72,6 @@ export function TeamAdmin_Overview_Content() {
                         triggerRef={editButtonRef}
                     />
 
-                    <Protect permissions={{ member: ["view"] }}>
-                        <Teams_TeamAccess_Card
-                            team={team}
-                            linkPeople={false}
-                            // Replaces only the dialog's `?action=` entry, so Back
-                            // still reaches this (now not-found) page. Accepted.
-                            onSelfRevoked={() => router.replace("/user")}
-                        />
-                    </Protect>
-
                     <Teams_D4HCard
                         team={team}
                         onChanged={() => router.refresh()}
@@ -94,7 +81,11 @@ export function TeamAdmin_Overview_Content() {
 
                 <Saratoga.Column slot="secondary">
                     <Teams_D4HLink_ActionsCard team={team} />
-                    <TeamAdmin_MembersLink_Card teamId={team.id} />
+                    <Teams_Related_Section
+                        teamId={team.id}
+                        membersHref={route("/teams/[slug]/admin/members", { slug: teamSlug })}
+                        usersHref={route("/teams/[slug]/admin/users", { slug: teamSlug })}
+                    />
                 </Saratoga.Column>
             </Saratoga.Columns>
         </Saratoga.Root>
