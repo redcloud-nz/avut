@@ -230,15 +230,16 @@ async function ruleItem(
 
 /**
  * The organization's rules, by team name then schedule, each with its team, its schedule in
- * words, why it's paused (`null` when runnable) and its latest run. A failed D4H token metadata
- * lookup shows as `d4h-unavailable` rather than throwing.
+ * words, why it's paused (`null` when runnable) and its latest run; only one team's when `teamId`
+ * is given. A failed D4H token metadata lookup shows as `d4h-unavailable` rather than throwing.
  */
 export async function listRules(
     ctx: OrgServiceContext,
+    { teamId }: { teamId?: TeamId } = {},
     deps: RunnabilityDeps = defaultRunnabilityDeps,
 ): Promise<D4HNagRuleListItem[]> {
     const rules = await ctx.prisma.d4HNagRule.findMany({
-        where: { organizationId: ctx.organizationId },
+        where: { organizationId: ctx.organizationId, ...(teamId && { teamId }) },
         include: ruleItemInclude,
     });
 
@@ -882,8 +883,9 @@ function recipientItem(
 }
 
 /**
- * Fetch a run with who started it and its recipients, by exercise start then member name. The
- * recipients never carry their token hash or dedupe key.
+ * Fetch a run with who started it, its rule's schedule in words (`null` once the rule is
+ * deleted) and its recipients, by exercise start then member name. The recipients never carry
+ * their token hash or dedupe key.
  * @throws NotFoundError if the run does not exist within the organization.
  */
 export async function requireRunById(
@@ -895,11 +897,12 @@ export async function requireRunById(
         include: {
             recipients: { select: recipientItemSelect },
             startedBy: { select: { id: true, name: true } },
+            rule: { select: { weekday: true, hour: true } },
         },
     });
     if (!run) throw new NotFoundError(`D4HNagRun(id=${runId}) not found.`);
 
-    const { recipients, startedBy, ...record } = run;
+    const { recipients, startedBy, rule, ...record } = run;
     recipients.sort(
         (a, b) =>
             a.exerciseStartsAt.getTime() - b.exerciseStartsAt.getTime() ||
@@ -908,6 +911,7 @@ export async function requireRunById(
 
     return {
         ...runItem(record),
+        ruleSchedule: rule ? describeSchedule(rule) : null,
         startedBy: startedBy ?? null,
         recipients: recipients.map(recipientItem),
     };
