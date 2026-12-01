@@ -8,7 +8,7 @@
 
 **Reference:** the spike review `docs/reviews/2026-11-23-static-frames-spike.md`, on the local branch `docs/static-frames-spike` (read it with `git show docs/static-frames-spike:docs/reviews/2026-11-23-static-frames-spike.md`; §3, §4 and §6 matter most). The recommended code is on the local branch `spike/current-user-prefetch` (`3d07ad0e`, based on `integration @ 0700c03a`; not for merging). Each task names the spike commits to read. **Port, don't cherry-pick:** `integration` has moved 135 commits since (#575 What's new, #561/#555 detail-page actions, team-scope D4H/I3/Skill Track layouts), and the spike carries `SPIKE` comments, a simulated-delay shim and a team-page conversion that stay out.
 
-**Production check (tasks 3, 4, 7).** Dev renders on demand and doesn't postpone `useSearchParams`/`usePathname`, so a frame that falls back to `(wrapper)/loading.tsx` looks fine in dev. Where a task says "production check", that means: run `npx next build` (**not** `npm run build`, which runs `prisma migrate deploy` against shared `avut`), then `npx next start -p $(cat .dev-port)` with the dev server stopped. The build must pass, and the HTML of a hard load must contain what the task says, before any streamed chunk (`curl -s` with the signed-in cookie, or `avut-test-in-browser` with JS disabled).
+**Production check (tasks 3, 4, 7).** Dev renders on demand and doesn't postpone `useSearchParams`/`usePathname`, so a frame that falls back to `(wrapper)/loading.tsx` looks fine in dev. Where a task says "production check", that means: run `npx next build` (**not** `npm run build`, which runs `prisma migrate deploy` against shared `avut`), then `npx next start -p $(cat .dev-port)` with the dev server stopped. The build must pass, and the HTML of a hard load must contain what the task says, before any streamed chunk (`curl -s` with the signed-in cookie, or `avut-test-in-browser` with JS disabled). In production, better-auth trusts only its `baseURL` origin, so sign in with curl sending `Origin: http://localhost:3000` (no scratch page exists on this branch, so the scratch layout is not walked).
 
 ## Decisions
 
@@ -37,7 +37,7 @@
   - **Do:** move every session reader except `SessionWatcher` and `SignOut` to `useSuspenseQuery(sessionQueryOptions())` or a new `useCurrentUser()` (the user alone). That includes the suspense readers that bypass `sessionQueryOptions()` (they lose its `staleTime`). Keep I3 `UserNameFieldValue`'s skeleton and warning, now through `Suspense` plus an error boundary (spike `dbff371b`). Audit with `git grep -n "useSession()\|useUser()\|user.getSession.queryOptions" src`. Add the lint rule as Decisions describes. Spike: `dbff371b` and `3d07ad0e` (the readers), plus `3cf2e60e`/`89d999ed` for the `useUser` → `useCurrentUser` callers. On `integration` the session is still fetched and hydrated at the top, so these readers find data and don't suspend.
   - **Done when:** plain `useSession()` is called only in `session-watcher.tsx` and `sign-out.tsx`, and `user.getSession.queryOptions` appears only in `auth-queries.ts` and the layout. Lint fails on a new plain `useSession()` elsewhere (check by hand, then revert), and the existing Resend/auth restrictions still fire on a file under `src/hooks/`. `npm run check` passes.
 
-- [ ] **3. The authenticated layout passes the current user as a promise**
+- [x] **3. The authenticated layout passes the current user as a promise** — feat(auth): authenticated layout passes the current user as a promise
   - **Files:** `src/app/(wrapper)/(authenticated)/layout.tsx`, `src/hooks/use-current-user.tsx` (add `CurrentUserProvider`), `src/hooks/use-preferences.tsx`, `src/components/whats-new/whats-new.tsx` (or its call site), and the stale comments named under Do.
   - **Do:** review §4.1.
     - `resolveCurrentUser()` returns `{ session, settings }` from the two `fetchQuery`s, unawaited. `CurrentUserProvider` starts both queries pending with `usePrefetchQuery`, with the promise as the query function and `retry: false`.
@@ -47,7 +47,7 @@
     - **Until task 7,** keep the shared sidebar exactly as it is: the `listMemberships`/`listTeamGrants` prefetches, and the sidebar (at least the `ScopeSwitcher` `Suspense`) inside `HydrateClient`. Otherwise `ScopeSwitcher`'s `useSuspenseQueries` fetches through the client link during SSR. The session key is safe: `CurrentUserProvider` creates it pending, and `HydrationBoundary` defers its copy.
     - Spike: `3cf2e60e`, `f064b624`, `89d999ed`, `3d07ad0e`.
     - Rewrite the comments that explain the old awaits: the layout's own, `sessionQueryOptions`'s, `useIsSystemAdmin`'s, `resolveUserModuleFlags`'s, `user/notes/layout.tsx`'s ("having already run in the authenticated layout"), and `(wrapper)/loading.tsx`'s mention of `instant = false`.
-  - **Done when:** the layout has no top-level `await`. `/user/settings/account`, an org page, a team page, a playground page and a scratch page load in dev with no hydration warning and no "called during the server render" error (`avut-test-in-browser`). The production check builds. The frame is still behind `HydrateClient` here, so the sidebar isn't expected in the shell yet. `npm run check` passes.
+  - **Done when:** the layout has no top-level `await`. `/user/settings/account`, an org page, a team page and a playground page load in dev with no hydration warning and no "called during the server render" error (`avut-test-in-browser`). The production check builds. The frame is still behind `HydrateClient` here, so the sidebar isn't expected in the shell yet. `npm run check` passes.
 
 ### Group A2 — the org context as a promise
 
@@ -59,7 +59,7 @@
     - The org layout drops its `setQueryData`/`HydrateClient`. The team layout keeps `await requireTeam` and passes `Promise.resolve(...)`.
     - **§3.2 audit:** the only readers of the three org keys outside `useOrganization()` are `AdminModule_Settings_Content` and `AdminModule_UpdateOrganization_Form`. Both run after a `useOrganization()` call that seeds the key first. Record that in the commit body, along with anything new the re-check finds. `system-admin`'s org settings sit outside `OrganizationProvider`.
     - Spike: `18a14b00`, the `use-organization.tsx` hunk of `4d65d175`, `3d07ad0e`.
-  - **Done when:** the org layout has no top-level `await`. These load cleanly in dev: org dashboard, Personnel, Organization Settings (view and `?action=update`), a team page under `/teams/[slug]`, a playground page, a scratch page, an unknown org slug (404 panel) and a non-member org. The production check builds. `npm run check` passes.
+  - **Done when:** the org layout has no top-level `await`. These load cleanly in dev: org dashboard, Personnel, Organization Settings (view and `?action=update`), a team page under `/teams/[slug]`, a playground page, an unknown org slug (404 panel) and a non-member org. The production check builds. `npm run check` passes.
 
 - [ ] **5. Module gates as siblings**
   - **Files:** `orgs/[slug]/{admin,d4h,d4h-i3,skill-package-builder}/layout.tsx`, `src/modules/d4h-nag/components/d4h-nag-module-gate.tsx` (and its use in `d4h-nag/layout.tsx`).

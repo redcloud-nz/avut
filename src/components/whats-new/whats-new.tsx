@@ -64,7 +64,9 @@ type WhatsNewView = { mode: "unseen"; entries: UpdateEntryData[] } | { mode: "re
 /**
  * The What's new dialog, its auto-open, and its `markSeen`. Mount once, in the authenticated
  * layout, outside `<Sidebar>`: on mobile its offcanvas sheet unmounts its content while closed,
- * so a dialog in there could never open on its own.
+ * so a dialog in there could never open on its own. Mount it in `ClientOnly`: it reads
+ * `?whats-new=` (`useSearchParams`, through nuqs) with no `Suspense` of its own, which would
+ * otherwise hold the frame back.
  *
  * Reads `getUnseen` with plain `useQuery`, in the browser only: nothing here is needed for first
  * paint, so it is never prefetched or hydrated from the server. Loading or failing, it renders a

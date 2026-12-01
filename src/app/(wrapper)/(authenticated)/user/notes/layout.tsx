@@ -15,9 +15,9 @@ import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 export default async function UserNotes_Layout(props: LayoutProps<"/user/notes">) {
     // Personal notes share the `notes-module` flag with org notes. Both calls are cached per
-    // request, having already run in the authenticated layout. Sequential, as there: flag
-    // evaluation uses `Math.random()`, which prerendering rejects until the session read has made
-    // the render dynamic.
+    // request, shared with the authenticated layout's session gate and sidebar menu. Sequential:
+    // flag evaluation uses `Math.random()`, which prerendering rejects until the session read has
+    // made the render dynamic.
     await requireSession();
     const userModuleFlags = await resolveUserModuleFlags();
 

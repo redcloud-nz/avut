@@ -26,11 +26,13 @@ import { MutationButton } from "@/components/ui/button";
  * returns the operator to the system-admin user list. `router.refresh()` is required
  * because the RSC payload on screen was rendered as the impersonated user.
  *
- * Rendered inside the authenticated layout's `HydrateClient`, below its awaited `getSession`
- * fetch, so this reads the hydrated session. Rendered any higher, its query once ran over HTTP
- * during server rendering without the request's cookie, cached `null`, and made every session read
- * below it render as signed out on the server (#347). The client link now fails such calls instead
- * (`serverRenderLink` in `src/trpc/client.ts`), so it would fall back to client rendering.
+ * Rendered by the authenticated layout below `CurrentUserProvider`, in a `Suspense` of its own,
+ * so it waits on the current-user promise rather than fetching, and doesn't hold up the frame.
+ * Rendered above the provider, its query would fetch through the client link during server
+ * rendering, which refuses (`serverRenderLink` in `src/trpc/client.ts`); before that link, such a
+ * read ran without the request's cookie, cached `null`, and made every session read below it
+ * render as signed out on the server (#347). The bar appears once the promise resolves, so an
+ * impersonating admin sees the frame shift down once.
  *
  * The bar is `fixed` to the top of the viewport. While it's in the DOM, `globals.css` sets
  * `--impersonation-h` to its height, which pushes the sidebar and `Std.SidebarInset` down (#87).

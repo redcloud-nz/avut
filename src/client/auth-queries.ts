@@ -17,10 +17,10 @@ export type SessionData = NonNullable<RouterOutput["user"]["getSession"]>;
  * The single definition of the session query.
  *
  * Goes through `trpc.user.getSession` rather than `authClient.getSession()` directly, so it
- * shares tRPC's prefetch/hydrate machinery with every other query instead of needing its own
- * hand-aligned server/client key pair — `AuthenticatedLayout` prefetches the same procedure,
- * and the shared queryKey `queryOptions()` derives is what lets that hydrate this entry
- * instead of this query re-fetching on mount.
+ * shares tRPC's query machinery with every other query instead of needing its own hand-aligned
+ * server/client key pair — `AuthenticatedLayout` resolves the same procedure, and
+ * `CurrentUserProvider` starts this key pending on that promise, so readers wait on it instead
+ * of fetching on mount.
  */
 export function sessionQueryOptions() {
     return queryOptions({

@@ -5,10 +5,12 @@
  *  Path: /(wrapper)/(authenticated)
  */
 
+import { connection } from "next/server";
 import { ReactNode, Suspense } from "react";
 
 import { SessionWatcher } from "@/components/auth/session-watcher";
 import { Std } from "@/components/blocks/std";
+import { ClientOnly } from "@/components/client-only";
 import { HelpRoutesProvider } from "@/components/docs/help-routes-context";
 import { AppNavbar } from "@/components/nav/app-navbar";
 import { ScopeSidebar_Modules } from "@/components/nav/scope-sidebar-modules";
@@ -23,6 +25,7 @@ import {
 } from "@/components/ui/sidebar";
 import { WhatsNew } from "@/components/whats-new/whats-new";
 import { WhatsNewVersionButton } from "@/components/whats-new/whats-new-button";
+import { CurrentUserProvider, type CurrentUserData } from "@/hooks/use-current-user";
 import { ImpersonationBanner } from "@/modules/system-admin/components/impersonation-banner";
 import { TimeZoneAutoDetect } from "@/modules/user-settings/components/timezone-auto-detect";
 import { helpCardRoutes } from "@/server/docs";
@@ -30,88 +33,110 @@ import { resolveUserModuleFlags } from "@/server/module-flags";
 import { requireSession } from "@/server/session";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
-// `requireSession()` below is a blocking request read. `(wrapper)/loading.tsx` sitting above
-// this layout satisfies *build-time* prerender validation for it (see that file's docstring),
-// but not *runtime* instant-navigation validation for client-side navigations between
-// authenticated routes — that's a separate check this suppresses directly. Suppress it here
-// rather than fight it per-route: session data is inherently per-request and
-// security-sensitive, so it isn't a good `"use cache"` candidate, and every route under this
-// layout already blocks on it.
-export const instant = false;
-
-export default async function AuthenticatedLayout(props: { children: ReactNode }) {
-    // Baseline guard for every authenticated route. The proxy only checks that a session
-    // cookie is *present*; this is the check that actually validates it.
-    await requireSession();
-
-    // `ScopeSwitcher` reads `getSession` via plain `useQuery` (not
-    // suspense), so unlike `listMemberships` below it can't tolerate an unresolved prefetch —
-    // a still-pending dehydrated snapshot racing the live query client's resolution is exactly
-    // what produces a hydration mismatch. Awaiting costs nothing extra: `getSession` only
-    // re-reads `ctx.auth`, which is `requireSession()`'s own `cache()`-wrapped lookup.
-    //
-    // Every authenticated page can render a date, and `DataItemDateValue` reads the viewer's format
-    // preference through `usePreferences()` — a `useSuspenseQuery` sitting deep inside a card
-    // with no Suspense boundary of its own. Awaiting rather than `prefetch`ing is what keeps a
-    // still-pending query from suspending whole card subtrees on first paint. Costs little:
-    // `settings.getUserSettings` is `"use cache"`-tagged per user.
-    //
-    // The user modules' flag state lets the sidebar hide a flagged-off module. It runs after
-    // `requireSession()`, whose request read makes the render dynamic: flag evaluation uses
-    // `Math.random()`, which prerendering rejects.
-    //
-    // None depends on another's result, so run them concurrently rather than paying for
-    // sequential round trips.
-    const [, , userModuleFlags] = await Promise.all([
-        fetchQuery(trpc.user.getSession.queryOptions()),
-        fetchQuery(trpc.settings.getUserSettings.queryOptions()),
-        resolveUserModuleFlags(),
-    ]);
-
+// No top-level await. The current user (session and preferences) goes down as a promise the
+// layout doesn't wait for: `CurrentUserProvider` puts both queries into the cache, pending on it,
+// before anything below renders, so their readers use the ordinary query options and read with
+// suspense. The session gate, and the two components that read the current user here, are holes
+// of their own. Layouts aren't guards (`docs/patterns/route-access-control.md`), so moving the gate
+// into a hole opens nothing.
+export default function AuthenticatedLayout(props: { children: ReactNode }) {
     // `ScopeSwitcher` reads these via `useSuspenseQueries` on every authenticated page —
-    // prefetching here removes the round trip that would otherwise show as its skeleton.
+    // prefetching here removes the round trip that would otherwise show as its skeleton. Inside
+    // `HydrateClient` below for the same reason: without the hydrated copy, its queries would
+    // fetch through the client link during server rendering, which refuses.
     prefetch(trpc.user.listMemberships.queryOptions());
     prefetch(trpc.user.listTeamGrants.queryOptions());
 
     return (
-        <HydrateClient>
-            {/* Redirects to sign-in if the session is revoked or expires after first paint —
-                see the hook's own docstring. Renders nothing. */}
-            <SessionWatcher />
+        <CurrentUserProvider currentUser={resolveCurrentUser()}>
+            {/* Redirects to sign-in when the cookie is stale (the proxy only checks that one is
+                present). In a hole, so it streams a redirect rather than holding up the frame.
+                Renders nothing. */}
+            <Suspense fallback={null}>
+                <SessionGate />
+            </Suspense>
+            {/* Both read the current user, so they wait for it here rather than holding up the
+                frame. */}
+            <Suspense fallback={null}>
+                {/* Redirects to sign-in if the session is revoked or expires after first paint —
+                    see the hook's own docstring. Renders nothing. */}
+                <SessionWatcher />
+                <ImpersonationBanner />
+            </Suspense>
             {/* Adopts the browser's zone as `display.timeZone` on a user's first visit with no
                 saved preference — see the component's own docstring. Renders nothing. */}
-            <TimeZoneAutoDetect />
-            {/* Below the awaited `getSession` above, so it reads the hydrated session (#347). */}
-            <ImpersonationBanner />
-            <SidebarPortalProvider>
-                <Sidebar>
-                    <SidebarHeader className="flex flex-row items-center pb-0">
-                        <div className="min-w-0 flex-1">
-                            <Suspense fallback={<ScopeSwitcher_Skeleton />}>
-                                <ScopeSwitcher />
-                            </Suspense>
-                        </div>
-                    </SidebarHeader>
-                    <SidebarContent className="overflow-hidden">
-                        <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)] [scrollbar-gutter:stable]">
-                            <ScopeSidebar_Modules userModuleFlags={userModuleFlags} />
-                            <SidebarPortalOutlet />
-                        </div>
-                    </SidebarContent>
-                    <SidebarFooter>
-                        <div className="flex justify-center text-center text-xs text-muted-foreground">
-                            <WhatsNewVersionButton />
-                        </div>
-                    </SidebarFooter>
-                    <SidebarRail />
-                </Sidebar>
-                {/* Outside `<Sidebar>`: on mobile its offcanvas sheet unmounts its content while
-                    closed, so a dialog in there could never open on its own. */}
-                <WhatsNew />
-                <HelpRoutesProvider cards={helpCardRoutes()}>
-                    <Std.SidebarInset navbar={<AppNavbar />}>{props.children}</Std.SidebarInset>
-                </HelpRoutesProvider>
-            </SidebarPortalProvider>
-        </HydrateClient>
+            <ClientOnly>
+                <TimeZoneAutoDetect />
+            </ClientOnly>
+            <HydrateClient>
+                <SidebarPortalProvider>
+                    <Sidebar>
+                        <SidebarHeader className="flex flex-row items-center pb-0">
+                            <div className="min-w-0 flex-1">
+                                <Suspense fallback={<ScopeSwitcher_Skeleton />}>
+                                    <ScopeSwitcher />
+                                </Suspense>
+                            </div>
+                        </SidebarHeader>
+                        <SidebarContent className="overflow-hidden">
+                            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)] [scrollbar-gutter:stable]">
+                                <Suspense fallback={null}>
+                                    <ScopeSidebar_ModulesHole />
+                                </Suspense>
+                                <SidebarPortalOutlet />
+                            </div>
+                        </SidebarContent>
+                        <SidebarFooter>
+                            <div className="flex justify-center text-center text-xs text-muted-foreground">
+                                <WhatsNewVersionButton />
+                            </div>
+                        </SidebarFooter>
+                        <SidebarRail />
+                    </Sidebar>
+                    {/* Outside `<Sidebar>`: on mobile its offcanvas sheet unmounts its content
+                        while closed, so a dialog in there could never open on its own. Browser-only:
+                        it reads `?whats-new=` and `getUnseen`, neither needed for first paint. */}
+                    <ClientOnly>
+                        <WhatsNew />
+                    </ClientOnly>
+                    <HelpRoutesProvider cards={helpCardRoutes()}>
+                        <Std.SidebarInset navbar={<AppNavbar />}>{props.children}</Std.SidebarInset>
+                    </HelpRoutesProvider>
+                </SidebarPortalProvider>
+            </HydrateClient>
+        </CurrentUserProvider>
     );
+}
+
+/** `requireSession()` in a hole of its own. Renders nothing. */
+async function SessionGate() {
+    await requireSession();
+    return null;
+}
+
+/** The user and system scopes' sidebar menu, behind the user modules' flag state. */
+async function ScopeSidebar_ModulesHole() {
+    // Flag evaluation uses `Math.random()`, which prerendering rejects: request time first.
+    await connection();
+    const userModuleFlags = await resolveUserModuleFlags();
+
+    return <ScopeSidebar_Modules userModuleFlags={userModuleFlags} />;
+}
+
+/**
+ * Not awaited by the layout. Resolves to the procedures' outputs, not better-auth's raw session:
+ * the value is serialized into the page, and the raw session carries its token.
+ *
+ * Both reads share one session lookup (`getSession` and `createTrpcContext` are `cache()`d per
+ * request), and neither retries on the server.
+ */
+async function resolveCurrentUser(): Promise<CurrentUserData> {
+    const [session, settings] = await Promise.all([
+        fetchQuery(trpc.user.getSession.queryOptions()),
+        fetchQuery(trpc.settings.getUserSettings.queryOptions()),
+    ]);
+    // Never null here. `getSession` is public and returns null without a session, but
+    // `getUserSettings` is authenticated: it fails UNAUTHORIZED, which `fetchQuery` turns into the
+    // sign-in redirect, and that rejects the `Promise.all` before this line.
+    return { session: session!, settings };
 }
