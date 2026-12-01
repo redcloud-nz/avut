@@ -18,14 +18,16 @@ Route access is otherwise coarse, on purpose. A member can load the URL of any p
 
 ## Layouts aren't guards
 
-Four layouts block with an `await`:
+Four layouts do the entry checks. Two of them no longer wait for theirs; the team and system layouts still `await`:
 
-| Layout                       | Calls                       | Effect on a full page load                    |
-| ---------------------------- | --------------------------- | --------------------------------------------- |
-| `(authenticated)/layout.tsx` | `requireSession()`          | Redirects to sign-in                          |
-| `orgs/[slug]/layout.tsx`     | `requireOrganization(slug)` | 404 for a non-member; loads the shell's roles |
-| `teams/[slug]/layout.tsx`    | `requireTeam(slug)`         | 404 unless the team is Active and granted     |
-| `system/admin/layout.tsx`    | `requireSystemAdmin()`      | Forbidden for a non-admin                     |
+| Layout                       | Calls                       | Effect on a full page load                                                                                                                                       |
+| ---------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `(authenticated)/layout.tsx` | `requireSession()`          | Not awaited: a session-gate hole and the current user's context promise each call it. Without a session, a redirect to sign-in (the proxy 307s a missing cookie) |
+| `orgs/[slug]/layout.tsx`     | `requireOrganization(slug)` | Not awaited: runs inside the org's context promise, which `useOrganization()` unwraps (org, settings, roles). A non-member gets the org's 404 panel in the frame |
+| `teams/[slug]/layout.tsx`    | `requireTeam(slug)`         | Awaited. 404 unless the team is Active and granted                                                                                                               |
+| `system/admin/layout.tsx`    | `requireSystemAdmin()`      | Awaited. Forbidden for a non-admin                                                                                                                               |
+
+The two that don't wait render their frame (sidebar, navbar) straight away, so the status is 200 once the shell has streamed, and the response to a failed check arrives inside it: a client-side redirect, or the `not-found.tsx` panel. A promise's rejection reaches whichever component unwraps it, so the sidebar's menu, which sits above the org's `not-found.tsx`, has its own error boundary and shows "Couldn't load the menu." Module gates (`NotEnabledError`) are browser-only siblings of `children` in the module layouts (`OrganizationModuleGate`), so they show the org's `error.tsx` panel once the settings load.
 
 They give the right response on a full page load and load what the shell needs. They don't protect the pages below them, because a layout doesn't run again on client-side navigation. From Next's authentication guide (`node_modules/next/dist/docs/01-app/02-guides/authentication.md`):
 

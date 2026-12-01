@@ -5,8 +5,8 @@
  * Std page shell components.
  *
  * The outer shell for a page within a sidebar layout: the page column beside the sidebar
- * (with the layout's `AppNavbar` above it), a scrollable main content area, and nav-list
- * index pages. Breadcrumb trails live in the page itself, not here.
+ * (rendered by each scope root's `ScopeShell`, with `AppNavbar` above it), a scrollable main
+ * content area, and nav-list index pages. Breadcrumb trails live in the page itself, not here.
  */
 
 import { ComponentProps, ReactNode, Suspense } from "react";
@@ -17,7 +17,8 @@ import { PageLoadingSpinner, RainbowSpinner } from "@/components/ui/loading";
 import { cn } from "@/lib/utils";
 
 /**
- * The page column beside the sidebar. `navbar` renders above the page's `<Suspense>`, so it
+ * The page column beside the sidebar, rendered once per scope by `ScopeShell`
+ * (`components/nav/scope-shell.tsx`). `navbar` renders above the page's `<Suspense>`, so it
  * stays up while the page loads.
  */
 function SidebarInset({ children, navbar }: { children: ReactNode; navbar?: ReactNode }) {

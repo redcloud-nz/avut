@@ -4,19 +4,22 @@
  *
  * Path: /orgs/[slug]/d4h-i3
  */
-"use client";
 
-import { useOrganization } from "@/hooks/use-organization";
-import { NotEnabledError } from "@/lib/errors";
+import { OrganizationModuleGate } from "@/components/organization-module-gate";
 
+/**
+ * The module gate renders beside the page (see `OrganizationModuleGate`). Every page here fetches
+ * nothing, or returns `null` on the server when `isOrganizationModuleUsable` says the module is
+ * off, so nothing renders that the gate refuses.
+ */
 export default function D4HI3_Layout(props: LayoutProps<"/orgs/[slug]/d4h-i3">) {
-    const organization = useOrganization();
-
-    if (!organization.isModuleEnabled("d4h-i3")) {
-        throw new NotEnabledError(
-            "The D4H I3 module is not enabled for this organization. It needs the D4H module turned on too.",
-        );
-    }
-
-    return props.children;
+    return (
+        <>
+            {props.children}
+            <OrganizationModuleGate
+                moduleId="d4h-i3"
+                message="The D4H I3 module is not enabled for this organisation. It needs the D4H module turned on too."
+            />
+        </>
+    );
 }

@@ -24,6 +24,9 @@ export default async function Notes_Layout(props: LayoutProps<"/orgs/[slug]/note
         );
     }
 
+    // The gate still wraps the page, unlike the admin, D4H, I3 and Skill Package Builder gates
+    // (which render beside it): this layout awaits `requireOrganization` anyway, so the page waits
+    // for the org regardless. Both convert in step 3 of the static-frames rollout (#552).
     return (
         <Notes_ModuleGate>
             <HydrateClient>

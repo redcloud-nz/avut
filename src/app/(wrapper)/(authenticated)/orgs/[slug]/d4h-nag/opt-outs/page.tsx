@@ -20,12 +20,12 @@ export default async function D4HNag_OptOuts_Page(
     props: PageProps<"/orgs/[slug]/d4h-nag/opt-outs">,
 ) {
     const { slug } = await props.params;
+
+    // As on the rules page, nothing renders for an org that can't use the module.
+    if (!(await isOrganizationModuleUsable(slug, "d4h-nag"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
-    // As on the rules page, nothing is prefetched for an org that can't use the module.
-    if (await isOrganizationModuleUsable(slug, "d4h-nag")) {
-        prefetch(trpc.d4hNag.listOptOuts.queryOptions({ organizationId: organization.id }));
-    }
+    prefetch(trpc.d4hNag.listOptOuts.queryOptions({ organizationId: organization.id }));
 
     return (
         <HydrateClient>

@@ -6,14 +6,14 @@
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { trpc } from "@/trpc/client";
+import { sessionQueryOptions } from "@/client/auth-queries";
 
 /**
  * Whether the signed-in user is a system admin (Better Auth `admin` plugin, `user.role ===
- * "admin"`). Reads `user.getSession`, which the authenticated layout awaits before rendering, so
- * it doesn't suspend there.
+ * "admin"`). Reads `user.getSession` with suspense, so it waits on the current-user promise that
+ * `CurrentUserProvider` starts the query on.
  */
 export function useIsSystemAdmin(): boolean {
-    const { data: session } = useSuspenseQuery(trpc.user.getSession.queryOptions());
+    const { data: session } = useSuspenseQuery(sessionQueryOptions());
     return session?.user.role === "admin";
 }

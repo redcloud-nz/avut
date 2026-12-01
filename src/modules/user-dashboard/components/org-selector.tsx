@@ -11,6 +11,7 @@ import { Fragment } from "react";
 
 import { useSuspenseQueries } from "@tanstack/react-query";
 
+import { sessionQueryOptions } from "@/client/auth-queries";
 import { Show } from "@/components/show";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -33,7 +34,7 @@ import type { RouterOutput } from "@/trpc/routers/_app";
 export function OrgSelector_Card() {
     const [{ data: session }, { data: memberships }, { data: teamGrants }] = useSuspenseQueries({
         queries: [
-            trpc.user.getSession.queryOptions(),
+            sessionQueryOptions(),
             trpc.user.listMemberships.queryOptions(),
             trpc.user.listTeamGrants.queryOptions(),
         ],

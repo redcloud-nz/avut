@@ -13,11 +13,11 @@ import {
 } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
-import { useUser } from "@/client/auth-queries";
 import { ObjectIcons } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { type MenuActionProps } from "@/components/ui/menu-action";
 import { ActionsCard, RecordCardMenu } from "@/components/ui/record-card-actions";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { UserId } from "@/lib/schemas/user";
 import { SystemAdmin_BanUser_Dialog } from "@/modules/system-admin/components/users/ban-user-dialog";
 import { SystemAdmin_DeleteUser_Dialog } from "@/modules/system-admin/components/users/delete-user-dialog";
@@ -54,7 +54,7 @@ const userActions = parseAsStringLiteral([
  * Mounts every dialog on the page, Impersonate included.
  */
 export function SystemAdmin_UserActions_Menu({ user }: { user: SystemAdminUser }) {
-    const { data: currentUser } = useUser();
+    const currentUser = useCurrentUser();
     const isSelf = currentUser?.id === user.id;
 
     const [action, setAction] = useQueryState("action", userActions);
@@ -145,13 +145,12 @@ export function SystemAdmin_UserActions_Menu({ user }: { user: SystemAdminUser }
 
 /**
  * The bare action card at the top of the system user's secondary column: Impersonate. Renders
- * nothing for the signed-in operator, or until it's known who that is (rather than show a button
- * that might vanish). The button only sets `?action=`; the dialog is in
+ * nothing for the signed-in operator, or when there is none. The button only sets `?action=`; the dialog is in
  * {@link SystemAdmin_UserActions_Menu}.
  */
 export function SystemAdmin_User_ActionsCard({ user }: { user: SystemAdminUser }) {
-    const { data: currentUser } = useUser();
-    const canImpersonate = currentUser !== undefined && currentUser.id !== user.id;
+    const currentUser = useCurrentUser();
+    const canImpersonate = currentUser !== null && currentUser.id !== user.id;
 
     const [, setAction] = useQueryState("action", userActions);
 
