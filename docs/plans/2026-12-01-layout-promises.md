@@ -76,7 +76,7 @@
     - Help is always present. It shows as `PageHelpButton_Disabled` (same size and place) where a page has no help card, and while `usePathname()` suspends.
   - **Done when:** on a hard load nothing in the navbar shifts, Help shows disabled on a page with no card, and the menus work. `npm run check` passes.
 
-- [ ] **7a. `ScopeSwitcher` takes its scope as a prop and loads destinations on open**
+- [x] **7a. `ScopeSwitcher` takes its scope as a prop and loads destinations on open** — feat(nav): scope switcher takes its scope as a prop and loads destinations on open
   - **Files:** `src/components/nav/scope-switcher.tsx`, its callers.
   - **Do:** the `scope-switcher.tsx` part of spike `4d65d175`. A `current: ScopeSwitcherCurrent` prop replaces the path-derived scope. The trigger is static, and only its label may wait. Memberships and team grants load when the dropdown opens, prefetched on hover or focus. Until 7b, the shared sidebar passes `current` from the path, as it does now.
   - **Done when:** switching between org, team, user and system scopes works as before. `npm run check` passes.

@@ -14,7 +14,7 @@ import { ClientOnly } from "@/components/client-only";
 import { HelpRoutesProvider } from "@/components/docs/help-routes-context";
 import { AppNavbar } from "@/components/nav/app-navbar";
 import { ScopeSidebar_Modules } from "@/components/nav/scope-sidebar-modules";
-import { ScopeSwitcher, ScopeSwitcher_Skeleton } from "@/components/nav/scope-switcher";
+import { ScopeSwitcher_FromPath, ScopeSwitcher_Skeleton } from "@/components/nav/scope-switcher";
 import { SidebarPortalOutlet, SidebarPortalProvider } from "@/components/nav/sidebar-portal";
 import {
     Sidebar,
@@ -43,10 +43,11 @@ import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 // of their own. Layouts aren't guards (`docs/patterns/route-access-control.md`), so moving the gate
 // into a hole opens nothing.
 export default function AuthenticatedLayout(props: { children: ReactNode }) {
-    // `ScopeSwitcher` reads these via `useSuspenseQueries` on every authenticated page —
-    // prefetching here removes the round trip that would otherwise show as its skeleton. Inside
-    // `HydrateClient` below for the same reason: without the hydrated copy, its queries would
-    // fetch through the client link during server rendering, which refuses.
+    // Until task 7b, `ScopeSwitcher_FromPath` reads these for its label on org and team pages
+    // (and the switcher's dropdown on open) — prefetching here removes the round trip that would
+    // otherwise show as the label's skeleton. Inside `HydrateClient` below for the same reason:
+    // without the hydrated copy, the label's queries would fetch through the client link during
+    // server rendering, which refuses.
     prefetch(trpc.user.listMemberships.queryOptions());
     prefetch(trpc.user.listTeamGrants.queryOptions());
 
@@ -77,7 +78,7 @@ export default function AuthenticatedLayout(props: { children: ReactNode }) {
                         <SidebarHeader className="flex flex-row items-center pb-0">
                             <div className="min-w-0 flex-1">
                                 <Suspense fallback={<ScopeSwitcher_Skeleton />}>
-                                    <ScopeSwitcher />
+                                    <ScopeSwitcher_FromPath />
                                 </Suspense>
                             </div>
                         </SidebarHeader>
