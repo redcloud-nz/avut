@@ -125,11 +125,12 @@ describe("deriveTeamModules", () => {
         });
     });
 
-    it("is team-admin first, then d4h, d4h-i3 and skill-track on the real registry", () => {
+    it("is team-admin first, then d4h, d4h-i3, d4h-nag and skill-track on the real registry", () => {
         expect(teamModules.map((m) => m.id)).toEqual([
             "team-admin",
             "d4h",
             "d4h-i3",
+            "d4h-nag",
             "skill-track",
         ]);
         expect(teamModules.find((m) => m.id === "skill-track")).toMatchObject({
@@ -182,10 +183,13 @@ describe("moduleHref", () => {
         );
     });
 
-    it("gives d4h's and d4h-i3's team hrefs in team scope", () => {
+    it("gives d4h's, d4h-i3's and d4h-nag's team hrefs in team scope", () => {
         expect(moduleHref("d4h", { scope: "team", slug: "rescue" })).toBe("/teams/rescue/d4h");
         expect(moduleHref("d4h-i3", { scope: "team", slug: "rescue" })).toBe(
             "/teams/rescue/d4h-i3",
+        );
+        expect(moduleHref("d4h-nag", { scope: "team", slug: "rescue" })).toBe(
+            "/teams/rescue/d4h-nag",
         );
     });
 

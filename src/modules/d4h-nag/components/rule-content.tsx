@@ -39,7 +39,8 @@ import { ObjectName } from "@/components/ui/typography";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
+import { useOptionalTeam } from "@/hooks/use-team";
 import type { D4HNagRuleId, D4HNagRuleListItem } from "@/lib/schemas/d4h-nag";
 import { describeWindow } from "@/modules/d4h-nag/lib/describe-window";
 import { describePausedReason } from "@/modules/d4h-nag/lib/paused-reason";
@@ -52,12 +53,15 @@ import { D4HNag_SetRuleEnabled_Dialog, D4HNag_UpdateRule_Dialog } from "./update
 /** A reminder rule: its settings, why it's paused (if it is) and its runs. */
 export function D4HNag_Rule_Content({ ruleId }: { ruleId: D4HNagRuleId }) {
     const organization = useOrganization();
+    // In team scope, the team is the scope: no Team row, and no team name in the title.
+    const team = useOptionalTeam();
+    const scopedRoute = useScopedRoute();
 
     const { data: rule } = useSuspenseQuery(
         trpc.d4hNag.getRule.queryOptions({ organizationId: organization.id, ruleId }),
     );
 
-    const title = `${rule.team.name}: ${rule.schedule}`;
+    const title = team ? rule.schedule : `${rule.team.name}: ${rule.schedule}`;
     const paused = rule.pausedReason ? describePausedReason(rule.pausedReason) : null;
 
     return (
@@ -66,7 +70,10 @@ export function D4HNag_Rule_Content({ ruleId }: { ruleId: D4HNagRuleId }) {
                 items={[
                     {
                         label: "Rules",
-                        href: route("/orgs/[slug]/d4h-nag", { slug: organization.slug }),
+                        href: scopedRoute(
+                            { organization: "/orgs/[slug]/d4h-nag", team: "/teams/[slug]/d4h-nag" },
+                            {},
+                        ),
                     },
                 ]}
             />
@@ -101,12 +108,14 @@ export function D4HNag_Rule_Content({ ruleId }: { ruleId: D4HNagRuleId }) {
                         <CardContent>
                             <DataList>
                                 <RecordCardId label="Rule ID" id={rule.id} />
-                                <DataItem>
-                                    <DataItemTitle>Team</DataItemTitle>
-                                    <DataItemValue>
-                                        <TeamLink team={rule.team} />
-                                    </DataItemValue>
-                                </DataItem>
+                                {!team && (
+                                    <DataItem>
+                                        <DataItemTitle>Team</DataItemTitle>
+                                        <DataItemValue>
+                                            <TeamLink team={rule.team} />
+                                        </DataItemValue>
+                                    </DataItem>
+                                )}
                                 <DataItem>
                                     <DataItemTitle>When</DataItemTitle>
                                     <DataItemValue>
@@ -217,6 +226,7 @@ function D4HNag_Rule_Menu({ rule }: { rule: D4HNagRuleListItem }) {
 function useRunRule(rule: Pick<D4HNagRuleListItem, "id">) {
     const organization = useOrganization();
     const router = useRouter();
+    const scopedRoute = useScopedRoute();
 
     const mutation = useMutation(
         trpc.d4hNag.runRule.mutationOptions({
@@ -229,10 +239,13 @@ function useRunRule(rule: Pick<D4HNagRuleListItem, "id">) {
                 toast.success(dryRun ? "Dry run started. Nothing will be sent." : "Run started.");
                 // Navigation is the whole close of the Run now dialog: don't also clear the param.
                 router.push(
-                    route("/orgs/[slug]/d4h-nag/runs/[run_id]", {
-                        slug: organization.slug,
-                        run_id: runId,
-                    }),
+                    scopedRoute(
+                        {
+                            organization: "/orgs/[slug]/d4h-nag/runs/[run_id]",
+                            team: "/teams/[slug]/d4h-nag/runs/[run_id]",
+                        },
+                        { run_id: runId },
+                    ),
                 );
             },
         }),
