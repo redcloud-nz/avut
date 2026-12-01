@@ -25,7 +25,7 @@ import { MutationButton } from "@/components/ui/button";
 import { ObjectName } from "@/components/ui/typography";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import type { D4HNagRuleListItem } from "@/lib/schemas/d4h-nag";
 import { trpc } from "@/trpc/client";
 
@@ -44,6 +44,7 @@ export function D4HNag_DeleteRule_Dialog({
 }) {
     const organization = useOrganization();
     const router = useRouter();
+    const scopedRoute = useScopedRoute();
     const returnFocus = useReturnFocus();
 
     const mutation = useMutation(
@@ -60,7 +61,12 @@ export function D4HNag_DeleteRule_Dialog({
                     </>,
                 );
                 // Navigation is the whole close: don't also clear the param or reset the mutation.
-                router.push(route("/orgs/[slug]/d4h-nag", { slug: organization.slug }));
+                router.push(
+                    scopedRoute(
+                        { organization: "/orgs/[slug]/d4h-nag", team: "/teams/[slug]/d4h-nag" },
+                        {},
+                    ),
+                );
             },
         }),
     );

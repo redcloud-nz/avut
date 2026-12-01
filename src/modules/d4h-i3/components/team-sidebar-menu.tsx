@@ -35,6 +35,12 @@ export function D4HI3_Team_Sidebar_Menu() {
                     href={route("/teams/[slug]/d4h-i3/bundles", { slug })}
                 />
             </Protect>
+            <Protect permissions={{ i3Template: ["view"] }}>
+                <NavSubItem
+                    label="Templates"
+                    href={route("/teams/[slug]/d4h-i3/templates", { slug })}
+                />
+            </Protect>
         </>
     );
 }

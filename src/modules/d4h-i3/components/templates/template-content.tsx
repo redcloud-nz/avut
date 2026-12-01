@@ -14,9 +14,10 @@ import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { RecordStatusBadge } from "@/components/ui/status-badge";
+import { useCurrentScope } from "@/hooks/use-current-scope";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { usesOtherRecords } from "@/lib/i3-template-fit";
-import { route } from "@/lib/routes";
 import { I3BrandModelRule, I3TemplateId } from "@/lib/schemas/i3-template";
 import { useOrganisationOnlyId } from "@/modules/d4h-i3/lib/use-organisation-only-id";
 import { trpc } from "@/trpc/client";
@@ -26,9 +27,11 @@ import { D4HI3Module_Template_Menu } from "./template-menu";
 import { D4HI3Module_Template_Variants_List } from "./template-variants";
 import { D4HI3Module_UpdateTemplate_Dialog } from "./update-template";
 
+/** A template's page. In team scope it's read-only, with the team's shorter trail label. */
 export function D4HI3Module_Template_Content({ templateId }: { templateId: I3TemplateId }) {
     const organization = useOrganization();
-    const slug = organization.slug;
+    const scopedRoute = useScopedRoute();
+    const readOnly = useCurrentScope()?.scope === "team";
 
     const { data: template } = useSuspenseQuery(
         trpc.i3.getTemplate.queryOptions({ organizationId: organization.id, templateId }),
@@ -57,8 +60,14 @@ export function D4HI3Module_Template_Content({ templateId }: { templateId: I3Tem
             <Saratoga.Breadcrumbs
                 items={[
                     {
-                        label: "I3 Templates",
-                        href: route("/orgs/[slug]/d4h-i3/templates", { slug }),
+                        label: readOnly ? "Templates" : "I3 Templates",
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h-i3/templates",
+                                team: "/teams/[slug]/d4h-i3/templates",
+                            },
+                            {},
+                        ),
                     },
                 ]}
             />
@@ -81,12 +90,17 @@ export function D4HI3Module_Template_Content({ templateId }: { templateId: I3Tem
                     label="I3 Template"
                     updatedAt={template.updatedAt}
                     action={
-                        <>
-                            <Protect permissions={{ i3Template: ["update"] }}>
-                                <D4HI3Module_UpdateTemplate_Dialog template={template} primary />
-                            </Protect>
-                            <D4HI3Module_Template_Menu template={template} />
-                        </>
+                        readOnly ? undefined : (
+                            <>
+                                <Protect permissions={{ i3Template: ["update"] }}>
+                                    <D4HI3Module_UpdateTemplate_Dialog
+                                        template={template}
+                                        primary
+                                    />
+                                </Protect>
+                                <D4HI3Module_Template_Menu template={template} />
+                            </>
+                        )
                     }
                 >
                     <CardContent>
@@ -151,7 +165,7 @@ export function D4HI3Module_Template_Content({ templateId }: { templateId: I3Tem
                         </DataList>
                     </CardContent>
                 </RecordCard>
-                <D4HI3Module_Template_Variants_List template={template} />
+                <D4HI3Module_Template_Variants_List template={template} readOnly={readOnly} />
             </div>
         </Saratoga.Root>
     );

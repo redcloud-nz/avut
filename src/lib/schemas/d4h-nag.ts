@@ -280,8 +280,10 @@ export interface D4HNagRecipientItem {
     outcome: D4HNagOutcome;
 }
 
-/** A run with who started it and every recipient it considered. */
+/** A run with who started it, its rule's schedule and every recipient it considered. */
 export type D4HNagRunDetail = D4HNagRunListItem & {
+    /** The rule's schedule in words; `null` once the rule is deleted. */
+    ruleSchedule: string | null;
     startedBy: { id: string; name: string } | null;
     recipients: D4HNagRecipientItem[];
 };

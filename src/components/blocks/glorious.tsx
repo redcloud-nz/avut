@@ -31,7 +31,8 @@ function GloriousRoot({ children, className, ...props }: ComponentProps<"main">)
 
 /**
  * Grid header, laid out like the shadcn `CardHeader`: title and subtitle stack in
- * column 1, `GloriousActions` pins to column 2 spanning both rows so it stays beside
+ * column 1 (each pins itself there, so a trail before the title can't push it into column 2
+ * when there are no actions), `GloriousActions` pins to column 2 spanning both rows so it stays beside
  * the title at every width instead of wrapping. Title/Subtitle/Actions must be direct
  * children (no wrapper element) for the grid placement to work.
  */
@@ -69,7 +70,7 @@ function GloriousTitle({ children, className, ...props }: ComponentProps<"h1">) 
     return (
         <h1
             data-component="GloriousTitle"
-            className={cn("text-lg font-semibold", className)}
+            className={cn("col-start-1 text-lg font-semibold", className)}
             {...props}
         >
             {children}
@@ -84,7 +85,7 @@ function GloriousSubtitle({ children, className, ...props }: ComponentProps<"div
     return (
         <div
             data-component="GloriousSubtitle"
-            className={cn("text-sm text-muted-foreground", className)}
+            className={cn("col-start-1 text-sm text-muted-foreground", className)}
             {...props}
         >
             {children}
