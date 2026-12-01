@@ -5,7 +5,7 @@
 
 import * as z from "zod";
 
-import type { OrganizationInvitation as InvitationRecord } from "@/generated/prisma/client";
+import type { OrganizationInvitation as OrganizationInvitationRecord } from "@/generated/prisma/client";
 import { nanoId16 } from "@/lib/id";
 import { zodNanoId16 } from "@/lib/validation";
 
@@ -13,6 +13,8 @@ import { OrganizationId } from "./organization";
 import { OrganizationRole } from "./organization-role";
 import { PersonId } from "./person";
 import { UserId } from "./user";
+
+export type { OrganizationInvitationRecord };
 
 export const InvitationId = {
     schema: zodNanoId16("InvitationId expected").brand<"InvitationId">(),
@@ -36,7 +38,7 @@ export const OrganizationInvitationData = {
         teamId: z.string().nullable(),
     }),
 
-    fromRecord: (record: InvitationRecord) =>
+    fromRecord: (record: OrganizationInvitationRecord) =>
         OrganizationInvitationData.schema.parse({
             ...record,
             createdAt: record.createdAt.toISOString(),

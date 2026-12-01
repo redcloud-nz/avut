@@ -10,7 +10,9 @@ import { type Permissions } from "@/lib/permissions";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { InvitationId } from "@/lib/schemas/organization-invitation";
 import { PersonId } from "@/lib/schemas/person";
+import { TeamId } from "@/lib/schemas/team";
 import { UserId } from "@/lib/schemas/user";
+import { sendEmail } from "@/server/email";
 import { isVerificationOtpEmailSuppressed } from "@/server/verification-otp-suppression";
 import { createMockPrisma } from "@/test/create-prisma-mock";
 import { createAuthenticatedMockContext } from "@/test/trpc-helpers";
@@ -34,6 +36,16 @@ vi.mock("@/server/auth", () => ({
             cancelInvitation: (...args: unknown[]) => cancelInvitationMock(...args),
         },
     },
+}));
+
+// The team-access email (`createTeamInvitation` for an existing member) goes through `sendEmail`;
+// stub it, and the org settings its Reply-To comes from.
+vi.mock("@/server/email", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/email")>()),
+    sendEmail: vi.fn(async () => ({ ok: true as const })),
+}));
+vi.mock("@/server/cache/organization-settings", () => ({
+    getOrganizationSettings: vi.fn(async () => ({ general: {} })),
 }));
 
 describe("invitations.getLanding", () => {
@@ -632,5 +644,329 @@ describe("invitations.signUp", () => {
             caller().signUp({ invitationId: fresh, name: "Nia Newcomer", password: "short" }),
         ).rejects.toThrow();
         expect(signUpEmailMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("invitations team invitations", () => {
+    // Dataset (one organization, Rescue is Active, Alpine is Archived):
+    //   admin   → the inviter, a member of the org
+    //   member  → member@…, a member of the org with no access to Rescue
+    //   granted → granted@…, a member who already has access to Rescue
+    //   closed  → closed@…, a member whose account is Deleted
+    //   pending invitations: teamPending (Rescue, teamwide@…), orgPending (no team, orgwide@…),
+    //   expired (Rescue, expired@…), otherTeam (Alpine, alpine@…)
+    const T = {
+        org: OrganizationId.create(),
+        team: TeamId.create(),
+        archivedTeam: TeamId.create(),
+        admin: UserId.create(),
+        member: UserId.create(),
+        granted: UserId.create(),
+        closed: UserId.create(),
+        teamPending: InvitationId.create(),
+        orgPending: InvitationId.create(),
+        expired: InvitationId.create(),
+        otherTeam: InvitationId.create(),
+    };
+    const db = createMockPrisma();
+    const DAY = 24 * 60 * 60 * 1000;
+
+    beforeAll(async () => {
+        await db.organization.create({
+            data: {
+                id: T.org,
+                name: "Mountain Rescue",
+                slug: "mountain-team-invite",
+                createdAt: new Date(),
+            },
+        });
+        for (const [id, name, status] of [
+            [T.admin, "Alex Admin", "Active"],
+            [T.member, "Mia Member", "Active"],
+            [T.granted, "Gus Granted", "Active"],
+            [T.closed, "Cleo Closed", "Deleted"],
+        ] as const) {
+            await db.user.create({
+                data: {
+                    id,
+                    name,
+                    email: `${name.split(" ")[1].toLowerCase()}@example.com`,
+                    emailVerified: true,
+                    status,
+                },
+            });
+            await db.organizationUser.create({
+                data: { id: nanoId16(), organizationId: T.org, userId: id, role: "member" },
+            });
+        }
+        for (const [id, name, status] of [
+            [T.team, "Rescue", "Active"],
+            [T.archivedTeam, "Alpine", "Archived"],
+        ] as const) {
+            await db.team.create({
+                data: {
+                    id,
+                    organizationId: T.org,
+                    name,
+                    slug: name.toLowerCase(),
+                    status,
+                    tags: [],
+                    properties: {},
+                },
+            });
+        }
+        await db.teamUser.create({
+            data: { id: nanoId16(), organizationId: T.org, teamId: T.team, userId: T.granted },
+        });
+        for (const [id, email, teamId, expiresAt] of [
+            [T.teamPending, "teamwide@example.com", T.team, new Date(Date.now() + DAY)],
+            [T.orgPending, "orgwide@example.com", null, new Date(Date.now() + DAY)],
+            [T.expired, "expired@example.com", T.team, new Date(Date.now() - DAY)],
+            [T.otherTeam, "alpine@example.com", T.archivedTeam, new Date(Date.now() + DAY)],
+        ] as const) {
+            await db.organizationInvitation.create({
+                data: {
+                    id,
+                    organizationId: T.org,
+                    email,
+                    role: "member",
+                    teamId,
+                    status: "pending",
+                    expiresAt,
+                    inviterId: T.admin,
+                },
+            });
+        }
+    });
+
+    beforeEach(() => {
+        createInvitationMock.mockReset();
+        cancelInvitationMock.mockReset();
+        vi.mocked(sendEmail).mockClear();
+    });
+
+    function caller(permissions: Permissions = { member: ["update"], organization: ["view"] }) {
+        return invitationsRouter.createCaller(
+            createAuthenticatedMockContext({ user: { id: T.admin }, permissions, prisma: db }),
+        );
+    }
+
+    describe("createTeamInvitation", () => {
+        it("invites a newcomer as a member, naming the team, and logs it against the team", async () => {
+            const id = InvitationId.create();
+            createInvitationMock.mockResolvedValue({ id, email: "newcomer@example.com" });
+
+            const result = await caller().createTeamInvitation({
+                organizationId: T.org,
+                teamId: T.team,
+                email: "Newcomer@Example.com",
+            });
+
+            expect(result).toEqual({ kind: "invited", email: "newcomer@example.com" });
+            expect(createInvitationMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    body: {
+                        email: "newcomer@example.com",
+                        role: "member",
+                        organizationId: T.org,
+                        teamId: T.team,
+                        resend: false,
+                    },
+                }),
+            );
+            const [entry] = await db.logEntry.findMany({ where: { objectId: id } });
+            expect(entry).toMatchObject({ action: "Create", objectType: "OrganizationInvitation" });
+            const refs = await db.logEntryObject.findMany({
+                where: { logEntryId: entry.id, role: "context" },
+            });
+            expect(refs.map((ref) => ref.objectId)).toEqual([T.team]);
+        });
+
+        it("grants an existing member access directly and emails them", async () => {
+            const result = await caller().createTeamInvitation({
+                organizationId: T.org,
+                teamId: T.team,
+                email: "member@example.com",
+            });
+
+            expect(result).toEqual({ kind: "granted", emailSent: true });
+            expect(createInvitationMock).not.toHaveBeenCalled();
+            expect(
+                await db.teamUser.findUnique({
+                    where: { teamId_userId: { teamId: T.team, userId: T.member } },
+                }),
+            ).not.toBeNull();
+            expect(sendEmail).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    to: "member@example.com",
+                    subject: "You now have access to Rescue on AVUT",
+                }),
+            );
+        });
+
+        it("refuses a member who already has access", async () => {
+            await expect(
+                caller().createTeamInvitation({
+                    organizationId: T.org,
+                    teamId: T.team,
+                    email: "granted@example.com",
+                }),
+            ).rejects.toMatchObject({ code: "CONFLICT" });
+            expect(sendEmail).not.toHaveBeenCalled();
+        });
+
+        it("refuses a member whose account is closed", async () => {
+            await expect(
+                caller().createTeamInvitation({
+                    organizationId: T.org,
+                    teamId: T.team,
+                    email: "closed@example.com",
+                }),
+            ).rejects.toMatchObject({ code: "CONFLICT" });
+        });
+
+        it.each([
+            ["this team", "teamwide@example.com", /Resend it from the list/],
+            ["the organization", "orgwide@example.com", /organisation admin/],
+        ])("refuses an address with a pending invitation to %s", async (_, email, message) => {
+            await expect(
+                caller().createTeamInvitation({ organizationId: T.org, teamId: T.team, email }),
+            ).rejects.toMatchObject({ code: "CONFLICT", message: expect.stringMatching(message) });
+            expect(createInvitationMock).not.toHaveBeenCalled();
+        });
+
+        it("invites again over an expired invitation", async () => {
+            createInvitationMock.mockResolvedValue({ id: InvitationId.create() });
+
+            await expect(
+                caller().createTeamInvitation({
+                    organizationId: T.org,
+                    teamId: T.team,
+                    email: "expired@example.com",
+                }),
+            ).resolves.toMatchObject({ kind: "invited" });
+        });
+
+        it("refuses for a team that isn't Active", async () => {
+            await expect(
+                caller().createTeamInvitation({
+                    organizationId: T.org,
+                    teamId: T.archivedTeam,
+                    email: "someone@example.com",
+                }),
+            ).rejects.toMatchObject({ code: "CONFLICT" });
+        });
+
+        it("refuses a caller without member:update", async () => {
+            await expect(
+                caller({ member: ["view"], organization: ["view"] }).createTeamInvitation({
+                    organizationId: T.org,
+                    teamId: T.team,
+                    email: "someone@example.com",
+                }),
+            ).rejects.toMatchObject({ code: "FORBIDDEN" });
+        });
+    });
+
+    describe("listTeamInvitations", () => {
+        it("lists the team's pending invitations, expired ones included", async () => {
+            const invitations = await caller().listTeamInvitations({
+                organizationId: T.org,
+                teamId: T.team,
+            });
+
+            expect(invitations.map((invitation) => invitation.id).sort()).toEqual(
+                [T.teamPending, T.expired].sort(),
+            );
+        });
+
+        it("refuses a caller without member:update", async () => {
+            await expect(
+                caller({ member: ["view"], organization: ["view"] }).listTeamInvitations({
+                    organizationId: T.org,
+                    teamId: T.team,
+                }),
+            ).rejects.toMatchObject({ code: "FORBIDDEN" });
+        });
+    });
+
+    describe("resendTeamInvitation", () => {
+        it("resends an unexpired invitation in place", async () => {
+            createInvitationMock.mockResolvedValue({ id: T.teamPending });
+
+            await caller().resendTeamInvitation({
+                organizationId: T.org,
+                teamId: T.team,
+                invitationId: T.teamPending,
+            });
+
+            expect(cancelInvitationMock).not.toHaveBeenCalled();
+            expect(createInvitationMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    body: expect.objectContaining({
+                        email: "teamwide@example.com",
+                        teamId: T.team,
+                        resend: true,
+                    }),
+                }),
+            );
+        });
+
+        it("replaces an expired invitation with a new one", async () => {
+            createInvitationMock.mockResolvedValue({ id: InvitationId.create() });
+
+            await caller().resendTeamInvitation({
+                organizationId: T.org,
+                teamId: T.team,
+                invitationId: T.expired,
+            });
+
+            expect(cancelInvitationMock).toHaveBeenCalledWith(
+                expect.objectContaining({ body: { invitationId: T.expired } }),
+            );
+            expect(createInvitationMock).toHaveBeenCalledWith(
+                expect.objectContaining({ body: expect.objectContaining({ resend: false }) }),
+            );
+        });
+
+        it("refuses an invitation for another team", async () => {
+            await expect(
+                caller().resendTeamInvitation({
+                    organizationId: T.org,
+                    teamId: T.team,
+                    invitationId: T.otherTeam,
+                }),
+            ).rejects.toMatchObject({ code: "NOT_FOUND" });
+            expect(createInvitationMock).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("cancelTeamInvitation", () => {
+        it("cancels the team's invitation and logs it", async () => {
+            await caller().cancelTeamInvitation({
+                organizationId: T.org,
+                teamId: T.team,
+                invitationId: T.teamPending,
+            });
+
+            expect(cancelInvitationMock).toHaveBeenCalledWith(
+                expect.objectContaining({ body: { invitationId: T.teamPending } }),
+            );
+            const entries = await db.logEntry.findMany({
+                where: { objectId: T.teamPending, action: "Revoke" },
+            });
+            expect(entries).toHaveLength(1);
+        });
+
+        it("refuses an organization-wide invitation", async () => {
+            await expect(
+                caller().cancelTeamInvitation({
+                    organizationId: T.org,
+                    teamId: T.team,
+                    invitationId: T.orgPending,
+                }),
+            ).rejects.toMatchObject({ code: "NOT_FOUND" });
+            expect(cancelInvitationMock).not.toHaveBeenCalled();
+        });
     });
 });
