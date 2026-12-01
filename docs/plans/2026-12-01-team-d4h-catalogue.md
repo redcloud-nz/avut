@@ -151,7 +151,12 @@ org pages unchanged.
 
 ## Findings
 
-(What the team context returns for categories and brands, from the visual check.)
+- A team context (`/v3/team/{id}/equipment-*`) returns both the records the team owns and those
+  the D4H organisation owns: the team Equipment Categories and Equipment Brands pages show both
+  kinds of owner (visual check, 2026-12-01). So catalogue links from team item and bundle pages
+  resolve on the team pages, and no fallback to the org pages is needed.
+- Visual-check change: the team D4H root became a `Std.IndexPage` of tiles like the org's, and
+  the linked D4H team's card and Open in D4H moved to a new `/teams/[slug]/d4h/team` page.
 
 ## Docs impact
 
@@ -167,8 +172,9 @@ Team D4H section gains Equipment Categories, Equipment Brands (with category, ty
 
 - Cache the D4H catalogue fetchers (`fetchD4HTeamCatalogueList`) with `"use cache"` + `cacheTag`
   through a credential ref, for both scopes. #613 asked for it; the org lists are uncached today.
+  Filed as #621.
 - Trim `content/help/d4h.mdx` to the 250-word card limit: it was ~346 words before this branch
-  (351 after Task 7), so the trim is a whole-card rewrite, not part of #613.
+  (351 after Task 7), so the trim is a whole-card rewrite, not part of #613. Filed as #622.
 
 ## Review notes
 
