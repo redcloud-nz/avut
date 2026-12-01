@@ -12,10 +12,10 @@ import { toast } from "sonner";
 import * as z from "zod";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { authClient } from "@/client/auth-client";
-import { signInMutationOptions } from "@/client/auth-queries";
+import { sessionQueryOptions, signInMutationOptions } from "@/client/auth-queries";
 import { SocialProviderId, SocialProviders } from "@/components/auth/social-providers";
 import { Button, MutationButton } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,6 +72,7 @@ export function SignIn_Card({ email, redirectTo }: { email?: string; redirectTo?
  */
 function EmailPasswordSignIn_Form({ email, redirectTo }: { email?: string; redirectTo?: string }) {
     const router = useRouter();
+    const queryClient = useQueryClient();
 
     const formId = useId();
     const form = useForm({
@@ -93,6 +94,12 @@ function EmailPasswordSignIn_Form({ email, redirectTo }: { email?: string; redir
         ...signInMutationOptions(),
         onSuccess(data, variables) {
             if (data.user.emailVerified) {
+                // The session cookie changed: drop the copy cached signed out (or as someone
+                // else), so the authenticated tree starts it on the server's new session.
+                queryClient.removeQueries({
+                    queryKey: sessionQueryOptions().queryKey,
+                    exact: true,
+                });
                 router.push(postSignInUrl(redirectTo));
             } else {
                 form.reset();

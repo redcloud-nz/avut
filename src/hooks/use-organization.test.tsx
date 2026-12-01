@@ -109,7 +109,9 @@ describe("OrganizationClient.isModuleEnabled", () => {
     });
 });
 
-function orgContext(id: string, name: string): OrganizationContextData {
+const ORG_1 = OrganizationId.create();
+
+function orgContext(id: OrganizationId, name: string): OrganizationContextData {
     return {
         organization: { id, name } as unknown as OrganizationContextData["organization"],
         settings: { name } as unknown as OrganizationContextData["settings"],
@@ -124,8 +126,7 @@ function deferred<T>() {
     return { promise, resolve };
 }
 
-function setup(first: Promise<OrganizationContextData>) {
-    const queryClient = new QueryClient();
+function setup(first: Promise<OrganizationContextData>, queryClient = new QueryClient()) {
     const tree = (context: Promise<OrganizationContextData>) => (
         <QueryClientProvider client={queryClient}>
             <OrganizationProvider context={context}>{null}</OrganizationProvider>
@@ -139,51 +140,78 @@ function setup(first: Promise<OrganizationContextData>) {
 }
 
 describe("OrganizationProvider", () => {
-    it("leaves the first promise to the readers' initialData", async () => {
-        const { queryClient } = setup(Promise.resolve(orgContext("org-1", "Acme")));
-        await act(async () => {});
+    it("writes the first promise to the org's three keys", async () => {
+        const { queryClient } = setup(Promise.resolve(orgContext(ORG_1, "Acme")));
 
-        expect(queryClient.getQueryData(["organization", "org-1"])).toBeUndefined();
+        const first = orgContext(ORG_1, "Acme");
+        await waitFor(() =>
+            expect(queryClient.getQueryData(["organization", ORG_1])).toEqual(first.organization),
+        );
+        expect(queryClient.getQueryData(["settings", ORG_1])).toEqual(first.settings);
+        expect(queryClient.getQueryData(["roles", ORG_1])).toEqual(first.roles);
+    });
+
+    it("applies the first promise over keys a remount finds cached", async () => {
+        // Left over from an earlier visit to the org, still inside its staleTime.
+        const queryClient = new QueryClient();
+        const cached = orgContext(ORG_1, "Old");
+        queryClient.setQueryData(["organization", ORG_1], cached.organization);
+        queryClient.setQueryData(["settings", ORG_1], cached.settings);
+        queryClient.setQueryData(["roles", ORG_1], cached.roles);
+
+        setup(Promise.resolve(orgContext(ORG_1, "New")), queryClient);
+
+        const next = orgContext(ORG_1, "New");
+        await waitFor(() =>
+            expect(queryClient.getQueryData(["organization", ORG_1])).toEqual(next.organization),
+        );
+        expect(queryClient.getQueryData(["settings", ORG_1])).toEqual(next.settings);
+        expect(queryClient.getQueryData(["roles", ORG_1])).toEqual(next.roles);
     });
 
     it("applies a new promise, as a router.refresh() brings, to the org's three keys", async () => {
-        const { queryClient, rerender } = setup(Promise.resolve(orgContext("org-1", "Acme")));
+        const { queryClient, rerender } = setup(Promise.resolve(orgContext(ORG_1, "Acme")));
 
-        rerender(Promise.resolve(orgContext("org-1", "Acme Renamed")));
+        rerender(Promise.resolve(orgContext(ORG_1, "Acme Renamed")));
 
-        const next = orgContext("org-1", "Acme Renamed");
+        const next = orgContext(ORG_1, "Acme Renamed");
         await waitFor(() =>
-            expect(queryClient.getQueryData(["organization", "org-1"])).toEqual(next.organization),
+            expect(queryClient.getQueryData(["organization", ORG_1])).toEqual(next.organization),
         );
-        expect(queryClient.getQueryData(["settings", "org-1"])).toEqual(next.settings);
-        expect(queryClient.getQueryData(["roles", "org-1"])).toEqual(next.roles);
+        expect(queryClient.getQueryData(["settings", ORG_1])).toEqual(next.settings);
+        expect(queryClient.getQueryData(["roles", ORG_1])).toEqual(next.roles);
     });
 
     it("ignores a promise superseded before it resolves", async () => {
-        const { queryClient, rerender } = setup(Promise.resolve(orgContext("org-1", "Acme")));
+        const { queryClient, rerender } = setup(Promise.resolve(orgContext(ORG_1, "Acme")));
 
         const stale = deferred<OrganizationContextData>();
         rerender(stale.promise);
-        rerender(Promise.resolve(orgContext("org-1", "Fresh")));
+        rerender(Promise.resolve(orgContext(ORG_1, "Fresh")));
         await waitFor(() =>
-            expect(queryClient.getQueryData(["settings", "org-1"])).toEqual(
-                orgContext("org-1", "Fresh").settings,
+            expect(queryClient.getQueryData(["settings", ORG_1])).toEqual(
+                orgContext(ORG_1, "Fresh").settings,
             ),
         );
 
-        await act(async () => stale.resolve(orgContext("org-1", "Stale")));
+        await act(async () => stale.resolve(orgContext(ORG_1, "Stale")));
 
-        expect(queryClient.getQueryData(["settings", "org-1"])).toEqual(
-            orgContext("org-1", "Fresh").settings,
+        expect(queryClient.getQueryData(["settings", ORG_1])).toEqual(
+            orgContext(ORG_1, "Fresh").settings,
         );
     });
 
     it("ignores a rejected promise", async () => {
-        const { queryClient, rerender } = setup(Promise.resolve(orgContext("org-1", "Acme")));
+        const { queryClient, rerender } = setup(Promise.resolve(orgContext(ORG_1, "Acme")));
+
+        const first = orgContext(ORG_1, "Acme");
+        await waitFor(() =>
+            expect(queryClient.getQueryData(["organization", ORG_1])).toEqual(first.organization),
+        );
 
         rerender(Promise.reject(new Error("not found")));
         await act(async () => {});
 
-        expect(queryClient.getQueryData(["organization", "org-1"])).toBeUndefined();
+        expect(queryClient.getQueryData(["organization", ORG_1])).toEqual(first.organization);
     });
 });

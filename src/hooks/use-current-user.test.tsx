@@ -36,8 +36,7 @@ function deferred<T>() {
     return { promise, resolve };
 }
 
-function setup(first: Promise<CurrentUserData>) {
-    const queryClient = new QueryClient();
+function setup(first: Promise<CurrentUserData>, queryClient = new QueryClient()) {
     const tree = (currentUser: Promise<CurrentUserData>) => (
         <QueryClientProvider client={queryClient}>
             <CurrentUserProvider currentUser={currentUser}>{null}</CurrentUserProvider>
@@ -55,6 +54,24 @@ describe("CurrentUserProvider", () => {
             expect(queryClient.getQueryData(["session"])).toEqual(user("Ada").session),
         );
         expect(queryClient.getQueryData(["settings"])).toEqual(user("Ada").settings);
+    });
+
+    it("starts both queries on the first promise when a remount finds them cached", async () => {
+        // Left over from before the provider unmounted: signed out, or signed in as someone else.
+        const queryClient = new QueryClient();
+        queryClient.setQueryData(["session"], null);
+        queryClient.setQueryData(["settings"], user("Ada").settings);
+
+        const next = deferred<CurrentUserData>();
+        setup(next.promise, queryClient);
+
+        expect(queryClient.getQueryState(["session"])?.status).toBe("pending");
+        expect(queryClient.getQueryState(["settings"])?.status).toBe("pending");
+
+        await act(async () => next.resolve(user("Grace")));
+
+        expect(queryClient.getQueryData(["session"])).toEqual(user("Grace").session);
+        expect(queryClient.getQueryData(["settings"])).toEqual(user("Grace").settings);
     });
 
     it("applies a new promise, as a router.refresh() brings, to both keys", async () => {

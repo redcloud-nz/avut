@@ -25,6 +25,14 @@ export interface CurrentUserData {
 }
 
 /**
+ * The promises a `CurrentUserProvider` has started the queries on. A first render that React
+ * discards and retries (a child suspending with no boundary in between) runs the `useState`
+ * initialiser again, and must not drop the queries the discarded attempt started on the same
+ * promise.
+ */
+const seededPromises = new WeakSet<Promise<CurrentUserData>>();
+
+/**
  * Puts the current user's queries into the cache, pending, before anything below renders.
  *
  * Takes a promise the authenticated layout doesn't await, so the layout doesn't hold up the
@@ -33,6 +41,12 @@ export interface CurrentUserData {
  * readers use the ordinary query options, wait on the same promise, and never fetch on their own.
  * Later refetches use the real query function, which the readers supply. `retry: false`: a
  * rejected promise stays rejected, so retrying it would only delay the error.
+ *
+ * Mounting removes both keys first if they're already cached. Leaving the authenticated tree
+ * unmounts the provider but keeps the cache: a session that expired leaves `null` cached on the
+ * way to sign-in, and signing in again (or as someone else) remounts the provider with a fresh
+ * promise that `usePrefetchQuery` alone would ignore. On a first load the keys don't exist yet, so
+ * nothing is removed, on the server or while hydrating.
  *
  * `usePrefetchQuery` does nothing once a key exists, so a new promise, from a `router.refresh()`
  * re-rendering the layout, is applied separately: after the first render, each new promise's value
@@ -51,6 +65,19 @@ export function CurrentUserProvider({
     currentUser: Promise<CurrentUserData>;
     children: ReactNode;
 }) {
+    const queryClient = useQueryClient();
+    // Before starting the queries, drop cached copies this promise didn't start, so they start
+    // pending on it. Runs on the first render only.
+    useState(() => {
+        if (seededPromises.has(currentUser)) return;
+        seededPromises.add(currentUser);
+        queryClient.removeQueries({ queryKey: sessionQueryOptions().queryKey, exact: true });
+        queryClient.removeQueries({
+            queryKey: trpc.settings.getUserSettings.queryOptions().queryKey,
+            exact: true,
+        });
+    });
+
     usePrefetchQuery({
         ...sessionQueryOptions(),
         queryFn: () => Promise.resolve(currentUser).then((u) => u.session),
@@ -62,7 +89,6 @@ export function CurrentUserProvider({
         retry: false,
     });
 
-    const queryClient = useQueryClient();
     // The first render's promise is the one `usePrefetchQuery` already started both queries on.
     const [initialCurrentUser] = useState(currentUser);
     useEffect(() => {

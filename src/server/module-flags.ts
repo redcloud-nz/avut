@@ -79,11 +79,13 @@ export const resolveUserModuleFlags = cache(async (): Promise<Record<UserModuleI
  * Whether `moduleId` is usable in the organization `slug`: its flag is on for this deployment and
  * the org has it enabled.
  *
- * For server pages and layouts under a module's client gate (`"use client"` layout that throws
- * `NotEnabledError`). Next renders a page in parallel with its layouts, so the gate can't stop the
+ * For server pages and layouts under a module's client gate, which throws `NotEnabledError`: either
+ * a wrapper layout around the module's pages, or an `OrganizationModuleGate` rendered as the
+ * page's sibling. Next renders a page in parallel with its layouts, so the gate can't stop the
  * page's own prefetches, D4H calls and queries. The page checks this first and returns `null`
  * (`generateMetadata`, `{}`), leaving the gate to throw: `describeError` recognises
- * `NotEnabledError` only when it's thrown on the client.
+ * `NotEnabledError` only when it's thrown on the client. A page under a sibling gate must return
+ * `null`, because nothing else stops it rendering: the gate doesn't wrap it.
  */
 export async function isOrganizationModuleUsable(
     slug: string,

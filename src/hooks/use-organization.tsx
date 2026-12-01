@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { createContext, ReactNode, use, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, ReactNode, use, useContext, useEffect, useMemo } from "react";
 
 import { useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
 
@@ -43,11 +43,14 @@ const OrganizationContext = createContext<Promise<OrganizationContextData> | nul
  * own consumers and the sidebar's `OrgSidebar_Modules` (the `menu` of the layout's `ScopeShell`)
  * key their queries identically, so they share one cache entry per query.
  *
- * `initialData` does nothing once a key exists, so a new promise, from a `router.refresh()`
- * re-rendering the layout, is applied separately, as `CurrentUserProvider` does: after the first
- * render, each new promise's values are written to the three keys of the org it resolves to,
- * unless a newer promise has arrived by then. That's how a change made elsewhere reaches the
- * cache on a refresh. A rejected one is ignored: the readers of that promise throw it themselves.
+ * `initialData` does nothing once a key exists, so every promise the provider gets is also
+ * applied separately: when it resolves, its values are written to the three keys of the org it
+ * resolves to, unless a newer promise has arrived by then. That covers a new promise from a
+ * `router.refresh()` re-rendering the layout, and the first promise of a remount that finds the
+ * keys still cached (re-entering an org visited a few minutes ago): that's how a change made
+ * elsewhere reaches the cache. On a first load the write only repeats what `initialData` seeded,
+ * and it runs in an effect, after hydration. A rejected one is ignored: the readers of that
+ * promise throw it themselves.
  */
 export function OrganizationProvider({
     children,
@@ -57,11 +60,7 @@ export function OrganizationProvider({
     children: ReactNode;
 }) {
     const queryClient = useQueryClient();
-    // The first render's promise is the one the readers seed the keys from with `initialData`.
-    const [initialContext] = useState(context);
     useEffect(() => {
-        if (context === initialContext) return;
-
         let superseded = false;
         context.then(
             (c) => {
@@ -85,7 +84,7 @@ export function OrganizationProvider({
         return () => {
             superseded = true;
         };
-    }, [context, initialContext, queryClient]);
+    }, [context, queryClient]);
 
     return <OrganizationContext.Provider value={context}>{children}</OrganizationContext.Provider>;
 }
