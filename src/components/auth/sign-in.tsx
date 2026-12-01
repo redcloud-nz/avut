@@ -31,6 +31,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { authUrl, postSignInUrl, SIGN_UP_PATH } from "@/lib/auth-redirect";
+import { trpc } from "@/trpc/client";
 
 /**
  * Card for a user to sign in to the application.
@@ -94,10 +95,16 @@ function EmailPasswordSignIn_Form({ email, redirectTo }: { email?: string; redir
         ...signInMutationOptions(),
         onSuccess(data, variables) {
             if (data.user.emailVerified) {
-                // The session cookie changed: drop the copy cached signed out (or as someone
-                // else), so the authenticated tree starts it on the server's new session.
+                // The session cookie changed: drop the copies cached signed out (or as someone
+                // else), so the authenticated tree starts them on the server's new session. The
+                // provider's own mount-time removal doesn't run when that tree is restored from
+                // `<Activity>` rather than remounted.
                 queryClient.removeQueries({
                     queryKey: sessionQueryOptions().queryKey,
+                    exact: true,
+                });
+                queryClient.removeQueries({
+                    queryKey: trpc.settings.getUserSettings.queryOptions().queryKey,
                     exact: true,
                 });
                 router.push(postSignInUrl(redirectTo));

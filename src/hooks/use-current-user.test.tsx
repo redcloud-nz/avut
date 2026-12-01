@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
+import { Activity } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -105,5 +106,63 @@ describe("CurrentUserProvider", () => {
 
         expect(queryClient.getQueryData(["session"])).toEqual(user("Grace").session);
         expect(queryClient.getQueryData(["settings"])).toEqual(user("Grace").settings);
+    });
+
+    it("doesn't re-apply a refreshed promise when Activity re-shows the provider", async () => {
+        const queryClient = new QueryClient();
+        const first = Promise.resolve(user("Ada"));
+        const refreshed = Promise.resolve(user("Grace"));
+        const tree = (currentUser: Promise<CurrentUserData>, mode: "visible" | "hidden") => (
+            <QueryClientProvider client={queryClient}>
+                <Activity mode={mode}>
+                    <CurrentUserProvider currentUser={currentUser}>{null}</CurrentUserProvider>
+                </Activity>
+            </QueryClientProvider>
+        );
+        const { rerender } = render(tree(first, "visible"));
+        await waitFor(() =>
+            expect(queryClient.getQueryData(["session"])).toEqual(user("Ada").session),
+        );
+        rerender(tree(refreshed, "visible"));
+        await waitFor(() =>
+            expect(queryClient.getQueryData(["session"])).toEqual(user("Grace").session),
+        );
+
+        // Newer values land while the tree is hidden in Activity.
+        rerender(tree(refreshed, "hidden"));
+        queryClient.setQueryData(["session"], user("Newer").session);
+        queryClient.setQueryData(["settings"], user("Newer").settings);
+
+        rerender(tree(refreshed, "visible"));
+        await act(async () => {});
+
+        expect(queryClient.getQueryData(["session"])).toEqual(user("Newer").session);
+        expect(queryClient.getQueryData(["settings"])).toEqual(user("Newer").settings);
+    });
+
+    it("keeps the pending queries when a first render repeats with the same promise", async () => {
+        const queryClient = new QueryClient();
+        const pending = deferred<CurrentUserData>();
+        const tree = (
+            <QueryClientProvider client={queryClient}>
+                <CurrentUserProvider currentUser={pending.promise}>{null}</CurrentUserProvider>
+            </QueryClientProvider>
+        );
+
+        // The discarded attempt and its retry: two first renders on the same promise.
+        render(tree).unmount();
+        const sessionQuery = queryClient.getQueryCache().find({ queryKey: ["session"] });
+        const settingsQuery = queryClient.getQueryCache().find({ queryKey: ["settings"] });
+        render(tree);
+
+        expect(sessionQuery).toBeDefined();
+        expect(queryClient.getQueryCache().find({ queryKey: ["session"] })).toBe(sessionQuery);
+        expect(queryClient.getQueryCache().find({ queryKey: ["settings"] })).toBe(settingsQuery);
+        expect(queryClient.getQueryState(["session"])?.status).toBe("pending");
+
+        await act(async () => pending.resolve(user("Ada")));
+
+        expect(queryClient.getQueryData(["session"])).toEqual(user("Ada").session);
+        expect(queryClient.getQueryData(["settings"])).toEqual(user("Ada").settings);
     });
 });

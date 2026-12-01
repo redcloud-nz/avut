@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
+import { Activity } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -213,5 +214,35 @@ describe("OrganizationProvider", () => {
         await act(async () => {});
 
         expect(queryClient.getQueryData(["organization", ORG_1])).toEqual(first.organization);
+    });
+
+    it("doesn't re-apply a promise when Activity re-shows the provider", async () => {
+        const queryClient = new QueryClient();
+        const context = Promise.resolve(orgContext(ORG_1, "Acme"));
+        const tree = (mode: "visible" | "hidden") => (
+            <QueryClientProvider client={queryClient}>
+                <Activity mode={mode}>
+                    <OrganizationProvider context={context}>{null}</OrganizationProvider>
+                </Activity>
+            </QueryClientProvider>
+        );
+        const { rerender } = render(tree("visible"));
+        await waitFor(() =>
+            expect(queryClient.getQueryData(["settings", ORG_1])).toEqual(
+                orgContext(ORG_1, "Acme").settings,
+            ),
+        );
+
+        // A mutation writes newer settings while the route is hidden in Activity.
+        rerender(tree("hidden"));
+        const newer = orgContext(ORG_1, "Newer");
+        queryClient.setQueryData(["settings", ORG_1], newer.settings);
+        queryClient.setQueryData(["roles", ORG_1], newer.roles);
+
+        rerender(tree("visible"));
+        await act(async () => {});
+
+        expect(queryClient.getQueryData(["settings", ORG_1])).toEqual(newer.settings);
+        expect(queryClient.getQueryData(["roles", ORG_1])).toEqual(newer.roles);
     });
 });

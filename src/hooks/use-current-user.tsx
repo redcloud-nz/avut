@@ -33,6 +33,14 @@ export interface CurrentUserData {
 const seededPromises = new WeakSet<Promise<CurrentUserData>>();
 
 /**
+ * The refreshed promises a `CurrentUserProvider` has written to the cache. Each is applied at most
+ * once: with `cacheComponents`, Next keeps recently visited routes in `<Activity>`, and a hidden
+ * route's effects re-run on re-show with the same props, which must not write an old promise's
+ * values over newer ones.
+ */
+const appliedPromises = new WeakSet<Promise<CurrentUserData>>();
+
+/**
  * Puts the current user's queries into the cache, pending, before anything below renders.
  *
  * Takes a promise the authenticated layout doesn't await, so the layout doesn't hold up the
@@ -46,12 +54,16 @@ const seededPromises = new WeakSet<Promise<CurrentUserData>>();
  * unmounts the provider but keeps the cache: a session that expired leaves `null` cached on the
  * way to sign-in, and signing in again (or as someone else) remounts the provider with a fresh
  * promise that `usePrefetchQuery` alone would ignore. On a first load the keys don't exist yet, so
- * nothing is removed, on the server or while hydrating.
+ * nothing is removed, on the server or while hydrating. One cost: entering the authenticated tree
+ * from a public page that already had the session cached now suspends briefly, until the layout's
+ * promise arrives.
  *
  * `usePrefetchQuery` does nothing once a key exists, so a new promise, from a `router.refresh()`
  * re-rendering the layout, is applied separately: after the first render, each new promise's value
- * is written to both keys when it resolves, unless a newer promise has arrived by then. A rejected
- * one is ignored: it rejects with the session gate's redirect, which the gate's own hole throws.
+ * is written to both keys when it resolves, unless a newer promise has arrived by then, and at most
+ * once, so a route Next restores from `<Activity>` doesn't write its old values over newer ones. A
+ * rejected one is ignored: it rejects with the session gate's redirect, which the gate's own hole
+ * throws.
  *
  * The provider doesn't need a `dehydrate()`: the layout only creates the promise, and React Query
  * reads the clock when a query gets data, at request time. It doesn't rely on any other
@@ -92,12 +104,13 @@ export function CurrentUserProvider({
     // The first render's promise is the one `usePrefetchQuery` already started both queries on.
     const [initialCurrentUser] = useState(currentUser);
     useEffect(() => {
-        if (currentUser === initialCurrentUser) return;
+        if (currentUser === initialCurrentUser || appliedPromises.has(currentUser)) return;
 
         let superseded = false;
         currentUser.then(
             (u) => {
-                if (superseded) return;
+                if (superseded || appliedPromises.has(currentUser)) return;
+                appliedPromises.add(currentUser);
                 queryClient.setQueryData(sessionQueryOptions().queryKey, u.session);
                 queryClient.setQueryData(
                     trpc.settings.getUserSettings.queryOptions().queryKey,

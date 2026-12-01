@@ -27,6 +27,14 @@ export interface OrganizationContextData {
 const OrganizationContext = createContext<Promise<OrganizationContextData> | null>(null);
 
 /**
+ * The promises an `OrganizationProvider` has written to the cache. Each is applied at most once:
+ * with `cacheComponents`, Next keeps recently visited routes in `<Activity>`, and a hidden route's
+ * effects re-run on re-show with the same props. Re-applying that old promise would overwrite
+ * whatever a mutation wrote since (the org settings effect writes the cache directly).
+ */
+const appliedPromises = new WeakSet<Promise<OrganizationContextData>>();
+
+/**
  * Provides the org scope to its subtree, as a promise of its data.
  *
  * The org layout doesn't await anything: it hands down the unresolved promise (what
@@ -50,7 +58,8 @@ const OrganizationContext = createContext<Promise<OrganizationContextData> | nul
  * keys still cached (re-entering an org visited a few minutes ago): that's how a change made
  * elsewhere reaches the cache. On a first load the write only repeats what `initialData` seeded,
  * and it runs in an effect, after hydration. A rejected one is ignored: the readers of that
- * promise throw it themselves.
+ * promise throw it themselves. Each promise is applied at most once, so a route Next restores from
+ * `<Activity>` doesn't write its old values over newer ones.
  */
 export function OrganizationProvider({
     children,
@@ -61,10 +70,13 @@ export function OrganizationProvider({
 }) {
     const queryClient = useQueryClient();
     useEffect(() => {
+        if (appliedPromises.has(context)) return;
+
         let superseded = false;
         context.then(
             (c) => {
-                if (superseded) return;
+                if (superseded || appliedPromises.has(context)) return;
+                appliedPromises.add(context);
                 const organizationId = c.organization.id;
                 queryClient.setQueryData(
                     trpc.organizations.getOrganization.queryOptions({ organizationId }).queryKey,
