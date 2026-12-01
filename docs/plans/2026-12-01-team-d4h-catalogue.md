@@ -85,7 +85,7 @@ that team, and keep only items with`item.owner.id === teamId`(as`filterTeamIssue
 
 ### Review group 2: routes and links
 
-- [ ] **Task 3: team catalogue and tasks pages** `mechanical`
+- [x] **Task 3: team catalogue and tasks pages** — feat(d4h): team catalogue and tasks pages `mechanical`
   - **Files:** new pages under `src/app/(wrapper)/(authenticated)/teams/[slug]/d4h/`:
     `categories/page.tsx`, `categories/[category_id]/page.tsx`, `brands/page.tsx`,
     `brands/[brand_id]/page.tsx`, `types/[type_id]/page.tsx`, `models/[model_id]/page.tsx`,
@@ -167,3 +167,7 @@ Team D4H section gains Equipment Categories, Equipment Brands (with category, ty
 
 - Cache the D4H catalogue fetchers (`fetchD4HTeamCatalogueList`) with `"use cache"` + `cacheTag`
   through a credential ref, for both scopes. #613 asked for it; the org lists are uncached today.
+
+## Review notes
+
+- Group 1 (Task 1): add `teamId` tests for `listEquipmentBrands` and `listEquipmentModels` (union without `teamId`, one team with it, NOT_FOUND for an unreachable team), as for categories and kinds; a table over all four list procedures is fine.
