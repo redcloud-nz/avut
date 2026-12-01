@@ -46,7 +46,7 @@ _End of review group A._
 
 ### Review group B: team scope UI
 
-- [ ] **Task 2: register `d4h-nag` in team scope, with the gate and sidebar**
+- [x] **Task 2: register `d4h-nag` in team scope, with the gate and sidebar** — feat(d4h-nag): register D4H Attendance Reminders in team scope
   - **Files:** `src/lib/modules.ts`, `src/lib/modules.test.ts`, `src/app/(wrapper)/(authenticated)/teams/[slug]/d4h-nag/{layout,loading}.tsx` (new), a placeholder `teams/[slug]/d4h-nag/page.tsx` (replaced in Task 4), `src/components/nav/team-sidebar-modules.tsx`, `content/help/d4h-nag.mdx` (`routes`: the root)
   - **Do:** Per Decisions (Registry, Team gate, Sidebar, Permissions). Run `npx next typegen`.
   - **Done when:** `teamModules` is `[d4h, d4h-i3, d4h-nag, skill-track, team-admin]` (rename the test title at `modules.test.ts` l.128 too); `moduleHref("d4h-nag", { scope: "team", slug })` is `/teams/<slug>/d4h-nag`; the team sidebar shows D4H Attendance Reminders (a plain link) only with `d4hNag: ["view"]` and the module on; an unlinked team's `/teams/<slug>/d4h-nag` shows the not-linked state.
@@ -76,3 +76,5 @@ D4H Attendance Reminders now also lives in each D4H-linked team (`/teams/<slug>/
 - Decide whether to remove D4H reminder opt-outs altogether (the public page, email link token, runner skip check, `D4HNagOptOut`, the org Opt-outs page). Raised by the user 2026-12-01 while planning #611.
 
 ## Review notes
+
+- (group A) `src/trpc/routers/d4h-nag-router.test.ts` "lists every team's rules without a teamId" relies on test order: teamB's only rule is `ruleToDelete`, which the opt-out-by-token block deletes (fixtures seeded once in `beforeAll`). Give teamB a rule nothing deletes, or assert on rule ids no test removes.

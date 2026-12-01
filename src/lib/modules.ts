@@ -180,6 +180,7 @@ export const Modules = {
         scope: "organization",
         requires: "d4h",
         href: (slug) => route("/orgs/[slug]/d4h-nag", { slug }),
+        team: { href: (teamSlug) => route("/teams/[slug]/d4h-nag", { slug: teamSlug }) },
     },
     notes: {
         id: "notes",
