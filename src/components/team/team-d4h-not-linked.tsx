@@ -43,7 +43,7 @@ export function TeamD4H_NotLinked({
                     <EmptyContent>
                         <Button variant="outline" asChild>
                             <Link href={route("/teams/[slug]/admin/team", { slug })}>
-                                Team Admin
+                                Link in Team Admin
                             </Link>
                         </Button>
                     </EmptyContent>

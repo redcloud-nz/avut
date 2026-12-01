@@ -6,6 +6,7 @@
 
 import { ClipboardListIcon, ListTodoIcon, UserIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
+import { ErrorBoundary } from "react-error-boundary";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
@@ -38,6 +39,7 @@ const SESSIONS_VIEW: Permissions = { skillCheckSession: ["view"] };
 export function Team_Dashboard_Content({ d4hTasks }: { d4hTasks: boolean }) {
     const organization = useOrganization();
     const team = useTeam();
+    const teamSlug = useTeamSlug();
 
     const showAdmin = [
         useHasPermission(MEMBERS_VIEW),
@@ -79,9 +81,21 @@ export function Team_Dashboard_Content({ d4hTasks }: { d4hTasks: boolean }) {
 
                 {d4hTasks && team.d4h && (
                     <DashboardSection title="D4H">
-                        <Suspense fallback={<StatCardSkeleton />}>
-                            <OpenTasksStat d4hTeamId={team.d4h.d4hTeamId} />
-                        </Suspense>
+                        {/* A D4H call: a revoked token or an outage costs this card, not the page. */}
+                        <ErrorBoundary
+                            fallback={
+                                <StatCard
+                                    label="Open Tasks"
+                                    value="—"
+                                    icon={ListTodoIcon}
+                                    href={route("/teams/[slug]/d4h/tasks", { slug: teamSlug })}
+                                />
+                            }
+                        >
+                            <Suspense fallback={<StatCardSkeleton />}>
+                                <OpenTasksStat d4hTeamId={team.d4h.d4hTeamId} />
+                            </Suspense>
+                        </ErrorBoundary>
                     </DashboardSection>
                 )}
 

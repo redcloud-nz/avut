@@ -7,10 +7,11 @@
 
 import { Std } from "@/components/blocks/std";
 import { Team_Dashboard_Content } from "@/components/team/dashboard-content";
+import { enabledInSettings, isModuleUsable } from "@/lib/module-flags";
 import { hasAnyRoleWithPermissions, Permissions } from "@/lib/permissions";
 import { UserId } from "@/lib/schemas/user";
 import { getPersonalD4HAccessTokenForUser } from "@/server/d4h-access-token";
-import { isTeamModuleUsable } from "@/server/module-flags";
+import { resolveModuleFlags } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -31,15 +32,19 @@ export default async function Team_Index_Page(props: PageProps<"/teams/[slug]">)
     if (can({ member: ["update"] }))
         prefetch(trpc.invitations.listTeamInvitations.queryOptions(ids));
 
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    const moduleFlags = await resolveModuleFlags();
+    const usable = (id: "d4h" | "skill-track") =>
+        isModuleUsable(moduleFlags, id, enabledInSettings(settings));
+
     // D4H's Tasks card reads through the viewer's personal D4H token, and `listOpenTasks` throws
-    // without one, so the section shows only when the token is there. After `requireTeam`'s
-    // session read: flag evaluation needs a dynamic render.
+    // without one, so the section shows only when the token is there.
     let d4hTasks = false;
     if (
         team.d4h &&
         settings.integrations.d4h.enabled &&
         can({ d4hTask: ["view"] }) &&
-        (await isTeamModuleUsable(settings, "d4h"))
+        usable("d4h")
     ) {
         const userId = UserId.schema.parse(session.user.id);
         d4hTasks = (await getPersonalD4HAccessTokenForUser(organizationId, userId)) !== null;
@@ -53,7 +58,7 @@ export default async function Team_Index_Page(props: PageProps<"/teams/[slug]">)
         }
     }
 
-    if (can({ skillCheckSession: ["view"] }) && (await isTeamModuleUsable(settings, "skill-track")))
+    if (can({ skillCheckSession: ["view"] }) && usable("skill-track"))
         prefetch(trpc.skillCheckSessions.listSessions.queryOptions(ids));
 
     return (
