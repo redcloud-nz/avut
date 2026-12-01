@@ -8,5 +8,10 @@
 import { D4HNag_ModuleGate } from "@/modules/d4h-nag/components/d4h-nag-module-gate";
 
 export default function D4HNag_Layout(props: LayoutProps<"/orgs/[slug]/d4h-nag">) {
-    return <D4HNag_ModuleGate>{props.children}</D4HNag_ModuleGate>;
+    return (
+        <>
+            {props.children}
+            <D4HNag_ModuleGate />
+        </>
+    );
 }

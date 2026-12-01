@@ -10,6 +10,12 @@
 import { useOrganization } from "@/hooks/use-organization";
 import { NotEnabledError } from "@/lib/errors";
 
+/**
+ * Still wraps the page, unlike the org-scope admin, D4H, I3 and Skill Package Builder gates (which
+ * render beside it): the team layout awaits `requireTeam` and passes an already-resolved org, so
+ * this gate never suspends. The team layout and its gates convert together in step 4 of the
+ * static-frames rollout (#487).
+ */
 export default function Team_SkillTrack_Layout(props: LayoutProps<"/teams/[slug]/skill-track">) {
     // The team layout provides the team's org, so this reads the org's `skill-track` setting.
     const organization = useOrganization();

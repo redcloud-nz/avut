@@ -61,7 +61,7 @@
     - Spike: `18a14b00`, the `use-organization.tsx` hunk of `4d65d175`, `3d07ad0e`.
   - **Done when:** the org layout has no top-level `await`. These load cleanly in dev: org dashboard, Personnel, Organization Settings (view and `?action=update`), a team page under `/teams/[slug]`, a playground page, an unknown org slug (404 panel) and a non-member org. The production check builds. `npm run check` passes.
 
-- [ ] **5. Module gates as siblings**
+- [x] **5. Module gates as siblings** — feat(org): module gates render beside the page
   - **Files:** `orgs/[slug]/{admin,d4h,d4h-i3,skill-package-builder}/layout.tsx`, `src/modules/d4h-nag/components/d4h-nag-module-gate.tsx` (and its use in `d4h-nag/layout.tsx`).
   - **Do:** review §4.3, "Module gate layouts". Follow the spike's `orgs/[slug]/admin/layout.tsx`: each gate renders as a browser-only sibling of `children` and throws `NotEnabledError` into the segment's `error.tsx` when the module is off, so it doesn't hold the page back on the org promise. Skill Track, Notes and the team gates stay wrappers (Decisions). Add a comment at each that says why and which step converts it.
   - **Done when:** with D4H, I3 or Skill Package Builder turned off in org settings, a page of that module shows the not-enabled error inside the frame. With it on, the page renders as before. `npm run check` passes.
