@@ -13,7 +13,7 @@ import { PersonId } from "@/lib/schemas/person";
 import { TeamId } from "@/lib/schemas/team";
 import { TeamMembershipId } from "@/lib/schemas/team-membership";
 
-import { RosterCard } from "./dashboard-content";
+import { MembersStat } from "./dashboard-content";
 
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@tanstack/react-query")>()),
@@ -21,6 +21,13 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 }));
 vi.mock("@/trpc/client", () => ({
     trpc: { teams: { listTeamMemberships: { queryOptions: vi.fn(() => ({})) } } },
+}));
+vi.mock("@/hooks/use-organization", () => ({
+    useOrganization: () => ({ id: OrganizationId.create() }),
+}));
+vi.mock("@/hooks/use-team", () => ({
+    useTeam: () => ({ id: TeamId.create() }),
+    useTeamSlug: () => "team-a",
 }));
 
 type Status = "Active" | "Archived" | "Deleted";
@@ -34,32 +41,21 @@ function row(name: string, membershipStatus: Status, personStatus: Status) {
     };
 }
 
-describe("RosterCard", () => {
-    it("lists only Active memberships of Active people", () => {
+describe("MembersStat", () => {
+    it("counts only Active memberships of Active people", () => {
         vi.mocked(useSuspenseQuery).mockReturnValue({
             data: [
                 row("Amy Active", "Active", "Active"),
+                row("Ann Active", "Active", "Active"),
                 row("Arnie Archived-membership", "Archived", "Active"),
                 row("Pat Archived-person", "Active", "Archived"),
                 row("Bea Binned-person", "Active", "Deleted"),
             ],
         } as never);
 
-        render(<RosterCard organizationId={OrganizationId.create()} teamId={TeamId.create()} />);
+        render(<MembersStat />);
 
-        expect(screen.getByText("Amy Active")).toBeTruthy();
-        expect(screen.queryByText("Arnie Archived-membership")).toBeNull();
-        expect(screen.queryByText("Pat Archived-person")).toBeNull();
-        expect(screen.queryByText("Bea Binned-person")).toBeNull();
-    });
-
-    it("shows the empty state when no one qualifies", () => {
-        vi.mocked(useSuspenseQuery).mockReturnValue({
-            data: [row("Pat Archived-person", "Active", "Archived")],
-        } as never);
-
-        render(<RosterCard organizationId={OrganizationId.create()} teamId={TeamId.create()} />);
-
-        expect(screen.getByText("No one is a member of this team yet.")).toBeTruthy();
+        expect(screen.getByText("2")).toBeTruthy();
+        expect(screen.getByRole("link").getAttribute("href")).toBe("/teams/team-a/admin/members");
     });
 });

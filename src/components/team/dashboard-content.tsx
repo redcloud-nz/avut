@@ -4,25 +4,47 @@
  */
 "use client";
 
-import { useId } from "react";
+import { ClipboardListIcon, ListTodoIcon, UserIcon, UserPlusIcon, UsersIcon } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
 import { Protect } from "@/components/protect";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
+import { StatCard, StatCardGrid, StatCardSkeleton } from "@/components/ui/stat-card";
+import { Heading } from "@/components/ui/typography";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
-import { useTeam } from "@/hooks/use-team";
-import type { OrganizationId } from "@/lib/schemas/organization";
-import type { TeamData, TeamId } from "@/lib/schemas/team";
+import { useTeam, useTeamSlug } from "@/hooks/use-team";
+import type { Permissions } from "@/lib/permissions";
+import { route } from "@/lib/routes";
 import { trpc } from "@/trpc/client";
 
-/** The team scope's dashboard (`/teams/[slug]`): the team and its roster. */
-export function Team_Dashboard_Content() {
+// Module-level, so `useHasPermission`'s memo sees the same object each render.
+const MEMBERS_VIEW: Permissions = { team: ["view"] };
+const USERS_VIEW: Permissions = { member: ["view"] };
+const INVITATIONS_VIEW: Permissions = { member: ["update"] };
+const SESSIONS_VIEW: Permissions = { skillCheckSession: ["view"] };
+
+/**
+ * The team scope's dashboard (`/teams/[slug]`): a section of stat cards per team-scope module, each
+ * card behind the same permission as the page it links to, as on the org dashboard. A section with
+ * no card the viewer can see is left out.
+ *
+ * `d4hTasks` comes from the page, which knows whether the viewer has a personal D4H token (the
+ * Tasks query throws without one) as well as the module, link and permission checks.
+ */
+export function Team_Dashboard_Content({ d4hTasks }: { d4hTasks: boolean }) {
     const organization = useOrganization();
     const team = useTeam();
+
+    const showAdmin = [
+        useHasPermission(MEMBERS_VIEW),
+        useHasPermission(USERS_VIEW),
+        useHasPermission(INVITATIONS_VIEW),
+    ].some(Boolean);
+    const showSkillTrack =
+        useHasPermission(SESSIONS_VIEW) && organization.isModuleEnabled("skill-track");
 
     return (
         <Saratoga.Root>
@@ -33,99 +55,172 @@ export function Team_Dashboard_Content() {
                 </div>
             </Saratoga.Header>
 
-            <Saratoga.Columns>
-                <Saratoga.Column slot="main">
-                    <Protect permissions={{ team: ["view"] }}>
-                        <RosterCard organizationId={organization.id} teamId={team.id} />
-                    </Protect>
-                </Saratoga.Column>
+            <div className="space-y-8 mt-4">
+                {showAdmin && (
+                    <DashboardSection title="Admin">
+                        <Protect permissions={MEMBERS_VIEW}>
+                            <Suspense fallback={<StatCardSkeleton />}>
+                                <MembersStat />
+                            </Suspense>
+                        </Protect>
+                        <Protect permissions={USERS_VIEW}>
+                            <Suspense fallback={<StatCardSkeleton />}>
+                                <UsersStat />
+                            </Suspense>
+                        </Protect>
+                        <Protect permissions={INVITATIONS_VIEW}>
+                            <Suspense fallback={<StatCardSkeleton />}>
+                                <PendingInvitationsStat />
+                            </Suspense>
+                        </Protect>
+                    </DashboardSection>
+                )}
 
-                <Saratoga.Column slot="secondary">
-                    <AboutCard team={team} organizationName={organization.name} />
-                </Saratoga.Column>
-            </Saratoga.Columns>
+                {d4hTasks && team.d4h && (
+                    <DashboardSection title="D4H">
+                        <Suspense fallback={<StatCardSkeleton />}>
+                            <OpenTasksStat d4hTeamId={team.d4h.d4hTeamId} />
+                        </Suspense>
+                    </DashboardSection>
+                )}
+
+                {showSkillTrack && (
+                    <DashboardSection title="Skill Track">
+                        <Suspense fallback={<StatCardSkeleton />}>
+                            <SessionsStat />
+                        </Suspense>
+                    </DashboardSection>
+                )}
+
+                {!showAdmin && !d4hTasks && !showSkillTrack && (
+                    <p className="text-sm text-muted-foreground">
+                        Use the sidebar to open this team&apos;s modules.
+                    </p>
+                )}
+            </div>
         </Saratoga.Root>
     );
 }
 
-/**
- * The **Members** section, a heading over outlined rows laid out like org admin's Related: the
- * team's `Active` memberships of `Active` people (an archived or binned person keeps their
- * membership's status), read through the org procedure and its `team: ["view"]` check.
- */
-export function RosterCard({
-    organizationId,
-    teamId,
-}: {
-    organizationId: OrganizationId;
-    teamId: TeamId;
-}) {
-    const { data: memberships } = useSuspenseQuery(
-        trpc.teams.listTeamMemberships.queryOptions({ organizationId, teamId }),
-    );
-    const headingId = useId();
-    const roster = memberships.filter(
-        (membership) => membership.status === "Active" && membership.person.status === "Active",
-    );
-
+function DashboardSection({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <section aria-labelledby={headingId} className="space-y-2">
-            <div className="flex min-h-8 items-center pl-1">
-                <h2 id={headingId} className="text-base font-medium">
-                    Members
-                </h2>
-            </div>
-            {roster.length === 0 ? (
-                <p className="text-sm text-muted-foreground pl-1">
-                    No one is a member of this team yet.
-                </p>
-            ) : (
-                <ItemGroup className="gap-2">
-                    {roster.map((entry) => {
-                        const d4hDetails = [entry.d4h?.d4hPosition, entry.d4h?.d4hRef].filter(
-                            Boolean,
-                        );
-
-                        return (
-                            <Item key={entry.id} variant="outline" size="sm" role="listitem">
-                                <ItemContent>
-                                    {/* Plain text, not a `PersonLink`: that goes to org admin. */}
-                                    <ItemTitle>{entry.person.name}</ItemTitle>
-                                    {d4hDetails.length > 0 && (
-                                        <ItemDescription>{d4hDetails.join(" · ")}</ItemDescription>
-                                    )}
-                                </ItemContent>
-                            </Item>
-                        );
-                    })}
-                </ItemGroup>
-            )}
+        <section className="space-y-4">
+            <Heading level={2}>{title}</Heading>
+            <StatCardGrid>{children}</StatCardGrid>
         </section>
     );
 }
 
-function AboutCard({ team, organizationName }: { team: TeamData; organizationName: string }) {
+/** The team's `Active` memberships of `Active` people, as the Members page shows them. */
+export function MembersStat() {
+    const organization = useOrganization();
+    const team = useTeam();
+    const slug = useTeamSlug();
+
+    const { data: memberships } = useSuspenseQuery(
+        trpc.teams.listTeamMemberships.queryOptions({
+            organizationId: organization.id,
+            teamId: team.id,
+        }),
+    );
+    const count = memberships.filter(
+        (membership) => membership.status === "Active" && membership.person.status === "Active",
+    ).length;
+
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>About</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <DataList>
-                    <DataItem inline>
-                        <DataItemTitle>Organisation</DataItemTitle>
-                        <DataItemValue>{organizationName}</DataItemValue>
-                    </DataItem>
-                    <DataItem>
-                        <DataItemTitle>Description</DataItemTitle>
-                        {team.description ? (
-                            <DataItemValue>{team.description}</DataItemValue>
-                        ) : (
-                            <DataItemValue className="text-muted-foreground">None</DataItemValue>
-                        )}
-                    </DataItem>
-                </DataList>
-            </CardContent>
-        </Card>
+        <StatCard
+            label="Members"
+            value={count}
+            icon={UsersIcon}
+            href={route("/teams/[slug]/admin/members", { slug })}
+        />
+    );
+}
+
+function UsersStat() {
+    const organization = useOrganization();
+    const team = useTeam();
+    const slug = useTeamSlug();
+
+    const { data: users } = useSuspenseQuery(
+        trpc.teamUsers.listTeamUsers.queryOptions({
+            organizationId: organization.id,
+            teamId: team.id,
+        }),
+    );
+
+    return (
+        <StatCard
+            label="Users"
+            value={users.length}
+            icon={UserIcon}
+            href={route("/teams/[slug]/admin/users", { slug })}
+        />
+    );
+}
+
+/** `listTeamInvitations` returns only the pending ones. */
+function PendingInvitationsStat() {
+    const organization = useOrganization();
+    const team = useTeam();
+    const slug = useTeamSlug();
+
+    const { data: invitations } = useSuspenseQuery(
+        trpc.invitations.listTeamInvitations.queryOptions({
+            organizationId: organization.id,
+            teamId: team.id,
+        }),
+    );
+
+    return (
+        <StatCard
+            label="Pending Invitations"
+            value={invitations.length}
+            icon={UserPlusIcon}
+            href={route("/teams/[slug]/admin/invitations", { slug })}
+        />
+    );
+}
+
+function OpenTasksStat({ d4hTeamId }: { d4hTeamId: number }) {
+    const organization = useOrganization();
+    const slug = useTeamSlug();
+
+    const { data: tasks } = useSuspenseQuery(
+        trpc.d4hTasks.listOpenTasks.queryOptions({
+            organizationId: organization.id,
+            teamId: d4hTeamId,
+        }),
+    );
+
+    return (
+        <StatCard
+            label="Open Tasks"
+            value={tasks.length}
+            icon={ListTodoIcon}
+            href={route("/teams/[slug]/d4h/tasks", { slug })}
+        />
+    );
+}
+
+function SessionsStat() {
+    const organization = useOrganization();
+    const team = useTeam();
+    const slug = useTeamSlug();
+
+    const { data: sessions } = useSuspenseQuery(
+        trpc.skillCheckSessions.listSessions.queryOptions({
+            organizationId: organization.id,
+            teamId: team.id,
+        }),
+    );
+
+    return (
+        <StatCard
+            label="Skill Check Sessions"
+            value={sessions.length}
+            icon={ClipboardListIcon}
+            href={route("/teams/[slug]/skill-track/sessions", { slug })}
+        />
     );
 }
