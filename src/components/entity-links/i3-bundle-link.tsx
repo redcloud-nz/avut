@@ -5,8 +5,7 @@
 
 "use client";
 
-import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { I3BundleRef } from "@/lib/schemas/i3-bundle";
 
 import { EntityLink } from "./entity-link";
@@ -15,15 +14,19 @@ export type I3BundleLinkProps = {
     bundle: I3BundleRef;
 };
 
+/** Links to the bundle's page in the current scope: the org's, or the team's read-only one. */
 export function I3BundleLink({ bundle }: I3BundleLinkProps) {
-    const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
 
     return (
         <EntityLink
-            href={route("/orgs/[slug]/d4h-i3/bundles/[bundle_id]", {
-                slug: organization.slug,
-                bundle_id: bundle.id,
-            })}
+            href={scopedRoute(
+                {
+                    organization: "/orgs/[slug]/d4h-i3/bundles/[bundle_id]",
+                    team: "/teams/[slug]/d4h-i3/bundles/[bundle_id]",
+                },
+                { bundle_id: bundle.id },
+            )}
             title={bundle.name}
             type="Bundle"
         />

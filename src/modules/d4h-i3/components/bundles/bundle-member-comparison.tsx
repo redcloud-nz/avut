@@ -110,6 +110,13 @@ export function D4HI3Module_BundleMemberComparison({
                             bundle_id: bundle.id,
                         }),
                     },
+                    {
+                        label: "Bundle Comparison",
+                        href: route("/teams/[slug]/d4h-i3/bundles/[bundle_id]/compare", {
+                            slug: teamSlug,
+                            bundle_id: bundle.id,
+                        }),
+                    },
                 ]}
             />
             <Saratoga.Header>
