@@ -88,6 +88,7 @@
     - The user menu sits behind a hole for `resolveUserModuleFlags()`.
     - `team-sidebar-modules.tsx` has changed since the spike (team D4H/I3 entries): keep `integration`'s items.
     - The version button: as Decisions describes.
+    - Removing this `HydrateClient` removes the second copy of the current user's queries. A `router.refresh()` must still reach the cache through `CurrentUserProvider` picking up a new promise (group A1 review fix). Check it: change a preference or the display name, then confirm the navbar and dates update.
     - The new layouts need regenerated route types for `LayoutProps<"/user">`; `npm run check` does that.
     - Update the `Std` docstring, the docstrings that mention `SidebarPortal`, and `AGENTS.md`'s `Std` row and "Typical page layout" paragraph ("the authenticated layout renders the one navbar … and `Std.SidebarInset`").
   - **Done when:**
@@ -127,3 +128,8 @@ The Help button now shows on every page, disabled where the page has no help car
 ## Parked
 
 None yet.
+
+## Review notes
+
+- **Group A1 (`eslint.config.mjs`):** the `useSession` restriction shares its block's `ignores`, which include `impersonation-banner.tsx`, and it doesn't catch `useQuery(sessionQueryOptions())`. Either add a `no-restricted-syntax` selector for `useQuery` called with `sessionQueryOptions()` / `trpc.user.getSession.queryOptions()`, or say in the config comment that it's a known gap.
+- **Group A1 (`src/modules/d4h-i3/components/form-shared.tsx`):** the `ErrorBoundary` around `UserNameFieldValue_Name` swallows Next interrupts (a redirect or 403) from the session query. Rethrow them from the fallback (`unstable_rethrow` or an `isNextRouterError` check).

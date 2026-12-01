@@ -36,7 +36,10 @@ import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 // No top-level await. The current user (session and preferences) goes down as a promise the
 // layout doesn't wait for: `CurrentUserProvider` puts both queries into the cache, pending on it,
 // before anything below renders, so their readers use the ordinary query options and read with
-// suspense. The session gate, and the two components that read the current user here, are holes
+// suspense, and it applies the new promise a `router.refresh()` brings. Until the sidebar moves to
+// `ScopeShell` (plan Task 7b), the `HydrateClient` below also dehydrates the two queries
+// `resolveCurrentUser` fetched into the server query client: a second copy, not one the provider
+// relies on. The session gate, and the two components that read the current user here, are holes
 // of their own. Layouts aren't guards (`docs/patterns/route-access-control.md`), so moving the gate
 // into a hole opens nothing.
 export default function AuthenticatedLayout(props: { children: ReactNode }) {
@@ -127,16 +130,19 @@ async function ScopeSidebar_ModulesHole() {
  * Not awaited by the layout. Resolves to the procedures' outputs, not better-auth's raw session:
  * the value is serialized into the page, and the raw session carries its token.
  *
- * Both reads share one session lookup (`getSession` and `createTrpcContext` are `cache()`d per
- * request), and neither retries on the server.
+ * Starts with `requireSession()`, the session gate's own check, so without a usable session the
+ * promise rejects with the gate's redirect: sign-in for a missing or stale session, the
+ * account-closed screen for a closed account (#296). Without it, a closed account would fail
+ * `getUserSettings` with `FORBIDDEN`, and a reader rethrowing that could unmount the gate before
+ * its redirect ran. All three reads share one session lookup (`getSession` and
+ * `createTrpcContext` are `cache()`d per request), and neither query retries on the server.
  */
 async function resolveCurrentUser(): Promise<CurrentUserData> {
+    await requireSession();
     const [session, settings] = await Promise.all([
         fetchQuery(trpc.user.getSession.queryOptions()),
         fetchQuery(trpc.settings.getUserSettings.queryOptions()),
     ]);
-    // Never null here. `getSession` is public and returns null without a session, but
-    // `getUserSettings` is authenticated: it fails UNAUTHORIZED, which `fetchQuery` turns into the
-    // sign-in redirect, and that rejects the `Promise.all` before this line.
+    // Never null: `requireSession()` above has already redirected when there's no session.
     return { session: session!, settings };
 }

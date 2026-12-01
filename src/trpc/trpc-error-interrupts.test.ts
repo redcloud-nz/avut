@@ -38,12 +38,22 @@ describe("interruptForTRPCError", () => {
         expect(mocks.requireSession).not.toHaveBeenCalled();
     });
 
-    it("maps FORBIDDEN to forbidden()", async () => {
+    it("maps FORBIDDEN to forbidden() when the session passes requireSession()", async () => {
+        mocks.requireSession.mockResolvedValue({ user: { id: "u1" } });
+
         await expect(interruptForTRPCError(new TRPCError({ code: "FORBIDDEN" }))).rejects.toThrow(
             "NEXT_FORBIDDEN",
         );
+        expect(mocks.requireSession).toHaveBeenCalledOnce();
         expect(mocks.notFound).not.toHaveBeenCalled();
-        expect(mocks.requireSession).not.toHaveBeenCalled();
+    });
+
+    it("maps FORBIDDEN from a closed account to requireSession()'s redirect, not forbidden()", async () => {
+        // requireSession() redirects a closed account to the account-closed screen (#296).
+        await expect(interruptForTRPCError(new TRPCError({ code: "FORBIDDEN" }))).rejects.toThrow(
+            "NEXT_REDIRECT",
+        );
+        expect(mocks.forbidden).not.toHaveBeenCalled();
     });
 
     it("maps UNAUTHORIZED to requireSession()'s redirect", async () => {
