@@ -146,6 +146,15 @@ export const Modules = {
         scope: "organization",
         href: (slug) => route("/orgs/[slug]/admin", { slug }),
     },
+    "team-admin": {
+        id: "team-admin",
+        label: "Admin",
+        icon: WrenchIcon,
+        segment: "admin",
+        alwaysOn: true,
+        scope: "team",
+        href: (teamSlug) => route("/teams/[slug]/admin", { slug: teamSlug }),
+    },
     d4h: {
         id: "d4h",
         label: "D4H",
@@ -205,15 +214,6 @@ export const Modules = {
         segment: "skill-package-builder",
         scope: "organization",
         href: (slug) => route("/orgs/[slug]/skill-package-builder", { slug }),
-    },
-    "team-admin": {
-        id: "team-admin",
-        label: "Admin",
-        icon: WrenchIcon,
-        segment: "admin",
-        alwaysOn: true,
-        scope: "team",
-        href: (teamSlug) => route("/teams/[slug]/admin", { slug: teamSlug }),
     },
     "user-dashboard": {
         id: "user-dashboard",

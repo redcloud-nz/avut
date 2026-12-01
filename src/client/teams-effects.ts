@@ -25,7 +25,7 @@ const teamCaches = (vars: { organizationId: string; teamId: string }) => [
             teamId: vars.teamId,
         }),
     ),
-    // A D4H sync adds and withdraws memberships, which drive the Access card's "On roster" badge.
+    // A D4H sync adds and withdraws memberships, which drive the access list's "Team member" badge.
     invalidate(
         trpc.teamUsers.listTeamUsers.queryFilter({
             organizationId: vars.organizationId,
@@ -137,7 +137,7 @@ export const teamsEffects = createEffects<"teams">()({
                 personId: vars.personId,
             }),
         ),
-        // The team's access list shows an "On roster" badge per user.
+        // The team's access list shows a "Team member" badge per user.
         invalidate(
             trpc.teamUsers.listTeamUsers.queryFilter({
                 organizationId: vars.organizationId,
@@ -159,7 +159,7 @@ export const teamsEffects = createEffects<"teams">()({
             }),
         ),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
-        // The team's access list shows an "On roster" badge per user.
+        // The team's access list shows a "Team member" badge per user.
         invalidate(
             trpc.teamUsers.listTeamUsers.queryFilter({
                 organizationId: vars.organizationId,
@@ -181,7 +181,7 @@ export const teamsEffects = createEffects<"teams">()({
             }),
         ),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
-        // The team's access list shows an "On roster" badge per user.
+        // The team's access list shows a "Team member" badge per user.
         invalidate(
             trpc.teamUsers.listTeamUsers.queryFilter({
                 organizationId: vars.organizationId,

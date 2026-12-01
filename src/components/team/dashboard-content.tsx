@@ -69,12 +69,12 @@ export function RosterCard({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Roster</CardTitle>
+                <CardTitle>Members</CardTitle>
             </CardHeader>
             <CardContent>
                 {roster.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
-                        No one is on this team&apos;s roster yet.
+                        No one is a member of this team yet.
                     </p>
                 ) : (
                     <ItemGroup>

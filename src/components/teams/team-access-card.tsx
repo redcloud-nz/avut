@@ -117,7 +117,7 @@ export function Teams_TeamAccess_Card({
                                             grant.user.name
                                         )}
                                         {grant.onRoster && (
-                                            <Badge variant="secondary">On roster</Badge>
+                                            <Badge variant="secondary">Team member</Badge>
                                         )}
                                     </ItemTitle>
                                     <ItemDescription>{grant.user.email}</ItemDescription>
