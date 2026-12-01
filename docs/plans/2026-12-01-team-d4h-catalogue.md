@@ -58,7 +58,7 @@ Tasks queue there, limited to the team's linked D4H team. All read-only, like th
 
 ### Review group 1: data layer
 
-- [ ] **Task 1: `teamId` on the catalogue procedures**
+- [x] **Task 1: `teamId` on the catalogue procedures** — feat(d4h): optional teamId on the catalogue procedures
   - **Files:** `src/trpc/routers/d4h-api-router.ts`, `src/trpc/routers/d4h-api-router.test.ts`
   - **Do:** Add `teamId: z.number().optional()` input to `listEquipmentBrands`,
     `listEquipmentCategories`, `listEquipmentKinds`, `listEquipmentModels`, `listEquipmentKindItems`

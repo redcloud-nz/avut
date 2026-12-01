@@ -498,6 +498,139 @@ describe("d4hApiRouter equipment items", () => {
                 viewer().getEquipmentModel({ organizationId: T.org, modelId: 99 }),
             ).rejects.toMatchObject({ code: "NOT_FOUND" });
         });
+
+        it("with a teamId, reads only that team and keeps only the items it owns", async () => {
+            // TEAM_ID's list includes an item OTHER_TEAM_ID owns.
+            vi.mocked(fetchD4HEquipmentItemsByModel).mockResolvedValue([
+                listItem(1, TEAM_ID),
+                listItem(2, OTHER_TEAM_ID),
+            ]);
+
+            const { model, items } = await viewer().getEquipmentModel({
+                organizationId: T.org,
+                modelId: MODEL_ID,
+                teamId: TEAM_ID,
+            });
+
+            expect(model.brand.title).toBe("Petzl");
+            for (const fetcher of [
+                fetchD4HTeamEquipmentModels,
+                fetchD4HTeamEquipmentBrands,
+                fetchD4HEquipmentItemsByModel,
+            ]) {
+                expect(vi.mocked(fetcher).mock.calls.map((call) => call[1])).toEqual([TEAM_ID]);
+            }
+            expect(items.map((row) => [row.id, row.team])).toEqual([
+                [1, { id: TEAM_ID, title: "Rescue Team" }],
+            ]);
+        });
+
+        it("throws NOT_FOUND for a teamId the token can't reach", async () => {
+            await expect(
+                viewer().getEquipmentModel({
+                    organizationId: T.org,
+                    modelId: MODEL_ID,
+                    teamId: 999,
+                }),
+            ).rejects.toMatchObject({ code: "NOT_FOUND" });
+            expect(fetchD4HTeamEquipmentModels).not.toHaveBeenCalled();
+            expect(fetchD4HEquipmentItemsByModel).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("catalogue lists", () => {
+        const updatedAt = "2026-01-01T00:00:00Z";
+        const teamTitle = (teamId: number) => (teamId === TEAM_ID ? "Rescue Team" : "Alpine Team");
+
+        beforeEach(() => {
+            vi.mocked(fetchD4HTeamEquipmentCategories)
+                .mockReset()
+                .mockImplementation(async (_token, teamId) => [
+                    {
+                        id: teamId * 10,
+                        resourceType: "EquipmentCategory",
+                        title: `Category ${teamId}`,
+                        owner: { resourceType: "Team", id: teamId, title: teamTitle(teamId) },
+                        createdAt: updatedAt,
+                        updatedAt,
+                    },
+                ]);
+            vi.mocked(fetchD4HTeamEquipmentKinds)
+                .mockReset()
+                .mockImplementation(async (_token, teamId) => [
+                    {
+                        id: teamId * 100,
+                        resourceType: "EquipmentKind",
+                        title: `Kind ${teamId}`,
+                        category: {
+                            id: teamId * 10,
+                            resourceType: "EquipmentCategory",
+                            title: `Category ${teamId}`,
+                        },
+                        type: "EQUIPMENT",
+                        owner: { resourceType: "Team", id: teamId, title: teamTitle(teamId) },
+                        createdAt: updatedAt,
+                        updatedAt,
+                    },
+                ]);
+        });
+
+        describe("listEquipmentCategories", () => {
+            it("unions every reachable team without a teamId", async () => {
+                const result = await viewer().listEquipmentCategories({ organizationId: T.org });
+
+                expect(result.map((c) => c.id)).toEqual([TEAM_ID * 10, OTHER_TEAM_ID * 10]);
+            });
+
+            it("reads only that team with a teamId, resolving owners against the full metadata", async () => {
+                const result = await viewer().listEquipmentCategories({
+                    organizationId: T.org,
+                    teamId: OTHER_TEAM_ID,
+                });
+
+                expect(result.map((c) => c.id)).toEqual([OTHER_TEAM_ID * 10]);
+                const calls = vi.mocked(fetchD4HTeamEquipmentCategories).mock.calls;
+                expect(calls.map((call) => call[1])).toEqual([OTHER_TEAM_ID]);
+                expect(calls[0][2].d4HTeams.map((team) => team.id)).toEqual([
+                    TEAM_ID,
+                    OTHER_TEAM_ID,
+                ]);
+            });
+
+            it("throws NOT_FOUND for a teamId the token can't reach", async () => {
+                await expect(
+                    viewer().listEquipmentCategories({ organizationId: T.org, teamId: 999 }),
+                ).rejects.toMatchObject({ code: "NOT_FOUND" });
+                expect(fetchD4HTeamEquipmentCategories).not.toHaveBeenCalled();
+            });
+        });
+
+        describe("listEquipmentKinds", () => {
+            it("unions every reachable team without a teamId", async () => {
+                const result = await viewer().listEquipmentKinds({ organizationId: T.org });
+
+                expect(result.map((k) => k.id)).toEqual([TEAM_ID * 100, OTHER_TEAM_ID * 100]);
+            });
+
+            it("reads only that team with a teamId", async () => {
+                const result = await viewer().listEquipmentKinds({
+                    organizationId: T.org,
+                    teamId: TEAM_ID,
+                });
+
+                expect(result.map((k) => k.id)).toEqual([TEAM_ID * 100]);
+                expect(
+                    vi.mocked(fetchD4HTeamEquipmentKinds).mock.calls.map((call) => call[1]),
+                ).toEqual([TEAM_ID]);
+            });
+
+            it("throws NOT_FOUND for a teamId the token can't reach", async () => {
+                await expect(
+                    viewer().listEquipmentKinds({ organizationId: T.org, teamId: 999 }),
+                ).rejects.toMatchObject({ code: "NOT_FOUND" });
+                expect(fetchD4HTeamEquipmentKinds).not.toHaveBeenCalled();
+            });
+        });
     });
 
     describe("listEquipmentItemContents", () => {
@@ -697,6 +830,33 @@ describe("d4hApiRouter equipment items", () => {
 
             expect(row.location).toStrictEqual({ resourceType: "Member", id: 42 });
             expect(JSON.stringify(row)).not.toMatch(/Secret Street/);
+        });
+
+        it("with a teamId, lists only through that team and keeps only the items it owns", async () => {
+            // TEAM_ID's list includes an item OTHER_TEAM_ID owns.
+            vi.mocked(fetchD4HEquipmentItemsByKind).mockResolvedValue([
+                listItem(1, TEAM_ID),
+                listItem(2, OTHER_TEAM_ID),
+            ]);
+
+            const result = await viewer().listEquipmentKindItems({
+                organizationId: T.org,
+                kindId: 8,
+                teamId: TEAM_ID,
+            });
+
+            expect(fetchD4HEquipmentItemsByKind).toHaveBeenCalledTimes(1);
+            expect(fetchD4HEquipmentItemsByKind).toHaveBeenCalledWith(accessToken, TEAM_ID, 8);
+            expect(result.map((row) => [row.id, row.team])).toEqual([
+                [1, { id: TEAM_ID, title: "Rescue Team" }],
+            ]);
+        });
+
+        it("throws NOT_FOUND for a teamId the token can't reach", async () => {
+            await expect(
+                viewer().listEquipmentKindItems({ organizationId: T.org, kindId: 8, teamId: 999 }),
+            ).rejects.toMatchObject({ code: "NOT_FOUND" });
+            expect(fetchD4HEquipmentItemsByKind).not.toHaveBeenCalled();
         });
     });
 
