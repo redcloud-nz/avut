@@ -21,14 +21,14 @@ import type { TeamData } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
 /**
- * Team admin's overview (`/teams/[slug]/admin`): the team's details and D4H link, with Related
+ * Team Admin's Team page (`/teams/[slug]/admin/team`): the team's details and D4H link, with Related
  * tiles for its members and users, written through the org procedures with the team's ids.
  *
  * The team is read through `teams.getTeam`, so the mutation effects refresh this page. The team
  * layout's snapshot (`useTeam()`, the sidebar and the window title) only updates on
  * `router.refresh()`, which the handlers below call after a write that changes the team.
  */
-export function TeamAdmin_Overview_Content() {
+export function TeamAdmin_Team_Content() {
     const router = useRouter();
     const organization = useOrganization();
     const teamSlug = useTeamSlug();
@@ -47,8 +47,8 @@ export function TeamAdmin_Overview_Content() {
         if (updated.slug && updated.slug !== teamSlug) {
             // Navigating drops `?action=update`, so there's no param to clear first. The replace
             // swaps only the dialog's `?action=update` entry: Back still reaches the old slug's
-            // admin URL, now a not-found. That extra entry is accepted.
-            router.replace(route("/teams/[slug]/admin", { slug: updated.slug }));
+            // Team page URL, now a not-found. That extra entry is accepted.
+            router.replace(route("/teams/[slug]/admin/team", { slug: updated.slug }));
             return;
         }
         // Await the param clear before refreshing: a refresh that lands first would render
@@ -60,7 +60,7 @@ export function TeamAdmin_Overview_Content() {
     return (
         <Saratoga.Root>
             <Saratoga.Header>
-                <Saratoga.Title>Team Admin</Saratoga.Title>
+                <Saratoga.Title>Team</Saratoga.Title>
             </Saratoga.Header>
 
             <Saratoga.Columns>

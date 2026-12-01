@@ -23,7 +23,6 @@ export function D4H_Team_Sidebar_Menu() {
 
     return (
         <>
-            <NavSubItem label="Team" href={route("/teams/[slug]/d4h/team", { slug })} />
             <Protect permissions={{ d4hEquipment: ["view"] }}>
                 <NavSubItem label="Members" href={route("/teams/[slug]/d4h/members", { slug })} />
                 <NavSubItem
