@@ -20,7 +20,7 @@ type Props = PageProps<"/orgs/[slug]/d4h-nag/rules/[rule_id]">;
 const MODULE_TITLE = "D4H Attendance Reminders";
 
 // As on the rules page, nothing renders or is fetched for an org that can't use the module; the
-// layout's `D4HNag_ModuleGate` throws the "not enabled" error beside it.
+// layout's `OrganizationModuleGate` throws the "not enabled" error beside it.
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, rule_id } = await props.params;

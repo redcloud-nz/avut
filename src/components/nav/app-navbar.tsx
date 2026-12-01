@@ -20,7 +20,8 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
  * It's part of the static frame, buttons included. Neither the notifications nor the user menu
  * reads data to render its button: only the unread dot (browser-only) and the dropdowns' contents
  * (mounted when opened) do, so nothing here waits or shifts. Help is the one part that depends on
- * the route (`usePathname()`, which suspends while prerendering routes with unknown params); it
+ * the route: `usePathname()` suspends while prerendering routes with unknown params, and its
+ * `?help=` setter reads `useSearchParams()`, which suspends during prerender on every route. It
  * shows disabled until then, and on pages with no help card.
  *
  * Layout: everything sits in the page column, the same centred `max-w-5xl` that
@@ -61,8 +62,9 @@ export function AppNavbar() {
                             orientation="vertical"
                             className="mx-1 data-vertical:h-5 data-vertical:self-center"
                         />
-                        {/* Always there: disabled on pages with no help card, and while
-                            `usePathname()` suspends (prerendering routes with unknown params), so
+                        {/* Always there: disabled on pages with no help card, and while it
+                            suspends during prerender (`usePathname()` on routes with unknown
+                            params, the `?help=` setter's `useSearchParams()` on every route), so
                             the buttons before it never move. */}
                         <Suspense fallback={<PageHelpButton_Disabled />}>
                             <PageHelpButton />

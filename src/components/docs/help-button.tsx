@@ -22,8 +22,9 @@ const LABEL = "Help for this page";
  * `PageHelpButton_Disabled` when no card covers the page. The sheet itself (`<HelpSheet>`) is
  * mounted once globally; this only writes the `?help=<id>` param.
  *
- * `usePathname()` can suspend during prerender, so render it inside a `<Suspense>` whose
- * fallback is `PageHelpButton_Disabled`.
+ * It suspends during prerender: `usePathname()` on routes with unknown params, and the `?help=`
+ * setter (nuqs, which reads `useSearchParams()`) on every route. So render it inside a
+ * `<Suspense>` whose fallback is `PageHelpButton_Disabled`.
  */
 export function PageHelpButton() {
     const pathname = usePathname();

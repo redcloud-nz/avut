@@ -15,7 +15,7 @@ import { NotEnabledError } from "@/lib/errors";
 /**
  * Still wraps the page, unlike the org-scope admin, D4H, I3 and Skill Package Builder gates (which
  * render beside it): the team layout awaits `requireTeam` and passes an already-resolved org, so
- * this gate never suspends. The team layout and its gates convert together in step 4 of the
+ * this gate never waits on a fetch. The team layout and its gates convert together in step 4 of the
  * static-frames rollout (#487).
  */
 export default function Team_D4HI3_Layout(props: LayoutProps<"/teams/[slug]/d4h-i3">) {

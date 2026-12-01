@@ -40,8 +40,9 @@ export interface CurrentUserData {
  * one is ignored: it rejects with the session gate's redirect, which the gate's own hole throws.
  *
  * The provider doesn't need a `dehydrate()`: the layout only creates the promise, and React Query
- * reads the clock when a query gets data, at request time. Nothing else hydrates the two keys:
- * the layout has no `HydrateClient`, so this provider is their only source.
+ * reads the clock when a query gets data, at request time. It doesn't rely on any other
+ * hydration of the two keys: the layout has no `HydrateClient`. A page's own `HydrateClient` can
+ * still dehydrate them, and that's harmless.
  */
 export function CurrentUserProvider({
     currentUser,

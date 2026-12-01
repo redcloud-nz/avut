@@ -5,6 +5,7 @@
 
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
@@ -41,11 +42,16 @@ export function formatItemCount(count: number): string {
 export function UserNameFieldValue({ className }: { className?: string }) {
     return (
         <ErrorBoundary
-            fallback={
-                <Alert variant="warning" className="min-w-1/2">
-                    <AlertTitle>Unable to load user information.</AlertTitle>
-                </Alert>
-            }
+            fallbackRender={({ error }) => {
+                // The session query rejects with Next's interrupts (the sign-in redirect, a 403);
+                // let those through to Next rather than showing them as a load failure.
+                unstable_rethrow(error);
+                return (
+                    <Alert variant="warning" className="min-w-1/2">
+                        <AlertTitle>Unable to load user information.</AlertTitle>
+                    </Alert>
+                );
+            }}
         >
             <Suspense fallback={<Skeleton className="min-w-1/2 h-8" />}>
                 <UserNameFieldValue_Name className={className} />

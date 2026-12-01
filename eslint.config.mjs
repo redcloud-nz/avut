@@ -478,6 +478,11 @@ const config = [
     // Better Auth's own `useSession` keeps a nanostore cache with no relationship to React
     // Query: a second copy of the session that goes stale independently, cannot be hydrated
     // from the server, and survives sign-out.
+    //
+    // A plain `useQuery` of the session query is caught here too, as the `useSession()` import is
+    // in the authClient block above: it renders its pending state on the server and mismatches on
+    // hydration. This block has no `ignores`, so it also covers the files that block exempts
+    // (`impersonation-banner.tsx` among them), which the import restriction can't reach.
     files: ["src/app/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}", "src/modules/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
@@ -486,6 +491,12 @@ const config = [
           selector: "MemberExpression[object.name='authClient'][property.name='useSession']",
           message:
             "Use useCurrentUser() from @/hooks/use-current-user, or useSuspenseQuery(sessionQueryOptions()) from @/client/auth-queries, instead of authClient.useSession().",
+        },
+        {
+          selector:
+            "CallExpression[callee.name='useQuery'] CallExpression:matches([callee.name='sessionQueryOptions'], [callee.property.name='queryOptions'][callee.object.property.name='getSession'][callee.object.object.property.name='user'])",
+          message:
+            "Read the session with suspense: useCurrentUser() from @/hooks/use-current-user, or useSuspenseQuery(sessionQueryOptions()). A plain useQuery renders its pending state on the server and mismatches on hydration.",
         },
         effectExpressionBody,
         effectAsync,

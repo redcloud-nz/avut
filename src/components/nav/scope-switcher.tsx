@@ -5,12 +5,19 @@
 
 "use client";
 
-import { Building2Icon, ChevronsUpDown, ShieldIcon, UserIcon, UsersIcon } from "lucide-react";
+import {
+    Building2Icon,
+    ChevronsUpDown,
+    RotateCwIcon,
+    ShieldIcon,
+    UserIcon,
+    UsersIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { ReactNode, Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
-import { useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
+import { QueryErrorResetBoundary, useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
 
 import { sessionQueryOptions } from "@/client/auth-queries";
 import {
@@ -25,6 +32,7 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOrganization } from "@/hooks/use-organization";
+import { isRedirectInterrupt } from "@/lib/next-interrupts";
 import { route } from "@/lib/routes";
 import { trpc } from "@/trpc/client";
 
@@ -84,9 +92,9 @@ export function ScopeSwitcher({ current }: { current: ScopeSwitcherCurrent }) {
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent size="trigger">
-                        <Suspense fallback={<ScopeSwitcher_DestinationsSkeleton />}>
+                        <ScopeSwitcher_DestinationsBoundary>
                             <ScopeSwitcher_Destinations />
-                        </Suspense>
+                        </ScopeSwitcher_DestinationsBoundary>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </SidebarMenuItem>
@@ -100,11 +108,17 @@ export function ScopeSwitcher({ current }: { current: ScopeSwitcherCurrent }) {
  * When that promise rejects (an unknown org, or one the viewer isn't a member of), the label
  * falls back rather than rethrowing: it renders in the org layout, above the segment's
  * `not-found.tsx`, so the error would otherwise reach the app's root boundary instead of the
- * page's 404 inside the frame. The page reads the same promise and fails on its own.
+ * page's 404 inside the frame. The page reads the same promise and fails on its own. A redirect
+ * (a stale session, a closed account) is the exception: it's rethrown, so Next follows it.
  */
 export function ScopeSwitcher_OrganizationName() {
     return (
-        <ErrorBoundary fallback={<>Select organisation</>}>
+        <ErrorBoundary
+            fallbackRender={({ error }) => {
+                if (isRedirectInterrupt(error)) throw error;
+                return <>Select organisation</>;
+            }}
+        >
             <OrganizationName />
         </ErrorBoundary>
     );
@@ -179,6 +193,44 @@ function ScopeSwitcher_Destinations() {
                 )}
             </DropdownMenuGroup>
         </>
+    );
+}
+
+/**
+ * The destinations' loading and error states. A failed `listMemberships` or `listTeamGrants`
+ * shows a notice with a retry inside the dropdown, rather than escaping to the root `error.tsx`
+ * and taking the frame with it.
+ */
+function ScopeSwitcher_DestinationsBoundary({ children }: { children: ReactNode }) {
+    return (
+        <QueryErrorResetBoundary>
+            {({ reset }) => (
+                <ErrorBoundary
+                    onReset={reset}
+                    fallbackRender={({ resetErrorBoundary }) => (
+                        <DropdownMenuGroup>
+                            <DropdownMenuLabel className="font-normal text-muted-foreground">
+                                Couldn&apos;t load your organisations and teams.
+                            </DropdownMenuLabel>
+                            <DropdownMenuItem
+                                onSelect={(event) => {
+                                    // Keep the menu open, so the retry shows in place.
+                                    event.preventDefault();
+                                    resetErrorBoundary();
+                                }}
+                            >
+                                <RotateCwIcon />
+                                Try again
+                            </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                    )}
+                >
+                    <Suspense fallback={<ScopeSwitcher_DestinationsSkeleton />}>
+                        {children}
+                    </Suspense>
+                </ErrorBoundary>
+            )}
+        </QueryErrorResetBoundary>
     );
 }
 

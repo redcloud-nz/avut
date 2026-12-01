@@ -68,7 +68,7 @@ function UnreadDot() {
     return (
         <>
             <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-primary" />
-            <span className="sr-only">({unreadCount} unread)</span>
+            <span className="sr-only"> ({unreadCount} unread)</span>
         </>
     );
 }

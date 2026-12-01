@@ -4,9 +4,9 @@
  */
 "use client";
 
-import { createContext, ReactNode, use, useContext, useMemo } from "react";
+import { createContext, ReactNode, use, useContext, useEffect, useMemo, useState } from "react";
 
-import { useSuspenseQueries } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
 
 import { enabledInSettings, isModuleUsable, type ModuleFlagState } from "@/lib/module-flags";
 import type { OrganizationModuleId } from "@/lib/modules";
@@ -42,6 +42,12 @@ const OrganizationContext = createContext<Promise<OrganizationContextData> | nul
  * Rendered independently in more than one subtree is expected and fine — e.g. the org layout's
  * own consumers and the sidebar's `OrgSidebar_Modules` (the `menu` of the layout's `ScopeShell`)
  * key their queries identically, so they share one cache entry per query.
+ *
+ * `initialData` does nothing once a key exists, so a new promise, from a `router.refresh()`
+ * re-rendering the layout, is applied separately, as `CurrentUserProvider` does: after the first
+ * render, each new promise's values are written to the three keys of the org it resolves to,
+ * unless a newer promise has arrived by then. That's how a change made elsewhere reaches the
+ * cache on a refresh. A rejected one is ignored: the readers of that promise throw it themselves.
  */
 export function OrganizationProvider({
     children,
@@ -50,6 +56,37 @@ export function OrganizationProvider({
     context: Promise<OrganizationContextData>;
     children: ReactNode;
 }) {
+    const queryClient = useQueryClient();
+    // The first render's promise is the one the readers seed the keys from with `initialData`.
+    const [initialContext] = useState(context);
+    useEffect(() => {
+        if (context === initialContext) return;
+
+        let superseded = false;
+        context.then(
+            (c) => {
+                if (superseded) return;
+                const organizationId = c.organization.id;
+                queryClient.setQueryData(
+                    trpc.organizations.getOrganization.queryOptions({ organizationId }).queryKey,
+                    c.organization,
+                );
+                queryClient.setQueryData(
+                    trpc.settings.getOrganizationSettings.queryOptions({ organizationId }).queryKey,
+                    c.settings,
+                );
+                queryClient.setQueryData(
+                    trpc.organizations.getMyRoles.queryOptions({ organizationId }).queryKey,
+                    c.roles,
+                );
+            },
+            () => {},
+        );
+        return () => {
+            superseded = true;
+        };
+    }, [context, initialContext, queryClient]);
+
     return <OrganizationContext.Provider value={context}>{children}</OrganizationContext.Provider>;
 }
 
