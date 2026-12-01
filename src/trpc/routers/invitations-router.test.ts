@@ -9,8 +9,10 @@ import { nanoId16 } from "@/lib/id";
 import { type Permissions } from "@/lib/permissions";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { InvitationId } from "@/lib/schemas/organization-invitation";
+import { OrganizationUserId } from "@/lib/schemas/organization-user";
 import { PersonId } from "@/lib/schemas/person";
 import { TeamId } from "@/lib/schemas/team";
+import { TeamUserId } from "@/lib/schemas/team-user";
 import { UserId } from "@/lib/schemas/user";
 import { sendEmail } from "@/server/email";
 import { isVerificationOtpEmailSuppressed } from "@/server/verification-otp-suppression";
@@ -696,7 +698,12 @@ describe("invitations team invitations", () => {
                 },
             });
             await db.organizationUser.create({
-                data: { id: nanoId16(), organizationId: T.org, userId: id, role: "member" },
+                data: {
+                    id: OrganizationUserId.create(),
+                    organizationId: T.org,
+                    userId: id,
+                    role: "member",
+                },
             });
         }
         for (const [id, name, status] of [
@@ -716,7 +723,12 @@ describe("invitations team invitations", () => {
             });
         }
         await db.teamUser.create({
-            data: { id: nanoId16(), organizationId: T.org, teamId: T.team, userId: T.granted },
+            data: {
+                id: TeamUserId.create(),
+                organizationId: T.org,
+                teamId: T.team,
+                userId: T.granted,
+            },
         });
         for (const [id, email, teamId, expiresAt] of [
             [T.teamPending, "teamwide@example.com", T.team, new Date(Date.now() + DAY)],
@@ -921,12 +933,33 @@ describe("invitations team invitations", () => {
                 invitationId: T.expired,
             });
 
-            expect(cancelInvitationMock).toHaveBeenCalledWith(
-                expect.objectContaining({ body: { invitationId: T.expired } }),
-            );
             expect(createInvitationMock).toHaveBeenCalledWith(
                 expect.objectContaining({ body: expect.objectContaining({ resend: false }) }),
             );
+            expect(cancelInvitationMock).toHaveBeenCalledWith(
+                expect.objectContaining({ body: { invitationId: T.expired } }),
+            );
+            // Sent first, so a refused send never leaves the old invitation cancelled.
+            expect(createInvitationMock.mock.invocationCallOrder[0]).toBeLessThan(
+                cancelInvitationMock.mock.invocationCallOrder[0],
+            );
+            const revoked = await db.logEntry.findMany({
+                where: { objectId: T.expired, action: "Revoke" },
+            });
+            expect(revoked).toHaveLength(1);
+        });
+
+        it("keeps an expired invitation when the send is refused", async () => {
+            createInvitationMock.mockRejectedValue(new Error("refused"));
+
+            await expect(
+                caller().resendTeamInvitation({
+                    organizationId: T.org,
+                    teamId: T.team,
+                    invitationId: T.expired,
+                }),
+            ).rejects.toThrow();
+            expect(cancelInvitationMock).not.toHaveBeenCalled();
         });
 
         it("refuses an invitation for another team", async () => {

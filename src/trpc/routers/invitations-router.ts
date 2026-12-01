@@ -269,9 +269,12 @@ export const invitationsRouter = createTrpcRouter({
 
     /**
      * Sends one of a team's pending invitations again. An unexpired one keeps its id and gets a
-     * fresh expiry. One past its expiry is cancelled and replaced by a new invitation, since
-     * Better Auth treats an expired invitation as gone.
+     * fresh expiry. One past its expiry is replaced: Better Auth treats an expired invitation as
+     * gone, so a new one is sent first (with the same checks as a new invite), and only then is
+     * the old one cancelled, so a refused send leaves it as it was.
      * @throws TRPCError(NOT_FOUND) if it isn't a pending invitation for this team.
+     * @throws TRPCError(CONFLICT) if the team isn't Active, or (for an expired invitation) the
+     * address has since joined the organization or been sent another invitation.
      */
     resendTeamInvitation: organizationProcedure({ member: ["update"] })
         .input(z.object({ teamId: TeamId.schema, invitationId: InvitationId.schema }))
@@ -284,11 +287,35 @@ export const invitationsRouter = createTrpcRouter({
             );
             const headers = await ctx.getHeaders();
 
-            const expired = invitation.expiresAt.getTime() <= Date.now();
-            if (expired) {
-                await auth.api.cancelInvitation({
+            if (invitation.expiresAt.getTime() > Date.now()) {
+                await TeamInvitations.requireActiveTeam(ctx, input.teamId);
+                await sendTeamInvitation({
                     headers,
-                    body: { invitationId: invitation.id },
+                    organizationId: ctx.organizationId,
+                    teamId: input.teamId,
+                    email: invitation.email,
+                    resend: true,
+                });
+                await ctx.logEvent({
+                    action: "Update",
+                    objectType: "OrganizationInvitation",
+                    objectId: invitation.id,
+                    changes: [],
+                    description: `Resent the invitation for ${invitation.email} to join the team`,
+                    refs: teamRefs(input.teamId),
+                });
+                return;
+            }
+
+            const invitee = await TeamInvitations.resolveInvitee(
+                ctx,
+                input.teamId,
+                invitation.email,
+            );
+            if (invitee.kind === "member") {
+                throw new TRPCError({
+                    code: "CONFLICT",
+                    message: `${invitation.email} has joined the organisation since. Revoke this invitation and use Invite to give them access.`,
                 });
             }
 
@@ -297,17 +324,24 @@ export const invitationsRouter = createTrpcRouter({
                 organizationId: ctx.organizationId,
                 teamId: input.teamId,
                 email: invitation.email,
-                resend: !expired,
+                resend: false,
             });
-
             await ctx.logEvent({
-                action: expired ? "Create" : "Update",
+                action: "Create",
                 objectType: "OrganizationInvitation",
                 objectId: sent.id,
                 changes: [],
-                description: expired
-                    ? `Invited ${invitation.email} to join the team again, replacing expired invitation ${invitation.id}`
-                    : `Resent the invitation for ${invitation.email} to join the team`,
+                description: `Invited ${invitation.email} to join the team again, replacing expired invitation ${invitation.id}`,
+                refs: teamRefs(input.teamId),
+            });
+
+            await auth.api.cancelInvitation({ headers, body: { invitationId: invitation.id } });
+            await ctx.logEvent({
+                action: "Revoke",
+                objectType: "OrganizationInvitation",
+                objectId: invitation.id,
+                changes: [],
+                description: `Revoked the expired invitation for ${invitation.email}, replaced by ${sent.id}`,
                 refs: teamRefs(input.teamId),
             });
         }),

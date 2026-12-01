@@ -50,10 +50,7 @@ export async function resolveInvitee(
     teamId: TeamId,
     email: string,
 ): Promise<TeamInvitee> {
-    const team = await requireTeam(ctx, teamId);
-    if (team.status !== "Active") {
-        throw new ConflictError("Only active teams can invite people.");
-    }
+    await requireActiveTeam(ctx, teamId);
 
     const member = await ctx.prisma.organizationUser.findFirst({
         where: { organizationId: ctx.organizationId, user: { email } },
@@ -182,6 +179,19 @@ export async function notifyAccessGranted(
         );
         return false;
     }
+}
+
+/**
+ * The team, if it's in the organization and Active: only an Active team can be granted access to.
+ * @throws NotFoundError if the team isn't in the organization.
+ * @throws ConflictError if it isn't Active.
+ */
+export async function requireActiveTeam(ctx: OrgServiceContext, teamId: TeamId) {
+    const team = await requireTeam(ctx, teamId);
+    if (team.status !== "Active") {
+        throw new ConflictError("Only active teams can invite people.");
+    }
+    return team;
 }
 
 async function requireTeam(ctx: OrgServiceContext, teamId: TeamId) {

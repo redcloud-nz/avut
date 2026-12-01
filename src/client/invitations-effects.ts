@@ -52,6 +52,10 @@ export const invitationsEffects = createEffects<"invitations">()({
                 teamId: vars.teamId,
             }),
         ),
+        // Partial key: the granted user's id isn't in `vars`.
+        invalidate(
+            trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
+        ),
     ],
     resendTeamInvitation: (vars) => teamInvitationEffects(vars),
     // The new account is signed in on success, so the landing page's `viewer` — and the session

@@ -191,9 +191,9 @@ export const userRouter = createTrpcRouter({
                 );
             }
 
-            // Grant access to the team the invitation names, if any. Nothing sets
-            // `invitation.teamId` yet, and Better Auth could store several comma-joined ids, so
-            // anything that isn't a single team id is skipped. A missing, archived or
+            // Grant access to the team the invitation names, if any (team admin's invitations,
+            // `invitations.createTeamInvitation`). Better Auth could store several comma-joined
+            // ids, so anything that isn't a single team id is skipped. A missing, archived or
             // already-granted team is skipped quietly; like person-linking, this never fails the
             // accept.
             const teamId = TeamId.schema.safeParse(invitation.teamId);
