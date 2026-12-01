@@ -8,8 +8,6 @@
 import { Metadata } from "next";
 import { connection } from "next/server";
 
-import { TRPCError } from "@trpc/server";
-
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { I3TemplateId } from "@/lib/schemas/i3-template";
@@ -38,17 +36,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
     const templateId = I3TemplateId.schema.parse(template_id);
 
-    try {
-        const template = await fetchQuery(
-            trpc.i3.getTemplate.queryOptions({ organizationId: organization.id, templateId }),
-        );
-        // The team layout's title template adds the team's name.
-        return { title: `${template.name} ${TITLE_SEPARATOR} D4H I3` };
-    } catch (error) {
-        // No permission or no such template: keep a usable title, and let the page explain.
-        if (error instanceof TRPCError) return { title: FALLBACK_TITLE };
-        throw error;
-    }
+    const template = await fetchQuery(
+        trpc.i3.getTemplate.queryOptions({ organizationId: organization.id, templateId }),
+    );
+    // `fetchQuery` turns a missing or forbidden record into the 404/403 page.
+    // The team layout's title template adds the team's name.
+    return { title: `${template.name} ${TITLE_SEPARATOR} D4H I3` };
 }
 
 /** A template, read-only. It reads no D4H data beyond optional extras, so it works without a token. */

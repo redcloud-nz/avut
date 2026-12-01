@@ -8,8 +8,6 @@
 import { Metadata } from "next";
 import { connection } from "next/server";
 
-import { TRPCError } from "@trpc/server";
-
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
@@ -38,17 +36,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
     const bundleId = I3BundleId.schema.parse(bundle_id);
 
-    try {
-        const { bundle } = await fetchQuery(
-            trpc.i3Bundles.getBundle.queryOptions({ organizationId: organization.id, bundleId }),
-        );
-        // The team layout's title template adds the team's name.
-        return { title: `${bundle.name} ${TITLE_SEPARATOR} D4H I3` };
-    } catch (error) {
-        // No permission or no such bundle: keep a usable title, and let the page explain.
-        if (error instanceof TRPCError) return { title: FALLBACK_TITLE };
-        throw error;
-    }
+    const { bundle } = await fetchQuery(
+        trpc.i3Bundles.getBundle.queryOptions({ organizationId: organization.id, bundleId }),
+    );
+    // `fetchQuery` turns a missing or forbidden record into the 404/403 page.
+    // The team layout's title template adds the team's name.
+    return { title: `${bundle.name} ${TITLE_SEPARATOR} D4H I3` };
 }
 
 /**
