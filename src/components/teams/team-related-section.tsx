@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/item";
 import { useOrganization } from "@/hooks/use-organization";
 import type { TeamId } from "@/lib/schemas/team";
+import { isActiveTeamMembership } from "@/lib/schemas/team-membership";
 import { trpc } from "@/trpc/client";
 
 /**
@@ -60,7 +61,7 @@ export function Teams_Related_Section({
             <ItemGroup className="gap-2">
                 <RelatedTile
                     href={membersHref}
-                    title={`${memberships.length} Personnel`}
+                    title={`${memberships.filter(isActiveTeamMembership).length} Personnel`}
                     description="assigned to this team"
                 />
                 <Protect permissions={{ member: ["view"] }}>

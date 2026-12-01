@@ -22,7 +22,6 @@ routes:
   - "/teams/[slug]/d4h/members/[member_id]/items/[item_id]"
   - "/teams/[slug]/d4h/models/[model_id]"
   - "/teams/[slug]/d4h/tasks"
-  - "/teams/[slug]/d4h/team"
   - "/teams/[slug]/d4h/types/[type_id]"
 keyTerms: ["d4h"]
 ---
@@ -31,9 +30,9 @@ D4H shows your D4H teams, members and equipment inside AVUT.
 
 - **Teams** lists the D4H teams you can see, with the AVUT team linked to each.
 - A D4H team's own pages live in the AVUT team linked to it, under **D4H** in
-  that team's sidebar: its **Team**, its **Members** with the equipment issued
-  to each, and its own **Equipment Categories**, **Equipment Brands** and
-  **Tasks**.
+  that team's sidebar: its **Members** with the equipment issued to each, and
+  its own **Equipment Categories**, **Equipment Brands** and **Tasks**. The
+  team's link to D4H is on **Team Admin → Team**.
 - **Equipment Categories** and **Equipment Brands** cover every team, with an
   **Owner** column for the team or organisation each belongs to. A category's
   page lists its types, and a type's page lists its items in every team, with
@@ -42,7 +41,7 @@ D4H shows your D4H teams, members and equipment inside AVUT.
 - An **item page** shows one piece of equipment, with its **Parents** and
   **Contents** and any open **D4H Tasks**. The pencil on its **D4H Item** card
   changes the item in D4H. When you can't edit it, hover the pencil to see why.
-- **Open in D4H** on a team, member, category, type, brand, model or item page
+- **Open in D4H** on a member, category, type, brand, model or item page
   opens the same record in D4H, in a new tab.
 - **Tasks** lists changes D4H can't take automatically: retiring an item,
   setting its serial or its brand and model, or marking it lost. Make the

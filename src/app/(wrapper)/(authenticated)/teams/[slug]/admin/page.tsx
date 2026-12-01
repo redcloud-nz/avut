@@ -5,37 +5,91 @@
  * Path: /teams/[slug]/admin
  */
 
+import { ChevronRightIcon } from "lucide-react";
 import { Metadata } from "next";
+import Link from "next/link";
 
 import { Std } from "@/components/blocks/std";
-import { hasAnyRoleWithPermissions } from "@/lib/permissions";
-import { TeamAdmin_Overview_Content } from "@/modules/team-admin/components/team-admin-content";
-import { requireTeam } from "@/server/team-access";
-import { HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { Protect } from "@/components/protect";
+import {
+    Item,
+    ItemActions,
+    ItemContent,
+    ItemDescription,
+    ItemGroup,
+    ItemTitle,
+} from "@/components/ui/item";
+import { route } from "@/lib/routes";
 
 // The team layout's title template adds the team's name.
-export const metadata: Metadata = { title: "Admin" };
+export const metadata: Metadata = { title: "Team Admin" };
 
-export default async function TeamAdmin_Overview_Page(props: PageProps<"/teams/[slug]/admin">) {
+/** Team Admin's index: a tile per page, each gated like its sidebar item. */
+export default async function TeamAdmin_Index_Page(props: PageProps<"/teams/[slug]/admin">) {
     const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids and roles;
-    // it guards nothing, since `getTeam` checks `team: ["view"]` itself.
-    const { organization, team, roles } = await requireTeam(slug);
-    const ids = { organizationId: organization.id, teamId: team.id };
-
-    prefetch(trpc.teams.getTeam.queryOptions(ids));
-    prefetch(trpc.teams.listTeamMemberships.queryOptions(ids));
-    // The Related section's Users tile shows only behind `member: ["view"]`. Without it the
-    // prefetch would fail FORBIDDEN on every visit, for a query nothing on the page reads.
-    if (hasAnyRoleWithPermissions(roles, { member: ["view"] })) {
-        prefetch(trpc.teamUsers.listTeamUsers.queryOptions(ids));
-    }
 
     return (
-        <HydrateClient>
-            <Std.ScrollContainer>
-                <TeamAdmin_Overview_Content />
-            </Std.ScrollContainer>
-        </HydrateClient>
+        <Std.ScrollContainer>
+            <Std.IndexPage title="Team Admin">
+                <ItemGroup>
+                    <Protect permissions={{ team: ["view"] }}>
+                        <Item variant="outline" asChild>
+                            <Link href={route("/teams/[slug]/admin/team", { slug })}>
+                                <ItemContent>
+                                    <ItemTitle>Team</ItemTitle>
+                                    <ItemDescription>
+                                        The team&apos;s details and its D4H link.
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                        <Item variant="outline" asChild>
+                            <Link href={route("/teams/[slug]/admin/members", { slug })}>
+                                <ItemContent>
+                                    <ItemTitle>Members</ItemTitle>
+                                    <ItemDescription>The personnel on this team.</ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                    </Protect>
+                    <Protect permissions={{ member: ["view"] }}>
+                        <Item variant="outline" asChild>
+                            <Link href={route("/teams/[slug]/admin/users", { slug })}>
+                                <ItemContent>
+                                    <ItemTitle>Users</ItemTitle>
+                                    <ItemDescription>
+                                        The users who have access to this team.
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                    </Protect>
+                    <Protect permissions={{ member: ["update"] }}>
+                        <Item variant="outline" asChild>
+                            <Link href={route("/teams/[slug]/admin/invitations", { slug })}>
+                                <ItemContent>
+                                    <ItemTitle>Invitations</ItemTitle>
+                                    <ItemDescription>
+                                        Invite someone new to this team.
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                    </Protect>
+                </ItemGroup>
+            </Std.IndexPage>
+        </Std.ScrollContainer>
     );
 }

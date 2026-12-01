@@ -17,6 +17,7 @@ export function TeamAdmin_Sidebar_Menu() {
     return (
         <>
             <Protect permissions={{ team: ["view"] }}>
+                <NavSubItem label="Team" href={route("/teams/[slug]/admin/team", { slug })} />
                 <NavSubItem label="Members" href={route("/teams/[slug]/admin/members", { slug })} />
             </Protect>
             <Protect permissions={{ member: ["view"] }}>

@@ -42,7 +42,9 @@ export function TeamD4H_NotLinked({
                 <Protect permissions={{ team: ["update"] }}>
                     <EmptyContent>
                         <Button variant="outline" asChild>
-                            <Link href={route("/teams/[slug]/admin", { slug })}>Team Admin</Link>
+                            <Link href={route("/teams/[slug]/admin/team", { slug })}>
+                                Link in Team Admin
+                            </Link>
                         </Button>
                     </EmptyContent>
                 </Protect>

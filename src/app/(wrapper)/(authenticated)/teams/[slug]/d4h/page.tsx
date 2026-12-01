@@ -40,19 +40,6 @@ export default async function Team_D4H_Page(props: PageProps<"/teams/[slug]/d4h"
         <Std.ScrollContainer>
             <Std.IndexPage title="D4H">
                 <ItemGroup>
-                    <Item variant="outline" asChild>
-                        <Link href={route("/teams/[slug]/d4h/team", { slug })}>
-                            <ItemContent>
-                                <ItemTitle>Team</ItemTitle>
-                                <ItemDescription>
-                                    The D4H team this team is linked to.
-                                </ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                                <ChevronRightIcon className="size-4" />
-                            </ItemActions>
-                        </Link>
-                    </Item>
                     <Protect permissions={{ d4hEquipment: ["view"] }}>
                         <Item variant="outline" asChild>
                             <Link href={route("/teams/[slug]/d4h/members", { slug })}>
