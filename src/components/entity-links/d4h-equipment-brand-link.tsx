@@ -5,10 +5,11 @@
 
 "use client";
 
-import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { D4HEquipmentBrand, D4HEquipmentBrandRef } from "@/lib/schemas/d4h/equipment-brand";
+import { scopedRoute } from "@/lib/scoped-routes";
 
 import { EntityLink } from "./entity-link";
+import { useD4HCatalogueLinkScope } from "./use-d4h-catalogue-link-scope";
 
 export type D4HEquipmentBrandLinkProps = {
     /** `owner`, when known, is shown in the hover card. */
@@ -17,15 +18,16 @@ export type D4HEquipmentBrandLinkProps = {
 
 /**
  * Links to the brand's page in the current scope: the team's D4H pages in team scope,
- * the org's in org scope.
+ * the org's in org scope, and for a record another D4H team owns (it isn't in the team's catalogue).
  */
 export function D4HEquipmentBrandLink({ brand }: D4HEquipmentBrandLinkProps) {
-    const scopedRoute = useScopedRoute();
     const { owner } = brand;
+    const linkScope = useD4HCatalogueLinkScope(owner);
 
     return (
         <EntityLink
             href={scopedRoute(
+                linkScope,
                 {
                     organization: "/orgs/[slug]/d4h/brands/[brand_id]",
                     team: "/teams/[slug]/d4h/brands/[brand_id]",

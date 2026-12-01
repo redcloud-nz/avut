@@ -240,7 +240,7 @@ export const d4hApiRouter = createTrpcRouter({
      * when no team read lists the brand.
      */
     getEquipmentModel: organizationProcedure({ d4hEquipment: ["view"] })
-        .input(z.object({ modelId: z.number(), teamId: z.number().optional() }))
+        .input(z.object({ modelId: z.number(), teamId: z.number().int().optional() }))
         .output(
             z.object({
                 model: D4HEquipmentModel.schema.extend({
@@ -330,7 +330,7 @@ export const d4hApiRouter = createTrpcRouter({
     listEquipmentBrands: organizationProcedure({
         d4hEquipment: ["view"],
     })
-        .input(z.object({ teamId: z.number().optional() }))
+        .input(z.object({ teamId: z.number().int().optional() }))
         .output(z.array(D4HEquipmentBrand.schema))
         .query(async ({ ctx, input: { teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
@@ -356,7 +356,7 @@ export const d4hApiRouter = createTrpcRouter({
     listEquipmentCategories: organizationProcedure({
         d4hEquipment: ["view"],
     })
-        .input(z.object({ teamId: z.number().optional() }))
+        .input(z.object({ teamId: z.number().int().optional() }))
         .output(z.array(D4HEquipmentCategory.schema))
         .query(async ({ ctx, input: { teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
@@ -399,7 +399,7 @@ export const d4hApiRouter = createTrpcRouter({
      * items `teamId` owns: see {@link listItemsAcrossTeams}.
      */
     listEquipmentKindItems: organizationProcedure({ d4hEquipment: ["view"] })
-        .input(z.object({ kindId: z.number(), teamId: z.number().optional() }))
+        .input(z.object({ kindId: z.number(), teamId: z.number().int().optional() }))
         .output(z.array(D4HEquipmentItemRow))
         .query(async ({ ctx, input: { kindId, teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
@@ -419,7 +419,7 @@ export const d4hApiRouter = createTrpcRouter({
     listEquipmentKinds: organizationProcedure({
         d4hEquipment: ["view"],
     })
-        .input(z.object({ teamId: z.number().optional() }))
+        .input(z.object({ teamId: z.number().int().optional() }))
         .output(z.array(D4HEquipmentKind.schema))
         .query(async ({ ctx, input: { teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
@@ -445,7 +445,7 @@ export const d4hApiRouter = createTrpcRouter({
     listEquipmentModels: organizationProcedure({
         d4hEquipment: ["view"],
     })
-        .input(z.object({ teamId: z.number().optional() }))
+        .input(z.object({ teamId: z.number().int().optional() }))
         .output(z.array(D4HEquipmentModel.schema))
         .query(async ({ ctx, input: { teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);

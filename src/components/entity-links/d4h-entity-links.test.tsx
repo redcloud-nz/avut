@@ -110,30 +110,43 @@ describe("D4HMemberLink", () => {
     });
 });
 
+type CatalogueOwner = { resourceType: "Team" | "Organisation"; id: number; title: string };
+
+const teamOwner = (id: number): CatalogueOwner => ({ resourceType: "Team", id, title: "Team" });
+const orgOwner: CatalogueOwner = { resourceType: "Organisation", id: 1, title: "Org" };
+
 describe.each([
     {
         name: "D4HEquipmentCategoryLink",
-        element: <D4HEquipmentCategoryLink category={{ id: 9, title: "Vector" }} />,
+        make: (owner?: CatalogueOwner) => (
+            <D4HEquipmentCategoryLink category={{ id: 9, title: "Vector", owner }} />
+        ),
         segment: "categories",
     },
     {
         name: "D4HEquipmentTypeLink",
-        element: <D4HEquipmentTypeLink type={{ id: 9, title: "Vector" }} />,
+        make: (owner?: CatalogueOwner) => (
+            <D4HEquipmentTypeLink type={{ id: 9, title: "Vector", owner }} />
+        ),
         segment: "types",
     },
     {
         name: "D4HEquipmentBrandLink",
-        element: <D4HEquipmentBrandLink brand={{ id: 9, title: "Vector" }} />,
+        make: (owner?: CatalogueOwner) => (
+            <D4HEquipmentBrandLink brand={{ id: 9, title: "Vector", owner }} />
+        ),
         segment: "brands",
     },
     {
         name: "D4HEquipmentModelLink",
-        element: <D4HEquipmentModelLink model={{ id: 9, title: "Vector" }} />,
+        make: (owner?: CatalogueOwner) => (
+            <D4HEquipmentModelLink model={{ id: 9, title: "Vector", owner }} />
+        ),
         segment: "models",
     },
-])("$name", ({ element, segment }) => {
+])("$name", ({ make, segment }) => {
     it("links to the org page in org scope", () => {
-        render(element);
+        render(make());
 
         expect(screen.getByRole("link", { name: "Vector" })).toHaveAttribute(
             "href",
@@ -141,13 +154,27 @@ describe.each([
         );
     });
 
-    it("links to the team page in team scope", () => {
+    it.each([
+        ["no known owner", undefined],
+        ["the organisation", orgOwner],
+        ["the linked D4H team", teamOwner(7)],
+    ])("links to the team page in team scope for a record owned by %s", (_, owner) => {
         inTeamScope();
-        render(element);
+        render(make(owner));
 
         expect(screen.getByRole("link", { name: "Vector" })).toHaveAttribute(
             "href",
             `/teams/rescue/d4h/${segment}/9`,
+        );
+    });
+
+    it("links to the org page in team scope for a record another D4H team owns", () => {
+        inTeamScope();
+        render(make(teamOwner(8)));
+
+        expect(screen.getByRole("link", { name: "Vector" })).toHaveAttribute(
+            "href",
+            `/orgs/acme/d4h/${segment}/9`,
         );
     });
 });

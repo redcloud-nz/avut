@@ -162,10 +162,11 @@ export const d4hTasksRouter = createTrpcRouter({
             const subdomains = new Map(
                 await Promise.all(
                     teamIds.map(
-                        async (teamId) =>
+                        async (d4hTeamId) =>
                             [
-                                teamId,
-                                (await fetchD4HTeamDetailCached(credentialRef, teamId)).subdomain,
+                                d4hTeamId,
+                                (await fetchD4HTeamDetailCached(credentialRef, d4hTeamId))
+                                    .subdomain,
                             ] as const,
                     ),
                 ),
