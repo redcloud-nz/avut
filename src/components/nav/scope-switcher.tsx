@@ -134,7 +134,7 @@ export function ScopeSwitcher() {
                                                     </Link>
                                                 </DropdownMenuItem>
                                             ) : (
-                                                <DropdownMenuLabel className="flex items-center gap-1.5 font-normal text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0">
+                                                <DropdownMenuLabel className="flex items-center gap-1.5 text-sm font-normal text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0">
                                                     <Building2Icon />
                                                     <span className="truncate">
                                                         {group.organization.name}

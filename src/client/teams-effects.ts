@@ -50,7 +50,7 @@ export const teamsEffects = createEffects<"teams">()({
         invalidate(
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
         ),
-        // The scope switcher's Teams group lists Active, slugged teams by name.
+        // The scope switcher lists Active, slugged teams by name, under their org.
         invalidate(trpc.user.listTeamGrants.queryFilter()),
     ],
     restoreTeam: (vars, { updated }) => [
@@ -65,7 +65,7 @@ export const teamsEffects = createEffects<"teams">()({
         invalidate(
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
         ),
-        // The scope switcher's Teams group lists Active, slugged teams by name.
+        // The scope switcher lists Active, slugged teams by name, under their org.
         invalidate(trpc.user.listTeamGrants.queryFilter()),
     ],
     recoverTeam: (vars, { updated }) => [
@@ -82,7 +82,7 @@ export const teamsEffects = createEffects<"teams">()({
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
         ),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
-        // The scope switcher's Teams group lists Active, slugged teams by name.
+        // The scope switcher lists Active, slugged teams by name, under their org.
         invalidate(trpc.user.listTeamGrants.queryFilter()),
     ],
     createTeam: (vars) => [
@@ -94,7 +94,7 @@ export const teamsEffects = createEffects<"teams">()({
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
         ),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
-        // The scope switcher's Teams group lists Active, slugged teams by name.
+        // The scope switcher lists Active, slugged teams by name, under their org.
         invalidate(trpc.user.listTeamGrants.queryFilter()),
     ],
     // Linking imports nobody, so the memberships are untouched; the first sync refreshes them.
@@ -208,7 +208,7 @@ export const teamsEffects = createEffects<"teams">()({
             }),
         ),
         invalidate(trpc.skillCheckSessions.getSession.pathFilter()),
-        // The scope switcher's Teams group lists Active, slugged teams by name.
+        // The scope switcher lists Active, slugged teams by name, under their org.
         invalidate(trpc.user.listTeamGrants.queryFilter()),
     ],
 });
