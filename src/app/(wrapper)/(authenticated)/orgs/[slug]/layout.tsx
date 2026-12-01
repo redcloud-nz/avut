@@ -9,7 +9,9 @@ import { Metadata } from "next";
 import { connection } from "next/server";
 
 import { OrgSidebar_Modules } from "@/components/nav/org-sidebar-modules";
-import { SidebarPortal } from "@/components/nav/sidebar-portal";
+import { ScopeShell } from "@/components/nav/scope-shell";
+import { ScopeSwitcher_OrganizationName } from "@/components/nav/scope-switcher";
+import { SidebarMenuBoundary } from "@/components/nav/sidebar-menu-boundary";
 import { OrganizationProvider, type OrganizationContextData } from "@/hooks/use-organization";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { getOrganizationBySlug } from "@/server/cache/organization";
@@ -32,20 +34,25 @@ export async function generateMetadata(props: LayoutProps<"/orgs/[slug]">): Prom
 }
 
 /**
- * The org scope's layout. Nothing here awaits: the org scope goes down as a promise of its data,
- * and only `useOrganization()`'s callers wait for it (the menu, the module gates and the page).
+ * The org scope's layout and frame. Nothing here awaits: the org scope goes down as a promise of
+ * its data, and only `useOrganization()`'s callers wait for it (the switcher's label, the menu,
+ * the module gates and the page). The menu renders on the server, inside the scope's own
+ * provider; when the promise rejects (an unknown org, a non-member), the label and the menu fall
+ * back in place and the page's own `not-found.tsx` shows inside the frame.
  */
 export default function Organization_Layout(props: LayoutProps<"/orgs/[slug]">) {
     return (
         <OrganizationProvider context={resolveOrganizationContext(props.params)}>
-            {/*
-             * Portals into the sidebar shell in `(authenticated)/layout.tsx` — see
-             * `sidebar-portal.tsx` for why this isn't a `@sidebar` parallel route.
-             */}
-            <SidebarPortal>
-                <OrgSidebar_Modules />
-            </SidebarPortal>
-            {props.children}
+            <ScopeShell
+                current={{ scope: "organization", label: <ScopeSwitcher_OrganizationName /> }}
+                menu={
+                    <SidebarMenuBoundary>
+                        <OrgSidebar_Modules />
+                    </SidebarMenuBoundary>
+                }
+            >
+                {props.children}
+            </ScopeShell>
         </OrganizationProvider>
     );
 }

@@ -12,8 +12,8 @@ import { PageLoadingSpinner } from "@/components/ui/loading";
  *
  * This is the Suspense boundary that sits above `(authenticated)/layout.tsx` and everything below
  * it. That layout no longer awaits the session (its gate and the current user are holes of their
- * own), but parts of the frame and of the pages below still block on request data — its
- * `HydrateClient`, and layouts and pages that await. This boundary is what satisfies *build-time*
+ * own), but parts of the tree below still block on request data — the team layout's
+ * `requireTeam`, and nested layouts and pages that await. This boundary is what satisfies *build-time*
  * prerender validation for those: the blocking reads happen inside it rather than outside one.
  *
  * It lives in `(wrapper)` rather than at `src/app/` so its reach stops short of `/` — a root

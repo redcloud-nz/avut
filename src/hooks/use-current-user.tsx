@@ -40,11 +40,8 @@ export interface CurrentUserData {
  * one is ignored: it rejects with the session gate's redirect, which the gate's own hole throws.
  *
  * The provider doesn't need a `dehydrate()`: the layout only creates the promise, and React Query
- * reads the clock when a query gets data, at request time. Until the authenticated layout's sidebar
- * moves to `ScopeShell` (plan Task 7b), that layout's `HydrateClient` still dehydrates the server
- * query client, which holds the two queries `resolveCurrentUser` fetched, so they also reach the
- * cache that way, pending or resolved. That copy goes with the `HydrateClient`; this provider
- * doesn't rely on it.
+ * reads the clock when a query gets data, at request time. Nothing else hydrates the two keys:
+ * the layout has no `HydrateClient`, so this provider is their only source.
  */
 export function CurrentUserProvider({
     currentUser,

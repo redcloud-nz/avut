@@ -40,9 +40,8 @@ const OrganizationContext = createContext<Promise<OrganizationContextData> | nul
  * empty first during server rendering leaves nothing for the seed to fill.
  *
  * Rendered independently in more than one subtree is expected and fine — e.g. the org layout's
- * own consumers and the sidebar's `OrgSidebar_Modules` (portalled in via `SidebarPortal`, see
- * `components/nav/sidebar-portal.tsx`) key their queries identically, so they share one cache
- * entry per query.
+ * own consumers and the sidebar's `OrgSidebar_Modules` (the `menu` of the layout's `ScopeShell`)
+ * key their queries identically, so they share one cache entry per query.
  */
 export function OrganizationProvider({
     children,

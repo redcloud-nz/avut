@@ -14,7 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 /**
- * The app's one navbar, rendered once by the authenticated layout above the page's own
+ * The app's one navbar, rendered by each scope root's `ScopeShell` above the page's own
  * `<Suspense>`, so it stays up while a page loads. It carries no page data.
  *
  * It's part of the static frame, buttons included. Neither the notifications nor the user menu

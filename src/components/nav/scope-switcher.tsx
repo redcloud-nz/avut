@@ -8,8 +8,9 @@
 import { Building2Icon, ChevronsUpDown, ShieldIcon, UserIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { ReactNode, Suspense } from "react";
+import { ErrorBoundary } from "react-error-boundary";
 
-import { useQueryClient, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
 
 import { sessionQueryOptions } from "@/client/auth-queries";
 import {
@@ -23,7 +24,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCurrentScope } from "@/hooks/use-current-scope";
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
 import { trpc } from "@/trpc/client";
@@ -39,21 +39,6 @@ export interface ScopeSwitcherCurrent {
     scope: keyof typeof ScopeIcons;
     /** What the trigger shows: a plain name, or a component that reads it (and may suspend). */
     label: ReactNode;
-}
-
-/**
- * Placeholder for `ScopeSwitcher_FromPath` — the `<Suspense>` fallback in
- * `(authenticated)/layout.tsx`. Deliberately not `SidebarMenuSkeleton`: that picks a random width
- * per render, which never matches between the server HTML and hydration.
- */
-export function ScopeSwitcher_Skeleton() {
-    return (
-        <SidebarMenu>
-            <SidebarMenuItem>
-                <Skeleton className="h-12 w-full" />
-            </SidebarMenuItem>
-        </SidebarMenu>
-    );
 }
 
 /**
@@ -110,57 +95,22 @@ export function ScopeSwitcher({ current }: { current: ScopeSwitcherCurrent }) {
 }
 
 /**
- * `ScopeSwitcher` with its scope worked out from the path, for the shared sidebar in
- * `(authenticated)/layout.tsx`. Interim: it goes once each scope root renders its own
- * `ScopeShell` and passes `current` itself (`docs/plans/2026-12-01-layout-promises.md`, task 7b).
- * The org and team labels read the memberships and grants that layout prefetches.
+ * The current org's name, for an org scope's switcher label. Waits on the org promise.
+ *
+ * When that promise rejects (an unknown org, or one the viewer isn't a member of), the label
+ * falls back rather than rethrowing: it renders in the org layout, above the segment's
+ * `not-found.tsx`, so the error would otherwise reach the app's root boundary instead of the
+ * page's 404 inside the frame. The page reads the same promise and fails on its own.
  */
-export function ScopeSwitcher_FromPath() {
-    const currentScope = useCurrentScope();
-
-    let current: ScopeSwitcherCurrent;
-    switch (currentScope?.scope) {
-        case "user":
-            current = { scope: "user", label: "Personal Account" };
-            break;
-        case "system":
-            current = { scope: "system", label: "System" };
-            break;
-        case "team":
-            current = { scope: "team", label: <TeamNameFromSlug slug={currentScope.slug} /> };
-            break;
-        case "organization":
-            current = {
-                scope: "organization",
-                label: <OrganizationNameFromSlug slug={currentScope.slug} />,
-            };
-            break;
-        default:
-            current = { scope: "organization", label: "Select organisation" };
-    }
-
-    return <ScopeSwitcher current={current} />;
-}
-
-/** Interim, for `ScopeSwitcher_FromPath`: a team's name from the caller's grants, by slug. */
-function TeamNameFromSlug({ slug }: { slug: string }) {
-    const { data: teamGrants } = useSuspenseQuery(trpc.user.listTeamGrants.queryOptions());
-    return <>{teamGrants.find((g) => g.team.slug === slug)?.team.name ?? "Select team"}</>;
-}
-
-/** Interim, for `ScopeSwitcher_FromPath`: an org's name from the caller's memberships, by slug. */
-function OrganizationNameFromSlug({ slug }: { slug: string }) {
-    const { data: memberships } = useSuspenseQuery(trpc.user.listMemberships.queryOptions());
+export function ScopeSwitcher_OrganizationName() {
     return (
-        <>
-            {memberships.find((m) => m.organization.slug === slug)?.organization.name ??
-                "Select organisation"}
-        </>
+        <ErrorBoundary fallback={<>Select organisation</>}>
+            <OrganizationName />
+        </ErrorBoundary>
     );
 }
 
-/** The current org's name, for an org scope's switcher label. Waits on the org promise. */
-export function ScopeSwitcher_OrganizationName() {
+function OrganizationName() {
     return <>{useOrganization().name}</>;
 }
 

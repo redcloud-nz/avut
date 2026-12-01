@@ -81,7 +81,7 @@
   - **Do:** the `scope-switcher.tsx` part of spike `4d65d175`. A `current: ScopeSwitcherCurrent` prop replaces the path-derived scope. The trigger is static, and only its label may wait. Memberships and team grants load when the dropdown opens, prefetched on hover or focus. Until 7b, the shared sidebar passes `current` from the path, as it does now.
   - **Done when:** switching between org, team, user and system scopes works as before. `npm run check` passes.
 
-- [ ] **7b. `ScopeShell` per scope; `SidebarPortal` deleted** · `visual`
+- [x] **7b. `ScopeShell` per scope; `SidebarPortal` deleted** · `visual` — feat(nav): each scope renders its own frame; SidebarPortal deleted
   - **Files:** `src/components/nav/scope-shell.tsx` (new), `sidebar-menu-boundary.tsx` (new), `sidebar-portal.tsx` (deleted), `scope-sidebar-modules.tsx`, `org-sidebar-modules.tsx`, `team-sidebar-modules.tsx`, `src/components/whats-new/whats-new-button.tsx`, `src/components/blocks/std.tsx` (docstring), `src/app/(wrapper)/(authenticated)/layout.tsx`, `orgs/[slug]/layout.tsx`, `teams/[slug]/layout.tsx`, `user/layout.tsx` (new), `system/layout.tsx` (new), `AGENTS.md`.
   - **Do:** review §4.2. Spike: `4d65d175`, and `c6820571` for `SidebarMenuBoundary`, which shows "Couldn't load the menu."
     - The authenticated layout loses the sidebar, `Std.SidebarInset`, the portal, its `HydrateClient` and the membership prefetches. The other readers of those two queries prefetch on their own pages.
@@ -137,3 +137,4 @@ None yet.
 - **Task 8:** `use-team.tsx`'s docstring ("Unlike `OrganizationProvider`, it carries the data itself rather than keying a query") is half stale.
 - **Group A2 (gate layouts):** the sibling gate is copied five times (`admin`, `d4h`, `d4h-i3`, `skill-package-builder` layouts and `D4HNag_ModuleGate`). Extract one shared `src/components/organization-module-gate.tsx` (`<OrganizationModuleGate moduleId message />`, carrying the `ClientOnly`/`Suspense` wrapper and the docstring), and render `{children}<OrganizationModuleGate … />` from each layout; delete `D4HNag_ModuleGate` if nothing else needs it.
 - **Group A2 (`teams/[slug]/{d4h,d4h-i3,skill-track}/layout.tsx`):** "never suspends" → "never waits on a fetch" (a `Promise.resolve` passed from a Server Component can still suspend briefly while its chunk streams).
+- **Task 8:** `orgs/[slug]/loading.tsx`'s comment still describes the org layout's "blocking `requireOrganization` call" (stale since task 4).

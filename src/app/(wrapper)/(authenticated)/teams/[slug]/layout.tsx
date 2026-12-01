@@ -7,7 +7,8 @@
 
 import { Metadata } from "next";
 
-import { SidebarPortal } from "@/components/nav/sidebar-portal";
+import { ScopeShell } from "@/components/nav/scope-shell";
+import { SidebarMenuBoundary } from "@/components/nav/sidebar-menu-boundary";
 import { TeamSidebar_Modules } from "@/components/nav/team-sidebar-modules";
 import { OrganizationProvider } from "@/hooks/use-organization";
 import { TeamProvider } from "@/hooks/use-team";
@@ -45,14 +46,18 @@ export default async function Team_Layout(props: LayoutProps<"/teams/[slug]">) {
             context={Promise.resolve({ organization, settings, roles, moduleFlags })}
         >
             <TeamProvider team={team} teamSlug={slug}>
-                {/*
-                 * Portals into the sidebar shell in `(authenticated)/layout.tsx`, as the org
-                 * layout's does — see `sidebar-portal.tsx`.
-                 */}
-                <SidebarPortal>
-                    <TeamSidebar_Modules />
-                </SidebarPortal>
-                {props.children}
+                {/* The team scope's frame. The team's name is already loaded, so the switcher
+                    shows it at once. */}
+                <ScopeShell
+                    current={{ scope: "team", label: team.name }}
+                    menu={
+                        <SidebarMenuBoundary>
+                            <TeamSidebar_Modules />
+                        </SidebarMenuBoundary>
+                    }
+                >
+                    {props.children}
+                </ScopeShell>
             </TeamProvider>
         </OrganizationProvider>
     );
