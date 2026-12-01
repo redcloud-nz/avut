@@ -86,9 +86,12 @@ ORDER BY s."startsAt" DESC NULLS LAST LIMIT 20;
 SQL
 ) ;;
     teams) sql=$(cat <<'SQL'
-SELECT t.id, o.slug AS org, t.name, t.status,
-    (SELECT count(*) FROM team_memberships m WHERE m."teamId" = t.id) AS members
+SELECT t.id, o.slug AS org, t.name, t.slug, t.status,
+    (SELECT count(*) FROM team_memberships m WHERE m."teamId" = t.id) AS members,
+    (SELECT count(*) FROM team_users u WHERE u."teamId" = t.id) AS grants,
+    d."d4hTeamId" AS d4h_team
 FROM teams t JOIN organizations o ON o.id = t."organizationId"
+    LEFT JOIN team_d4h d ON d."teamId" = t.id
 WHERE (:'org' = '' OR o.slug = :'org')
 ORDER BY o.slug, t.name LIMIT 60;
 SQL
