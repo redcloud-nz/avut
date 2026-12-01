@@ -74,7 +74,7 @@ that team, and keep only items with`item.owner.id === teamId`(as`filterTeamIssue
     only that team; an unreachable `teamId` is NOT_FOUND; an item the team lists but another team
     owns is left out. `npm run check` passes.
 
-- [ ] **Task 2: `teamId` on `listOpenTasks`**
+- [x] **Task 2: `teamId` on `listOpenTasks`** — feat(d4h): optional teamId on listOpenTasks
   - **Files:** `src/trpc/routers/d4h-tasks-router.ts`, `src/trpc/routers/d4h-tasks-router.test.ts`
   - **Do:** Optional `teamId: z.number().int().optional()` input. With it, keep only that team from
     the permission-filtered `members` map before calling `D4HTasks.listOpen` (a team the viewer's

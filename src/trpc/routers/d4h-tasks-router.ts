@@ -126,9 +126,11 @@ export const d4hTasksRouter = createTrpcRouter({
     /**
      * The open tasks whose D4H permission the viewer holds on the task's team
      * (`requiredD4HPermission`), oldest first, each with its item's D4H web-app URL and its team's
-     * title.
+     * title. With `teamId`, only that D4H team's tasks: `[]` when the viewer holds no task
+     * permission there (the list is permission-filtered, not a lookup, so it doesn't throw).
      */
     listOpenTasks: organizationProcedure({ d4hTask: ["view"] })
+        .input(z.object({ teamId: z.number().int().optional() }))
         .output(
             z.array(
                 z.object({
@@ -140,7 +142,7 @@ export const d4hTasksRouter = createTrpcRouter({
                 }),
             ),
         )
-        .query(async ({ ctx }) => {
+        .query(async ({ ctx, input: { teamId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
             const credentialRef = toD4HCredentialRef(accessToken);
 
@@ -148,6 +150,7 @@ export const d4hTasksRouter = createTrpcRouter({
             const members = new Map(
                 whoami.members
                     .filter((m) => hasAnyTaskPermission(m.permissions))
+                    .filter((m) => teamId === undefined || m.owner.id === teamId)
                     .map((m) => [m.owner.id, m]),
             );
 

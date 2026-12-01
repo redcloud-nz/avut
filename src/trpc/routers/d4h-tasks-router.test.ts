@@ -293,6 +293,28 @@ describe("d4hTasksRouter", () => {
 
             expect(await editor().listOpenTasks({ organizationId: T.org })).toEqual([]);
         });
+
+        it("lists only that team's tasks given a teamId", async () => {
+            const rows = await editor().listOpenTasks({
+                organizationId: T.org,
+                teamId: OTHER_TEAM,
+            });
+            const taskIds = rows.map((row) => row.task.id);
+
+            expect(rows.length).toBeGreaterThan(0);
+            expect(rows.every((row) => row.task.d4hTeamId === OTHER_TEAM)).toBe(true);
+            expect(taskIds).toContain(ids.listedSerialOther);
+            expect(taskIds).not.toContain(ids.listed1);
+        });
+
+        it("lists nothing given a teamId the viewer holds no task permission on", async () => {
+            // RETIRE and UPDATE on RETIRE_TEAM, neither on OTHER_TEAM.
+            vi.mocked(fetchD4HWhoamiCached).mockResolvedValue(whoami(true, true, false));
+
+            expect(
+                await editor().listOpenTasks({ organizationId: T.org, teamId: OTHER_TEAM }),
+            ).toEqual([]);
+        });
     });
 
     describe("listItemTasks", () => {
