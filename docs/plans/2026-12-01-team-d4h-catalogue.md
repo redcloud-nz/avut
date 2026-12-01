@@ -173,5 +173,6 @@ Team D4H section gains Equipment Categories, Equipment Brands (with category, ty
 ## Review notes
 
 - Group 1 (Task 1): add `teamId` tests for `listEquipmentBrands` and `listEquipmentModels` (union without `teamId`, one team with it, NOT_FOUND for an unreachable team), as for categories and kinds; a table over all four list procedures is fine.
-- Group 2 (Task 3): rename the local `categorys` → `categories` in `teams/[slug]/d4h/categories/[category_id]/page.tsx`; keep `content/help/d4h.mdx` routes alphabetical (team `models/[model_id]` after `members/[member_id]/items/[item_id]`).
+- Group 2 (Task 3): rename the local `categorys` → `categories` in `teams/[slug]/d4h/categories/[category_id]/page.tsx`. (The help-card route order is already fixed, in the Team page commit.)
 - Group 2 (Task 4): `docs/patterns/entity-link.md` still says each wrapper sources `organization.slug` from `useOrganization()`; limit that to the `route()` wrappers and say the catalogue links take the slug from the scope via `useScopedRoute()`. Add a small test for `useScopeD4HTeamId` (org → `undefined`, linked team → id, unlinked team → `null`).
+- Group 3 (Tasks 5–6): `useScopeD4HTeamId`'s JSDoc says callers treat `null` as nothing to query, but the components fold it into `undefined` (every team). Update the hook's JSDoc to say callers may fold `null` into `undefined` because an unlinked team's D4H pages never render (the page returns `null`, the layout shows the not-linked state).

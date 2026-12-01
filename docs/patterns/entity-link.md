@@ -73,9 +73,10 @@ The D4H wrappers have a few quirks of their own:
 - D4H brand and model ids on an item can be `null`; render those as plain text at the call
   site rather than building a link.
 
-Each wrapper resolves its own route via `route()` (or `useScopedRoute()` for the catalogue links
-above), sources `organization.slug` from `useOrganization()` internally (callers don't need it in scope just to render a link — drop
-it from `useMemo` deps if it's no longer used for anything else), and renders whatever
+Each wrapper resolves its own route internally, so callers don't need a slug in scope just to
+render a link (drop it from `useMemo` deps if it's no longer used for anything else). The
+`route()` wrappers source `organization.slug` from `useOrganization()`; the catalogue links above
+take the slug from the current scope through `useScopedRoute()`. Each renders whatever
 enrichment field it has as the `HoverCardContent` body:
 
 ```tsx

@@ -43,13 +43,13 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     const categoryId = parseCategoryId(category_id);
 
     try {
-        const categorys = await fetchQuery(
+        const categories = await fetchQuery(
             trpc.d4hApi.listEquipmentCategories.queryOptions({
                 organizationId: organization.id,
                 teamId: d4h.d4hTeamId,
             }),
         );
-        const category = categorys.find((x) => x.id === categoryId);
+        const category = categories.find((x) => x.id === categoryId);
         return { title: `${category?.title ?? "Category"} ${TITLE_SEPARATOR} D4H` };
     } catch (error) {
         // No D4H token: keep a usable title, and let the page's error boundary explain.
