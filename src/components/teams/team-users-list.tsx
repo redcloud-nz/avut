@@ -16,7 +16,6 @@ import {
     useReactTable,
 } from "@tanstack/react-table";
 
-import { useUser } from "@/client/auth-queries";
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga, type SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { OrgUserLink } from "@/components/entity-links/org-user-link";
@@ -24,6 +23,7 @@ import { ObjectIcons } from "@/components/icons";
 import { Protect } from "@/components/protect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useOrganization } from "@/hooks/use-organization";
 import type { TeamId } from "@/lib/schemas/team";
 import type { TeamUserData } from "@/lib/schemas/team-user";
@@ -54,7 +54,7 @@ export function Teams_TeamUsers_List({
     onSelfRevoked?: () => void;
 }) {
     const organization = useOrganization();
-    const { data: currentUser } = useUser();
+    const currentUser = useCurrentUser();
 
     const [action, setAction] = useQueryState(
         "action",

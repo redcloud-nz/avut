@@ -5,7 +5,9 @@
 
 "use client";
 
-import { useSession } from "@/client/auth-queries";
+import { useSuspenseQuery } from "@tanstack/react-query";
+
+import { sessionQueryOptions } from "@/client/auth-queries";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -15,7 +17,6 @@ import {
     DataItemValue,
     DataList,
 } from "@/components/ui/data-item";
-import { RainbowSpinner } from "@/components/ui/loading";
 
 import { UserSettings_ActiveSessions_Card } from "./active-sessions";
 import { UserProfile_ChangePassword_Dialog } from "./change-password";
@@ -24,19 +25,15 @@ import { UserSettings_LinkedAccounts_Card } from "./linked-accounts";
 import { UserSettings_Profile_Card } from "./user-profile";
 
 export function UserSettings_Account() {
-    const sessionQuery = useSession();
+    const { data: session } = useSuspenseQuery(sessionQueryOptions());
 
-    if (sessionQuery.isPending) {
-        return <RainbowSpinner className="mx-auto" />;
-    }
-
-    if (!sessionQuery.data) {
+    if (!session) {
         return <Alert variant="destructive">No user data available</Alert>;
     }
 
     return (
         <div className="space-y-4">
-            <UserSettings_Profile_Card session={sessionQuery.data} />
+            <UserSettings_Profile_Card session={session} />
             <Card>
                 <CardHeader>
                     <CardTitle>Security</CardTitle>
@@ -67,11 +64,9 @@ export function UserSettings_Account() {
                     <DataList>
                         <DataItem>
                             <DataItemTitle>Account</DataItemTitle>
-                            <DataItemValue>{sessionQuery.data.user.email}</DataItemValue>
+                            <DataItemValue>{session.user.email}</DataItemValue>
                             <DataItemAction>
-                                <UserSettings_CloseAccount_Dialog
-                                    email={sessionQuery.data.user.email}
-                                />
+                                <UserSettings_CloseAccount_Dialog email={session.user.email} />
                             </DataItemAction>
                         </DataItem>
                     </DataList>

@@ -7,12 +7,12 @@
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
+import { sessionQueryOptions } from "@/client/auth-queries";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { trpc } from "@/trpc/client";
 
 export function SignedInAs_Card() {
-    const { data: session } = useSuspenseQuery(trpc.user.getSession.queryOptions());
+    const { data: session } = useSuspenseQuery(sessionQueryOptions());
 
     if (!session) return null;
 

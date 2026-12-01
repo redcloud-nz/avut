@@ -7,9 +7,8 @@
  * `NavCollapsible` section when it has sub-pages.
  *
  * Rendered by `teams/[slug]/layout.tsx` (inside its `OrganizationProvider` and `TeamProvider`)
- * and portalled into the shared sidebar shell via `SidebarPortal`, as `org-sidebar-modules.tsx`
- * is from the org layout. A module that isn't `alwaysOn` is enabled by its org settings key, for
- * the team's org.
+ * as the `menu` of its `ScopeShell`, as `org-sidebar-modules.tsx` is by the org layout. A module
+ * that isn't `alwaysOn` is enabled by its org settings key, for the team's org.
  */
 
 "use client";

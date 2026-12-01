@@ -23,6 +23,9 @@ import { trpc } from "@/trpc/client";
  * on `/user/settings/preferences`, not only module toggles. Unlike `useOrganization`, there's no
  * identity to thread through a provider: `settings.getUserSettings` keys off the session's own
  * `ctx.userId`, so this is just a thin `useSuspenseQuery` wrapper.
+ *
+ * Inside the authenticated tree, `CurrentUserProvider` has already put this query into the cache,
+ * pending on the layout's promise, so this waits on that rather than fetching.
  */
 export function usePreferences(): PreferencesClient {
     const { data: settings } = useSuspenseQuery(trpc.settings.getUserSettings.queryOptions());

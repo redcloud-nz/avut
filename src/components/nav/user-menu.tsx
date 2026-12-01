@@ -7,9 +7,11 @@
 
 import { CircleUserRoundIcon, LogOutIcon } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
+import { sessionQueryOptions } from "@/client/auth-queries";
 import {
     PersonalD4HAccessTokensIcon,
     PersonalProfileIcon,
@@ -31,19 +33,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WhatsNewMenuItem } from "@/components/whats-new/whats-new-button";
 import { signOutUrl } from "@/lib/auth-redirect";
 import { getUserInitials } from "@/lib/utils";
-import { trpc } from "@/trpc/client";
 
-export function UserMenu_Skeleton() {
-    return <Skeleton className="size-8 rounded-md" />;
-}
-
+/**
+ * The navbar's user menu.
+ *
+ * The trigger reads no data, so it renders in the static frame and never shifts the navbar. Only
+ * the identity at the top of the dropdown reads the session, and the dropdown's content mounts
+ * only when it opens, by which time the current-user promise has usually resolved.
+ */
 export function UserMenu() {
-    const { data: session } = useSuspenseQuery(trpc.user.getSession.queryOptions());
-
-    if (!session) return null;
-
-    const initials = getUserInitials(session.user.name);
-
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -52,18 +50,9 @@ export function UserMenu() {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent size="md" side="bottom" align="end" sideOffset={4}>
-                <DropdownMenuLabel className="p-0 font-normal">
-                    <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                        <Avatar className="h-8 w-8 rounded-full">
-                            <AvatarImage src={session.user.image ?? ""} alt={session.user.name} />
-                            <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
-                        </Avatar>
-                        <div className="grid flex-1 text-left text-sm leading-tight">
-                            <span className="truncate font-semibold">{session.user.name}</span>
-                            <span className="truncate text-xs">{session.user.email}</span>
-                        </div>
-                    </div>
-                </DropdownMenuLabel>
+                <Suspense fallback={<UserMenu_IdentitySkeleton />}>
+                    <UserMenu_Identity />
+                </Suspense>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>User Settings</DropdownMenuLabel>
@@ -104,5 +93,41 @@ export function UserMenu() {
                 </DropdownMenuGroup>
             </DropdownMenuContent>
         </DropdownMenu>
+    );
+}
+
+/** Who's signed in: avatar, name and email, from the current user's session. */
+function UserMenu_Identity() {
+    const { data: session } = useSuspenseQuery(sessionQueryOptions());
+    if (!session) return null;
+
+    return (
+        <DropdownMenuLabel className="p-0 font-normal">
+            <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                <Avatar className="h-8 w-8 rounded-full">
+                    <AvatarImage src={session.user.image ?? ""} alt={session.user.name} />
+                    <AvatarFallback className="rounded-lg">
+                        {getUserInitials(session.user.name)}
+                    </AvatarFallback>
+                </Avatar>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-semibold">{session.user.name}</span>
+                    <span className="truncate text-xs">{session.user.email}</span>
+                </div>
+            </div>
+        </DropdownMenuLabel>
+    );
+}
+
+/** The identity row's shape while the session loads, so the menu doesn't resize. */
+function UserMenu_IdentitySkeleton() {
+    return (
+        <div className="flex items-center gap-2 px-1 py-1.5">
+            <Skeleton className="size-8 rounded-full" />
+            <div className="grid flex-1 gap-1">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-3 w-32" />
+            </div>
+        </div>
     );
 }

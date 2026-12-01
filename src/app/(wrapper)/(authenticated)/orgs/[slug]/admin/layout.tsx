@@ -5,17 +5,20 @@
  * Path: /orgs/[slug]/admin
  */
 
-"use client";
+import { OrganizationModuleGate } from "@/components/organization-module-gate";
 
-import { useOrganization } from "@/hooks/use-organization";
-import { NotEnabledError } from "@/lib/errors";
-
+/**
+ * The module gate renders beside the page (see `OrganizationModuleGate`). `org-admin` is
+ * `alwaysOn`, so no page here needs a server check.
+ */
 export default function Admin_Layout(props: LayoutProps<"/orgs/[slug]/admin">) {
-    const organization = useOrganization();
-
-    if (!organization.isModuleEnabled("org-admin")) {
-        throw new NotEnabledError("The Admin module is not enabled for this organization.");
-    }
-
-    return props.children;
+    return (
+        <>
+            {props.children}
+            <OrganizationModuleGate
+                moduleId="org-admin"
+                message="The Admin module is not enabled for this organisation."
+            />
+        </>
+    );
 }

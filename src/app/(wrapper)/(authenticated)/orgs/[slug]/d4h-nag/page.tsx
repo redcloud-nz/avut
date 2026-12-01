@@ -18,13 +18,14 @@ export const metadata = {
 
 export default async function D4HNag_Rules_Page(props: PageProps<"/orgs/[slug]/d4h-nag">) {
     const { slug } = await props.params;
+
+    // The layout's `OrganizationModuleGate` renders beside the page and refuses an org that can't
+    // use the module only once the browser knows, so the page renders nothing (and fetches
+    // nothing) for one meanwhile.
+    if (!(await isOrganizationModuleUsable(slug, "d4h-nag"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
-    // The layout's `D4HNag_ModuleGate` refuses an org that can't use the module; checked here too
-    // so nothing is prefetched (and dehydrated into the page) for one, as the notes layout does.
-    if (await isOrganizationModuleUsable(slug, "d4h-nag")) {
-        prefetch(trpc.d4hNag.listRules.queryOptions({ organizationId: organization.id }));
-    }
+    prefetch(trpc.d4hNag.listRules.queryOptions({ organizationId: organization.id }));
 
     return (
         <HydrateClient>

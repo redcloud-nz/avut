@@ -413,11 +413,18 @@ const config = [
     //
     // Restricting only the `auth`/`authClient` bindings keeps `import type { AuthSession }`
     // and similar type-only imports working.
+    //
+    // Plain `useSession()` from `auth-queries` is restricted here too, not in a block of its own,
+    // because a second block would replace these paths for the files it matches. It reads the
+    // session without suspense, which mismatches on hydration once the session streams in pending;
+    // only `SessionWatcher` and `SignOut` keep it, each with a disable comment. `src/hooks/**` is
+    // covered for that rule.
     files: [
       "src/app/**/*.{ts,tsx}",
       "src/components/**/*.{ts,tsx}",
       "src/modules/**/*.{ts,tsx}",
       "src/client/**/*.{ts,tsx}",
+      "src/hooks/**/*.{ts,tsx}",
     ],
     ignores: [
       "src/app/trpc/**",
@@ -450,6 +457,12 @@ const config = [
               message:
                 "Route this through a mutationOptions()/queryOptions() function in @/client/auth-queries instead of calling authClient directly.",
             },
+            {
+              name: "@/client/auth-queries",
+              importNames: ["useSession"],
+              message:
+                "Read the session with suspense: useCurrentUser() from @/hooks/use-current-user, or useSuspenseQuery(sessionQueryOptions()). A plain useQuery renders its pending state on the server and mismatches on hydration. useSession() is only for SessionWatcher and SignOut.",
+            },
           ],
         },
       ],
@@ -465,6 +478,11 @@ const config = [
     // Better Auth's own `useSession` keeps a nanostore cache with no relationship to React
     // Query: a second copy of the session that goes stale independently, cannot be hydrated
     // from the server, and survives sign-out.
+    //
+    // A plain `useQuery` of the session query is caught here too, as the `useSession()` import is
+    // in the authClient block above: it renders its pending state on the server and mismatches on
+    // hydration. This block has no `ignores`, so it also covers the files that block exempts
+    // (`impersonation-banner.tsx` among them), which the import restriction can't reach.
     files: ["src/app/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}", "src/modules/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
@@ -472,7 +490,13 @@ const config = [
         {
           selector: "MemberExpression[object.name='authClient'][property.name='useSession']",
           message:
-            "Use useSession() from @/client/auth-queries instead of authClient.useSession().",
+            "Use useCurrentUser() from @/hooks/use-current-user, or useSuspenseQuery(sessionQueryOptions()) from @/client/auth-queries, instead of authClient.useSession().",
+        },
+        {
+          selector:
+            "CallExpression[callee.name='useQuery'] CallExpression:matches([callee.name='sessionQueryOptions'], [callee.property.name='queryOptions'][callee.object.property.name='getSession'][callee.object.object.property.name='user'])",
+          message:
+            "Read the session with suspense: useCurrentUser() from @/hooks/use-current-user, or useSuspenseQuery(sessionQueryOptions()). A plain useQuery renders its pending state on the server and mismatches on hydration.",
         },
         effectExpressionBody,
         effectAsync,

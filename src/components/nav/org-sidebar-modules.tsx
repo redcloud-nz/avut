@@ -5,12 +5,13 @@
  * Static sidebar for the org scope: every enabled module as its own `NavCollapsible` section,
  * shown together regardless of which module's page is current.
  *
- * Rendered by `orgs/[slug]/layout.tsx` (inside its real `OrganizationProvider`) and portalled
- * into the shared sidebar shell via `SidebarPortal` — not a `@sidebar` parallel route. That
- * mechanism turned out not to reliably invoke `@sidebar/orgs/[slug]/layout.tsx` for routes
- * nested below `/orgs/[slug]` once the per-module slot folders were removed, so `useOrganization`
- * calls there ran outside their provider (or the layout wasn't rendered at all). A portal from
- * the main route tree, which Next always invokes normally, sidesteps that entirely.
+ * Rendered by `orgs/[slug]/layout.tsx` (inside its real `OrganizationProvider`) as the `menu` of
+ * its `ScopeShell`, which renders the whole sidebar in the scope's own layout — not a `@sidebar`
+ * parallel route. That mechanism turned out not to reliably invoke
+ * `@sidebar/orgs/[slug]/layout.tsx` for routes nested below `/orgs/[slug]` once the per-module
+ * slot folders were removed, so `useOrganization` calls there ran outside their provider (or the
+ * layout wasn't rendered at all). The main route tree, which Next always invokes normally,
+ * sidesteps that entirely.
  *
  * `playground` is deliberately absent — it is an unregistered, org-scoped dev sandbox, not part
  * of the `Modules` registry or this sidebar.
