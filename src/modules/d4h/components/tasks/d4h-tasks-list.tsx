@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/item";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
+import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
 import { D4HTask } from "@/lib/schemas/d4h-task";
 import { trpc } from "@/trpc/client";
 
@@ -39,13 +40,14 @@ type OpenTaskRow = {
 /**
  * The open D4H tasks the viewer holds the D4H permission for on the task's team (Equipment RETIRE
  * for a Retire task, UPDATE for the others), grouped by team, each with Open in D4H, Check and
- * Dismiss.
+ * Dismiss. In team scope only the linked D4H team's tasks, as one list with no team heading.
  */
 export function D4HModule_D4HTasks_List() {
     const organization = useOrganization();
+    const teamId = useScopeD4HTeamId() ?? undefined;
 
     const { data: rows } = useSuspenseQuery(
-        trpc.d4hTasks.listOpenTasks.queryOptions({ organizationId: organization.id }),
+        trpc.d4hTasks.listOpenTasks.queryOptions({ organizationId: organization.id, teamId }),
     );
 
     const groups = new Map<number, OpenTaskRow[]>();
@@ -76,24 +78,32 @@ export function D4HModule_D4HTasks_List() {
                         Changes the D4H API can&apos;t make, waiting to be applied by hand in D4H.
                         Apply each one in D4H, then Check it here to close it.
                     </p>
-                    {[...groups.values()].map((teamRows) => (
-                        <section key={teamRows[0].task.d4hTeamId} className="space-y-2">
-                            <h2 className="text-lg font-semibold">
-                                <D4HTeamLink
-                                    team={{
-                                        id: teamRows[0].task.d4hTeamId,
-                                        resourceType: "Team",
-                                        title: teamRows[0].teamTitle,
-                                    }}
-                                />
-                            </h2>
-                            <ItemGroup>
-                                {teamRows.map((row) => (
-                                    <TaskRow key={row.task.id} row={row} />
-                                ))}
-                            </ItemGroup>
-                        </section>
-                    ))}
+                    {teamId !== undefined ? (
+                        <ItemGroup>
+                            {rows.map((row) => (
+                                <TaskRow key={row.task.id} row={row} />
+                            ))}
+                        </ItemGroup>
+                    ) : (
+                        [...groups.values()].map((teamRows) => (
+                            <section key={teamRows[0].task.d4hTeamId} className="space-y-2">
+                                <h2 className="text-lg font-semibold">
+                                    <D4HTeamLink
+                                        team={{
+                                            id: teamRows[0].task.d4hTeamId,
+                                            resourceType: "Team",
+                                            title: teamRows[0].teamTitle,
+                                        }}
+                                    />
+                                </h2>
+                                <ItemGroup>
+                                    {teamRows.map((row) => (
+                                        <TaskRow key={row.task.id} row={row} />
+                                    ))}
+                                </ItemGroup>
+                            </section>
+                        ))
+                    )}
                 </>
             )}
         </Saratoga.Root>

@@ -127,7 +127,7 @@ that team, and keep only items with`item.owner.id === teamId`(as`filterTeamIssue
   - **Done when:** org pages render as before; team pages show only the linked team's records;
     `npm run check` passes.
 
-- [ ] **Task 6: team Tasks list** `visual`
+- [x] **Task 6: team Tasks list** — feat(d4h): team-scoped D4H tasks list `visual`
   - **Files:** `src/modules/d4h/components/tasks/d4h-tasks-list.tsx`
   - **Do:** `D4HModule_D4HTasks_List` passes `teamId` from `useScopeD4HTeamId()`; in team scope it
     renders the rows as one `ItemGroup` with no per-team heading. Empty state unchanged.
