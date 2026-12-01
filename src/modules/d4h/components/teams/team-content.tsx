@@ -79,6 +79,50 @@ export function D4HModule_Team_Content({ teamId }: { teamId: number }) {
                                 </ItemActions>
                             </Link>
                         </Item>
+                        <Item asChild>
+                            <Link href={route("/teams/[slug]/d4h/categories", { slug: teamSlug })}>
+                                <ItemContent>
+                                    <ItemTitle>Equipment Categories</ItemTitle>
+                                    <ItemDescription>
+                                        The team&apos;s equipment categories and their types.
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                        <Item asChild>
+                            <Link href={route("/teams/[slug]/d4h/brands", { slug: teamSlug })}>
+                                <ItemContent>
+                                    <ItemTitle>Equipment Brands</ItemTitle>
+                                    <ItemDescription>
+                                        The team&apos;s equipment brands and their models.
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                    </ItemGroup>
+                </Protect>
+                <Protect permissions={{ d4hTask: ["view"] }}>
+                    <ItemGroup>
+                        <Item asChild>
+                            <Link href={route("/teams/[slug]/d4h/tasks", { slug: teamSlug })}>
+                                <ItemContent>
+                                    <ItemTitle>Tasks</ItemTitle>
+                                    <ItemDescription>
+                                        Changes waiting to be made in D4H for the team&apos;s
+                                        equipment.
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
                     </ItemGroup>
                 </Protect>
             </div>

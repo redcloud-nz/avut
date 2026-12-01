@@ -134,7 +134,7 @@ that team, and keep only items with`item.owner.id === teamId`(as`filterTeamIssue
   - **Done when:** the team page lists only the linked team's tasks; the org page is unchanged;
     `npm run check` passes.
 
-- [ ] **Task 7: sidebar, overview tiles and help card text** `visual`
+- [x] **Task 7: sidebar, overview tiles and help card text** `visual` — feat(d4h): team sidebar, overview tiles and help text for the catalogue and tasks
   - **Files:** `src/modules/d4h/components/team-sidebar-menu.tsx`,
     `src/modules/d4h/components/teams/team-content.tsx`, `content/help/d4h.mdx`
   - **Do:** Team sidebar: after Members, add **Equipment Categories** and **Equipment Brands**
@@ -167,6 +167,8 @@ Team D4H section gains Equipment Categories, Equipment Brands (with category, ty
 
 - Cache the D4H catalogue fetchers (`fetchD4HTeamCatalogueList`) with `"use cache"` + `cacheTag`
   through a credential ref, for both scopes. #613 asked for it; the org lists are uncached today.
+- Trim `content/help/d4h.mdx` to the 250-word card limit: it was ~346 words before this branch
+  (351 after Task 7), so the trim is a whole-card rewrite, not part of #613.
 
 ## Review notes
 
