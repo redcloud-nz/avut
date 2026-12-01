@@ -24,7 +24,8 @@ import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { D4HEquipmentKind } from "@/lib/schemas/d4h/equipment-kind";
 import {
     D4HModule_OpenRecordInD4H_Button,
@@ -35,12 +36,19 @@ import { trpc } from "@/trpc/client";
 /** One D4H equipment category: its details and the types in it. */
 export function D4HModule_Category_Content({ categoryId }: { categoryId: number }) {
     const organization = useOrganization();
-    const { slug } = organization;
+    const scopeTeamId = useScopeD4HTeamId() ?? undefined;
+    const scopedRoute = useScopedRoute();
 
     const [{ data: categories }, { data: kinds }] = useSuspenseQueries({
         queries: [
-            trpc.d4hApi.listEquipmentCategories.queryOptions({ organizationId: organization.id }),
-            trpc.d4hApi.listEquipmentKinds.queryOptions({ organizationId: organization.id }),
+            trpc.d4hApi.listEquipmentCategories.queryOptions({
+                organizationId: organization.id,
+                teamId: scopeTeamId,
+            }),
+            trpc.d4hApi.listEquipmentKinds.queryOptions({
+                organizationId: organization.id,
+                teamId: scopeTeamId,
+            }),
         ],
     });
 
@@ -93,7 +101,13 @@ export function D4HModule_Category_Content({ categoryId }: { categoryId: number 
                 items={[
                     {
                         label: "Equipment Categories",
-                        href: route("/orgs/[slug]/d4h/categories", { slug }),
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h/categories",
+                                team: "/teams/[slug]/d4h/categories",
+                            },
+                            {},
+                        ),
                     },
                 ]}
             />
@@ -103,7 +117,7 @@ export function D4HModule_Category_Content({ categoryId }: { categoryId: number 
                     <D4HModule_OpenRecordInD4H_Button
                         record="category"
                         id={category.id}
-                        teamId={ownerTeamId(category.owner)}
+                        teamId={ownerTeamId(category.owner) ?? scopeTeamId}
                     />
                 </Saratoga.Actions>
             </Saratoga.Header>

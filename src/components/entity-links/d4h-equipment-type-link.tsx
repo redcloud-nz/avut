@@ -5,11 +5,11 @@
 
 "use client";
 
-import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
 import { D4HEquipmentKind, D4HEquipmentKindRef } from "@/lib/schemas/d4h/equipment-kind";
+import { scopedRoute } from "@/lib/scoped-routes";
 
 import { EntityLink } from "./entity-link";
+import { useD4HCatalogueLinkScope } from "./use-d4h-catalogue-link-scope";
 
 export type D4HEquipmentTypeLinkProps = {
     /**
@@ -19,16 +19,24 @@ export type D4HEquipmentTypeLinkProps = {
     type: D4HEquipmentKindRef & Partial<Pick<D4HEquipmentKind, "owner">>;
 };
 
+/**
+ * Links to the type's page in the current scope: the team's D4H pages in team scope,
+ * the org's in org scope, and for a record another D4H team owns (it isn't in the team's catalogue).
+ */
 export function D4HEquipmentTypeLink({ type }: D4HEquipmentTypeLinkProps) {
-    const organization = useOrganization();
     const { owner } = type;
+    const linkScope = useD4HCatalogueLinkScope(owner);
 
     return (
         <EntityLink
-            href={route("/orgs/[slug]/d4h/types/[type_id]", {
-                slug: organization.slug,
-                type_id: String(type.id),
-            })}
+            href={scopedRoute(
+                linkScope,
+                {
+                    organization: "/orgs/[slug]/d4h/types/[type_id]",
+                    team: "/teams/[slug]/d4h/types/[type_id]",
+                },
+                { type_id: String(type.id) },
+            )}
             title={type.title}
             type="D4H Equipment Type"
         >

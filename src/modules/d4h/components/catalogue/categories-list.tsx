@@ -20,16 +20,24 @@ import { Saratoga } from "@/components/blocks/saratoga";
 import { D4HOwner } from "@/components/d4h/d4h-owner";
 import { D4HEquipmentCategoryLink } from "@/components/entity-links/d4h-equipment-category-link";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
 import { trpc } from "@/trpc/client";
 
-/** Every D4H equipment category the token reaches, org-wide, with how many types each holds. */
+/** Every D4H equipment category in the scope's teams, with how many types each holds. */
 export function D4HModule_Categories_List() {
     const organization = useOrganization();
+    const teamId = useScopeD4HTeamId() ?? undefined;
 
     const [{ data: categories }, { data: kinds }] = useSuspenseQueries({
         queries: [
-            trpc.d4hApi.listEquipmentCategories.queryOptions({ organizationId: organization.id }),
-            trpc.d4hApi.listEquipmentKinds.queryOptions({ organizationId: organization.id }),
+            trpc.d4hApi.listEquipmentCategories.queryOptions({
+                organizationId: organization.id,
+                teamId,
+            }),
+            trpc.d4hApi.listEquipmentKinds.queryOptions({
+                organizationId: organization.id,
+                teamId,
+            }),
         ],
     });
 
