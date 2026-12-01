@@ -18,6 +18,7 @@ import { useOrganization } from "@/hooks/use-organization";
 import { useTeam, useTeamSlug } from "@/hooks/use-team";
 import type { Permissions } from "@/lib/permissions";
 import { route } from "@/lib/routes";
+import { isActiveTeamMembership } from "@/lib/schemas/team-membership";
 import { trpc } from "@/trpc/client";
 
 // Module-level, so `useHasPermission`'s memo sees the same object each render.
@@ -111,7 +112,7 @@ function DashboardSection({ title, children }: { title: string; children: ReactN
     );
 }
 
-/** The team's `Active` memberships of `Active` people, as the Members page shows them. */
+/** The team's active members (`isActiveTeamMembership`), as Related's Personnel tile counts them. */
 export function MembersStat() {
     const organization = useOrganization();
     const team = useTeam();
@@ -123,9 +124,7 @@ export function MembersStat() {
             teamId: team.id,
         }),
     );
-    const count = memberships.filter(
-        (membership) => membership.status === "Active" && membership.person.status === "Active",
-    ).length;
+    const count = memberships.filter(isActiveTeamMembership).length;
 
     return (
         <StatCard

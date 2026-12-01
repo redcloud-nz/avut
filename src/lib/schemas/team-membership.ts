@@ -11,7 +11,13 @@ import type {
 } from "@/generated/prisma/client";
 
 import { nanoId16 } from "../id";
-import { propertiesSchema, recordStatusSchema, tagsSchema, zodNanoId16 } from "../validation";
+import {
+    propertiesSchema,
+    recordStatusSchema,
+    tagsSchema,
+    zodNanoId16,
+    type RecordStatus,
+} from "../validation";
 
 import { OrganizationId } from "./organization";
 import { PersonId } from "./person";
@@ -87,3 +93,15 @@ export const TeamMembershipRef = {
 } as const;
 
 export type TeamMembershipRef = z.infer<typeof TeamMembershipRef.schema>;
+
+/**
+ * Whether a membership counts as an active member of its team: the membership is `Active` and so
+ * is its person (archiving or binning a person leaves their membership's status alone). The one
+ * rule for every count of a team's members.
+ */
+export function isActiveTeamMembership(membership: {
+    status: RecordStatus;
+    person: { status: RecordStatus };
+}): boolean {
+    return membership.status === "Active" && membership.person.status === "Active";
+}
