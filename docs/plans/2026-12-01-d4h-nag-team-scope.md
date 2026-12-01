@@ -37,7 +37,7 @@ Every task's Done when includes `npm run check`. Tasks touching help cards also 
 
 ### Review group A: data layer
 
-- [ ] **Task 1: team filter on `listRules`; rule schedule on a run**
+- [x] **Task 1: team filter on `listRules`; rule schedule on a run** — feat(d4h-nag): filter listRules by team; give a run its rule's schedule
   - **Files:** `src/server/services/d4h-nag.ts`, `src/trpc/routers/d4h-nag-router.ts`, `src/server/services/d4h-nag.test.ts`, `src/trpc/routers/d4h-nag-router.test.ts`
   - **Do:** Per Decisions (The rules list is filtered on the server; the run page's `ruleSchedule`). Update the JSDoc on the procedure and function ("only one team's when `teamId` is given"). Files also: `src/lib/schemas/d4h-nag.ts` (`D4HNagRunDetail`).
   - **Done when:** tests show `listRules` returns only that team's rules with `teamId`, and every team's without; `requireRunById` returns `ruleSchedule` (and `null` for a deleted rule's run); existing tests pass.

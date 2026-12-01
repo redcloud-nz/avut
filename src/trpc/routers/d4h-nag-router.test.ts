@@ -364,6 +364,41 @@ describe("d4hNagRouter", () => {
         });
     });
 
+    describe("listRules", () => {
+        const org = { organizationId: T.org };
+
+        it("lists only one team's rules when given its teamId", async () => {
+            const rules = await makeCaller(T.admin, ADMIN).listRules({ ...org, teamId: T.teamA });
+
+            expect(rules.map((rule) => rule.id)).toEqual(
+                expect.arrayContaining([T.ruleRunnable, T.rulePaused]),
+            );
+            expect(rules.every((rule) => rule.team.id === T.teamA)).toBe(true);
+        });
+
+        it("lists every team's rules without a teamId", async () => {
+            const rules = await makeCaller(T.admin, ADMIN).listRules(org);
+
+            expect(new Set(rules.map((rule) => rule.team.id))).toEqual(new Set([T.teamA, T.teamB]));
+        });
+    });
+
+    describe("getRun", () => {
+        const org = { organizationId: T.org };
+
+        it("gives the run its rule's schedule in words, or null when it has no rule", async () => {
+            const caller = makeCaller(T.admin, ADMIN);
+
+            await expect(caller.getRun({ ...org, runId: T.runA })).resolves.toMatchObject({
+                ruleSchedule: "Mondays at 19:00",
+            });
+            await expect(caller.getRun({ ...org, runId: T.runUnlinked })).resolves.toMatchObject({
+                ruleId: null,
+                ruleSchedule: null,
+            });
+        });
+    });
+
     describe("runRule", () => {
         it("refuses when the module's Vercel flag is off, and starts nothing", async () => {
             vi.mocked(resolveModuleFlags).mockResolvedValue({
