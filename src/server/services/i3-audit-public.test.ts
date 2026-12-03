@@ -17,6 +17,7 @@ import {
     type I3AuditResponseData,
     type I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
+import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { TeamId } from "@/lib/schemas/team";
 import { UserId } from "@/lib/schemas/user";
@@ -141,6 +142,7 @@ describe("audit by token", () => {
     const S = {
         org: OrganizationId.create(),
         sender: UserId.create(),
+        bundle: I3BundleId.create(),
         team: TeamId.create(),
         check: I3AuditCampaignId.create(),
         orphanCheck: I3AuditCampaignId.create(),
@@ -176,10 +178,13 @@ describe("audit by token", () => {
             data: { id: S.team, organizationId: S.org, name: "Rescue" },
         });
         const templates = [helmet, gloves];
-        for (const [id, sentById] of [
-            [S.check, S.sender],
-            [S.orphanCheck, null],
-            [S.archivedCheck, S.sender],
+        await db.i3Bundle.create({
+            data: { id: S.bundle, organizationId: S.org, name: "Responder", description: "" },
+        });
+        for (const [id, sentById, bundleId] of [
+            [S.check, S.sender, S.bundle],
+            [S.orphanCheck, null, null],
+            [S.archivedCheck, S.sender, S.bundle],
         ] as const) {
             await db.i3AuditCampaign.create({
                 data: {
@@ -189,7 +194,7 @@ describe("audit by token", () => {
                     teamId: S.team,
                     d4hTeamId: TEAM_ID,
                     d4hTeamName: "Rescue Team",
-                    bundleName: "Responder",
+                    bundleId,
                     templates,
                     sentAt: new Date(),
                     sentById,
@@ -363,6 +368,13 @@ describe("audit by token", () => {
         });
     });
 
+    it("names the campaign when its bundle is purged", async () => {
+        const { token } = await seedRequest({ campaignId: S.orphanCheck });
+        expect(await getI3AuditByToken(ctx, { slug: "acme", token })).toMatchObject({
+            subject: { bundleName: "Responder Nov 2026" },
+        });
+    });
+
     it("stamps openedAt once on open", async () => {
         const { token, id } = await seedRequest();
 
@@ -411,12 +423,10 @@ describe("audit by token", () => {
             d4hTeamId: TEAM_ID,
             d4hTeamName: "Rescue Team",
             campaignId: S.check,
-            campaignName: "Responder Nov 2026",
             requestId: id,
             d4hMemberId: after.d4hMemberId,
             memberName: "John Smith",
-            bundleId: null,
-            bundleName: "Responder",
+            bundleId: S.bundle,
             templates: [helmet, gloves],
             heldItems: [heldHelmet],
             answers: complete,
@@ -598,6 +608,14 @@ describe("audit by token", () => {
                 db.i3AuditCampaign.update({
                     where: { id: S.archivedCheck },
                     data: { status: "Archived" },
+                }),
+        ],
+        [
+            "a delete",
+            (_id: I3AuditRequestId) =>
+                db.i3AuditCampaign.update({
+                    where: { id: S.archivedCheck },
+                    data: { status: "Deleted" },
                 }),
         ],
         [

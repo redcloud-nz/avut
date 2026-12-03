@@ -31,10 +31,9 @@ import { trpc } from "@/trpc/client";
 
 /**
  * `?action=delete`: move a sent campaign (Active or Archived) to the Rubbish bin, then go back to
- * the list. Its links stop working; its members are kept until it's purged, and the audits they
- * submitted outlive it.
+ * the list. Its links stop working; its members are kept until it's purged.
  * Host-driven: the campaign's page owns the param and only offers this on a sent campaign that
- * isn't deleted.
+ * isn't deleted and has no submitted audits.
  */
 export function D4HI3Module_DeleteAuditCampaign_Dialog({
     campaign,

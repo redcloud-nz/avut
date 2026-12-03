@@ -26,11 +26,10 @@ const I3AuditSummary = z.object({
     id: I3AuditId.schema,
     memberName: z.string(),
     team: z.object({ id: TeamId.schema, name: z.string() }),
-    bundleName: z.string(),
+    bundleName: z.string().nullable(),
     campaign: z
         .object({ id: I3AuditCampaignId.schema, name: z.string(), status: recordStatusSchema })
         .nullable(),
-    campaignName: z.string().nullable(),
     submittedAt: z.date(),
 });
 
@@ -43,8 +42,7 @@ export const i3AuditsRouter = createTrpcRouter({
      * @throws TRPCError(PRECONDITION_FAILED) if the caller has no personal D4H token here.
      * @throws TRPCError(NOT_FOUND) if the audit isn't in the organization, or the token doesn't
      * reach its D4H team.
-     * @throws TRPCError(BAD_REQUEST) if its campaign isn't Active (or is purged), or its member is
-     * withdrawn.
+     * @throws TRPCError(BAD_REQUEST) if its campaign isn't Active, or its member is withdrawn.
      */
     applyFixes: i3AuditProcedure
         .input(
@@ -63,7 +61,7 @@ export const i3AuditsRouter = createTrpcRouter({
 
     /**
      * An audit: what the member was asked (as snapshotted), the last submitted answers, its
-     * campaign if it still has one, whether its fixes can be applied, and whether the member is
+     * campaign if it has one, whether its fixes can be applied, and whether the member is
      * changing their answers.
      *
      * @throws TRPCError(NOT_FOUND) if the audit isn't in the organization.

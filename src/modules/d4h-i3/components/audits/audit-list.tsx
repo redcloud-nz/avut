@@ -49,22 +49,19 @@ export function D4HI3Module_AuditList() {
                     cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
                     enableColumnFilter: false,
                 }),
-                col.accessor("bundleName", {
+                col.accessor((row) => row.bundleName ?? "", {
+                    id: "bundle",
                     header: "Bundle",
-                    cell: (ctx) => ctx.getValue(),
+                    cell: (ctx) => ctx.getValue() || "—",
                     enableColumnFilter: false,
                 }),
-                // A purged campaign keeps its name here, unlinked; a standalone audit has none.
-                col.accessor((row) => row.campaign?.name ?? row.campaignName ?? "", {
+                // A standalone audit has none.
+                col.accessor((row) => row.campaign?.name ?? "", {
                     id: "campaign",
                     header: "Campaign",
                     cell: (ctx) => {
                         const { campaign } = ctx.row.original;
-                        return campaign ? (
-                            <I3AuditCampaignLink campaign={campaign} />
-                        ) : (
-                            ctx.getValue() || "—"
-                        );
+                        return campaign ? <I3AuditCampaignLink campaign={campaign} /> : "—";
                     },
                     enableColumnFilter: false,
                 }),

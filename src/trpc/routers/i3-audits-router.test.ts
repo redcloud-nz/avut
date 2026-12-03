@@ -17,6 +17,7 @@ import {
     type I3AuditResponseData,
     type I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
+import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { I3TemplateId } from "@/lib/schemas/i3-template";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { TeamId } from "@/lib/schemas/team";
@@ -104,6 +105,7 @@ describe("i3AuditsRouter", () => {
         team: TeamId.create(),
         otherTeam: TeamId.create(),
         helmet: I3TemplateId.create(),
+        bundle: I3BundleId.create(),
         campaign: I3AuditCampaignId.create(),
         otherCampaign: I3AuditCampaignId.create(),
         johnForm: FormInstanceId.create(),
@@ -179,6 +181,9 @@ describe("i3AuditsRouter", () => {
     }
 
     beforeAll(async () => {
+        await db.i3Bundle.create({
+            data: { id: T.bundle, organizationId: T.org, name: "Responder", description: "" },
+        });
         for (const [organizationId, teamId, campaignId, name] of [
             [T.org, T.team, T.campaign, "Acme"],
             [T.otherOrg, T.otherTeam, T.otherCampaign, "Elsewhere"],
@@ -200,7 +205,7 @@ describe("i3AuditsRouter", () => {
                     teamId,
                     d4hTeamId: TEAM_ID,
                     d4hTeamName: "Rescue Team",
-                    bundleName: "Responder",
+                    bundleId: organizationId === T.org ? T.bundle : null,
                     templates: [template],
                     sentAt: new Date("2026-11-20T09:00:00Z"),
                 },
@@ -333,7 +338,6 @@ describe("i3AuditsRouter", () => {
                 team: { id: T.team, name: "Rescue" },
                 bundleName: "Responder",
                 campaign: { id: T.campaign, name: "Winter", status: "Active" },
-                campaignName: "Winter",
                 submittedAt: new Date("2026-11-22T09:00:00Z"),
             });
         });

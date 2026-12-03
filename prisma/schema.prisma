@@ -1049,10 +1049,9 @@ model I3AuditCampaign {
   /// the AVUT team is later relinked or unlinked.
   d4hTeamId      Int
   d4hTeamName    String
-  /// Null once the bundle is purged; `bundleName` keeps what it was called.
+  /// Null once the bundle is purged.
   bundleId       String?
   bundle         I3Bundle?    @relation("i3_audit_campaign_to_i3_bundle", fields: [bundleId], references: [id], onDelete: SetNull)
-  bundleName     String
   /// `I3AuditTemplate[]` (`src/lib/schemas/i3-audit.ts`): the D4H team's templates, snapshotted at create.
   templates      Json
   /// Who fills in its audits.
@@ -1108,7 +1107,8 @@ model I3AuditRequest {
 }
 
 /// A submitted I3 audit: what one D4H member was asked, and the answers. Created only when a form
-/// is submitted, and kept when its campaign is purged.
+/// is submitted. Its campaign and request are kept as long as it is (NoAction): only purging the
+/// team deletes them.
 model I3Audit {
   id             String           @id
   organizationId String
@@ -1117,19 +1117,16 @@ model I3Audit {
   team           Team             @relation("i3_audit_to_team", fields: [teamId], references: [id], onDelete: Cascade)
   d4hTeamId      Int
   d4hTeamName    String
-  /// Null for a standalone audit, or once the campaign is purged. `campaignName` tells them apart.
+  /// Null for a standalone audit, as `requestId` is.
   campaignId     String?
-  campaign       I3AuditCampaign? @relation("i3_audit_to_campaign", fields: [campaignId], references: [id], onDelete: SetNull)
-  /// What the campaign was called; null for a standalone audit.
-  campaignName   String?
+  campaign       I3AuditCampaign? @relation("i3_audit_to_campaign", fields: [campaignId], references: [id], onDelete: NoAction)
   requestId      String?          @unique
-  request        I3AuditRequest?  @relation("i3_audit_to_request", fields: [requestId], references: [id], onDelete: SetNull)
+  request        I3AuditRequest?  @relation("i3_audit_to_request", fields: [requestId], references: [id], onDelete: NoAction)
   d4hMemberId    Int
   memberName     String
-  /// Null once the bundle is purged; `bundleName` keeps what it was called.
+  /// Null once the bundle is purged.
   bundleId       String?
   bundle         I3Bundle?        @relation("i3_audit_to_i3_bundle", fields: [bundleId], references: [id], onDelete: SetNull)
-  bundleName     String
   /// `I3AuditTemplate[]` (`src/lib/schemas/i3-audit.ts`).
   templates      Json
   /// `I3AuditHeldItem[]`.

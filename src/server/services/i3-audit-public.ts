@@ -89,7 +89,7 @@ const requestSelect = {
             name: true,
             teamId: true,
             bundleId: true,
-            bundleName: true,
+            bundle: { select: { name: true } },
             d4hTeamId: true,
             d4hTeamName: true,
             templates: true,
@@ -265,7 +265,8 @@ export async function getI3AuditByToken(
         subject: {
             memberName: request.memberName,
             teamName: request.campaign.d4hTeamName,
-            bundleName: request.campaign.bundleName,
+            // Once the bundle is purged, the campaign's name stands in, as in the member's email.
+            bundleName: request.campaign.bundle?.name ?? request.campaign.name,
             requestedBy: request.campaign.sentBy?.name || UNKNOWN_SENDER,
         },
         templates: templatesOf(request),
@@ -369,6 +370,12 @@ export async function submitI3AuditByToken(
     await ctx.prisma
         .$transaction([
             openBatch,
+            // Locks the campaign's row, as `lockCampaign` in `i3-audit-campaigns.ts` does: a delete
+            // waits for this submit and sees its audit, or this waits for the delete and is refused.
+            ctx.prisma.i3AuditCampaign.update({
+                where: { id: request.campaignId, status: "Active" },
+                data: { updatedAt: now },
+            }),
             ctx.prisma.formInstance.update({
                 where: { id: request.formInstanceId, formStatus: "Draft" },
                 data: { formData, formStatus: "Submitted" },
@@ -377,7 +384,6 @@ export async function submitI3AuditByToken(
                 where: {
                     id: request.id,
                     withdrawnAt: null,
-                    campaign: { status: "Active" },
                     audit: { is: request.audit ? { id: auditId } : null },
                 },
                 data: { openedAt: request.openedAt ?? now },
@@ -392,11 +398,9 @@ export async function submitI3AuditByToken(
                     d4hTeamId: campaign.d4hTeamId,
                     d4hTeamName: campaign.d4hTeamName,
                     campaignId: request.campaignId,
-                    campaignName: campaign.name,
                     requestId: request.id,
                     d4hMemberId: request.d4hMemberId,
                     bundleId: campaign.bundleId,
-                    bundleName: campaign.bundleName,
                     templates,
                     formInstanceId: request.formInstanceId,
                 },
@@ -418,8 +422,8 @@ export async function submitI3AuditByToken(
             }),
         ])
         .catch(async (error: unknown) => {
-            // A withdraw, an archive or another submit landed between the checks above and this
-            // write. The first two leave the link dead, so it's refused as one.
+            // A withdraw, an archive, a delete or another submit landed between the checks above
+            // and this write. All but the last leave the link dead, so it's refused as one.
             if (isPrismaRecordNotFound(error)) {
                 await requireRequestByToken(ctx, link);
                 throw new ConflictError("This self-audit has already been sent in.");

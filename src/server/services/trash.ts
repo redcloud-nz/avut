@@ -170,33 +170,26 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
         async recover(ctx, id) {
             await Teams.recover(ctx, TeamId.schema.parse(id));
         },
-        async purgeBlocker(ctx, id) {
-            // A campaign keeps its team (`onDelete: NoAction`). A Deleted one goes with the team
-            // (see `purge`); any other has to be deleted (sent) or discarded (Draft) first.
-            const count = await ctx.prisma.i3AuditCampaign.count({
-                where: { teamId: id, status: { not: "Deleted" } },
-            });
-            return count > 0
-                ? `This team has ${count} audit campaign${count === 1 ? "" : "s"}, so it can't be permanently deleted. A system admin needs to delete the sent campaigns or discard the drafts first.`
-                : null;
-        },
+        purgeBlocker: async () => null,
         async purge(ctx, id, name) {
-            // The team's Deleted campaigns go with it, each with its own `Purge` entry. The deletes
-            // keep to Deleted ones, so a campaign recovered in between stays, still points at the
-            // team, and fails the team delete (`NoAction`), rolling the whole purge back.
-            // Deliberately (#589): this needs only the team's delete permission, not the system
-            // admin a campaign's own purge needs, and ignores each campaign's own retention, so a
-            // campaign deleted yesterday goes with a team whose window has passed.
-            const campaigns = await ctx.prisma.i3AuditCampaign.findMany({
-                where: { ...deletedIn(ctx), teamId: id },
-                select: { id: true, name: true },
-            });
+            // All the team's audit campaigns and audits go with it, whatever their status, each with
+            // its own `Purge` entry. Deliberately (#589, #633): this needs only the team's delete
+            // permission, not the system admin a campaign's own purge needs, and ignores each
+            // campaign's own retention.
+            const [campaigns, audits] = await Promise.all([
+                ctx.prisma.i3AuditCampaign.findMany({
+                    where: { organizationId: ctx.organizationId, teamId: id },
+                    select: { id: true, name: true },
+                }),
+                ctx.prisma.i3Audit.findMany({
+                    where: { organizationId: ctx.organizationId, teamId: id },
+                    select: { id: true, memberName: true, formInstanceId: true },
+                }),
+            ]);
             const campaignIds = campaigns.map((c) => c.id);
-            // So do all its audits, whatever became of the campaigns they came from.
-            const audits = await ctx.prisma.i3Audit.findMany({
-                where: { organizationId: ctx.organizationId, teamId: id },
-                select: { id: true, memberName: true, formInstanceId: true },
-            });
+            // In the order `onDelete: NoAction` needs: audits, form instances, campaigns, team. An
+            // audit submitted since the read above fails the form instances' delete, rolling the
+            // whole purge back.
             await ctx.prisma.$transaction([
                 ...audits.map((a) =>
                     ctx.logEvent({
@@ -206,24 +199,24 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
                         description: `Audit of "${a.memberName}" permanently deleted with team "${name}".`,
                     }),
                 ),
-                // Audits go before any form instance, which can't be deleted while its audit is
-                // there (`onDelete: NoAction`).
                 ctx.prisma.i3Audit.deleteMany({ where: { id: { in: audits.map((a) => a.id) } } }),
+                // By audit too: a standalone one's form instance has no request.
                 ctx.prisma.formInstance.deleteMany({
                     where: { id: { in: audits.map((a) => a.formInstanceId) } },
                 }),
-                ...campaigns.map((c) => purgeLog(ctx, "i3AuditCampaign", c.id, c.name)),
                 // Takes the campaigns' requests with them (`onDelete: Cascade`).
                 ctx.prisma.formInstance.deleteMany({
-                    where: {
-                        i3AuditRequest: {
-                            campaign: { id: { in: campaignIds }, status: "Deleted" },
-                        },
-                    },
+                    where: { i3AuditRequest: { campaignId: { in: campaignIds } } },
                 }),
-                ctx.prisma.i3AuditCampaign.deleteMany({
-                    where: { id: { in: campaignIds }, status: "Deleted" },
-                }),
+                ...campaigns.map((c) =>
+                    ctx.logEvent({
+                        action: "Purge",
+                        objectType: "I3AuditCampaign",
+                        objectId: c.id,
+                        description: `Audit Campaign "${c.name}" permanently deleted with team "${name}".`,
+                    }),
+                ),
+                ctx.prisma.i3AuditCampaign.deleteMany({ where: { id: { in: campaignIds } } }),
                 purgeLog(ctx, "team", id, name),
                 ctx.prisma.team.delete({ where: { id } }),
             ]);
@@ -459,13 +452,12 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
         },
         purgeBlocker: async () => null,
         async purge(ctx, id, name) {
-            // Submitted audits outlive their campaign and keep their form instances; their
-            // `campaignId` and `requestId` are nulled (`onDelete: SetNull`). The other requests'
-            // form instances go.
+            // A campaign with a submitted audit can't be deleted, so it has none here. Its requests
+            // go with their form instances (`onDelete: Cascade`).
             await ctx.prisma.$transaction([
                 purgeLog(ctx, "i3AuditCampaign", id, name),
                 ctx.prisma.formInstance.deleteMany({
-                    where: { i3AuditRequest: { campaignId: id }, i3Audit: { is: null } },
+                    where: { i3AuditRequest: { campaignId: id } },
                 }),
                 ctx.prisma.i3AuditCampaign.delete({ where: { id } }),
             ]);

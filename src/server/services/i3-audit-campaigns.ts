@@ -165,7 +165,8 @@ export type I3AuditCampaignSummary = {
     team: { id: TeamId; name: string };
     /** The D4H team's name, as linked at create. */
     d4hTeamName: string;
-    bundleName: string;
+    /** Null once the bundle is purged. */
+    bundleName: string | null;
     /** Null while a Draft. */
     sentAt: Date | null;
     /** `Archived` or `Deleted` only once sent: a Draft is always `Active`. */
@@ -244,11 +245,11 @@ const campaignSelect = {
     id: true,
     name: true,
     d4hTeamName: true,
-    bundleName: true,
     sentAt: true,
     status: true,
     createdAt: true,
     updatedAt: true,
+    bundle: { select: { name: true } },
     team: { select: { id: true, name: true } },
     sentBy: { select: { name: true } },
     requests: { select: requestSelect },
@@ -259,11 +260,11 @@ function toCampaignSummary(
         id: string;
         name: string;
         d4hTeamName: string;
-        bundleName: string;
         sentAt: Date | null;
         status: RecordStatus;
         createdAt: Date;
         updatedAt: Date;
+        bundle: { name: string } | null;
         team: { id: string; name: string };
         sentBy: { name: string } | null;
     },
@@ -274,7 +275,7 @@ function toCampaignSummary(
         name: campaign.name,
         team: { id: TeamId.schema.parse(campaign.team.id), name: campaign.team.name },
         d4hTeamName: campaign.d4hTeamName,
-        bundleName: campaign.bundleName,
+        bundleName: campaign.bundle?.name ?? null,
         sentAt: campaign.sentAt,
         status: campaign.status,
         sentByName: campaign.sentBy?.name ?? null,
@@ -437,7 +438,6 @@ export async function createCampaign(
                 d4hTeamId,
                 d4hTeamName,
                 bundleId: bundle.id,
-                bundleName: bundle.name,
                 templates,
             },
         }),
@@ -488,6 +488,7 @@ type I3AuditSendContext = {
     organizationName: string;
     /** The form link's first segment: `/forms/<slug>/d4h-i3-self-audit/<token>`. */
     organizationSlug: string;
+    /** The bundle's name, or the campaign's once the bundle is purged. */
     bundleName: string;
     /** The campaign's D4H team, as linked at create. */
     teamName: string;
@@ -506,7 +507,7 @@ type SendableRequest = {
 /** The organization's name, slug, time zone and Reply-To, and the caller's name as the sender. */
 async function loadSendContext(
     ctx: OrgServiceContext,
-    campaign: { bundleName: string; teamName: string },
+    campaign: { name: string; d4hTeamName: string; bundle: { name: string } | null },
 ): Promise<I3AuditSendContext> {
     const [organization, sender, settings] = await Promise.all([
         ctx.prisma.organization.findUniqueOrThrow({
@@ -519,7 +520,8 @@ async function loadSendContext(
     return {
         organizationName: organization.name,
         organizationSlug: organization.slug,
-        ...campaign,
+        bundleName: campaign.bundle?.name ?? campaign.name,
+        teamName: campaign.d4hTeamName,
         requestedBy: sender?.name || UNKNOWN_SENDER,
         timeZone: settings.general.timeZone,
         replyTo: orgReplyTo(settings),
@@ -729,7 +731,7 @@ export async function sendCampaign(
         where: { id: campaignId, organizationId: ctx.organizationId },
         select: {
             name: true,
-            bundleName: true,
+            bundle: { select: { name: true } },
             d4hTeamId: true,
             d4hTeamName: true,
             sentAt: true,
@@ -845,10 +847,7 @@ export async function sendCampaign(
     const sendable = claimed.flatMap(({ id, memberName, email }): SendableRequest[] =>
         email === null ? [] : [{ id, memberName, email }],
     );
-    const send = await loadSendContext(ctx, {
-        bundleName: campaign.bundleName,
-        teamName: campaign.d4hTeamName,
-    });
+    const send = await loadSendContext(ctx, campaign);
     const { sent, failed, inactive } = await sendRequests(
         withBatch(ctx, batchId),
         sendable,
@@ -896,7 +895,12 @@ export async function resendRequest(
             deliveryStatus: true,
             withdrawnAt: true,
             campaign: {
-                select: { name: true, status: true, bundleName: true, d4hTeamName: true },
+                select: {
+                    name: true,
+                    status: true,
+                    d4hTeamName: true,
+                    bundle: { select: { name: true } },
+                },
             },
         },
     });
@@ -922,10 +926,7 @@ export async function resendRequest(
         { operationKey: "i3-audit-campaign-send", userId: ctx.userId },
         ctx.prisma,
     );
-    const send = await loadSendContext(ctx, {
-        bundleName: request.campaign.bundleName,
-        teamName: request.campaign.d4hTeamName,
-    });
+    const send = await loadSendContext(ctx, request.campaign);
     const deliveryStatus = await sendRequest(
         withBatch(ctx, batch.id),
         { id: requestId, email: request.email, memberName: request.memberName },
@@ -1121,7 +1122,7 @@ export async function addMembers(
         where: { id: campaignId, organizationId: ctx.organizationId },
         select: {
             name: true,
-            bundleName: true,
+            bundle: { select: { name: true } },
             d4hTeamId: true,
             d4hTeamName: true,
             templates: true,
@@ -1272,10 +1273,7 @@ export async function addMembers(
     if (toSend.length === 0) {
         return { campaignId, added: chosen.length, sent: 0, failed: 0, noEmail, inactive: 0 };
     }
-    const send = await loadSendContext(ctx, {
-        bundleName: campaign.bundleName,
-        teamName: campaign.d4hTeamName,
-    });
+    const send = await loadSendContext(ctx, campaign);
     const { sent, failed, inactive } = await sendRequests(
         withBatch(ctx, batchId),
         toSend,
@@ -1469,7 +1467,27 @@ type StatusChange = {
     action: "Archive" | "Restore" | "Delete" | "Recover";
     /** As the refusal reads: "can't be <verb>". */
     verb: string;
+    /** Refuse it once the campaign has an audit. */
+    requireNoAudits?: boolean;
 };
+
+/**
+ * Refuse to delete a campaign once any member, withdrawn or not, has submitted an audit: audits are
+ * kept, so it could never be purged.
+ *
+ * @throws ValidationError if the campaign has an audit.
+ */
+async function requireNoAudits(
+    db: Pick<Prisma.TransactionClient, "i3Audit">,
+    campaign: { id: I3AuditCampaignId; name: string },
+): Promise<void> {
+    const count = await db.i3Audit.count({ where: { campaignId: campaign.id } });
+    if (count > 0) {
+        throw new ValidationError(
+            `Audit Campaign ${campaign.name} has submitted audits, so it can't be deleted. Archive it instead.`,
+        );
+    }
+}
 
 /**
  * Move a sent campaign from one of `change.from` to `change.to`, logged as one entry (decisions 3
@@ -1477,7 +1495,8 @@ type StatusChange = {
  * so a change that lands meanwhile writes no log entry. Touches no D4H.
  *
  * @throws NotFoundError if the campaign isn't in the organization.
- * @throws ValidationError if it's a Draft, or its status isn't one of `change.from`.
+ * @throws ValidationError if it's a Draft, its status isn't one of `change.from`, or it has an audit
+ * and `change.requireNoAudits` is set.
  * @throws ConflictError if its status changed since it was read.
  */
 async function changeStatus(
@@ -1500,6 +1519,9 @@ async function changeStatus(
             `Audit Campaign ${campaign.name} is ${campaign.status}, so it can't be ${change.verb}.`,
         );
     }
+    if (change.requireNoAudits) {
+        await requireNoAudits(ctx.prisma, { id: campaignId, name: campaign.name });
+    }
 
     await ctx.prisma.$transaction(async (tx) => {
         // Only while still as read: a change that ran meanwhile isn't logged twice.
@@ -1516,6 +1538,11 @@ async function changeStatus(
             throw new ConflictError(
                 `Audit Campaign ${campaign.name} changed meanwhile. Refresh and try again.`,
             );
+        }
+        // Again, now the update holds the campaign's row, which a submit locks first: one that
+        // landed since the first check is seen, and a later one finds the campaign not Active.
+        if (change.requireNoAudits) {
+            await requireNoAudits(tx, { id: campaignId, name: campaign.name });
         }
         await ctx.logEvent(
             { action: change.action, objectType: "I3AuditCampaign", objectId: campaignId },
@@ -1564,11 +1591,11 @@ export async function restoreCampaign(
 }
 
 /**
- * Delete a sent campaign, Active or Archived, to the Rubbish bin. Its requests and answers are
- * kept. A Draft is discarded instead.
+ * Delete a sent campaign, Active or Archived, to the Rubbish bin. Its requests are kept until it's
+ * purged. One with a submitted audit can only be archived, and a Draft is discarded instead.
  *
  * @throws NotFoundError if the campaign isn't in the organization.
- * @throws ValidationError if it's a Draft, or already Deleted.
+ * @throws ValidationError if it's a Draft, already Deleted, or has a submitted audit.
  * @throws ConflictError if its status changed since it was read.
  */
 export async function deleteCampaign(
@@ -1580,6 +1607,7 @@ export async function deleteCampaign(
         to: "Deleted",
         action: "Delete",
         verb: "deleted",
+        requireNoAudits: true,
     });
 }
 

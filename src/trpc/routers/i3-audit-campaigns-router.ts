@@ -33,7 +33,7 @@ const I3AuditCampaignSummary = z.object({
     name: z.string(),
     team: z.object({ id: TeamId.schema, name: z.string() }),
     d4hTeamName: z.string(),
-    bundleName: z.string(),
+    bundleName: z.string().nullable(),
     sentAt: z.date().nullable(),
     status: recordStatusSchema,
     sentByName: z.string().nullable(),
@@ -150,7 +150,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * Delete a sent campaign (Active or Archived) to the Rubbish bin; its links stop working.
      *
      * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization.
-     * @throws TRPCError(BAD_REQUEST) if it's a Draft or already Deleted.
+     * @throws TRPCError(BAD_REQUEST) if it's a Draft, already Deleted, or has a submitted audit.
      * @throws TRPCError(CONFLICT) if its status changed meanwhile.
      */
     deleteCampaign: i3AuditProcedure

@@ -432,7 +432,6 @@ describe("trash: Audit Campaigns are for system admins only", () => {
                     teamId: T.team,
                     d4hTeamId: 1,
                     d4hTeamName: "Rescue Team",
-                    bundleName: "Responder",
                     templates: [],
                     status: "Deleted",
                     sentAt: new Date("2026-11-01T00:00:00.000Z"),

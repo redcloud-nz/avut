@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { nanoId16 } from "@/lib/id";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
-import { I3AuditCampaignId, I3AuditRequestId, type I3AuditId } from "@/lib/schemas/i3-audit";
+import { I3AuditCampaignId, I3AuditId, I3AuditRequestId } from "@/lib/schemas/i3-audit";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { I3TemplateId } from "@/lib/schemas/i3-template";
 import { OrganizationId } from "@/lib/schemas/organization";
@@ -22,6 +22,8 @@ import { createMockPrisma } from "@/test/create-prisma-mock";
 import { seedI3Audit } from "@/test/i3-audits";
 import { createOrganizationMockContext } from "@/test/trpc-helpers";
 
+import { requireCampaignById } from "./i3-audit-campaigns";
+import { requireAuditById } from "./i3-audits";
 import * as Trash from "./trash";
 
 describe("Trash service", () => {
@@ -42,13 +44,6 @@ describe("Trash service", () => {
         expiredTeam: TeamId.create(),
         freshTeam: TeamId.create(),
         undatedTeam: TeamId.create(),
-        // A team in the bin, past its window, that only a Deleted I3 audit campaign points at.
-        campaignTeam: TeamId.create(),
-        deletedCampaign: I3AuditCampaignId.create(),
-        deletedCampaignRequest: I3AuditRequestId.create(),
-        deletedCampaignForm: FormInstanceId.create(),
-        // A team in the bin, past its window, that an Active and an Archived campaign point at.
-        blockedTeam: TeamId.create(),
         check: SkillCheckId.create(),
         // A package of this org's own, with a Deleted group and a Deleted skill to purge.
         ownPkg: SkillPackageId.create(),
@@ -111,8 +106,6 @@ describe("Trash service", () => {
             [T.expiredTeam, "Deleted"],
             [T.freshTeam, "Deleted"],
             [T.undatedTeam, "Deleted"],
-            [T.campaignTeam, "Deleted"],
-            [T.blockedTeam, "Deleted"],
         ] as const) {
             await db.team.create({
                 data: { id, organizationId: T.org, name: id, tags: [], properties: {}, status },
@@ -233,51 +226,7 @@ describe("Trash service", () => {
             },
         });
 
-        for (const [id, teamId, status] of [
-            [T.deletedCampaign, T.campaignTeam, "Deleted"],
-            [I3AuditCampaignId.create(), T.blockedTeam, "Active"],
-            [I3AuditCampaignId.create(), T.blockedTeam, "Archived"],
-        ] as const) {
-            await db.i3AuditCampaign.create({
-                data: {
-                    id,
-                    organizationId: T.org,
-                    name: `Responder ${status}`,
-                    teamId,
-                    d4hTeamId: 1,
-                    d4hTeamName: "Rescue Team",
-                    bundleName: "Responder",
-                    templates: [],
-                    status,
-                    sentAt: daysAgo(90),
-                },
-            });
-        }
-        await db.formInstance.create({
-            data: {
-                id: T.deletedCampaignForm,
-                formKey: "d4h-i3-audit",
-                organizationId: T.org,
-                userId: null,
-            },
-        });
-        await db.i3AuditRequest.create({
-            data: {
-                id: T.deletedCampaignRequest,
-                organizationId: T.org,
-                campaignId: T.deletedCampaign,
-                d4hMemberId: 42,
-                memberName: "Sam Lee",
-                email: null,
-                heldItems: [],
-                deliveryStatus: "NoEmail",
-                formInstanceId: T.deletedCampaignForm,
-            },
-        });
-
         await logDelete("Team", T.expiredTeam, daysAgo(31));
-        await logDelete("Team", T.campaignTeam, daysAgo(31));
-        await logDelete("Team", T.blockedTeam, daysAgo(31));
         await logDelete("Team", T.freshTeam, daysAgo(5));
         await logDelete("SkillPackage", T.sharedPkg, daysAgo(60));
     });
@@ -296,54 +245,13 @@ describe("Trash service", () => {
         expect(await db.skillPackage.findUnique({ where: { id: T.sharedPkg } })).not.toBeNull();
     });
 
-    it("refuses to purge a team an Active or Archived audit campaign points at", async () => {
-        await expect(Trash.purge(ctx(), "team", T.blockedTeam)).rejects.toThrow(
-            "This team has 2 audit campaigns, so it can't be permanently deleted. A system admin needs to delete the sent campaigns or discard the drafts first.",
-        );
-        expect(await db.team.findUnique({ where: { id: T.blockedTeam } })).not.toBeNull();
-        expect(await db.i3AuditCampaign.count({ where: { teamId: T.blockedTeam } })).toBe(2);
-    });
-
-    it("purging a team takes its Deleted audit campaigns with it, logging a Purge for each", async () => {
-        await Trash.purge(ctx(), "team", T.campaignTeam);
-
-        expect(await db.team.findUnique({ where: { id: T.campaignTeam } })).toBeNull();
-        expect(
-            await db.i3AuditCampaign.findUnique({ where: { id: T.deletedCampaign } }),
-        ).toBeNull();
-        expect(
-            await db.i3AuditRequest.findUnique({ where: { id: T.deletedCampaignRequest } }),
-        ).toBeNull();
-        expect(
-            await db.formInstance.findUnique({ where: { id: T.deletedCampaignForm } }),
-        ).toBeNull();
-        expect(
-            await db.logEntry.findMany({
-                where: {
-                    objectType: "I3AuditCampaign",
-                    objectId: T.deletedCampaign,
-                    action: "Purge",
-                },
-            }),
-        ).toHaveLength(1);
-        expect(
-            await db.logEntry.findMany({
-                where: { objectType: "Team", objectId: T.campaignTeam, action: "Purge" },
-            }),
-        ).toHaveLength(1);
-    });
-
     it("purgeExpired purges past-window rows and reports blocked and undated ones", async () => {
         const summary = await Trash.purgeExpired(ctx(), now, ["team", "skillPackage"]);
 
         expect(summary.purged).toEqual([{ type: "team", id: T.expiredTeam }]);
-        expect(summary.blocked).toHaveLength(2);
-        expect(summary.blocked).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({ type: "team", id: T.blockedTeam }),
-                expect.objectContaining({ type: "skillPackage", id: T.sharedPkg }),
-            ]),
-        );
+        expect(summary.blocked).toEqual([
+            expect.objectContaining({ type: "skillPackage", id: T.sharedPkg }),
+        ]);
         expect(summary.undated).toEqual([{ type: "team", id: T.undatedTeam }]);
         expect(summary.failed).toEqual([]);
 
@@ -452,7 +360,6 @@ describe("Trash service: Audit Campaigns", () => {
                     teamId: T.team,
                     d4hTeamId: 1,
                     d4hTeamName: "Rescue Team",
-                    bundleName: "Responder",
                     templates: [],
                     status,
                     sentAt: new Date("2026-11-01T00:00:00.000Z"),
@@ -510,7 +417,7 @@ describe("Trash service: Audit Campaigns", () => {
         );
     });
 
-    it("purging a campaign removes it, its requests and their unsubmitted form instances, and logs the Purge", async () => {
+    it("purging a campaign removes it, its requests and their form instances, and logs the Purge", async () => {
         await Trash.purge(ctx(), "i3AuditCampaign", T.toPurge);
 
         expect(await db.i3AuditCampaign.findUnique({ where: { id: T.toPurge } })).toBeNull();
@@ -527,149 +434,123 @@ describe("Trash service: Audit Campaigns", () => {
     });
 });
 
-describe("Trash service: I3 audits", () => {
-    // A Deleted team with a Deleted campaign, which one member submitted an audit for and one didn't.
-    const makeTeam = () => ({
-        team: TeamId.create(),
-        campaign: I3AuditCampaignId.create(),
-        submittedRequest: I3AuditRequestId.create(),
-        submittedForm: FormInstanceId.create(),
-        draftRequest: I3AuditRequestId.create(),
-        draftForm: FormInstanceId.create(),
-    });
+describe("Trash service: a team's I3 audits", () => {
+    /** The team's campaigns, with whether the one member of each submitted an audit. */
+    const CAMPAIGNS = [
+        { name: "Draft", status: "Active", sent: false, submitted: false },
+        { name: "Active", status: "Active", sent: true, submitted: true },
+        { name: "Archived", status: "Archived", sent: true, submitted: true },
+        { name: "Deleted", status: "Deleted", sent: true, submitted: false },
+    ] as const;
     const T = {
         org: OrganizationId.create(),
         user: UserId.create(),
-        campaignPurged: makeTeam(),
-        teamPurged: makeTeam(),
-        bothPurged: makeTeam(),
-        untouched: makeTeam(),
+        team: TeamId.create(),
+        otherTeam: TeamId.create(),
+        standaloneAudit: I3AuditId.create(),
     };
-    /** Each team's audit, by team id. */
-    const audits = new Map<TeamId, I3AuditId>();
+    const at = new Date("2026-11-01T00:00:00.000Z");
 
     const db = createMockPrisma();
 
-    function ctx() {
-        return createOrganizationMockContext({
-            organizationId: T.org,
-            user: { id: T.user, role: "admin" },
-            prisma: db,
+    async function seedForm() {
+        const id = FormInstanceId.create();
+        await db.formInstance.create({
+            data: { id, formKey: "d4h-i3-audit", organizationId: T.org, userId: null },
         });
+        return id;
     }
 
     beforeAll(async () => {
         await db.organization.create({
             data: { id: T.org, name: T.org, slug: T.org, createdAt: new Date() },
         });
-        for (const t of [T.campaignPurged, T.teamPurged, T.bothPurged, T.untouched]) {
+        for (const teamId of [T.team, T.otherTeam]) {
             await db.team.create({
-                data: {
-                    id: t.team,
-                    organizationId: T.org,
-                    name: t.team,
-                    tags: [],
-                    properties: {},
-                    status: "Deleted",
-                },
+                data: { id: teamId, organizationId: T.org, name: teamId, status: "Deleted" },
             });
-            await db.i3AuditCampaign.create({
-                data: {
-                    id: t.campaign,
-                    organizationId: T.org,
-                    name: "Responder Nov 2026",
-                    teamId: t.team,
-                    d4hTeamId: 1,
-                    d4hTeamName: "Rescue Team",
-                    bundleName: "Responder",
-                    templates: [],
-                    status: "Deleted",
-                    sentAt: new Date("2026-11-01T00:00:00.000Z"),
-                },
-            });
-            for (const [id, formInstanceId, d4hMemberId, memberName] of [
-                [t.submittedRequest, t.submittedForm, 42, "Sam Lee"],
-                [t.draftRequest, t.draftForm, 43, "Kim Park"],
-            ] as const) {
-                await db.formInstance.create({
+            for (const { name, status, sent, submitted } of CAMPAIGNS) {
+                const campaignId = I3AuditCampaignId.create();
+                await db.i3AuditCampaign.create({
                     data: {
-                        id: formInstanceId,
-                        formKey: "d4h-i3-audit",
+                        id: campaignId,
                         organizationId: T.org,
-                        userId: null,
+                        name,
+                        teamId,
+                        d4hTeamId: 1,
+                        d4hTeamName: "Rescue Team",
+                        templates: [],
+                        status,
+                        sentAt: sent ? at : null,
                     },
                 });
+                const requestId = I3AuditRequestId.create();
                 await db.i3AuditRequest.create({
                     data: {
-                        id,
+                        id: requestId,
                         organizationId: T.org,
-                        campaignId: t.campaign,
-                        d4hMemberId,
-                        memberName,
+                        campaignId,
+                        d4hMemberId: 42,
+                        memberName: "Sam Lee",
                         email: null,
                         heldItems: [],
                         deliveryStatus: "NoEmail",
-                        formInstanceId,
+                        formInstanceId: await seedForm(),
                     },
                 });
+                if (submitted) {
+                    await seedI3Audit(db, requestId, {
+                        answers: { held: {}, missing: {}, extras: [], comments: "" },
+                        submittedAt: at,
+                    });
+                }
             }
-            const auditId = await seedI3Audit(db, t.submittedRequest, {
-                answers: { held: {}, missing: {}, extras: [], comments: "" },
-                submittedAt: new Date("2026-11-02T00:00:00.000Z"),
-            });
-            audits.set(t.team, auditId);
         }
-    });
-
-    async function expectNothingLeft(t: ReturnType<typeof makeTeam>) {
-        expect(await db.team.findUnique({ where: { id: t.team } })).toBeNull();
-        expect(await db.i3AuditCampaign.findUnique({ where: { id: t.campaign } })).toBeNull();
-        expect(await db.i3Audit.findMany({ where: { teamId: t.team } })).toEqual([]);
-        expect(
-            await db.formInstance.findMany({
-                where: { id: { in: [t.submittedForm, t.draftForm] } },
-            }),
-        ).toEqual([]);
-        expect(
-            await db.logEntry.findMany({
-                where: { objectType: "I3Audit", objectId: audits.get(t.team)!, action: "Purge" },
-            }),
-        ).toHaveLength(1);
-    }
-
-    it("purging a campaign keeps its audits and their form instances", async () => {
-        const t = T.campaignPurged;
-        await Trash.purge(ctx(), "i3AuditCampaign", t.campaign);
-
-        expect(await db.i3AuditRequest.findMany({ where: { campaignId: t.campaign } })).toEqual([]);
-        expect(await db.i3Audit.findUnique({ where: { id: audits.get(t.team)! } })).toMatchObject({
-            campaignId: null,
-            requestId: null,
-            campaignName: "Responder Nov 2026",
-            formInstanceId: t.submittedForm,
+        await db.i3Audit.create({
+            data: {
+                id: T.standaloneAudit,
+                organizationId: T.org,
+                teamId: T.team,
+                d4hTeamId: 1,
+                d4hTeamName: "Rescue Team",
+                d4hMemberId: 43,
+                memberName: "Kim Park",
+                templates: [],
+                heldItems: [],
+                answers: {},
+                auditor: "Officer",
+                submittedAt: at,
+                formInstanceId: await seedForm(),
+            },
         });
-        expect(await db.formInstance.findUnique({ where: { id: t.submittedForm } })).not.toBeNull();
-        expect(await db.formInstance.findUnique({ where: { id: t.draftForm } })).toBeNull();
     });
 
-    it("purging a team takes its audits and their form instances, logging a Purge for each", async () => {
-        await Trash.purge(ctx(), "team", T.teamPurged.team);
+    it("purging a team takes all its campaigns and audits, logging a Purge for each", async () => {
+        const ctx = createOrganizationMockContext({
+            organizationId: T.org,
+            user: { id: T.user },
+            prisma: db,
+        });
+        const where = { teamId: T.team };
+        const campaigns = await db.i3AuditCampaign.findMany({ where });
+        const audits = await db.i3Audit.findMany({ where });
+        expect([campaigns.length, audits.length]).toEqual([4, 3]);
 
-        await expectNothingLeft(T.teamPurged);
-        // Another team's audit is untouched.
-        expect(
-            await db.i3Audit.findUnique({ where: { id: audits.get(T.untouched.team)! } }),
-        ).not.toBeNull();
-        expect(
-            await db.formInstance.findUnique({ where: { id: T.untouched.submittedForm } }),
-        ).not.toBeNull();
-    });
+        await Trash.purge(ctx, "team", T.team);
 
-    it("purges a team whose only leftovers are audits", async () => {
-        await Trash.purge(ctx(), "i3AuditCampaign", T.bothPurged.campaign);
-        await Trash.purge(ctx(), "team", T.bothPurged.team);
+        expect(await db.team.findUnique({ where: { id: T.team } })).toBeNull();
+        expect(await db.i3AuditCampaign.count({ where })).toBe(0);
+        expect(await db.i3Audit.count({ where })).toBe(0);
+        const purged = await db.logEntry.findMany({ where: { action: "Purge" } });
+        expect(purged.map((entry) => entry.objectId).sort()).toEqual(
+            [T.team, ...campaigns.map((c) => c.id), ...audits.map((a) => a.id)].sort(),
+        );
 
-        await expectNothingLeft(T.bothPurged);
+        // The other team keeps its campaigns, requests, audits and form instances.
+        expect(await db.i3AuditCampaign.count()).toBe(4);
+        expect(await db.i3AuditRequest.count()).toBe(4);
+        expect(await db.i3Audit.count()).toBe(2);
+        expect(await db.formInstance.count()).toBe(4);
     });
 });
 
@@ -745,10 +626,51 @@ describe("Trash service: I3 bundles", () => {
     });
 
     it("purging a bundle removes it and its lines, and logs the Purge", async () => {
+        // A campaign of the bundle, with an audit: both outlive it.
+        const campaignId = I3AuditCampaignId.create();
+        const requestId = I3AuditRequestId.create();
+        const formInstanceId = FormInstanceId.create();
+        const team = TeamId.create();
+        await db.team.create({ data: { id: team, organizationId: T.org, name: "Rescue" } });
+        await db.i3AuditCampaign.create({
+            data: {
+                id: campaignId,
+                organizationId: T.org,
+                name: "Responder Nov 2026",
+                teamId: team,
+                d4hTeamId: 1,
+                d4hTeamName: "Rescue Team",
+                bundleId: T.toPurge,
+                templates: [],
+                sentAt: new Date(),
+            },
+        });
+        await db.formInstance.create({
+            data: { id: formInstanceId, formKey: "d4h-i3-audit", organizationId: T.org },
+        });
+        await db.i3AuditRequest.create({
+            data: {
+                id: requestId,
+                organizationId: T.org,
+                campaignId,
+                d4hMemberId: 42,
+                memberName: "Sam Lee",
+                heldItems: [],
+                deliveryStatus: "NoEmail",
+                formInstanceId,
+            },
+        });
+        const auditId = await seedI3Audit(db, requestId, {
+            answers: { held: {}, missing: {}, extras: [], comments: "" },
+            submittedAt: new Date(),
+        });
+
         await Trash.purge(ctx(), "i3Bundle", T.toPurge);
 
         expect(await db.i3Bundle.findUnique({ where: { id: T.toPurge } })).toBeNull();
         expect(await db.i3BundleItem.findMany({ where: { bundleId: T.toPurge } })).toEqual([]);
+        expect(await requireCampaignById(ctx(), campaignId)).toMatchObject({ bundleName: null });
+        expect(await requireAuditById(ctx(), auditId)).toMatchObject({ bundleName: null });
         // The template and other bundles' lines are untouched.
         expect(await db.i3Template.findUnique({ where: { id: T.template } })).not.toBeNull();
         expect(await db.i3BundleItem.findMany({ where: { bundleId: T.active } })).toHaveLength(1);

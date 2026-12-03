@@ -19,6 +19,7 @@ import {
     type I3AuditHeldItem,
     type I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
+import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { I3TemplateId } from "@/lib/schemas/i3-template";
 import { I3TemplateVariantId } from "@/lib/schemas/i3-template-variant";
 import { OrganizationId } from "@/lib/schemas/organization";
@@ -197,7 +198,6 @@ describe("audits", () => {
                         teamId: organizationId === S.org ? S.team : S.otherOrgTeam,
                         d4hTeamId: TEAM_ID,
                         d4hTeamName: "Rescue Team",
-                        bundleName: "Responder",
                         templates: [helmetTemplate, deletedTemplate],
                         sentAt: submittedAt,
                     },
@@ -427,6 +427,7 @@ describe("audits", () => {
         const TORCH_KIND = 70;
         const CREATED_ITEM_ID = 777;
         const A = {
+            bundle: I3BundleId.create(),
             campaign: I3AuditCampaignId.create(),
             radio: I3TemplateId.create(),
             radioVariant: I3TemplateVariantId.create(),
@@ -575,6 +576,9 @@ describe("audits", () => {
                     },
                 },
             });
+            await db.i3Bundle.create({
+                data: { id: A.bundle, organizationId: S.org, name: "Responder", description: "" },
+            });
             await db.i3AuditCampaign.create({
                 data: {
                     id: A.campaign,
@@ -583,7 +587,7 @@ describe("audits", () => {
                     teamId: S.team,
                     d4hTeamId: TEAM_ID,
                     d4hTeamName: "Rescue Team",
-                    bundleName: "Responder",
+                    bundleId: A.bundle,
                     templates: [
                         template(S.helmet, "Helmet"),
                         template(A.radio, "Radio", [
@@ -948,60 +952,57 @@ describe("audits", () => {
             }
         });
 
-        /** Run `fn` with John's audit changed, then put it back. */
-        async function withJohnAudit(
-            data: { campaignId?: null; campaignName?: null; requestId?: null },
-            fn: () => Promise<void>,
-        ) {
-            await db.i3Audit.update({ where: { id: johnAudit }, data });
+        it.each([
+            ["named by its bundle", "Audit Responder"],
+            ["unnamed once its bundle is purged", "Audit"],
+        ] as const)("applies a standalone audit's fixes, %s", async (_, source) => {
+            await db.i3Audit.update({
+                where: { id: johnAudit },
+                data: {
+                    campaignId: null,
+                    requestId: null,
+                    bundleId: source === "Audit" ? null : A.bundle,
+                },
+            });
             try {
-                await fn();
+                const deps = makeDeps();
+
+                expect(await requireAuditById(ctx(), johnAudit)).toMatchObject({
+                    bundleName: source === "Audit" ? null : "Responder",
+                    campaign: null,
+                    canApply: true,
+                    isMemberEditing: false,
+                });
+                expect(await apply([K.lost], deps)).toMatchObject({
+                    auditId: johnAudit,
+                    campaignId: null,
+                    applied: [{ key: K.lost }],
+                });
+                expect(deps.patchD4HEquipmentItem).toHaveBeenCalledExactlyOnceWith(
+                    accessToken,
+                    TEAM_ID,
+                    11,
+                    {
+                        status: "LOST",
+                        updateNotes: `${source}: John Smith reported they don't have it.`,
+                    },
+                );
+                const entry = await db.logEntry.findFirstOrThrow({
+                    where: { objectType: "D4HEquipmentItem", objectId: "11" },
+                    orderBy: { sequence: "desc" },
+                    include: { objects: true },
+                });
+                expect(
+                    entry.objects
+                        .filter((object) => object.role === "context")
+                        .map((object) => object.objectType),
+                ).toEqual(["I3Audit"]);
             } finally {
                 await db.i3Audit.update({
                     where: { id: johnAudit },
-                    data: { campaignId: A.campaign, campaignName: "Fixes", requestId: A.john },
+                    data: { campaignId: A.campaign, requestId: A.john, bundleId: A.bundle },
                 });
             }
-        }
-
-        it("applies a standalone audit's fixes, named by its bundle", async () => {
-            await withJohnAudit(
-                { campaignId: null, campaignName: null, requestId: null },
-                async () => {
-                    const deps = makeDeps();
-
-                    expect(await requireAuditById(ctx(), johnAudit)).toMatchObject({
-                        campaign: null,
-                        campaignName: null,
-                        canApply: true,
-                        isMemberEditing: false,
-                    });
-                    expect(await apply([K.lost], deps)).toMatchObject({
-                        auditId: johnAudit,
-                        campaignId: null,
-                        applied: [{ key: K.lost }],
-                    });
-                    expect(deps.patchD4HEquipmentItem).toHaveBeenCalledExactlyOnceWith(
-                        accessToken,
-                        TEAM_ID,
-                        11,
-                        {
-                            status: "LOST",
-                            updateNotes: "Audit Responder: John Smith reported they don't have it.",
-                        },
-                    );
-                    const entry = await db.logEntry.findFirstOrThrow({
-                        where: { objectType: "D4HEquipmentItem", objectId: "11" },
-                        orderBy: { sequence: "desc" },
-                        include: { objects: true },
-                    });
-                    expect(
-                        entry.objects
-                            .filter((object) => object.role === "context")
-                            .map((object) => object.objectType),
-                    ).toEqual(["I3Audit"]);
-                },
-            );
         });
 
         /** Expect the audit's apply to be refused before D4H is touched, and its page to say so. */
@@ -1018,12 +1019,6 @@ describe("audits", () => {
 
         it("refuses a withdrawn member's audit", async () => {
             await expectRefused(withdrawnAudit);
-        });
-
-        it("refuses a purged campaign's audit", async () => {
-            await withJohnAudit({ campaignId: null, requestId: null }, () =>
-                expectRefused(johnAudit),
-            );
         });
 
         it.each(["Archived", "Deleted"] as const)(

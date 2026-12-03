@@ -130,11 +130,10 @@ export type I3AuditSummary = {
     id: I3AuditId;
     memberName: string;
     team: { id: TeamId; name: string };
-    bundleName: string;
-    /** Null for a standalone audit, or once its campaign is purged. */
+    /** Null once the bundle is purged. */
+    bundleName: string | null;
+    /** Null for a standalone audit. */
     campaign: { id: I3AuditCampaignId; name: string; status: RecordStatus } | null;
-    /** What its campaign was called, kept once it's purged; null for a standalone audit. */
-    campaignName: string | null;
     submittedAt: Date;
 };
 
@@ -158,9 +157,8 @@ export type I3AuditDetail = I3AuditSummary & {
 const summarySelect = {
     id: true,
     memberName: true,
-    bundleName: true,
-    campaignName: true,
     submittedAt: true,
+    bundle: { select: { name: true } },
     team: { select: { id: true, name: true } },
     campaign: { select: { id: true, name: true, status: true } },
 } as const;
@@ -168,9 +166,8 @@ const summarySelect = {
 function toAuditSummary(audit: {
     id: string;
     memberName: string;
-    bundleName: string;
-    campaignName: string | null;
     submittedAt: Date;
+    bundle: { name: string } | null;
     team: { id: string; name: string };
     campaign: { id: string; name: string; status: RecordStatus } | null;
 }): I3AuditSummary {
@@ -179,16 +176,14 @@ function toAuditSummary(audit: {
         id: I3AuditId.schema.parse(audit.id),
         memberName: audit.memberName,
         team: { id: TeamId.schema.parse(team.id), name: team.name },
-        bundleName: audit.bundleName,
+        bundleName: audit.bundle?.name ?? null,
         campaign: campaign && { ...campaign, id: I3AuditCampaignId.schema.parse(campaign.id) },
-        campaignName: audit.campaignName,
         submittedAt: audit.submittedAt,
     };
 }
 
 /**
- * The organization's audits, newest submit first, withdrawn members' and Deleted campaigns'
- * included.
+ * The organization's audits, newest submit first, withdrawn members' included.
  */
 export async function listAudits(ctx: OrgServiceContext): Promise<I3AuditSummary[]> {
     const audits = await ctx.prisma.i3Audit.findMany({
@@ -256,14 +251,10 @@ export async function requireAuditById(
  */
 function applyRefusal(audit: {
     memberName: string;
-    campaignName: string | null;
     campaign: { name: string; status: RecordStatus } | null;
     request: { withdrawnAt: Date | null } | null;
 }): string | null {
-    if (audit.campaignName === null) return null;
-    if (audit.campaign === null) {
-        return `Audit Campaign ${audit.campaignName} has been purged, so its fixes can't be applied.`;
-    }
+    if (audit.campaign === null) return null;
     if (audit.campaign.status !== "Active") {
         return `Audit Campaign ${audit.campaign.name} is ${audit.campaign.status}, so its fixes can't be applied.`;
     }
@@ -510,7 +501,7 @@ export const defaultI3AuditApplyDeps: I3AuditApplyDeps = {
  *
  * @throws NotFoundError if the audit isn't in the organization, or the token doesn't reach its D4H
  * team.
- * @throws ValidationError if its campaign isn't Active (or is purged), or its member is withdrawn.
+ * @throws ValidationError if its campaign isn't Active, or its member is withdrawn.
  */
 export async function applyFixes(
     ctx: OrgServiceContext,
@@ -527,9 +518,8 @@ export async function applyFixes(
             ...comparedSelect,
             d4hTeamId: true,
             templates: true,
-            bundleName: true,
-            campaignName: true,
             formInstanceId: true,
+            bundle: { select: { name: true } },
             campaign: { select: { id: true, name: true, status: true } },
             request: { select: { id: true, withdrawnAt: true } },
         },
@@ -614,7 +604,9 @@ export async function applyFixes(
               ]
             : []),
     ];
-    const reported = `Audit ${record.campaignName ?? record.bundleName}: ${audit.memberName} reported`;
+    // The campaign, or a standalone audit's bundle, unless that's purged.
+    const source = record.campaign?.name ?? record.bundle?.name;
+    const reported = `Audit${source ? ` ${source}` : ""}: ${audit.memberName} reported`;
 
     const result: I3AuditApplyResult = {
         auditId,

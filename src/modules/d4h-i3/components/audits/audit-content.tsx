@@ -79,16 +79,15 @@ export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
                         </DataItem>
                         <DataItem>
                             <DataItemTitle>Bundle</DataItemTitle>
-                            <DataItemValue>{audit.bundleName}</DataItemValue>
+                            <DataItemValue>{audit.bundleName ?? "—"}</DataItemValue>
                         </DataItem>
                         <DataItem>
                             <DataItemTitle>Campaign</DataItemTitle>
                             <DataItemValue>
-                                {/* A purged campaign keeps its name here, unlinked. */}
                                 {audit.campaign ? (
                                     <I3AuditCampaignLink campaign={audit.campaign} />
                                 ) : (
-                                    (audit.campaignName ?? "—")
+                                    "—"
                                 )}
                             </DataItemValue>
                         </DataItem>

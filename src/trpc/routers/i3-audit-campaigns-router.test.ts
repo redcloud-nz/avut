@@ -385,7 +385,6 @@ describe("i3AuditCampaignsRouter", () => {
                     d4hTeamId: TEAM_ID,
                     d4hTeamName: "Rescue Team",
                     bundleId: T.bundle,
-                    bundleName: "Responder",
                     templates: [template],
                     sentAt,
                     sentById: T.admin,
@@ -400,7 +399,6 @@ describe("i3AuditCampaignsRouter", () => {
                     teamId: T.team,
                     d4hTeamId: TEAM_ID,
                     d4hTeamName: "Rescue Team",
-                    bundleName: "Elsewhere",
                     templates: [],
                 },
             });
@@ -1033,7 +1031,6 @@ describe("i3AuditCampaignsRouter", () => {
                         teamId: T.team,
                         d4hTeamId: TEAM_ID,
                         d4hTeamName: "Rescue Team",
-                        bundleName: "Responder",
                         templates: [template],
                         sentAt: submittedAt,
                     },

@@ -330,7 +330,6 @@ describe("campaigns", () => {
                 d4hTeamId: TEAM_ID,
                 d4hTeamName: "Rescue Team",
                 bundleId: S.bundle,
-                bundleName: "Responder",
                 sentAt: null,
                 sentById: null,
                 requests: [],
@@ -579,6 +578,22 @@ describe("campaigns", () => {
                     makeDeps(),
                 ),
             ).rejects.toBeInstanceOf(NotFoundError);
+        });
+
+        it("names the campaign in the email when its bundle is purged", async () => {
+            const { campaignId } = await draftWithMembers();
+            await db.i3AuditCampaign.update({
+                where: { id: campaignId },
+                data: { name: "Winter check", bundleId: null },
+            });
+            const deps = makeDeps();
+
+            await send(campaignId, deps);
+
+            expect(deps.sendEmail.mock.calls[0][0].subject).toContain("Winter check");
+            expect(await requireCampaignById(ctx(), campaignId)).toMatchObject({
+                bundleName: null,
+            });
         });
 
         it("marks a failed send Failed with no token, and sends the rest", async () => {
@@ -1370,6 +1385,56 @@ describe("campaigns", () => {
             const campaignId = await sentCampaign();
             await deleteCampaign(ctx(), campaignId);
             await expect(deleteCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(ValidationError);
+        });
+
+        describe("a campaign with a submitted audit", () => {
+            const submitAudit = async (campaignId: I3AuditCampaignId, withdrawn = false) => {
+                const [request] = await requestsOf(campaignId);
+                if (withdrawn) {
+                    await withdrawRequest(ctx(), I3AuditRequestId.schema.parse(request.id));
+                }
+                await seedI3Audit(db, request.id, {
+                    answers: { held: {}, missing: {}, extras: [], comments: "" },
+                    submittedAt: new Date(),
+                });
+            };
+
+            async function expectDeleteRefused(campaignId: I3AuditCampaignId) {
+                const error = await deleteCampaign(ctx(), campaignId).catch(
+                    (caught: unknown) => caught,
+                );
+                expect(error).toBeInstanceOf(ValidationError);
+                expect((error as Error).message).toMatch(
+                    /has submitted audits, so it can't be deleted\. Archive it instead\.$/,
+                );
+                expect(await statusOfCampaign(campaignId)).toBe("Active");
+                expect(await entriesOf(campaignId, "Delete")).toHaveLength(0);
+            }
+
+            it("can't be deleted, even when its only audit is a withdrawn member's", async () => {
+                for (const withdrawn of [false, true]) {
+                    const campaignId = await sentCampaign();
+                    await submitAudit(campaignId, withdrawn);
+                    await expectDeleteRefused(campaignId);
+                }
+            });
+
+            it("can't be deleted when the submit lands after the first check", async () => {
+                const campaignId = await sentCampaign();
+                const count = db.i3Audit.count.bind(db.i3Audit);
+                const spy = vi.spyOn(db.i3Audit, "count").mockImplementationOnce((async (
+                    args: Parameters<typeof count>[0],
+                ) => {
+                    const found = await count(args);
+                    await submitAudit(campaignId);
+                    return found;
+                }) as unknown as typeof count);
+                try {
+                    await expectDeleteRefused(campaignId);
+                } finally {
+                    spy.mockRestore();
+                }
+            });
         });
 
         it("recovers a Deleted campaign to Active, and refuses one that isn't Deleted", async () => {

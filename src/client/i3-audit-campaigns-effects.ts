@@ -65,10 +65,10 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
     ],
-    // Gone from the list, and into the Rubbish bin; its page navigates away (`meta.navigates`).
+    // Gone from the list, and into the Rubbish bin; its page navigates away (`meta.navigates`). One
+    // with audits can't be deleted.
     deleteCampaign: ({ organizationId }, { campaignId }) => [
         ...campaignChanged(organizationId, campaignId),
-        ...campaignAuditsChanged(organizationId),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId })),
     ],
     // Gone from the list; its page navigates away (`meta.navigates`).

@@ -70,7 +70,6 @@ describe("publicFormsRouter audit", () => {
                 teamId: S.team,
                 d4hTeamId: TEAM_ID,
                 d4hTeamName: "Rescue Team",
-                bundleName: "Responder",
                 templates: [gloves],
                 sentAt: new Date(),
             },

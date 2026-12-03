@@ -128,8 +128,8 @@ function lastActivityOf(request: {
  * An audit campaign's page: the campaign's record, its members by status, and the members
  * table, which the status strip filters. Hosts the page's dialogs, `?action=add-members` and, on a
  * Draft, `?action=send`; the record card's ⋮ ones, `?action=discard` on a Draft, `archive` on a
- * sent Active campaign, `restore` on an Archived one and `delete` on either; and the per-request
- * ones, `?action=…&requestId=…`:
+ * sent Active campaign, `restore` on an Archived one and `delete` on either until it has an audit;
+ * and the per-request ones, `?action=…&requestId=…`:
  * `view-answers` and, as the member's state allows, `resend`, `remove` (Draft), `withdraw` (sent)
  * and `re-add` (withdrawn).
  *
@@ -177,7 +177,9 @@ export function D4HI3Module_AuditCampaign_Content({
     const canDiscard = isDraft;
     const canArchive = !isDraft && campaign.status === "Active";
     const canRestore = !isDraft && campaign.status === "Archived";
-    const canDelete = !isDraft && campaign.status !== "Deleted";
+    // Submitted audits are kept, and their campaign with them: it can only be archived.
+    const hasAudit = campaign.requests.some((request) => request.auditId !== null);
+    const canDelete = !isDraft && campaign.status !== "Deleted" && !hasAudit;
 
     // The record card's ⋮, hidden-not-disabled: only what the campaign's state allows now.
     const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -423,7 +425,7 @@ export function D4HI3Module_AuditCampaign_Content({
                         </DataItem>
                         <DataItem>
                             <DataItemTitle>Bundle</DataItemTitle>
-                            <DataItemValue>{campaign.bundleName}</DataItemValue>
+                            <DataItemValue>{campaign.bundleName ?? "—"}</DataItemValue>
                         </DataItem>
                         <DataItem>
                             <DataItemTitle>Status</DataItemTitle>
