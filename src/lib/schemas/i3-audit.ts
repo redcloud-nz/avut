@@ -5,7 +5,10 @@
 
 import * as z from "zod";
 
-import type { I3AuditDeliveryStatus as I3AuditDeliveryStatusRecord } from "@/generated/prisma/client";
+import type {
+    I3AuditDeliveryStatus as I3AuditDeliveryStatusRecord,
+    I3Auditor as I3AuditorRecord,
+} from "@/generated/prisma/client";
 
 import { nanoId16 } from "../id";
 import { zodNanoId16 } from "../validation";
@@ -35,6 +38,11 @@ export const I3AuditRequestId = {
 } as const;
 
 export type I3AuditRequestId = string & z.BRAND<"I3AuditRequestId">;
+
+/** Who fills in an audit: the D4H member themselves, or an equipment officer. */
+export const I3Auditor = z.enum(["Member", "Officer"]) satisfies z.ZodType<I3AuditorRecord>;
+
+export type I3Auditor = z.infer<typeof I3Auditor>;
 
 /**
  * How a request's last send went. `Unsent`: on a Draft, no link yet. `Pending`: claimed, send not

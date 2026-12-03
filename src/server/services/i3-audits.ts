@@ -4,8 +4,9 @@
  */
 
 /**
- * Submitted I3 audits: what members need, how their answers differ from D4H, and applying the
- * fixes. See `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`.
+ * Submitted I3 audits: reading them, what members need, how their answers differ from D4H, and
+ * applying the fixes. See `docs/plans/2026-12-03-i3-audits.md` and
+ * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`.
  */
 
 import "server-only";
@@ -33,11 +34,14 @@ import type { D4HWhoami } from "@/lib/schemas/d4h/whoami";
 import {
     I3AuditCampaignId,
     I3AuditHeldItem,
-    I3AuditRequestId,
+    I3AuditId,
     I3AuditResponseData,
     I3AuditTemplate,
+    type I3Auditor,
 } from "@/lib/schemas/i3-audit";
 import { LogBatchId } from "@/lib/schemas/log-entry";
+import { TeamId } from "@/lib/schemas/team";
+import type { RecordStatus } from "@/lib/validation";
 import { toD4HCredentialRef } from "@/server/d4h-access-token";
 import { fetchD4HWhoami, fetchD4HWhoamiCached } from "@/server/d4h-api/client";
 import { createD4HEquipmentItem, patchD4HEquipmentItem } from "@/server/d4h-api/equipment";
@@ -45,7 +49,7 @@ import { createLogBatch } from "@/server/log-entry";
 import { Messages } from "@/trpc/messages";
 
 import * as D4HTasks from "./d4h-tasks";
-import { readTeamRecipients, requireActive, snapshotCampaignMembers } from "./i3-audit-snapshot";
+import { readTeamRecipients, snapshotCampaignMembers } from "./i3-audit-snapshot";
 import * as I3Templates from "./i3-templates";
 import { withBatch, type OrgServiceContext } from "./service-context";
 
@@ -119,41 +123,209 @@ export async function getNeedsReportCsv(
     return needsReportCsv(await loadSubmittedAnswers(ctx, campaignId));
 }
 
+// Audits
+
+/** An audit, as its list row shows it. */
+export type I3AuditSummary = {
+    id: I3AuditId;
+    memberName: string;
+    team: { id: TeamId; name: string };
+    bundleName: string;
+    /** Null for a standalone audit, or once its campaign is purged. */
+    campaign: { id: I3AuditCampaignId; name: string; status: RecordStatus } | null;
+    /** What its campaign was called, kept once it's purged; null for a standalone audit. */
+    campaignName: string | null;
+    submittedAt: Date;
+};
+
+/** An audit, with what the member was asked and the answers. */
+export type I3AuditDetail = I3AuditSummary & {
+    d4hTeamName: string;
+    auditor: I3Auditor;
+    /** The officer who did it; null for a member's own, or once their account is purged. */
+    recordedByName: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+    templates: I3AuditTemplate[];
+    heldItems: I3AuditHeldItem[];
+    answers: I3AuditResponseData;
+    /** Whether its fixes can be applied: `applyFixes` refuses it otherwise. */
+    canApply: boolean;
+    /** Whether the member has reopened their form, and can still submit it again. */
+    isMemberEditing: boolean;
+};
+
+const summarySelect = {
+    id: true,
+    memberName: true,
+    bundleName: true,
+    campaignName: true,
+    submittedAt: true,
+    team: { select: { id: true, name: true } },
+    campaign: { select: { id: true, name: true, status: true } },
+} as const;
+
+function toAuditSummary(audit: {
+    id: string;
+    memberName: string;
+    bundleName: string;
+    campaignName: string | null;
+    submittedAt: Date;
+    team: { id: string; name: string };
+    campaign: { id: string; name: string; status: RecordStatus } | null;
+}): I3AuditSummary {
+    const { team, campaign } = audit;
+    return {
+        id: I3AuditId.schema.parse(audit.id),
+        memberName: audit.memberName,
+        team: { id: TeamId.schema.parse(team.id), name: team.name },
+        bundleName: audit.bundleName,
+        campaign: campaign && { ...campaign, id: I3AuditCampaignId.schema.parse(campaign.id) },
+        campaignName: audit.campaignName,
+        submittedAt: audit.submittedAt,
+    };
+}
+
+/**
+ * The organization's audits, newest submit first, withdrawn members' and Deleted campaigns'
+ * included.
+ */
+export async function listAudits(ctx: OrgServiceContext): Promise<I3AuditSummary[]> {
+    const audits = await ctx.prisma.i3Audit.findMany({
+        where: { organizationId: ctx.organizationId },
+        select: summarySelect,
+        orderBy: { submittedAt: "desc" },
+    });
+    return audits.map(toAuditSummary);
+}
+
+/**
+ * An audit, with what the member was asked and the answers.
+ *
+ * @throws NotFoundError if the audit isn't in the organization.
+ */
+export async function requireAuditById(
+    ctx: OrgServiceContext,
+    auditId: I3AuditId,
+): Promise<I3AuditDetail> {
+    const audit = await ctx.prisma.i3Audit.findFirst({
+        where: { id: auditId, organizationId: ctx.organizationId },
+        select: {
+            ...summarySelect,
+            d4hTeamName: true,
+            auditor: true,
+            recordedBy: { select: { name: true } },
+            createdAt: true,
+            updatedAt: true,
+            templates: true,
+            heldItems: true,
+            answers: true,
+            request: { select: { withdrawnAt: true } },
+            formInstance: { select: { formStatus: true } },
+        },
+    });
+    if (!audit) throw new NotFoundError(`I3Audit(id=${auditId}) not found.`);
+
+    return {
+        ...toAuditSummary(audit),
+        d4hTeamName: audit.d4hTeamName,
+        auditor: audit.auditor,
+        recordedByName: audit.recordedBy?.name ?? null,
+        createdAt: audit.createdAt,
+        updatedAt: audit.updatedAt,
+        templates: z.array(I3AuditTemplate).parse(audit.templates),
+        heldItems: z.array(I3AuditHeldItem).parse(audit.heldItems),
+        answers: I3AuditResponseData.parse(audit.answers),
+        canApply: applyRefusal(audit) === null,
+        isMemberEditing:
+            audit.request !== null &&
+            audit.request.withdrawnAt === null &&
+            audit.campaign?.status === "Active" &&
+            audit.formInstance.formStatus === "Draft",
+    };
+}
+
+/**
+ * Why an audit's fixes can't be applied, or null when they can (decision 10 of
+ * `docs/plans/2026-12-03-i3-audits.md`): only while its campaign is Active and its member isn't
+ * withdrawn. A standalone audit's always can.
+ */
+function applyRefusal(audit: {
+    memberName: string;
+    campaignName: string | null;
+    campaign: { name: string; status: RecordStatus } | null;
+    request: { withdrawnAt: Date | null } | null;
+}): string | null {
+    if (audit.campaignName === null) return null;
+    if (audit.campaign === null) {
+        return `Audit Campaign ${audit.campaignName} has been purged, so its fixes can't be applied.`;
+    }
+    if (audit.campaign.status !== "Active") {
+        return `Audit Campaign ${audit.campaign.name} is ${audit.campaign.status}, so its fixes can't be applied.`;
+    }
+    if (audit.request?.withdrawnAt) return `${audit.memberName} has been withdrawn.`;
+    return null;
+}
+
 // Differences from D4H
 
-/** A submitted, not withdrawn, request as the differences compare it. */
-type DifferenceRequest = {
-    id: I3AuditRequestId;
+/** An audit as the differences compare it. */
+type ComparedAudit = {
+    id: I3AuditId;
     d4hMemberId: number;
     memberName: string;
     heldItems: I3AuditHeldItem[];
-    answer: I3AuditResponseData;
+    answers: I3AuditResponseData;
 };
 
+const comparedSelect = {
+    id: true,
+    d4hMemberId: true,
+    memberName: true,
+    heldItems: true,
+    answers: true,
+} as const;
+
+function toComparedAudit(audit: {
+    id: string;
+    d4hMemberId: number;
+    memberName: string;
+    heldItems: unknown;
+    answers: unknown;
+}): ComparedAudit {
+    return {
+        id: I3AuditId.schema.parse(audit.id),
+        d4hMemberId: audit.d4hMemberId,
+        memberName: audit.memberName,
+        heldItems: z.array(I3AuditHeldItem).parse(audit.heldItems),
+        answers: I3AuditResponseData.parse(audit.answers),
+    };
+}
+
 /**
- * Compare requests of a campaign with D4H now (decisions 4–6 of
- * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`): the live comparison over the requests'
+ * Compare audits of one D4H team with D4H now (decisions 4–6 of
+ * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`): the live comparison over the audits'
  * members, the D4H team's current members, open tasks and the token's permissions from
- * `readWhoami`. Shared by `listDifferences` and `applyFixes`, so an apply acts on exactly what
+ * `readWhoami`. Shared by the differences reads and `applyFixes`, so an apply acts on exactly what
  * the page would show. With `freshMembers`, the team's members are read from D4H rather than the
  * hours-long cache.
  *
  * @throws NotFoundError if the token doesn't reach the D4H team.
  */
-async function compareRequests(
+async function compareAudits(
     ctx: OrgServiceContext,
     {
         accessToken,
         d4hTeamId,
         templates,
-        requests,
+        audits,
         readWhoami,
         freshMembers = false,
     }: {
         accessToken: D4HAccessToken_ServerOnly;
         d4hTeamId: number;
         templates: readonly I3AuditTemplate[];
-        requests: readonly DifferenceRequest[];
+        audits: readonly ComparedAudit[];
         readWhoami: () => Promise<D4HWhoami>;
         freshMembers?: boolean;
     },
@@ -167,9 +339,9 @@ async function compareRequests(
             accessToken,
             d4hTeamId,
             templates,
-            members: requests.map((request) => ({
-                id: request.d4hMemberId,
-                name: request.memberName,
+            members: audits.map((audit) => ({
+                id: audit.d4hMemberId,
+                name: audit.memberName,
             })),
         }),
     ]);
@@ -190,21 +362,21 @@ async function compareRequests(
     return {
         permissions,
         comparison,
-        members: requests.map((request) => {
-            const live = liveByMember.get(request.d4hMemberId) ?? {};
+        members: audits.map((audit) => {
+            const live = liveByMember.get(audit.d4hMemberId) ?? {};
             return {
-                request,
-                inTeam: inTeam.has(request.d4hMemberId),
+                audit,
+                inTeam: inTeam.has(audit.d4hMemberId),
                 live,
                 differences: diffAnswers({
                     templates,
                     liveTemplateIds: comparison.liveTemplateIds,
-                    snapshotHeld: request.heldItems,
+                    snapshotHeld: audit.heldItems,
                     live,
-                    answer: request.answer,
+                    answer: audit.answers,
                     openTasks: tasks,
                     permissions,
-                    inTeam: inTeam.has(request.d4hMemberId),
+                    inTeam: inTeam.has(audit.d4hMemberId),
                     variantD4H: comparison.variantD4H,
                     templateD4H: comparison.templateD4H,
                 }),
@@ -214,17 +386,69 @@ async function compareRequests(
 }
 
 /**
+ * The audits' differences as the pages show them. The token's permissions come from a cached
+ * whoami: they decide what's shown, and an apply re-reads them.
+ */
+async function readDifferences(
+    ctx: OrgServiceContext,
+    input: {
+        accessToken: D4HAccessToken_ServerOnly;
+        d4hTeamId: number;
+        templates: readonly I3AuditTemplate[];
+        audits: readonly ComparedAudit[];
+    },
+): Promise<I3AuditDifferences> {
+    const { permissions, members } = await compareAudits(ctx, {
+        ...input,
+        readWhoami: () => fetchD4HWhoamiCached(toD4HCredentialRef(input.accessToken)),
+    });
+    return {
+        permissions,
+        members: members.map(({ audit, inTeam, differences }) => ({
+            auditId: audit.id,
+            memberName: audit.memberName,
+            inTeam,
+            differences,
+        })),
+    };
+}
+
+/**
+ * One audit's differences from D4H, compared as `listCampaignDifferences` does, with the audit's
+ * member the only entry. Read whether or not its fixes can be applied.
+ *
+ * @throws NotFoundError if the audit isn't in the organization, or the token doesn't reach its D4H
+ * team.
+ */
+export async function listAuditDifferences(
+    ctx: OrgServiceContext,
+    { accessToken, auditId }: { accessToken: D4HAccessToken_ServerOnly; auditId: I3AuditId },
+): Promise<I3AuditDifferences> {
+    const audit = await ctx.prisma.i3Audit.findFirst({
+        where: { id: auditId, organizationId: ctx.organizationId },
+        select: { ...comparedSelect, d4hTeamId: true, templates: true },
+    });
+    if (!audit) throw new NotFoundError(`I3Audit(id=${auditId}) not found.`);
+
+    return readDifferences(ctx, {
+        accessToken,
+        d4hTeamId: audit.d4hTeamId,
+        templates: z.array(I3AuditTemplate).parse(audit.templates),
+        audits: [toComparedAudit(audit)],
+    });
+}
+
+/**
  * The campaign's differences from D4H, per submitted (and not withdrawn) member, by member name
  * (decisions 4–6 of `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`): each member's last
  * submitted answer against their snapshotted held items and what D4H records as issued to them
  * now, read live. A member no longer in the D4H team is still compared. Members with no
- * differences are included. The token's permissions come from a cached whoami: they decide what's
- * shown, and an apply re-reads them.
+ * differences are included.
  *
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
  */
-export async function listDifferences(
+export async function listCampaignDifferences(
     ctx: OrgServiceContext,
     {
         accessToken,
@@ -236,52 +460,19 @@ export async function listDifferences(
         select: {
             d4hTeamId: true,
             templates: true,
-            requests: {
-                where: { audit: { isNot: null }, withdrawnAt: null },
-                select: {
-                    id: true,
-                    d4hMemberId: true,
-                    memberName: true,
-                    heldItems: true,
-                    audit: { select: { answers: true } },
-                },
-            },
+            audits: { where: { request: { withdrawnAt: null } }, select: comparedSelect },
         },
     });
     if (!campaign) throw new NotFoundError(`I3AuditCampaign(id=${campaignId}) not found.`);
-    const requests = campaign.requests
-        .flatMap((request) =>
-            request.audit === null
-                ? []
-                : [
-                      {
-                          id: I3AuditRequestId.schema.parse(request.id),
-                          d4hMemberId: request.d4hMemberId,
-                          memberName: request.memberName,
-                          heldItems: z.array(I3AuditHeldItem).parse(request.heldItems),
-                          answer: I3AuditResponseData.parse(request.audit.answers),
-                      },
-                  ],
-        )
-        .toSorted((a, b) => a.memberName.localeCompare(b.memberName));
 
-    const { permissions, members } = await compareRequests(ctx, {
+    return readDifferences(ctx, {
         accessToken,
         d4hTeamId: campaign.d4hTeamId,
         templates: z.array(I3AuditTemplate).parse(campaign.templates),
-        requests,
-        readWhoami: () => fetchD4HWhoamiCached(toD4HCredentialRef(accessToken)),
+        audits: campaign.audits
+            .map(toComparedAudit)
+            .toSorted((a, b) => a.memberName.localeCompare(b.memberName)),
     });
-
-    return {
-        permissions,
-        members: members.map(({ request, inTeam, differences }) => ({
-            requestId: request.id,
-            memberName: request.memberName,
-            inTeam,
-            differences,
-        })),
-    };
 }
 
 /** The D4H calls `applyFixes` makes, injectable so tests never reach D4H. */
@@ -299,8 +490,8 @@ export const defaultI3AuditApplyDeps: I3AuditApplyDeps = {
 };
 
 /**
- * Apply a member's selected differences from D4H (decisions 6–8 of
- * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`). Their differences are recomputed live,
+ * Apply an audit's selected differences from D4H (decisions 6–8 of
+ * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`). They're recomputed live,
  * with the token's permissions read uncached (and the team's members too, when an `unrecorded:`
  * key would create an item located with the member), and only the keys still present and
  * selectable are acted on, each by its recomputed fix: `patch-lost` marks the item LOST in D4H,
@@ -313,57 +504,45 @@ export const defaultI3AuditApplyDeps: I3AuditApplyDeps = {
  * and leaves no empty batch. A failed fix doesn't stop the rest; it's reported with why. A D4H
  * write whose log entry fails is still reported applied, with a warning, since D4H has it.
  *
- * @throws NotFoundError if the request isn't in the organization, or the token doesn't reach the
- * campaign's D4H team.
- * @throws ValidationError if the campaign isn't Active, or the member is withdrawn or hasn't
- * submitted.
+ * @throws NotFoundError if the audit isn't in the organization, or the token doesn't reach its D4H
+ * team.
+ * @throws ValidationError if its campaign isn't Active (or is purged), or its member is withdrawn.
  */
 export async function applyFixes(
     ctx: OrgServiceContext,
     {
         accessToken,
-        requestId,
+        auditId,
         keys,
-    }: { accessToken: D4HAccessToken_ServerOnly; requestId: I3AuditRequestId; keys: string[] },
+    }: { accessToken: D4HAccessToken_ServerOnly; auditId: I3AuditId; keys: string[] },
     deps: I3AuditApplyDeps = defaultI3AuditApplyDeps,
 ): Promise<I3AuditApplyResult> {
-    const record = await ctx.prisma.i3AuditRequest.findFirst({
-        where: { id: requestId, organizationId: ctx.organizationId },
+    const record = await ctx.prisma.i3Audit.findFirst({
+        where: { id: auditId, organizationId: ctx.organizationId },
         select: {
-            campaignId: true,
-            d4hMemberId: true,
-            memberName: true,
-            heldItems: true,
-            withdrawnAt: true,
-            audit: { select: { answers: true } },
+            ...comparedSelect,
+            d4hTeamId: true,
+            templates: true,
+            bundleName: true,
+            campaignName: true,
             formInstanceId: true,
-            campaign: { select: { name: true, status: true, d4hTeamId: true, templates: true } },
+            campaign: { select: { id: true, name: true, status: true } },
+            request: { select: { id: true, withdrawnAt: true } },
         },
     });
-    if (!record) throw new NotFoundError(`I3AuditRequest(id=${requestId}) not found.`);
-    requireActive(record.campaign);
-    if (record.withdrawnAt !== null) {
-        throw new ValidationError(`${record.memberName} has been withdrawn.`);
-    }
-    if (record.audit === null) {
-        throw new ValidationError(`${record.memberName} hasn't submitted their audit.`);
-    }
-    const campaignId = I3AuditCampaignId.schema.parse(record.campaignId);
-    const { d4hTeamId, name: campaignName } = record.campaign;
-    const templates = z.array(I3AuditTemplate).parse(record.campaign.templates);
-    const request: DifferenceRequest = {
-        id: requestId,
-        d4hMemberId: record.d4hMemberId,
-        memberName: record.memberName,
-        heldItems: z.array(I3AuditHeldItem).parse(record.heldItems),
-        answer: I3AuditResponseData.parse(record.audit.answers),
-    };
+    if (!record) throw new NotFoundError(`I3Audit(id=${auditId}) not found.`);
+    const refusal = applyRefusal(record);
+    if (refusal !== null) throw new ValidationError(refusal);
 
-    const { comparison, members } = await compareRequests(ctx, {
+    const { d4hTeamId, request } = record;
+    const templates = z.array(I3AuditTemplate).parse(record.templates);
+    const audit = toComparedAudit(record);
+
+    const { comparison, members } = await compareAudits(ctx, {
         accessToken,
         d4hTeamId,
         templates,
-        requests: [request],
+        audits: [audit],
         readWhoami: () => deps.fetchWhoami(accessToken),
         // A create locates the item with the member: don't trust a cached "still in the team".
         freshMembers: keys.some((key) => key.startsWith("unrecorded:")),
@@ -390,7 +569,7 @@ export async function applyFixes(
                       id: batchId,
                       operationKey: "i3-audit-apply-fixes",
                       userId: ctx.userId,
-                      description: `Audit fixes applied for ${request.memberName}`,
+                      description: `Audit fixes applied for ${audit.memberName}`,
                   },
                   ctx.prisma,
               );
@@ -408,7 +587,7 @@ export async function applyFixes(
             return undefined;
         } catch (err) {
             console.error(
-                `Audit apply for I3AuditRequest(id=${requestId}): ${options.description ?? options.objectId} succeeded in D4H, but its log entry failed:`,
+                `Audit apply for I3Audit(id=${auditId}): ${options.description ?? options.objectId} succeeded in D4H, but its log entry failed:`,
                 err,
             );
             return "Done in D4H, but not recorded in the AVUT history.";
@@ -420,12 +599,22 @@ export async function applyFixes(
         (fitContext ??= I3Templates.getD4HTeamFitContext(ctx, { accessToken, teamId: d4hTeamId }));
 
     const refs = [
-        { objectType: "I3AuditRequest" as const, objectId: requestId, role: "context" as const },
+        { objectType: "I3Audit" as const, objectId: auditId, role: "context" as const },
+        ...(request
+            ? [
+                  {
+                      objectType: "I3AuditRequest" as const,
+                      objectId: request.id,
+                      role: "context" as const,
+                  },
+              ]
+            : []),
     ];
-    const reported = `Audit ${campaignName}: ${request.memberName} reported`;
+    const reported = `Audit ${record.campaignName ?? record.bundleName}: ${audit.memberName} reported`;
 
     const result: I3AuditApplyResult = {
-        campaignId,
+        auditId,
+        campaignId: record.campaign && I3AuditCampaignId.schema.parse(record.campaign.id),
         applied: [],
         queued: [],
         skipped: [],
@@ -455,7 +644,7 @@ export async function applyFixes(
                         action: "Update",
                         objectType: "D4HEquipmentItem",
                         objectId: String(itemId),
-                        description: `Marked ${label} LOST in D4H: ${request.memberName} said they don't have it`,
+                        description: `Marked ${label} LOST in D4H: ${audit.memberName} said they don't have it`,
                         changes: diffObject({ status: before }, { status: "LOST" }),
                         refs,
                     });
@@ -468,7 +657,7 @@ export async function applyFixes(
                     if (!templateD4H || !template) {
                         throw new Error(`${label} is no longer linked to D4H.`);
                     }
-                    const variantId = request.answer.missing[difference.templateId]?.variantId;
+                    const variantId = audit.answers.missing[difference.templateId]?.variantId;
                     const variantName = fix.variant
                         ? (template.variants.find(({ id }) => id === variantId)?.label ?? null)
                         : null;
@@ -492,7 +681,7 @@ export async function applyFixes(
                     const createdId = await deps.createD4HEquipmentItem(accessToken, d4hTeamId, {
                         categoryId: templateD4H.categoryId,
                         kindId: templateD4H.kindId,
-                        memberId: request.d4hMemberId,
+                        memberId: audit.d4hMemberId,
                         serial: fix.serial,
                         brandId: fix.variant?.brandId,
                         modelId: fix.variant?.modelId,
@@ -502,7 +691,7 @@ export async function applyFixes(
                         action: "Create",
                         objectType: "D4HEquipmentItem",
                         objectId: createdId === null ? "unknown" : String(createdId),
-                        description: `Created ${label} in D4H for ${request.memberName}: they said they have one${createdId === null ? " (D4H returned no id)" : ""}`,
+                        description: `Created ${label} in D4H for ${audit.memberName}: they said they have one${createdId === null ? " (D4H returned no id)" : ""}`,
                         refs,
                     });
                     result.applied.push({ key, label, ...(warning ? { warning } : {}) });

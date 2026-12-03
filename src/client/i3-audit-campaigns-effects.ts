@@ -24,32 +24,41 @@ function campaignChanged(organizationId: string, campaignId: I3AuditCampaignId) 
 }
 
 /**
+ * A member was withdrawn, or perhaps re-added: whether their audit's fixes can be applied changes,
+ * and whether the campaign's differences include them.
+ */
+function memberAuditsChanged(organizationId: string, campaignId: I3AuditCampaignId) {
+    return [
+        invalidate(trpc.i3Audits.getAudit.queryFilter({ organizationId })),
+        invalidate(
+            trpc.i3Audits.listCampaignDifferences.queryFilter({ organizationId, campaignId }),
+        ),
+    ];
+}
+
+/** The campaign's status changed: its audits carry it, and their fixes follow it. */
+function campaignAuditsChanged(organizationId: string) {
+    return [
+        invalidate(trpc.i3Audits.getAudit.queryFilter({ organizationId })),
+        invalidate(trpc.i3Audits.listAudits.queryFilter({ organizationId })),
+    ];
+}
+
+/**
  * Cache effects for `i3AuditCampaigns` router mutations, keyed by procedure name.
  *
  * Passed as `meta.effects` on the corresponding `useMutation` call — see `useMutationEffector`.
  */
 export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
-    addMembers: ({ organizationId }, { campaignId }) => campaignChanged(organizationId, campaignId),
-    // D4H changed (items marked LOST or created) and tasks were queued, so the differences, the
-    // task lists and the equipment views are all stale. Mirrors `d4h-tasks-effects.ts`.
-    applyFixes: ({ organizationId }, { campaignId }) => [
-        invalidate(
-            trpc.i3AuditCampaigns.listDifferences.queryFilter({ organizationId, campaignId }),
-        ),
-        invalidate(trpc.d4hTasks.listOpenTasks.queryFilter({ organizationId })),
-        invalidate(trpc.d4hTasks.listItemTasks.queryFilter({ organizationId })),
-        // Each task carries the request's form instance.
-        invalidate(trpc.forms.listFormInstanceTasks.queryFilter({ organizationId })),
-        invalidate(trpc.d4hApi.getEquipmentItem.queryFilter({ organizationId })),
-        invalidate(trpc.d4hApi.listMemberEquipment.queryFilter({ organizationId })),
-        invalidate(trpc.d4hApi.listTeamIssuedEquipment.queryFilter({ organizationId })),
-        invalidate(trpc.d4hApi.listEquipmentKindItems.queryFilter({ organizationId })),
-        invalidate(trpc.d4hApi.listEquipmentItemContents.queryFilter({ organizationId })),
+    addMembers: ({ organizationId }, { campaignId }) => [
+        ...campaignChanged(organizationId, campaignId),
+        ...memberAuditsChanged(organizationId, campaignId),
     ],
     // Leaves the default (Active) list; the page shows its new status.
     archiveCampaign: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        ...campaignAuditsChanged(organizationId),
     ],
     // The new Draft joins the list. Its page isn't cached yet, but any entry for it is refetched.
     createCampaign: ({ organizationId }, { campaignId }) => [
@@ -59,6 +68,7 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
     // Gone from the list, and into the Rubbish bin; its page navigates away (`meta.navigates`).
     deleteCampaign: ({ organizationId }, { campaignId }) => [
         ...campaignChanged(organizationId, campaignId),
+        ...campaignAuditsChanged(organizationId),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId })),
     ],
     // Gone from the list; its page navigates away (`meta.navigates`).
@@ -74,6 +84,7 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
     restoreCampaign: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        ...campaignAuditsChanged(organizationId),
     ],
     // The campaign is no longer a Draft, and every member's delivery changes.
     sendCampaign: ({ organizationId }, { campaignId }) => [
@@ -81,6 +92,8 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
         invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
     ],
     // The member's link dies and they become re-addable.
-    withdrawRequest: ({ organizationId }, { campaignId }) =>
-        campaignChanged(organizationId, campaignId),
+    withdrawRequest: ({ organizationId }, { campaignId }) => [
+        ...campaignChanged(organizationId, campaignId),
+        ...memberAuditsChanged(organizationId, campaignId),
+    ],
 });

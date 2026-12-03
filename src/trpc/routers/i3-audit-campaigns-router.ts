@@ -5,8 +5,6 @@
 
 import * as z from "zod";
 
-import { ForbiddenError } from "@/lib/errors";
-import { I3AuditApplyResult, I3AuditDifferences } from "@/lib/i3-audit-differences";
 import { I3AuditNeedsReport } from "@/lib/i3-audit-needs";
 import {
     I3_AUDIT_CAMPAIGN_NAME_MAX,
@@ -26,20 +24,8 @@ import { getConfiguredD4HAccessToken } from "@/server/d4h-access-token";
 import * as I3AuditCampaigns from "@/server/services/i3-audit-campaigns";
 import * as I3Audits from "@/server/services/i3-audits";
 
-import { createTrpcRouter, organizationProcedure } from "../init";
-
-/**
- * Every I3 audit procedure is for system admins only (decision 15 of
- * `docs/plans/2026-11-25-kit-check-send.md`, kept by decision 8 of the campaigns plan): an org
- * member without the Better Auth `admin` role is refused, whatever their org roles.
- */
-const i3AuditProcedure = organizationProcedure({}, { allowSystemAdmin: true }).use(
-    ({ ctx, next }) => {
-        if (!ctx.isSystemAdmin)
-            throw new ForbiddenError("Audit campaigns are for system admins only.");
-        return next();
-    },
-);
+import { i3AuditProcedure } from "../i3-audit-procedure";
+import { createTrpcRouter } from "../init";
 
 const I3AuditCampaignSummary = z.object({
     id: I3AuditCampaignId.schema,
@@ -116,31 +102,6 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         .mutation(async ({ ctx, input: { campaignId, d4hMemberIds } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
             return I3AuditCampaigns.addMembers(ctx, { accessToken, campaignId, d4hMemberIds });
-        }),
-
-    /**
-     * Apply a member's selected differences from D4H, by key: each is recomputed live and acted
-     * on only if it's still there and selectable (marked LOST or created in D4H, or a D4H task
-     * queued); the rest are skipped. One failing doesn't stop the others.
-     *
-     * @throws TRPCError(PRECONDITION_FAILED) if the caller has no personal D4H token here.
-     * @throws TRPCError(NOT_FOUND) if the request isn't in the organization, or the token doesn't
-     * reach the campaign's D4H team.
-     * @throws TRPCError(BAD_REQUEST) if the member is withdrawn or hasn't submitted.
-     */
-    applyFixes: i3AuditProcedure
-        .input(
-            z.object({
-                requestId: I3AuditRequestId.schema,
-                // A member has at most a few differences per template; the cap only bounds a
-                // hand-made request.
-                keys: z.array(z.string().max(1000)).min(1).max(300),
-            }),
-        )
-        .output(I3AuditApplyResult)
-        .mutation(async ({ ctx, input: { requestId, keys } }) => {
-            const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
-            return I3Audits.applyFixes(ctx, { accessToken, requestId, keys });
         }),
 
     /**
@@ -309,23 +270,6 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         .output(z.array(I3AuditCampaignSummary))
         .query(async ({ ctx }) => {
             return I3AuditCampaigns.listCampaigns(ctx);
-        }),
-
-    /**
-     * The campaign's differences from D4H, read live, per submitted (and not withdrawn) member:
-     * each with its fix and whether it can be applied, and the token's D4H Equipment UPDATE and
-     * CREATE on the campaign's D4H team.
-     *
-     * @throws TRPCError(PRECONDITION_FAILED) if the caller has no personal D4H token here.
-     * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization, or the token doesn't
-     * reach its D4H team.
-     */
-    listDifferences: i3AuditProcedure
-        .input(z.object({ campaignId: I3AuditCampaignId.schema }))
-        .output(I3AuditDifferences)
-        .query(async ({ ctx, input: { campaignId } }) => {
-            const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
-            return I3Audits.listDifferences(ctx, { accessToken, campaignId });
         }),
 
     /**

@@ -4,7 +4,7 @@
  */
 
 /**
- * An audit campaign member's differences from D4H: where their submitted answer disagrees with
+ * An I3 audit's differences from D4H: where the member's submitted answer disagrees with
  * what D4H records as issued to them now, and how each could be fixed. Pure: the caller reads the
  * live comparison, open tasks and permissions. See decisions 4–6 of
  * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`.
@@ -18,7 +18,7 @@ import type { D4HTaskKind } from "@/lib/schemas/d4h-task";
 import type { D4HEquipmentListItem } from "@/lib/schemas/d4h/equipment-item";
 import {
     I3AuditCampaignId,
-    I3AuditRequestId,
+    I3AuditId,
     type I3AuditHeldItem,
     type I3AuditResponseData,
     type I3AuditTemplate,
@@ -117,16 +117,19 @@ export const I3AuditDifference = z.object({
 });
 export type I3AuditDifference = z.infer<typeof I3AuditDifference>;
 
-/** A campaign's differences from D4H: an entry per submitted, not withdrawn, member. */
+/**
+ * Differences from D4H: an entry per submitted, not withdrawn, member of a campaign, or just the
+ * one for a single audit.
+ */
 export const I3AuditDifferences = z.object({
-    /** The token's D4H Equipment permissions on the campaign's D4H team. */
+    /** The token's D4H Equipment permissions on the D4H team. */
     permissions: z.object({ update: z.boolean(), create: z.boolean() }),
     /** By member name; members with no differences included. */
     members: z.array(
         z.object({
-            requestId: I3AuditRequestId.schema,
+            auditId: I3AuditId.schema,
             memberName: z.string(),
-            /** Whether the member is still in the campaign's D4H team. */
+            /** Whether the member is still in the D4H team. */
             inTeam: z.boolean(),
             differences: z.array(I3AuditDifference),
         }),
@@ -138,11 +141,13 @@ export type I3AuditDifferences = z.infer<typeof I3AuditDifferences>;
 const I3AuditAppliedDifference = z.object({ key: z.string(), label: z.string() });
 
 /**
- * What applying a member's selected differences did (decision 8 of
+ * What applying an audit's selected differences did (decision 8 of
  * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`), by the keys sent.
  */
 export const I3AuditApplyResult = z.object({
-    campaignId: I3AuditCampaignId.schema,
+    auditId: I3AuditId.schema,
+    /** Null for a standalone audit. */
+    campaignId: I3AuditCampaignId.schema.nullable(),
     /**
      * Written to D4H: marked LOST, or created. `warning` when D4H has it but its log entry
      * failed.
@@ -158,11 +163,11 @@ export const I3AuditApplyResult = z.object({
 export type I3AuditApplyResult = z.infer<typeof I3AuditApplyResult>;
 
 export type I3AuditDiffInput = {
-    /** The campaign's stored templates, in their stored order. */
+    /** The audit's stored templates, in their stored order. */
     templates: readonly I3AuditTemplate[];
     /** The stored templates present in the live comparison (still linked to D4H). */
     liveTemplateIds: readonly string[];
-    /** The request's snapshotted held items. */
+    /** The audit's snapshotted held items. */
     snapshotHeld: readonly I3AuditHeldItem[];
     /** Per template id, the member's counted live items of that template's column. */
     live: Readonly<Record<string, readonly I3AuditLiveItem[]>>;
@@ -170,7 +175,7 @@ export type I3AuditDiffInput = {
     answer: I3AuditResponseData;
     /** The D4H team's open tasks. */
     openTasks: readonly { resourceId: number; kind: D4HTaskKind }[];
-    /** The token's D4H Equipment permissions on the campaign's D4H team. */
+    /** The token's D4H Equipment permissions on the D4H team. */
     permissions: { update: boolean; create: boolean };
     /** Whether the member is still in the D4H team. */
     inTeam: boolean;

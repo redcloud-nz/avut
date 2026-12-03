@@ -29,7 +29,7 @@ import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { useOrganization } from "@/hooks/use-organization";
 import type { I3AuditDifference, I3AuditDifferences } from "@/lib/i3-audit-differences";
 import { route } from "@/lib/routes";
-import type { I3AuditCampaignId, I3AuditRequestId } from "@/lib/schemas/i3-audit";
+import type { I3AuditCampaignId, I3AuditId } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
 import { D4HI3Module_ApplyAuditFixes_Dialog } from "./apply-fixes-dialog";
@@ -98,7 +98,7 @@ export function D4HI3Module_AuditCampaignDifferences({
 
 /**
  * The members' cards, those with differences first, then the ones matching D4H. Hosts
- * `?action=apply&requestId=…`; the selection lives here, per member, and the dialog gets the
+ * `?action=apply&auditId=…`; the selection lives here, per member, and the dialog gets the
  * differences selected when Apply was pressed. A reload loses the selection, so the param it
  * strands is cleared. On a campaign that isn't Active (`canApply` false) the differences are shown
  * read-only: no selection and no Apply.
@@ -113,30 +113,30 @@ function DifferencesBody({
     const organization = useOrganization();
 
     const { data } = useSuspenseQuery(
-        trpc.i3AuditCampaigns.listDifferences.queryOptions({
+        trpc.i3Audits.listCampaignDifferences.queryOptions({
             organizationId: organization.id,
             campaignId,
         }),
     );
 
     const [action, setAction] = useQueryState("action", parseAsStringLiteral(["apply"] as const));
-    const [requestId, setRequestId] = useQueryState("requestId", parseAsString);
+    const [auditId, setAuditId] = useQueryState("auditId", parseAsString);
 
-    /** Per request id, the selected difference keys. */
+    /** Per audit id, the selected difference keys. */
     const [selected, setSelected] = useState<Record<string, readonly string[]>>({});
     /**
      * What the open (or last opened) apply dialog confirms. Kept after an apply (marked `applied`)
      * so the dialog stays mounted through its close, and a param that comes back to it is stranded.
      */
     const [confirming, setConfirming] = useState<{
-        member: { requestId: I3AuditRequestId; memberName: string };
+        member: { auditId: I3AuditId; memberName: string };
         differences: I3AuditDifference[];
         applied: boolean;
     } | null>(null);
 
     /** A member's selected differences that are still there and still selectable. */
     function selectedOf(member: Member): I3AuditDifference[] {
-        const keys = selected[member.requestId] ?? [];
+        const keys = selected[member.auditId] ?? [];
         return member.differences.filter(
             (difference) => difference.state === "selectable" && keys.includes(difference.key),
         );
@@ -146,7 +146,7 @@ function DifferencesBody({
         const current = selectedOf(member).map((difference) => difference.key);
         setSelected({
             ...selected,
-            [member.requestId]: checked
+            [member.auditId]: checked
                 ? [...current, key]
                 : current.filter((selectedKey) => selectedKey !== key),
         });
@@ -154,16 +154,16 @@ function DifferencesBody({
 
     function openApply(member: Member) {
         setConfirming({
-            member: { requestId: member.requestId, memberName: member.memberName },
+            member: { auditId: member.auditId, memberName: member.memberName },
             differences: selectedOf(member),
             applied: false,
         });
-        void setRequestId(member.requestId, { history: "push" });
+        void setAuditId(member.auditId, { history: "push" });
         void setAction("apply", { history: "push" });
     }
     function closeApply() {
         void setAction(null, { history: "replace" });
-        void setRequestId(null, { history: "replace" });
+        void setAuditId(null, { history: "replace" });
     }
 
     // Opened with nothing confirmed (a reload, a pasted link, Forward after an apply), or on a
@@ -173,7 +173,7 @@ function DifferencesBody({
         (!canApply ||
             confirming === null ||
             confirming.applied ||
-            confirming.member.requestId !== requestId);
+            confirming.member.auditId !== auditId);
     useEffect(() => {
         if (strandedAction) closeApply();
         // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the param becomes stranded
@@ -220,7 +220,7 @@ function DifferencesBody({
                     )}
                     {withDifferences.map((member) => (
                         <MemberCard
-                            key={member.requestId}
+                            key={member.auditId}
                             member={member}
                             canApply={canApply}
                             selected={selectedOf(member)}
@@ -241,7 +241,7 @@ function DifferencesBody({
                                 <ul className="flex flex-col gap-1 pt-3 text-sm">
                                     {matching.map((member) => (
                                         <li
-                                            key={member.requestId}
+                                            key={member.auditId}
                                             className="flex flex-wrap items-center gap-2"
                                         >
                                             {member.memberName}
@@ -264,13 +264,13 @@ function DifferencesBody({
                     member={confirming.member}
                     differences={confirming.differences}
                     onApplied={() => {
-                        setSelected({ ...selected, [confirming.member.requestId]: [] });
+                        setSelected({ ...selected, [confirming.member.auditId]: [] });
                         setConfirming({ ...confirming, applied: true });
                     }}
                     open={
                         action === "apply" &&
                         canApply &&
-                        requestId === confirming.member.requestId &&
+                        auditId === confirming.member.auditId &&
                         !confirming.applied
                     }
                     onOpenChange={(open) => (open ? undefined : closeApply())}
@@ -300,10 +300,10 @@ function MemberCard({
     const idPrefix = useId();
     const applying =
         useIsMutating({
-            mutationKey: trpc.i3AuditCampaigns.applyFixes.mutationKey(),
+            mutationKey: trpc.i3Audits.applyFixes.mutationKey(),
             predicate: (mutation) =>
-                (mutation.state.variables as { requestId?: string } | undefined)?.requestId ===
-                member.requestId,
+                (mutation.state.variables as { auditId?: string } | undefined)?.auditId ===
+                member.auditId,
         }) > 0;
     const selectedKeys = selected.map((difference) => difference.key);
 

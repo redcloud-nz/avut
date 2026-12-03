@@ -12,6 +12,7 @@ import { D4HTaskId } from "@/lib/schemas/d4h-task";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
     I3AuditCampaignId,
+    I3AuditId,
     I3AuditRequestId,
     I3AuditResponseData,
     type I3AuditHeldItem,
@@ -29,7 +30,13 @@ import { createMockPrisma } from "@/test/create-prisma-mock";
 import { item, seedI3Audit, TEAM_ID } from "@/test/i3-audits";
 import { createOrganizationMockContext } from "@/test/trpc-helpers";
 
-import { applyFixes, listDifferences, type I3AuditApplyDeps } from "./i3-audits";
+import {
+    applyFixes,
+    listAuditDifferences,
+    listCampaignDifferences,
+    requireAuditById,
+    type I3AuditApplyDeps,
+} from "./i3-audits";
 
 vi.mock("@/server/d4h-access-token", () => ({
     toD4HCredentialRef: vi.fn((token: { id: string }) => ({
@@ -117,6 +124,9 @@ describe("audits", () => {
         });
 
     beforeAll(async () => {
+        await db.team.create({
+            data: { id: S.team, organizationId: S.org, name: "Rescue" },
+        });
         await db.i3Template.create({
             data: {
                 id: S.helmet,
@@ -137,7 +147,7 @@ describe("audits", () => {
         });
     });
 
-    describe("listDifferences", () => {
+    describe("listCampaignDifferences and listAuditDifferences", () => {
         const campaignId = I3AuditCampaignId.create();
         const otherOrgCampaignId = I3AuditCampaignId.create();
         const submittedAt = new Date("2026-11-22T09:00:00Z");
@@ -301,7 +311,7 @@ describe("audits", () => {
         });
 
         it("lists each submitted member's differences, by name", async () => {
-            const result = await listDifferences(ctx(), { accessToken, campaignId });
+            const result = await listCampaignDifferences(ctx(), { accessToken, campaignId });
 
             expect(result.permissions).toEqual({ update: true, create: false });
             expect(
@@ -370,8 +380,34 @@ describe("audits", () => {
 
         it("throws NotFoundError for another org's campaign", async () => {
             await expect(
-                listDifferences(ctx(), { accessToken, campaignId: otherOrgCampaignId }),
+                listCampaignDifferences(ctx(), { accessToken, campaignId: otherOrgCampaignId }),
             ).rejects.toThrow(NotFoundError);
+        });
+
+        it("lists one audit's differences, a withdrawn member's too", async () => {
+            const auditOf = async (memberName: string) => {
+                const { id } = await db.i3Audit.findFirstOrThrow({
+                    where: { campaignId, memberName },
+                });
+                return I3AuditId.schema.parse(id);
+            };
+            const { permissions, members } = await listCampaignDifferences(ctx(), {
+                accessToken,
+                campaignId,
+            });
+
+            const auditId = await auditOf("John Smith");
+            expect(await listAuditDifferences(ctx(), { accessToken, auditId })).toEqual({
+                permissions,
+                members: members.filter((member) => member.auditId === auditId),
+            });
+
+            const withdrawn = await auditOf("Bo Withdrawn");
+            expect(
+                await listAuditDifferences(ctx(), { accessToken, auditId: withdrawn }),
+            ).toMatchObject({
+                members: [{ auditId: withdrawn, differences: [{ key: "notheld:5:lost" }] }],
+            });
         });
 
         it("throws NotFoundError when the token doesn't reach the D4H team", async () => {
@@ -379,9 +415,9 @@ describe("audits", () => {
                 d4HTeams: [],
                 d4HOrganisations: [],
             });
-            await expect(listDifferences(ctx(), { accessToken, campaignId })).rejects.toThrow(
-                NotFoundError,
-            );
+            await expect(
+                listCampaignDifferences(ctx(), { accessToken, campaignId }),
+            ).rejects.toThrow(NotFoundError);
         });
     });
 
@@ -397,8 +433,10 @@ describe("audits", () => {
             john: I3AuditRequestId.create(),
             johnForm: FormInstanceId.create(),
             withdrawn: I3AuditRequestId.create(),
-            unsubmitted: I3AuditRequestId.create(),
         };
+        /** The audits their submits left. */
+        let johnAudit: I3AuditId;
+        let withdrawnAudit: I3AuditId;
         const NOTE = "Audit Fixes: John Smith reported";
         /** John's differences' keys, each naming its fix. */
         const K = {
@@ -491,8 +529,8 @@ describe("audits", () => {
             } as unknown as Awaited<ReturnType<typeof getD4HTeamFitContext>>;
         }
 
-        const apply = (keys: string[], deps = makeDeps(), requestId = A.john) =>
-            applyFixes(ctx(), { accessToken, requestId, keys }, deps);
+        const apply = (keys: string[], deps = makeDeps(), auditId = johnAudit) =>
+            applyFixes(ctx(), { accessToken, auditId, keys }, deps);
 
         const batchCount = () =>
             db.logBatch.count({ where: { operationKey: "i3-audit-apply-fixes" } });
@@ -557,30 +595,13 @@ describe("audits", () => {
             });
 
             const submittedAt = new Date("2026-11-22T09:00:00Z");
-            for (const { submittedAt: submitted, ...request } of [
-                {
-                    id: A.john,
-                    formInstanceId: A.johnForm,
-                    d4hMemberId: 42,
-                    memberName: "John Smith",
-                    submittedAt,
-                },
-                {
-                    id: A.withdrawn,
-                    formInstanceId: FormInstanceId.create(),
-                    d4hMemberId: 43,
-                    memberName: "Ana Lee",
-                    submittedAt,
-                    withdrawnAt: submittedAt,
-                },
-                {
-                    id: A.unsubmitted,
-                    formInstanceId: FormInstanceId.create(),
-                    d4hMemberId: 44,
-                    memberName: "Kim Tan",
-                    submittedAt: null,
-                },
-            ]) {
+            const seedSubmitted = async (request: {
+                id: I3AuditRequestId;
+                formInstanceId: FormInstanceId;
+                d4hMemberId: number;
+                memberName: string;
+                withdrawnAt?: Date;
+            }) => {
                 await db.formInstance.create({
                     data: {
                         id: request.formInstanceId,
@@ -588,7 +609,7 @@ describe("audits", () => {
                         organizationId: S.org,
                         userId: null,
                         formData: johnAnswer,
-                        formStatus: submitted ? "Submitted" : "Draft",
+                        formStatus: "Submitted",
                     },
                 });
                 await db.i3AuditRequest.create({
@@ -600,13 +621,21 @@ describe("audits", () => {
                         deliveryStatus: "Sent",
                     },
                 });
-                if (submitted) {
-                    await seedI3Audit(db, request.id, {
-                        answers: johnAnswer,
-                        submittedAt: submitted,
-                    });
-                }
-            }
+                return seedI3Audit(db, request.id, { answers: johnAnswer, submittedAt });
+            };
+            johnAudit = await seedSubmitted({
+                id: A.john,
+                formInstanceId: A.johnForm,
+                d4hMemberId: 42,
+                memberName: "John Smith",
+            });
+            withdrawnAudit = await seedSubmitted({
+                id: A.withdrawn,
+                formInstanceId: FormInstanceId.create(),
+                d4hMemberId: 43,
+                memberName: "Ana Lee",
+                withdrawnAt: submittedAt,
+            });
         });
 
         beforeEach(async () => {
@@ -625,6 +654,7 @@ describe("audits", () => {
             const result = await apply([K.lost, K.serial, K.variant, K.unrecorded], deps);
 
             expect(result).toEqual({
+                auditId: johnAudit,
                 campaignId: A.campaign,
                 applied: [
                     { key: K.lost, label: "#000011 Kind" },
@@ -708,12 +738,19 @@ describe("audits", () => {
                 action: "Create",
             });
             for (const objectId of ["11", String(CREATED_ITEM_ID)]) {
-                expect(byObject("D4HEquipmentItem", objectId)?.objects).toContainEqual(
-                    expect.objectContaining({
-                        objectType: "I3AuditRequest",
-                        objectId: A.john,
-                        role: "context",
-                    }),
+                expect(byObject("D4HEquipmentItem", objectId)?.objects).toEqual(
+                    expect.arrayContaining([
+                        expect.objectContaining({
+                            objectType: "I3Audit",
+                            objectId: johnAudit,
+                            role: "context",
+                        }),
+                        expect.objectContaining({
+                            objectType: "I3AuditRequest",
+                            objectId: A.john,
+                            role: "context",
+                        }),
+                    ]),
                 );
             }
             expect(entries.filter((entry) => entry.objectType === "D4HTask")).toHaveLength(2);
@@ -906,32 +943,112 @@ describe("audits", () => {
             }
         });
 
-        it("rejects a withdrawn or unsubmitted member, and another org's request", async () => {
-            await expect(apply([K.lost], makeDeps(), A.withdrawn)).rejects.toThrow(ValidationError);
-            await expect(apply([K.lost], makeDeps(), A.unsubmitted)).rejects.toThrow(
-                ValidationError,
-            );
-            await expect(apply([K.lost], makeDeps(), I3AuditRequestId.create())).rejects.toThrow(
-                NotFoundError,
+        /** Run `fn` with John's audit changed, then put it back. */
+        async function withJohnAudit(
+            data: { campaignId?: null; campaignName?: null; requestId?: null },
+            fn: () => Promise<void>,
+        ) {
+            await db.i3Audit.update({ where: { id: johnAudit }, data });
+            try {
+                await fn();
+            } finally {
+                await db.i3Audit.update({
+                    where: { id: johnAudit },
+                    data: { campaignId: A.campaign, campaignName: "Fixes", requestId: A.john },
+                });
+            }
+        }
+
+        it("applies a standalone audit's fixes, named by its bundle", async () => {
+            await withJohnAudit(
+                { campaignId: null, campaignName: null, requestId: null },
+                async () => {
+                    const deps = makeDeps();
+
+                    expect(await requireAuditById(ctx(), johnAudit)).toMatchObject({
+                        campaign: null,
+                        campaignName: null,
+                        canApply: true,
+                        isMemberEditing: false,
+                    });
+                    expect(await apply([K.lost], deps)).toMatchObject({
+                        auditId: johnAudit,
+                        campaignId: null,
+                        applied: [{ key: K.lost }],
+                    });
+                    expect(deps.patchD4HEquipmentItem).toHaveBeenCalledExactlyOnceWith(
+                        accessToken,
+                        TEAM_ID,
+                        11,
+                        {
+                            status: "LOST",
+                            updateNotes: "Audit Responder: John Smith reported they don't have it.",
+                        },
+                    );
+                    const entry = await db.logEntry.findFirstOrThrow({
+                        where: { objectType: "D4HEquipmentItem", objectId: "11" },
+                        orderBy: { sequence: "desc" },
+                        include: { objects: true },
+                    });
+                    expect(
+                        entry.objects
+                            .filter((object) => object.role === "context")
+                            .map((object) => object.objectType),
+                    ).toEqual(["I3Audit"]);
+                },
             );
         });
 
-        it("rejects a campaign that isn't Active, touching no D4H", async () => {
-            await db.i3AuditCampaign.update({
-                where: { id: A.campaign },
-                data: { status: "Archived" },
-            });
+        /** Expect the audit's apply to be refused before D4H is touched, and its page to say so. */
+        async function expectRefused(auditId: I3AuditId) {
             const deps = makeDeps();
-            try {
-                await expect(apply([K.lost], deps)).rejects.toThrow(ValidationError);
-            } finally {
-                await db.i3AuditCampaign.update({
-                    where: { id: A.campaign },
-                    data: { status: "Active" },
-                });
-            }
+            expect(await requireAuditById(ctx(), auditId)).toMatchObject({
+                canApply: false,
+                isMemberEditing: false,
+            });
+            await expect(apply([K.lost], deps, auditId)).rejects.toThrow(ValidationError);
             expect(deps.fetchWhoami).not.toHaveBeenCalled();
             expect(deps.patchD4HEquipmentItem).not.toHaveBeenCalled();
+        }
+
+        it("refuses a withdrawn member's audit", async () => {
+            await expectRefused(withdrawnAudit);
+        });
+
+        it("refuses a purged campaign's audit", async () => {
+            await withJohnAudit({ campaignId: null, requestId: null }, () =>
+                expectRefused(johnAudit),
+            );
+        });
+
+        it.each(["Archived", "Deleted"] as const)(
+            "refuses an %s campaign's audit",
+            async (status) => {
+                await db.i3AuditCampaign.update({ where: { id: A.campaign }, data: { status } });
+                // Reopened, but the link is dead, so the member isn't changing their answers.
+                await db.formInstance.update({
+                    where: { id: A.johnForm },
+                    data: { formStatus: "Draft" },
+                });
+                try {
+                    await expectRefused(johnAudit);
+                } finally {
+                    await db.i3AuditCampaign.update({
+                        where: { id: A.campaign },
+                        data: { status: "Active" },
+                    });
+                    await db.formInstance.update({
+                        where: { id: A.johnForm },
+                        data: { formStatus: "Submitted" },
+                    });
+                }
+            },
+        );
+
+        it("throws NotFoundError for an unknown audit", async () => {
+            await expect(apply([K.lost], makeDeps(), I3AuditId.create())).rejects.toThrow(
+                NotFoundError,
+            );
         });
     });
 });

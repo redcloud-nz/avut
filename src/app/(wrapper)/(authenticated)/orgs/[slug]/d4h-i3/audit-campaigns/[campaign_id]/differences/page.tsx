@@ -35,7 +35,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     };
 }
 
-// Unlinked and for system admins only: `i3AuditCampaigns` refuses anyone else.
+// Unlinked and for system admins only: `i3AuditCampaigns` and `i3Audits` refuse anyone else.
 export default async function D4HI3Module_AuditCampaignDifferences_Page(props: Props) {
     const { slug, campaign_id } = await props.params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-i3"))) return null;
@@ -43,7 +43,7 @@ export default async function D4HI3Module_AuditCampaignDifferences_Page(props: P
 
     const campaignId = I3AuditCampaignId.schema.parse(campaign_id);
 
-    // `listDifferences` isn't prefetched: it reads D4H live with the caller's token, and when
+    // `listCampaignDifferences` isn't prefetched: it reads D4H live with the caller's token, and when
     // there's none its PRECONDITION_FAILED has to reach the client, which shows the no-token alert.
     prefetch(
         trpc.i3AuditCampaigns.getCampaign.queryOptions({

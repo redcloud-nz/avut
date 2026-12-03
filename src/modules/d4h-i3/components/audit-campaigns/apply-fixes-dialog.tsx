@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import { useMutation } from "@tanstack/react-query";
 
-import { i3AuditCampaignsEffects } from "@/client/i3-audit-campaigns-effects";
+import { i3AuditsEffects } from "@/client/i3-audits-effects";
 import { MutationButton } from "@/components/ui/button";
 import {
     Dialog,
@@ -26,13 +26,13 @@ import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import type { I3AuditApplyResult, I3AuditDifference } from "@/lib/i3-audit-differences";
-import type { I3AuditRequestId } from "@/lib/schemas/i3-audit";
+import type { I3AuditId } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
 import { describeFix } from "./campaign-labels";
 
 /**
- * `?action=apply&requestId=…`: confirm applying a member's selected differences from D4H. Each is
+ * `?action=apply&auditId=…`: confirm applying a member's selected differences from D4H. Each is
  * marked LOST or created in D4H, or queued as a D4H task; the server recomputes the member's
  * differences and skips any key that no longer matches. Host-driven: the differences page owns
  * both params and hands over the differences selected when Apply was pressed, so the list stays
@@ -51,8 +51,8 @@ export function D4HI3Module_ApplyAuditFixes_Dialog({
     onApplied,
     ...props
 }: ComponentProps<typeof Dialog> & {
-    member: { requestId: I3AuditRequestId; memberName: string };
-    /** The selected, selectable differences, keys exactly as `listDifferences` returned them. */
+    member: { auditId: I3AuditId; memberName: string };
+    /** The selected, selectable differences, keys exactly as `listCampaignDifferences` returned them. */
     differences: readonly I3AuditDifference[];
     /** After the apply settles successfully, before the dialog closes. */
     onApplied: () => void;
@@ -62,8 +62,8 @@ export function D4HI3Module_ApplyAuditFixes_Dialog({
     const returnFocus = useReturnFocus();
 
     const mutation = useMutation(
-        trpc.i3AuditCampaigns.applyFixes.mutationOptions({
-            meta: { effects: i3AuditCampaignsEffects.applyFixes },
+        trpc.i3Audits.applyFixes.mutationOptions({
+            meta: { effects: i3AuditsEffects.applyFixes },
             onError(error) {
                 logger.error("Failed to apply audit fixes", error);
                 toast.error(`Failed to apply fixes: ${error.message}`);
@@ -79,7 +79,7 @@ export function D4HI3Module_ApplyAuditFixes_Dialog({
     useEffect(() => {
         if (props.open && !mutation.isPending) mutation.reset();
         // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh state on the open transition only
-    }, [props.open, member.requestId]);
+    }, [props.open, member.auditId]);
 
     return (
         <Dialog
@@ -125,7 +125,7 @@ export function D4HI3Module_ApplyAuditFixes_Dialog({
                         onClick={() =>
                             mutation.mutate({
                                 organizationId: organization.id,
-                                requestId: member.requestId,
+                                auditId: member.auditId,
                                 keys: differences.map((difference) => difference.key),
                             })
                         }
