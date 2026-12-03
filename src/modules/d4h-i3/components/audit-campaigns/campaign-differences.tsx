@@ -5,43 +5,26 @@
 "use client";
 
 import { ChevronDownIcon } from "lucide-react";
-import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-import { Suspense, useEffect, useId, useState } from "react";
+import { Suspense } from "react";
 
-import { useIsMutating, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardFooter,
-    CardHeader,
-    CardLoadingFallback,
-    CardTitle,
-} from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+import { CardLoadingFallback } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { useOrganization } from "@/hooks/use-organization";
-import type { I3AuditDifference, I3AuditDifferences } from "@/lib/i3-audit-differences";
 import { route } from "@/lib/routes";
-import type { I3AuditCampaignId, I3AuditId } from "@/lib/schemas/i3-audit";
+import type { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
-import { D4HI3Module_ApplyAuditFixes_Dialog } from "./apply-fixes-dialog";
+import { D4HI3Module_AuditDifferences, NOT_IN_TEAM } from "../audits/audit-differences";
+
 import {
     D4HI3Module_AuditCampaign_D4HGate,
     D4HI3Module_AuditCampaign_NoD4HAlert,
 } from "./campaign-d4h-gate";
-import { describeFix, DIFFERENCE_KIND_LABELS } from "./campaign-labels";
-
-type Member = I3AuditDifferences["members"][number];
-
-const NOT_IN_TEAM = "No longer in the D4H team";
 
 /**
  * An audit campaign's differences from D4H: per submitted member, where their answer disagrees
@@ -97,11 +80,8 @@ export function D4HI3Module_AuditCampaignDifferences({
 }
 
 /**
- * The members' cards, those with differences first, then the ones matching D4H. Hosts
- * `?action=apply&auditId=…`; the selection lives here, per member, and the dialog gets the
- * differences selected when Apply was pressed. A reload loses the selection, so the param it
- * strands is cleared. On a campaign that isn't Active (`canApply` false) the differences are shown
- * read-only: no selection and no Apply.
+ * The members' cards, those with differences first, then the ones matching D4H. On a campaign that
+ * isn't Active (`canApply` false) the differences are shown read-only.
  */
 function DifferencesBody({
     campaignId,
@@ -119,91 +99,12 @@ function DifferencesBody({
         }),
     );
 
-    const [action, setAction] = useQueryState("action", parseAsStringLiteral(["apply"] as const));
-    const [auditId, setAuditId] = useQueryState("auditId", parseAsString);
-
-    /** Per audit id, the selected difference keys. */
-    const [selected, setSelected] = useState<Record<string, readonly string[]>>({});
-    /**
-     * What the open (or last opened) apply dialog confirms. Kept after an apply (marked `applied`)
-     * so the dialog stays mounted through its close, and a param that comes back to it is stranded.
-     */
-    const [confirming, setConfirming] = useState<{
-        member: { auditId: I3AuditId; memberName: string };
-        differences: I3AuditDifference[];
-        applied: boolean;
-    } | null>(null);
-
-    /** A member's selected differences that are still there and still selectable. */
-    function selectedOf(member: Member): I3AuditDifference[] {
-        const keys = selected[member.auditId] ?? [];
-        return member.differences.filter(
-            (difference) => difference.state === "selectable" && keys.includes(difference.key),
-        );
-    }
-
-    function toggle(member: Member, key: string, checked: boolean) {
-        const current = selectedOf(member).map((difference) => difference.key);
-        setSelected({
-            ...selected,
-            [member.auditId]: checked
-                ? [...current, key]
-                : current.filter((selectedKey) => selectedKey !== key),
-        });
-    }
-
-    function openApply(member: Member) {
-        setConfirming({
-            member: { auditId: member.auditId, memberName: member.memberName },
-            differences: selectedOf(member),
-            applied: false,
-        });
-        void setAuditId(member.auditId, { history: "push" });
-        void setAction("apply", { history: "push" });
-    }
-    function closeApply() {
-        void setAction(null, { history: "replace" });
-        void setAuditId(null, { history: "replace" });
-    }
-
-    // Opened with nothing confirmed (a reload, a pasted link, Forward after an apply), or on a
-    // campaign that can't be changed: clear it.
-    const strandedAction =
-        action === "apply" &&
-        (!canApply ||
-            confirming === null ||
-            confirming.applied ||
-            confirming.member.auditId !== auditId);
-    useEffect(() => {
-        if (strandedAction) closeApply();
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the param becomes stranded
-    }, [strandedAction]);
-
     const withDifferences = data.members.filter((member) => member.differences.length > 0);
     const matching = data.members.filter((member) => member.differences.length === 0);
 
     return (
         <>
-            {(!data.permissions.update || !data.permissions.create) && (
-                <Alert variant="info">
-                    <AlertTitle>Your D4H token can&rsquo;t make every fix</AlertTitle>
-                    <AlertDescription>
-                        {!data.permissions.update && (
-                            <p>
-                                Without Equipment UPDATE on this team, an item a member says they
-                                don&rsquo;t have is queued as a task to mark it LOST, rather than
-                                marked LOST in D4H.
-                            </p>
-                        )}
-                        {!data.permissions.create && (
-                            <p>
-                                Without Equipment CREATE on this team, an item a member has that D4H
-                                doesn&rsquo;t record can&rsquo;t be created.
-                            </p>
-                        )}
-                    </AlertDescription>
-                </Alert>
-            )}
+            <D4HI3Module_AuditDifferences differences={data} canApply={canApply} />
 
             {data.members.length === 0 ? (
                 <Empty>
@@ -218,16 +119,6 @@ function DifferencesBody({
                             <EmptyDescription>Every submitted answer matches D4H.</EmptyDescription>
                         </Empty>
                     )}
-                    {withDifferences.map((member) => (
-                        <MemberCard
-                            key={member.auditId}
-                            member={member}
-                            canApply={canApply}
-                            selected={selectedOf(member)}
-                            onToggle={(key, checked) => toggle(member, key, checked)}
-                            onApply={() => openApply(member)}
-                        />
-                    ))}
                     {matching.length > 0 && (
                         <Collapsible>
                             <CollapsibleTrigger className="group flex w-full items-center justify-between gap-2 border-b pb-1 font-semibold hover:text-accent-foreground">
@@ -258,144 +149,6 @@ function DifferencesBody({
                     )}
                 </>
             )}
-
-            {confirming && (
-                <D4HI3Module_ApplyAuditFixes_Dialog
-                    member={confirming.member}
-                    differences={confirming.differences}
-                    onApplied={() => {
-                        setSelected({ ...selected, [confirming.member.auditId]: [] });
-                        setConfirming({ ...confirming, applied: true });
-                    }}
-                    open={
-                        action === "apply" &&
-                        canApply &&
-                        auditId === confirming.member.auditId &&
-                        !confirming.applied
-                    }
-                    onOpenChange={(open) => (open ? undefined : closeApply())}
-                />
-            )}
         </>
     );
-}
-
-/**
- * One member's differences, each with what applying it would do, and their Apply button. Without
- * `canApply`, just the differences: no checkboxes and no Apply.
- */
-function MemberCard({
-    member,
-    canApply,
-    selected,
-    onToggle,
-    onApply,
-}: {
-    member: Member;
-    canApply: boolean;
-    selected: readonly I3AuditDifference[];
-    onToggle: (key: string, checked: boolean) => void;
-    onApply: () => void;
-}) {
-    const idPrefix = useId();
-    const applying =
-        useIsMutating({
-            mutationKey: trpc.i3Audits.applyFixes.mutationKey(),
-            predicate: (mutation) =>
-                (mutation.state.variables as { auditId?: string } | undefined)?.auditId ===
-                member.auditId,
-        }) > 0;
-    const selectedKeys = selected.map((difference) => difference.key);
-
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{member.memberName}</CardTitle>
-                {!member.inTeam && <CardDescription>{NOT_IN_TEAM}</CardDescription>}
-            </CardHeader>
-            <CardContent>
-                <ul className="flex flex-col gap-3">
-                    {member.differences.map((difference) => {
-                        const checkboxId = `${idPrefix}-${difference.key}`;
-                        return (
-                            <li key={difference.key} className="flex items-start gap-3">
-                                {canApply && (
-                                    <Checkbox
-                                        id={checkboxId}
-                                        className="mt-0.5"
-                                        checked={selectedKeys.includes(difference.key)}
-                                        disabled={difference.state !== "selectable"}
-                                        onCheckedChange={(checked) =>
-                                            onToggle(difference.key, checked === true)
-                                        }
-                                        aria-label={
-                                            difference.state === "selectable"
-                                                ? undefined
-                                                : `${difference.label}: ${outcomeOf(difference)}`
-                                        }
-                                    />
-                                )}
-                                <div className="flex min-w-0 grow flex-col gap-1 text-sm sm:flex-row sm:justify-between sm:gap-4">
-                                    <label
-                                        htmlFor={canApply ? checkboxId : undefined}
-                                        className="flex flex-col gap-0.5"
-                                    >
-                                        <span className="flex flex-wrap items-center gap-2 font-medium">
-                                            {difference.label}
-                                            <Badge variant="outline">
-                                                {DIFFERENCE_KIND_LABELS[difference.kind]}
-                                            </Badge>
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            {difference.detail}
-                                        </span>
-                                    </label>
-                                    <Outcome difference={difference} />
-                                </div>
-                            </li>
-                        );
-                    })}
-                </ul>
-            </CardContent>
-            {canApply && (
-                <CardFooter className="justify-end">
-                    <Button disabled={selected.length === 0 || applying} onClick={onApply}>
-                        Apply selected ({selected.length})
-                    </Button>
-                </CardFooter>
-            )}
-        </Card>
-    );
-}
-
-/** What a difference's state means for it: its fix, Queued, why not, or information only. */
-function outcomeOf(difference: I3AuditDifference): string {
-    switch (difference.state) {
-        case "selectable":
-            return difference.fix ? describeFix(difference.fix) : "";
-        case "queued":
-            return "Queued";
-        case "unavailable":
-            return difference.reason ?? "Can't be applied";
-        case "info":
-            return difference.reason ?? "Information only";
-    }
-}
-
-function Outcome({ difference }: { difference: I3AuditDifference }) {
-    const text = outcomeOf(difference);
-    switch (difference.state) {
-        case "selectable":
-            return <span className="shrink-0 sm:text-right">{text}</span>;
-        case "queued":
-            return (
-                <span className="shrink-0">
-                    <Badge variant="info-outline">{text}</Badge>
-                </span>
-            );
-        case "unavailable":
-            return <span className="shrink-0 text-warning-foreground sm:text-right">{text}</span>;
-        case "info":
-            return <span className="shrink-0 text-muted-foreground sm:text-right">{text}</span>;
-    }
 }

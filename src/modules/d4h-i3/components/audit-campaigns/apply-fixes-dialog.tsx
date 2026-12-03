@@ -34,7 +34,7 @@ import { describeFix } from "./campaign-labels";
 /**
  * `?action=apply&auditId=…`: confirm applying a member's selected differences from D4H. Each is
  * marked LOST or created in D4H, or queued as a D4H task; the server recomputes the member's
- * differences and skips any key that no longer matches. Host-driven: the differences page owns
+ * differences and skips any key that no longer matches. Host-driven: the differences list owns
  * both params and hands over the differences selected when Apply was pressed, so the list stays
  * as confirmed while the page's differences refetch under it. A state-transition confirm, so a
  * plain `Dialog`.
@@ -42,7 +42,7 @@ import { describeFix } from "./campaign-labels";
  * Apply stays disabled while the mutation is pending: two applies racing for one member could
  * create the same item twice (accepted in the plan's review notes). So the dialog can't be closed
  * while it's pending either (Cancel, Escape and an outside click are ignored), and reopening it
- * never resets a mutation in flight; the differences page also disables the member's "Apply
+ * never resets a mutation in flight; the differences list also disables the member's "Apply
  * selected" until the apply settles.
  */
 export function D4HI3Module_ApplyAuditFixes_Dialog({
@@ -52,7 +52,7 @@ export function D4HI3Module_ApplyAuditFixes_Dialog({
     ...props
 }: ComponentProps<typeof Dialog> & {
     member: { auditId: I3AuditId; memberName: string };
-    /** The selected, selectable differences, keys exactly as `listCampaignDifferences` returned them. */
+    /** The selected, selectable differences, keys exactly as the server returned them. */
     differences: readonly I3AuditDifference[];
     /** After the apply settles successfully, before the dialog closes. */
     onApplied: () => void;
