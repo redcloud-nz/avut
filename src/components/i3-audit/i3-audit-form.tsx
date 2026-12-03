@@ -513,7 +513,7 @@ function I3Audit_ItemCard({
                 </div>
 
                 <ChoiceChips
-                    label={held ? "Do you still have this?" : "Do you have one?"}
+                    label={held ? "Do you still have this?" : "Do you have this?"}
                     options={[
                         { value: "yes", label: "Yes" },
                         { value: "no", label: "No" },
