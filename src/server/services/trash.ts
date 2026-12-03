@@ -192,7 +192,26 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
                 select: { id: true, name: true },
             });
             const campaignIds = campaigns.map((c) => c.id);
+            // So do all its audits, whatever became of the campaigns they came from.
+            const audits = await ctx.prisma.i3Audit.findMany({
+                where: { organizationId: ctx.organizationId, teamId: id },
+                select: { id: true, memberName: true, formInstanceId: true },
+            });
             await ctx.prisma.$transaction([
+                ...audits.map((a) =>
+                    ctx.logEvent({
+                        action: "Purge",
+                        objectType: "I3Audit",
+                        objectId: a.id,
+                        description: `Audit of "${a.memberName}" permanently deleted with team "${name}".`,
+                    }),
+                ),
+                // Audits go before any form instance, which can't be deleted while its audit is
+                // there (`onDelete: NoAction`).
+                ctx.prisma.i3Audit.deleteMany({ where: { id: { in: audits.map((a) => a.id) } } }),
+                ctx.prisma.formInstance.deleteMany({
+                    where: { id: { in: audits.map((a) => a.formInstanceId) } },
+                }),
                 ...campaigns.map((c) => purgeLog(ctx, "i3AuditCampaign", c.id, c.name)),
                 // Takes the campaigns' requests with them (`onDelete: Cascade`).
                 ctx.prisma.formInstance.deleteMany({
@@ -440,12 +459,13 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
         },
         purgeBlocker: async () => null,
         async purge(ctx, id, name) {
-            // Removing the requests' form instances takes the requests with them
-            // (`onDelete: Cascade`); a D4H task that came from one keeps going (`SetNull`).
+            // Submitted audits outlive their campaign and keep their form instances; their
+            // `campaignId` and `requestId` are nulled (`onDelete: SetNull`). The other requests'
+            // form instances go.
             await ctx.prisma.$transaction([
                 purgeLog(ctx, "i3AuditCampaign", id, name),
                 ctx.prisma.formInstance.deleteMany({
-                    where: { i3AuditRequest: { campaignId: id } },
+                    where: { i3AuditRequest: { campaignId: id }, i3Audit: { is: null } },
                 }),
                 ctx.prisma.i3AuditCampaign.delete({ where: { id } }),
             ]);
