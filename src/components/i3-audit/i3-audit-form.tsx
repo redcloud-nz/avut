@@ -41,6 +41,8 @@ import {
 } from "@/lib/i3-audit-validate";
 import { cn } from "@/lib/utils";
 
+import { heldDescription } from "./i3-audit-summary";
+
 type Errors = Partial<Record<I3AuditField, string>>;
 
 const PROBLEM_LABELS = {
@@ -457,11 +459,9 @@ function variantQuestion(template: I3AuditTemplate, question: string): string {
  * when it only repeats the item's name (a record with no brand or model).
  */
 function heldDetail(held: I3AuditHeldItem, template: I3AuditTemplate): string {
-    const description =
-        held.description.trim().toLowerCase() === template.name.trim().toLowerCase()
-            ? ""
-            : held.description;
-    return [description, held.serial && `S/N ${held.serial}`].filter(Boolean).join(" · ");
+    return [heldDescription(held, template), held.serial && `S/N ${held.serial}`]
+        .filter(Boolean)
+        .join(" · ");
 }
 
 function I3Audit_ItemCard({

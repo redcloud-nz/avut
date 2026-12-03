@@ -21,11 +21,20 @@ function variantLabel(template: I3AuditTemplate, variantId: string, notes: strin
     return template.variants.find((variant) => variant.id === variantId)?.label ?? variantId;
 }
 
+/** A held item's D4H description, unless it only repeats the template's name. */
+export function heldDescription(held: I3AuditHeldItem, template: I3AuditTemplate): string {
+    return held.description.trim().toLowerCase() === template.name.trim().toLowerCase()
+        ? ""
+        : held.description;
+}
+
+const HAS_LABELS = { yes: "Yes", no: "No", unsure: "Not sure", own: "Uses their own" } as const;
+
 const INTEREST_LABELS = { yes: "Yes", no: "No", unsure: "Not sure" } as const;
 
 /**
- * What a submitted I3 audit tells the equipment officer: what the member needs (the purchase
- * list) and how D4H's records should change.
+ * A submitted I3 audit's answers: what the member said about each item they were asked about, and
+ * what they need (the purchase list).
  */
 export function I3Audit_Summary({
     templates,
@@ -74,7 +83,7 @@ export function I3Audit_Summary({
                     template.name,
                     variantLabel(template, variantId, answer.notes),
                     answer.size || "—",
-                    answer.has === "yes" ? "Replacement" : "Doesn't have one",
+                    answer.has === "yes" ? "Replacement" : "Doesn't have",
                 ];
             }),
         ...response.extras
@@ -82,32 +91,38 @@ export function I3Audit_Summary({
             .map((extra) => [extra.item, extra.notes || "—", extra.size || "—", "Not on the list"]),
     ];
 
-    const changes = [
-        ...rows.flatMap(({ template, answer, held }) => {
-            if (held && answer.has === "no")
-                return [[template.name, "Recorded, but not with them", answer.notes || "—"]];
-            if (answer.has === "unsure") return [[template.name, "Not sure", answer.notes || "—"]];
-            if (answer.has === "own")
-                return [
-                    [
-                        template.name,
-                        held ? "Uses their own instead" : "Uses their own",
-                        answer.notes || "—",
-                    ],
-                ];
-            if (answer.has !== "yes") return [];
-            const details = [
-                answer.variantId && variantLabel(template, answer.variantId, answer.notes),
-                answer.serial.trim() && `S/N ${answer.serial.trim()}`,
-            ].filter(Boolean);
-            if (!held)
-                return [[template.name, "Has one, not recorded", details.join(" · ") || "—"]];
-            if (details.length > 0) return [[template.name, "Fill in record", details.join(" · ")]];
-            return [];
-        }),
+    // Every item they were asked about, in the list's order.
+    const templateOrder = new Map(templates.map((template, index) => [template.id, index]));
+    const equipment = [
+        ...rows
+            .toSorted(
+                (a, b) =>
+                    (templateOrder.get(a.template.id) ?? 0) -
+                    (templateOrder.get(b.template.id) ?? 0),
+            )
+            .flatMap(({ template, answer, held }) => {
+                if (answer.has === null) return [];
+                const notes = answer.notes.trim();
+                // "Other" is labelled with the notes, here or under Needs.
+                const notesShown =
+                    answer.variantId === OTHER_VARIANT || answer.wantVariantId === OTHER_VARIANT;
+                const details = [
+                    answer.variantId
+                        ? variantLabel(template, answer.variantId, notes)
+                        : held && heldDescription(held, template),
+                    (answer.serial.trim() || held?.serial) &&
+                        `S/N ${answer.serial.trim() || held?.serial}`,
+                    !notesShown && notes,
+                ].filter(Boolean);
+                return [[template.name, HAS_LABELS[answer.has], details.join(" · ") || "—"]];
+            }),
         ...response.extras
             .filter((extra) => extra.kind === "have")
-            .map((extra) => [extra.item, "Has one, not on the list", extra.notes || "—"]),
+            .map((extra) => [
+                extra.item,
+                "Yes",
+                ["Not on the list", extra.notes.trim()].filter(Boolean).join(" · "),
+            ]),
     ];
 
     return (
@@ -124,16 +139,16 @@ export function I3Audit_Summary({
             )}
 
             <SummaryTable
+                title="Equipment"
+                empty="No items to check."
+                headings={["Item", "Has", "Details"]}
+                rows={equipment}
+            />
+            <SummaryTable
                 title="Needs"
                 empty="Nothing needed."
                 headings={["Item", "Which", "Size", "Why"]}
                 rows={needs}
-            />
-            <SummaryTable
-                title="Changes to our records"
-                empty="Everything matches our records."
-                headings={["Item", "Change", "Details"]}
-                rows={changes}
             />
             {proposals.length > 0 && (
                 <SummaryTable
