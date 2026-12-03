@@ -14,6 +14,7 @@ import {
     I3AuditResponseData,
     I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
+import { I3BundleRef } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
 import { recordStatusSchema } from "@/lib/validation";
 import { getConfiguredD4HAccessToken } from "@/server/d4h-access-token";
@@ -26,7 +27,7 @@ const I3AuditSummary = z.object({
     id: I3AuditId.schema,
     memberName: z.string(),
     team: z.object({ id: TeamId.schema, name: z.string() }),
-    bundleName: z.string().nullable(),
+    bundle: I3BundleRef.schema.nullable(),
     campaign: z
         .object({ id: I3AuditCampaignId.schema, name: z.string(), status: recordStatusSchema })
         .nullable(),

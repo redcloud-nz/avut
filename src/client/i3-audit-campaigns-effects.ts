@@ -77,9 +77,11 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
     removeRequest: ({ organizationId }, { campaignId }) =>
         campaignChanged(organizationId, campaignId),
     // The request's delivery changes, and with it the campaign's counts.
+    // Whether a member can still change their answers depends on their link.
     resendRequest: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        invalidate(trpc.i3Audits.getAudit.pathFilter()),
     ],
     restoreCampaign: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),

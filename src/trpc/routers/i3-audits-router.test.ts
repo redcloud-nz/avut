@@ -336,7 +336,7 @@ describe("i3AuditsRouter", () => {
                 id: john,
                 memberName: "John Smith",
                 team: { id: T.team, name: "Rescue" },
-                bundleName: "Responder",
+                bundle: { id: T.bundle, name: "Responder" },
                 campaign: { id: T.campaign, name: "Winter", status: "Active" },
                 submittedAt: new Date("2026-11-22T09:00:00Z"),
             });

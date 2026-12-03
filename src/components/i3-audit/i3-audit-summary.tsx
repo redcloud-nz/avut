@@ -100,8 +100,7 @@ export function I3Audit_Summary({
                     (templateOrder.get(a.template.id) ?? 0) -
                     (templateOrder.get(b.template.id) ?? 0),
             )
-            .flatMap(({ template, answer, held }) => {
-                if (answer.has === null) return [];
+            .map(({ template, answer, held }) => {
                 const notes = answer.notes.trim();
                 // "Other" is labelled with the notes, here or under Needs.
                 const notesShown =
@@ -114,7 +113,12 @@ export function I3Audit_Summary({
                         `S/N ${answer.serial.trim() || held?.serial}`,
                     !notesShown && notes,
                 ].filter(Boolean);
-                return [[template.name, HAS_LABELS[answer.has], details.join(" · ") || "—"]];
+                return [
+                    template.name,
+                    // An admin can also read a form that hasn't been submitted.
+                    answer.has === null ? "Not answered" : HAS_LABELS[answer.has],
+                    details.join(" · ") || "—",
+                ];
             }),
         ...response.extras
             .filter((extra) => extra.kind === "have")

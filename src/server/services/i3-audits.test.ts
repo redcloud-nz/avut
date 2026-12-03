@@ -968,7 +968,7 @@ describe("audits", () => {
                 const deps = makeDeps();
 
                 expect(await requireAuditById(ctx(), johnAudit)).toMatchObject({
-                    bundleName: source === "Audit" ? null : "Responder",
+                    bundle: source === "Audit" ? null : { id: A.bundle, name: "Responder" },
                     campaign: null,
                     canApply: true,
                     isMemberEditing: false,

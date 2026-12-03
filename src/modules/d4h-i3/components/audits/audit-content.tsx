@@ -11,6 +11,7 @@ import { QueryErrorResetBoundary, useSuspenseQuery } from "@tanstack/react-query
 
 import { Saratoga } from "@/components/blocks/saratoga";
 import { I3AuditCampaignLink } from "@/components/entity-links/i3-audit-campaign-link";
+import { I3BundleLink } from "@/components/entity-links/i3-bundle-link";
 import { TeamLink } from "@/components/entity-links/team-link";
 import { I3Audit_Summary } from "@/components/i3-audit/i3-audit-summary";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -79,7 +80,9 @@ export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
                         </DataItem>
                         <DataItem>
                             <DataItemTitle>Bundle</DataItemTitle>
-                            <DataItemValue>{audit.bundleName ?? "—"}</DataItemValue>
+                            <DataItemValue>
+                                {audit.bundle ? <I3BundleLink bundle={audit.bundle} /> : "—"}
+                            </DataItemValue>
                         </DataItem>
                         <DataItem>
                             <DataItemTitle>Campaign</DataItemTitle>

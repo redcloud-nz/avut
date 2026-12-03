@@ -19,6 +19,7 @@ import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { I3AuditCampaignLink } from "@/components/entity-links/i3-audit-campaign-link";
 import { I3AuditLink } from "@/components/entity-links/i3-audit-link";
+import { I3BundleLink } from "@/components/entity-links/i3-bundle-link";
 import { TeamLink } from "@/components/entity-links/team-link";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -49,10 +50,13 @@ export function D4HI3Module_AuditList() {
                     cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
                     enableColumnFilter: false,
                 }),
-                col.accessor((row) => row.bundleName ?? "", {
+                col.accessor((row) => row.bundle?.name ?? "", {
                     id: "bundle",
                     header: "Bundle",
-                    cell: (ctx) => ctx.getValue() || "—",
+                    cell: (ctx) => {
+                        const { bundle } = ctx.row.original;
+                        return bundle ? <I3BundleLink bundle={bundle} /> : "—";
+                    },
                     enableColumnFilter: false,
                 }),
                 // A standalone audit has none.

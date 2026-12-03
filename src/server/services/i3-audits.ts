@@ -39,6 +39,7 @@ import {
     I3AuditTemplate,
     type I3Auditor,
 } from "@/lib/schemas/i3-audit";
+import { I3BundleRef } from "@/lib/schemas/i3-bundle";
 import { LogBatchId } from "@/lib/schemas/log-entry";
 import { TeamId } from "@/lib/schemas/team";
 import type { RecordStatus } from "@/lib/validation";
@@ -131,7 +132,7 @@ export type I3AuditSummary = {
     memberName: string;
     team: { id: TeamId; name: string };
     /** Null once the bundle is purged. */
-    bundleName: string | null;
+    bundle: I3BundleRef | null;
     /** Null for a standalone audit. */
     campaign: { id: I3AuditCampaignId; name: string; status: RecordStatus } | null;
     submittedAt: Date;
@@ -158,7 +159,7 @@ const summarySelect = {
     id: true,
     memberName: true,
     submittedAt: true,
-    bundle: { select: { name: true } },
+    bundle: { select: { id: true, name: true } },
     team: { select: { id: true, name: true } },
     campaign: { select: { id: true, name: true, status: true } },
 } as const;
@@ -167,7 +168,7 @@ function toAuditSummary(audit: {
     id: string;
     memberName: string;
     submittedAt: Date;
-    bundle: { name: string } | null;
+    bundle: { id: string; name: string } | null;
     team: { id: string; name: string };
     campaign: { id: string; name: string; status: RecordStatus } | null;
 }): I3AuditSummary {
@@ -176,7 +177,7 @@ function toAuditSummary(audit: {
         id: I3AuditId.schema.parse(audit.id),
         memberName: audit.memberName,
         team: { id: TeamId.schema.parse(team.id), name: team.name },
-        bundleName: audit.bundle?.name ?? null,
+        bundle: audit.bundle && I3BundleRef.schema.parse(audit.bundle),
         campaign: campaign && { ...campaign, id: I3AuditCampaignId.schema.parse(campaign.id) },
         submittedAt: audit.submittedAt,
     };

@@ -696,7 +696,7 @@ describe("Trash service: I3 bundles", () => {
         expect(await db.i3Bundle.findUnique({ where: { id: T.toPurge } })).toBeNull();
         expect(await db.i3BundleItem.findMany({ where: { bundleId: T.toPurge } })).toEqual([]);
         expect(await requireCampaignById(ctx(), campaignId)).toMatchObject({ bundleName: null });
-        expect(await requireAuditById(ctx(), auditId)).toMatchObject({ bundleName: null });
+        expect(await requireAuditById(ctx(), auditId)).toMatchObject({ bundle: null });
         // The template and other bundles' lines are untouched.
         expect(await db.i3Template.findUnique({ where: { id: T.template } })).not.toBeNull();
         expect(await db.i3BundleItem.findMany({ where: { bundleId: T.active } })).toHaveLength(1);
