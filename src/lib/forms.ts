@@ -23,14 +23,14 @@ export const I3ReturnItemsForm = {
     description: "Form for returning items in the D4H I3 module.",
 } as const satisfies AVUTForm;
 
-/** A D4H member's self-audit, answered over an emailed link with no account. */
-export const SelfAuditForm = {
-    formKey: "d4h-i3-self-audit",
-    name: "D4H I3 Self-Audit Form",
+/** A D4H member's I3 audit, answered over an emailed link with no account. */
+export const I3AuditForm = {
+    formKey: "d4h-i3-audit",
+    name: "D4H I3 Audit Form",
     description: "Form for a D4H member to check the I3 bundle items they hold and need.",
 } as const satisfies AVUTForm;
 
-export const forms = [I3IssueItemsForm, I3ReturnItemsForm, SelfAuditForm] as const;
+export const forms = [I3IssueItemsForm, I3ReturnItemsForm, I3AuditForm] as const;
 
 export type FormKey = (typeof forms)[number]["formKey"];
 

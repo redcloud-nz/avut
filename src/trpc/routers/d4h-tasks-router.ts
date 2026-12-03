@@ -20,7 +20,7 @@ import { createTrpcRouter, organizationProcedure } from "../init";
 
 /**
  * Changes to D4H equipment queued to be applied by hand in D4H's web app: retiring an item (the
- * API can't), and a Self Audit Campaign's serial and brand/model fixes, and its LOST fix when the
+ * API can't), and an Audit Campaign's serial and brand/model fixes, and its LOST fix when the
  * token lacks Equipment UPDATE. Seeing, checking or dismissing a task also needs the D4H permission
  * its kind's change needs on the task's team (`requiredD4HPermission`): Equipment RETIRE for
  * `Retire`, UPDATE for the other kinds.

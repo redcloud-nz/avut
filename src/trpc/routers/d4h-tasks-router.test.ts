@@ -168,7 +168,7 @@ describe("d4hTasksRouter", () => {
         ids.dismissedSerialOther = await queue(OTHER_TEAM, 502, serial);
         ids.serialNoUpdateDismiss = await queue(RETIRE_TEAM, 503, serial);
 
-        // 8xx: the self-audit kinds, one check test each.
+        // 8xx: the I3 audit kinds, one check test each.
         const variant = {
             kind: "SetVariant",
             payload: { brandId: 1, brand: "Petzl", modelId: 2, model: "Vertex" },

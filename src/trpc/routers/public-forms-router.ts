@@ -8,15 +8,15 @@ import * as z from "zod";
 
 import { TRPCError } from "@trpc/server";
 
-import { JacketInterestRow, JacketInterestSubmission } from "@/lib/schemas/jacket-interest";
 import {
-    SelfAuditHeldItem,
-    SelfAuditResponseData,
-    SelfAuditTemplate,
-    selfAuditTokenSchema,
-} from "@/lib/schemas/self-audit";
+    I3AuditHeldItem,
+    I3AuditResponseData,
+    I3AuditTemplate,
+    i3AuditTokenSchema,
+} from "@/lib/schemas/i3-audit";
+import { JacketInterestRow, JacketInterestSubmission } from "@/lib/schemas/jacket-interest";
+import * as I3AuditPublic from "@/server/services/i3-audit-public";
 import * as PublicForms from "@/server/services/public-forms";
-import * as SelfAuditPublic from "@/server/services/self-audit-public";
 
 import { createTrpcRouter, organizationProcedure, publicProcedure } from "../init";
 
@@ -35,10 +35,10 @@ async function assertNotBot(): Promise<void> {
 }
 
 /**
- * What an anonymous caller may read through a self-audit link, and nothing more: an object schema
+ * What an anonymous caller may read through an I3 audit link, and nothing more: an object schema
  * strips any field a later change adds to the service's result.
  */
-const SelfAuditByTokenOutput = z.discriminatedUnion("state", [
+const I3AuditByTokenOutput = z.discriminatedUnion("state", [
     z.object({ state: z.literal("not-found") }),
     z.object({
         state: z.literal("ok"),
@@ -48,19 +48,19 @@ const SelfAuditByTokenOutput = z.discriminatedUnion("state", [
             bundleName: z.string(),
             requestedBy: z.string(),
         }),
-        templates: z.array(SelfAuditTemplate),
-        heldItems: z.array(SelfAuditHeldItem),
-        formData: SelfAuditResponseData,
+        templates: z.array(I3AuditTemplate),
+        heldItems: z.array(I3AuditHeldItem),
+        formData: I3AuditResponseData,
         formStatus: z.enum(["Draft", "Submitted"]),
-        submittedData: SelfAuditResponseData.nullable(),
+        submittedData: I3AuditResponseData.nullable(),
         submittedAt: z.date().nullable(),
         expiresAt: z.date(),
     }),
-]) satisfies z.ZodType<SelfAuditPublic.SelfAuditByToken>;
+]) satisfies z.ZodType<I3AuditPublic.I3AuditByToken>;
 
-/** A self-audit link: the organisation's slug from the URL, and the link token. */
-const selfAuditTokenInput = z.object({ slug: z.string(), token: selfAuditTokenSchema });
-const selfAuditAnswerInput = selfAuditTokenInput.extend({ formData: SelfAuditResponseData });
+/** An I3 audit link: the organisation's slug from the URL, and the link token. */
+const i3AuditTokenInput = z.object({ slug: z.string(), token: i3AuditTokenSchema });
+const i3AuditAnswerInput = i3AuditTokenInput.extend({ formData: I3AuditResponseData });
 
 /**
  * Forms anyone with the link can answer without an account (`/forms/*`, `src/lib/public-forms.ts`).
@@ -68,22 +68,22 @@ const selfAuditAnswerInput = selfAuditTokenInput.extend({ formData: SelfAuditRes
  * them back. Submits are checked with Vercel BotID: the paths are tagged on the client in
  * `src/instrumentation-client.ts` (`PUBLIC_FORM_BOT_PROTECTED_PATHS`).
  *
- * The self-audit's procedures (`…SelfAudit…ByToken`) are reached through a per-member emailed link
+ * The I3 audit's procedures (`…I3Audit…ByToken`) are reached through a per-member emailed link
  * instead (`/forms/<org slug>/d4h-i3-self-audit/<token>`): the token finds the request, and the
- * slug must be its organisation's (`src/server/services/self-audit-public.ts`). Unknown, replaced
+ * slug must be its organisation's (`src/server/services/i3-audit-public.ts`). Unknown, replaced
  * and expired tokens, and a slug that isn't the token's organisation's, all read as `not-found`,
  * and the writes refuse them with NOT_FOUND "This link has expired or isn't valid."
  */
 export const publicFormsRouter = createTrpcRouter({
     /**
-     * The member's self-audit form for a link token: `{ state: "not-found" }`, or who it's for, what
+     * The member's I3 audit form for a link token: `{ state: "not-found" }`, or who it's for, what
      * they're asked and their answers so far. Reads only: opening the link changes nothing.
      */
-    getSelfAuditByToken: publicProcedure
-        .input(selfAuditTokenInput)
-        .output(SelfAuditByTokenOutput)
+    getI3AuditByToken: publicProcedure
+        .input(i3AuditTokenInput)
+        .output(I3AuditByTokenOutput)
         .query(async ({ ctx, input: { slug, token } }) => {
-            return await SelfAuditPublic.getSelfAuditByToken(ctx, { slug, token });
+            return await I3AuditPublic.getI3AuditByToken(ctx, { slug, token });
         }),
 
     /**
@@ -96,39 +96,54 @@ export const publicFormsRouter = createTrpcRouter({
         }),
 
     /**
-     * Record that the member opened their self-audit form (`openedAt`, if unset). Idempotent.
+     * Record that the member opened their I3 audit form (`openedAt`, if unset). Idempotent.
      * @throws TRPCError(NOT_FOUND) if the link has expired or isn't valid.
      */
-    openSelfAuditByToken: publicProcedure
-        .input(selfAuditTokenInput)
+    openI3AuditByToken: publicProcedure
+        .input(i3AuditTokenInput)
         .mutation(async ({ ctx, input: { slug, token } }) => {
-            await SelfAuditPublic.openSelfAuditByToken(ctx, { slug, token });
+            await I3AuditPublic.openI3AuditByToken(ctx, { slug, token });
             return { opened: true as const };
         }),
 
     /**
-     * Send a submitted self-audit back to Draft, so the member can change their answers. The last
+     * Send a submitted I3 audit back to Draft, so the member can change their answers. The last
      * submitted answers stand until they submit again.
      * @throws TRPCError(NOT_FOUND) if the link has expired or isn't valid.
      */
-    reopenSelfAuditByToken: publicProcedure
-        .input(selfAuditTokenInput)
+    reopenI3AuditByToken: publicProcedure
+        .input(i3AuditTokenInput)
         .mutation(async ({ ctx, input: { slug, token } }) => {
-            await SelfAuditPublic.reopenSelfAuditByToken(ctx, { slug, token });
+            await I3AuditPublic.reopenI3AuditByToken(ctx, { slug, token });
             return { reopened: true as const };
         }),
 
     /**
-     * Autosave the member's self-audit answers. Not checked with BotID: it fires often, and the
+     * Autosave the member's I3 audit answers. Not checked with BotID: it fires often, and the
      * token already gates it.
      * @throws TRPCError(NOT_FOUND) if the link has expired or isn't valid.
      * @throws TRPCError(CONFLICT) if the form has been submitted.
      */
-    saveSelfAuditDraftByToken: publicProcedure
-        .input(selfAuditAnswerInput)
+    saveI3AuditDraftByToken: publicProcedure
+        .input(i3AuditAnswerInput)
         .mutation(async ({ ctx, input: { slug, token, formData } }) => {
-            await SelfAuditPublic.saveSelfAuditDraftByToken(ctx, { slug, token }, formData);
+            await I3AuditPublic.saveI3AuditDraftByToken(ctx, { slug, token }, formData);
             return { saved: true as const };
+        }),
+
+    /**
+     * Submit the member's I3 audit answers.
+     * @throws TRPCError(FORBIDDEN) if BotID judges the request a bot's.
+     * @throws TRPCError(NOT_FOUND) if the link has expired or isn't valid.
+     * @throws TRPCError(BAD_REQUEST) if something the form asks is unanswered.
+     * @throws TRPCError(CONFLICT) if the form has already been submitted.
+     */
+    submitI3AuditByToken: publicProcedure
+        .input(i3AuditAnswerInput)
+        .mutation(async ({ ctx, input: { slug, token, formData } }) => {
+            await assertNotBot();
+            await I3AuditPublic.submitI3AuditByToken(ctx, { slug, token }, formData);
+            return { submitted: true as const };
         }),
 
     /**
@@ -142,20 +157,5 @@ export const publicFormsRouter = createTrpcRouter({
             await assertNotBot();
             await PublicForms.submitJacketInterest(ctx, input);
             return { stored: true as const };
-        }),
-
-    /**
-     * Submit the member's self-audit answers.
-     * @throws TRPCError(FORBIDDEN) if BotID judges the request a bot's.
-     * @throws TRPCError(NOT_FOUND) if the link has expired or isn't valid.
-     * @throws TRPCError(BAD_REQUEST) if something the form asks is unanswered.
-     * @throws TRPCError(CONFLICT) if the form has already been submitted.
-     */
-    submitSelfAuditByToken: publicProcedure
-        .input(selfAuditAnswerInput)
-        .mutation(async ({ ctx, input: { slug, token, formData } }) => {
-            await assertNotBot();
-            await SelfAuditPublic.submitSelfAuditByToken(ctx, { slug, token }, formData);
-            return { submitted: true as const };
         }),
 });

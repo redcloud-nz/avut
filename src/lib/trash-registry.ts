@@ -22,7 +22,7 @@ export type TrashableEntityId =
     | "skillPackage"
     | "skillGroup"
     | "skill"
-    | "selfAuditCampaign";
+    | "i3AuditCampaign";
 
 export const TrashableEntityIdSchema = z.enum([
     "person",
@@ -33,7 +33,7 @@ export const TrashableEntityIdSchema = z.enum([
     "skillPackage",
     "skillGroup",
     "skill",
-    "selfAuditCampaign",
+    "i3AuditCampaign",
 ] satisfies TrashableEntityId[]);
 
 interface TrashableEntityDef {
@@ -53,11 +53,11 @@ interface TrashableEntityDef {
         | "SkillPackage"
         | "SkillGroup"
         | "Skill"
-        | "SelfAuditCampaign";
+        | "I3AuditCampaign";
     /**
      * The permission resource name — restoring or listing a row gates on
      * `{ [permission]: ["delete"] }`. `"systemAdmin"` is for an entity with no org permission
-     * resource (Self Audit Campaigns are for system admins only): it gates on the caller being a
+     * resource (Audit Campaigns are for system admins only): it gates on the caller being a
      * system admin (`user.role === "admin"`) instead.
      */
     permission: "person" | "team" | "i3Template" | "i3Bundle" | "skillPackage" | "systemAdmin";
@@ -137,13 +137,13 @@ export const TrashableEntities = {
         permission: "skillPackage",
         href: null,
     },
-    selfAuditCampaign: {
-        id: "selfAuditCampaign",
-        label: "Self Audit Campaign",
-        objectType: "SelfAuditCampaign",
+    i3AuditCampaign: {
+        id: "i3AuditCampaign",
+        label: "Audit Campaign",
+        objectType: "I3AuditCampaign",
         permission: "systemAdmin",
         href: (slug, id) =>
-            route("/orgs/[slug]/d4h-i3/self-audit-campaigns/[campaign_id]", {
+            route("/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]", {
                 slug,
                 campaign_id: id,
             }),
