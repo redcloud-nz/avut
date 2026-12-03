@@ -13,6 +13,7 @@ import {
     I3AuditCampaignId,
     I3AuditRequestId,
     type I3AuditHeldItem,
+    type I3AuditId,
     type I3AuditRequestStatus,
     type I3AuditResponseData,
     type I3AuditTemplate,
@@ -339,6 +340,8 @@ describe("i3AuditCampaignsRouter", () => {
         const expiresAt = new Date("2026-12-04T09:00:00Z");
         const openedAt = new Date("2026-11-21T09:00:00Z");
         const submittedAt = new Date("2026-11-22T09:00:00Z");
+        /** The seeded audits' ids, by request. */
+        const auditIds = new Map<I3AuditRequestId, I3AuditId>();
 
         const template: I3AuditTemplate = {
             id: T.helmet,
@@ -511,10 +514,11 @@ describe("i3AuditCampaignsRouter", () => {
                     },
                 });
                 if (request.submittedData) {
-                    await seedI3Audit(db, request.id, {
+                    const auditId = await seedI3Audit(db, request.id, {
                         answers: request.submittedData,
                         submittedAt,
                     });
+                    auditIds.set(request.id, auditId);
                 }
             }
         });
@@ -581,12 +585,14 @@ describe("i3AuditCampaignsRouter", () => {
                 deliveryStatus: "Sent",
                 sentAt,
                 openedAt,
+                auditId: auditIds.get(R.editing),
                 submittedAt,
                 expiresAt,
                 withdrawnAt: null,
                 formStatus: "Draft",
                 status: "Editing",
             });
+            expect(check.requests.find((request) => request.id === R.opened)?.auditId).toBeNull();
         });
 
         it("gets a request's snapshot and its answers", async () => {

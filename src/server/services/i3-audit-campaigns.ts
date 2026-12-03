@@ -32,6 +32,7 @@ import {
     I3_AUDIT_TOKEN_DAYS,
     I3AuditCampaignId,
     I3AuditHeldItem,
+    I3AuditId,
     I3AuditRequestId,
     I3AuditRequestStatus,
     I3AuditResponseData,
@@ -186,6 +187,8 @@ export type I3AuditRequestSummary = {
     deliveryStatus: I3AuditDeliveryStatus;
     sentAt: Date | null;
     openedAt: Date | null;
+    /** The member's audit; null until they submit. */
+    auditId: I3AuditId | null;
     submittedAt: Date | null;
     expiresAt: Date | null;
     /** Set while the member is withdrawn from the sent campaign. */
@@ -206,14 +209,17 @@ const requestSelect = {
     openedAt: true,
     expiresAt: true,
     withdrawnAt: true,
-    audit: { select: { submittedAt: true } },
+    audit: { select: { id: true, submittedAt: true } },
     formInstance: { select: { formStatus: true } },
 } as const;
 
 /** What `requestSelect` reads. */
-type RequestRecord = Omit<I3AuditRequestSummary, "id" | "submittedAt" | "formStatus" | "status"> & {
+type RequestRecord = Omit<
+    I3AuditRequestSummary,
+    "id" | "auditId" | "submittedAt" | "formStatus" | "status"
+> & {
     id: string;
-    audit: { submittedAt: Date } | null;
+    audit: { id: string; submittedAt: Date } | null;
     formInstance: { formStatus: string };
 };
 
@@ -227,6 +233,7 @@ function toRequestSummary({
     return {
         ...request,
         id: I3AuditRequestId.schema.parse(request.id),
+        auditId: audit && I3AuditId.schema.parse(audit.id),
         submittedAt,
         formStatus,
         status: statusOf({ ...request, submittedAt, formStatus }),

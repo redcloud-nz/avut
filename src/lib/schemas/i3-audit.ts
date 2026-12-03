@@ -39,6 +39,19 @@ export const I3AuditRequestId = {
 
 export type I3AuditRequestId = string & z.BRAND<"I3AuditRequestId">;
 
+/** An audit, named by its member. */
+export const I3AuditRef = {
+    schema: z.object({ id: I3AuditId.schema, memberName: z.string() }),
+} as const;
+
+export type I3AuditRef = z.infer<typeof I3AuditRef.schema>;
+
+export const I3AuditCampaignRef = {
+    schema: z.object({ id: I3AuditCampaignId.schema, name: z.string() }),
+} as const;
+
+export type I3AuditCampaignRef = z.infer<typeof I3AuditCampaignRef.schema>;
+
 /** Who fills in an audit: the D4H member themselves, or an equipment officer. */
 export const I3Auditor = z.enum(["Member", "Officer"]) satisfies z.ZodType<I3AuditorRecord>;
 

@@ -76,7 +76,7 @@ export function D4HI3Module_AuditCampaign_NoD4H() {
     );
 }
 
-/** Why an audit campaign can't reach D4H, and where to add a token: in a dialog or on a page. */
+/** Why audits can't reach D4H, and where to add a token: in a dialog or on a page. */
 export function D4HI3Module_AuditCampaign_NoD4HAlert() {
     const organization = useOrganization();
     const d4hEnabled = organization.settings.integrations.d4h.enabled !== false;
@@ -89,8 +89,8 @@ export function D4HI3Module_AuditCampaign_NoD4HAlert() {
             <AlertDescription>
                 {d4hEnabled ? (
                     <p>
-                        An audit campaign reads its team and each member&rsquo;s equipment from D4H
-                        with your own token. Add one in{" "}
+                        Audits read the team and its members&rsquo; equipment from D4H with your own
+                        token. Add one in{" "}
                         <Link href="/user/settings/d4h" className="underline underline-offset-4">
                             User Settings › D4H
                         </Link>
@@ -99,7 +99,7 @@ export function D4HI3Module_AuditCampaign_NoD4HAlert() {
                 ) : (
                     <p>
                         This organisation doesn&rsquo;t have the D4H integration enabled, so
-                        there&rsquo;s no team to send an audit campaign to.
+                        there&rsquo;s no team or equipment to read.
                     </p>
                 )}
             </AlertDescription>

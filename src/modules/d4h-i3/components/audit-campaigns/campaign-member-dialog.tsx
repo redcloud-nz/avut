@@ -4,6 +4,7 @@
  */
 "use client";
 
+import Link from "next/link";
 import { ComponentProps } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -11,6 +12,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { I3Audit_Summary } from "@/components/i3-audit/i3-audit-summary";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
     DataItem,
     DataItemDateValue,
@@ -31,7 +33,8 @@ import {
 import { DialogBoundary } from "@/components/ui/dialog-boundary";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import type { I3AuditRequestId, I3AuditRequestStatus } from "@/lib/schemas/i3-audit";
+import { route } from "@/lib/routes";
+import type { I3AuditId, I3AuditRequestId, I3AuditRequestStatus } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
 import { STATUS_BADGES, STATUS_LABELS } from "./campaign-labels";
@@ -43,6 +46,7 @@ type MemberRequest = {
     status: I3AuditRequestStatus;
     sentAt: Date | null;
     openedAt: Date | null;
+    auditId: I3AuditId | null;
     submittedAt: Date | null;
     withdrawnAt: Date | null;
     expiresAt: Date | null;
@@ -55,8 +59,9 @@ const NOT_OPENED: readonly I3AuditRequestStatus[] = ["Unsent", "Sent", "Failed",
  * `?action=view-answers&requestId=…`: one member of an audit campaign. Their email, status,
  * timeline (sent, opened, submitted, withdrawn) and link expiry, then what they answered, as the
  * equipment officer reads it: the last submitted answers (kept while a reopened form is edited),
- * or, with nothing submitted yet, the current draft under a "Not submitted yet" note.
- * Host-driven: the audit campaign's page owns both params and resolves the request.
+ * or, with nothing submitted yet, the current draft under a "Not submitted yet" note. Links to the
+ * member's audit once they've submitted. Host-driven: the audit campaign's page owns both params
+ * and resolves the request.
  */
 export function D4HI3Module_AuditCampaignMember_Dialog({
     request,
@@ -142,6 +147,18 @@ function I3AuditMember_Body({ request }: { request: MemberRequest }) {
                 />
             </DialogBody>
             <DialogFooter>
+                {request.auditId && (
+                    <Button asChild variant="outline">
+                        <Link
+                            href={route("/orgs/[slug]/d4h-i3/audits/[audit_id]", {
+                                slug: organization.slug,
+                                audit_id: request.auditId,
+                            })}
+                        >
+                            View audit
+                        </Link>
+                    </Button>
+                )}
                 <DialogCloseButton variant="outline">Close</DialogCloseButton>
             </DialogFooter>
         </>

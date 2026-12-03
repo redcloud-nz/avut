@@ -10,6 +10,7 @@ import { Suspense } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { I3AuditLink } from "@/components/entity-links/i3-audit-link";
 import { Badge } from "@/components/ui/badge";
 import { CardLoadingFallback } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -104,7 +105,7 @@ function DifferencesBody({
 
     return (
         <>
-            <D4HI3Module_AuditDifferences differences={data} canApply={canApply} />
+            <D4HI3Module_AuditDifferences differences={data} canApply={canApply} linkMembers />
 
             {data.members.length === 0 ? (
                 <Empty>
@@ -135,7 +136,12 @@ function DifferencesBody({
                                             key={member.auditId}
                                             className="flex flex-wrap items-center gap-2"
                                         >
-                                            {member.memberName}
+                                            <I3AuditLink
+                                                audit={{
+                                                    id: member.auditId,
+                                                    memberName: member.memberName,
+                                                }}
+                                            />
                                             {!member.inTeam && (
                                                 <Badge variant="warning-outline">
                                                     {NOT_IN_TEAM}

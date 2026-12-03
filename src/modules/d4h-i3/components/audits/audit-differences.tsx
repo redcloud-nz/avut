@@ -9,6 +9,7 @@ import { useEffect, useId, useState } from "react";
 
 import { useIsMutating } from "@tanstack/react-query";
 
+import { I3AuditLink } from "@/components/entity-links/i3-audit-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,9 +45,12 @@ export const NOT_IN_TEAM = "No longer in the D4H team";
 export function D4HI3Module_AuditDifferences({
     differences: { members, permissions },
     canApply,
+    linkMembers = false,
 }: {
     differences: I3AuditDifferences;
     canApply: boolean;
+    /** Links each member's name to their audit. Off on the audit's own page. */
+    linkMembers?: boolean;
 }) {
     const [action, setAction] = useQueryState("action", parseAsStringLiteral(["apply"] as const));
     const [auditId, setAuditId] = useQueryState("auditId", parseAsString);
@@ -138,6 +142,7 @@ export function D4HI3Module_AuditDifferences({
                         key={member.auditId}
                         member={member}
                         canApply={canApply}
+                        linkMember={linkMembers}
                         selected={selectedOf(member)}
                         onToggle={(key, checked) => toggle(member, key, checked)}
                         onApply={() => openApply(member)}
@@ -172,12 +177,14 @@ export function D4HI3Module_AuditDifferences({
 function MemberCard({
     member,
     canApply,
+    linkMember,
     selected,
     onToggle,
     onApply,
 }: {
     member: Member;
     canApply: boolean;
+    linkMember: boolean;
     selected: readonly I3AuditDifference[];
     onToggle: (key: string, checked: boolean) => void;
     onApply: () => void;
@@ -195,7 +202,15 @@ function MemberCard({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>{member.memberName}</CardTitle>
+                <CardTitle>
+                    {linkMember ? (
+                        <I3AuditLink
+                            audit={{ id: member.auditId, memberName: member.memberName }}
+                        />
+                    ) : (
+                        member.memberName
+                    )}
+                </CardTitle>
                 {!member.inTeam && <CardDescription>{NOT_IN_TEAM}</CardDescription>}
             </CardHeader>
             <CardContent>
