@@ -20,11 +20,11 @@ import "server-only";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { Operations } from "@/lib/operations";
+import { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { I3TemplateId } from "@/lib/schemas/i3-template";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { PersonId } from "@/lib/schemas/person";
-import { SelfAuditCampaignId } from "@/lib/schemas/self-audit";
 import { SkillId } from "@/lib/schemas/skill";
 import { SkillGroupId } from "@/lib/schemas/skill-group";
 import { SkillPackageId } from "@/lib/schemas/skill-package";
@@ -33,11 +33,11 @@ import { TeamMembershipId } from "@/lib/schemas/team-membership";
 import { TrashableEntities, type TrashableEntityId } from "@/lib/trash-registry";
 import { createLogBatch, type LogEntryRef } from "@/server/log-entry";
 
+import * as I3AuditCampaigns from "./i3-audit-campaigns";
 import * as I3Bundles from "./i3-bundles";
 import * as I3Templates from "./i3-templates";
 import * as OrgSettings from "./organization-settings";
 import * as Personnel from "./personnel";
-import * as SelfAuditCampaigns from "./self-audit-campaigns";
 import { unattendedOrgContext, type OrgServiceContext } from "./service-context";
 import * as SkillPackages from "./skill-packages";
 import * as Teams from "./teams";
@@ -173,11 +173,11 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
         async purgeBlocker(ctx, id) {
             // A campaign keeps its team (`onDelete: NoAction`). A Deleted one goes with the team
             // (see `purge`); any other has to be deleted (sent) or discarded (Draft) first.
-            const count = await ctx.prisma.selfAuditCampaign.count({
+            const count = await ctx.prisma.i3AuditCampaign.count({
                 where: { teamId: id, status: { not: "Deleted" } },
             });
             return count > 0
-                ? `This team has ${count} self-audit campaign${count === 1 ? "" : "s"}, so it can't be permanently deleted. A system admin needs to delete the sent campaigns or discard the drafts first.`
+                ? `This team has ${count} audit campaign${count === 1 ? "" : "s"}, so it can't be permanently deleted. A system admin needs to delete the sent campaigns or discard the drafts first.`
                 : null;
         },
         async purge(ctx, id, name) {
@@ -187,22 +187,22 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
             // Deliberately (#589): this needs only the team's delete permission, not the system
             // admin a campaign's own purge needs, and ignores each campaign's own retention, so a
             // campaign deleted yesterday goes with a team whose window has passed.
-            const campaigns = await ctx.prisma.selfAuditCampaign.findMany({
+            const campaigns = await ctx.prisma.i3AuditCampaign.findMany({
                 where: { ...deletedIn(ctx), teamId: id },
                 select: { id: true, name: true },
             });
             const campaignIds = campaigns.map((c) => c.id);
             await ctx.prisma.$transaction([
-                ...campaigns.map((c) => purgeLog(ctx, "selfAuditCampaign", c.id, c.name)),
+                ...campaigns.map((c) => purgeLog(ctx, "i3AuditCampaign", c.id, c.name)),
                 // Takes the campaigns' requests with them (`onDelete: Cascade`).
                 ctx.prisma.formInstance.deleteMany({
                     where: {
-                        selfAuditRequest: {
+                        i3AuditRequest: {
                             campaign: { id: { in: campaignIds }, status: "Deleted" },
                         },
                     },
                 }),
-                ctx.prisma.selfAuditCampaign.deleteMany({
+                ctx.prisma.i3AuditCampaign.deleteMany({
                     where: { id: { in: campaignIds }, status: "Deleted" },
                 }),
                 purgeLog(ctx, "team", id, name),
@@ -422,32 +422,32 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
             ]);
         },
     },
-    selfAuditCampaign: {
+    i3AuditCampaign: {
         async list(ctx) {
-            const rows = await ctx.prisma.selfAuditCampaign.findMany({
+            const rows = await ctx.prisma.i3AuditCampaign.findMany({
                 where: deletedIn(ctx),
                 select: { id: true, name: true },
             });
-            return rows.map((r) => ({ type: "selfAuditCampaign", ...r }));
+            return rows.map((r) => ({ type: "i3AuditCampaign", ...r }));
         },
         find: (ctx, id) =>
-            ctx.prisma.selfAuditCampaign.findUnique({
+            ctx.prisma.i3AuditCampaign.findUnique({
                 where: { id, organizationId: ctx.organizationId },
                 select: { status: true, name: true },
             }),
         async recover(ctx, id) {
-            await SelfAuditCampaigns.recoverCampaign(ctx, SelfAuditCampaignId.schema.parse(id));
+            await I3AuditCampaigns.recoverCampaign(ctx, I3AuditCampaignId.schema.parse(id));
         },
         purgeBlocker: async () => null,
         async purge(ctx, id, name) {
             // Removing the requests' form instances takes the requests with them
             // (`onDelete: Cascade`); a D4H task that came from one keeps going (`SetNull`).
             await ctx.prisma.$transaction([
-                purgeLog(ctx, "selfAuditCampaign", id, name),
+                purgeLog(ctx, "i3AuditCampaign", id, name),
                 ctx.prisma.formInstance.deleteMany({
-                    where: { selfAuditRequest: { campaignId: id } },
+                    where: { i3AuditRequest: { campaignId: id } },
                 }),
-                ctx.prisma.selfAuditCampaign.delete({ where: { id } }),
+                ctx.prisma.i3AuditCampaign.delete({ where: { id } }),
             ]);
         },
     },

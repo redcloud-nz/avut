@@ -33,7 +33,7 @@
     "test:run": "vitest run",
     "test:tz": "TZ=Asia/Kolkata vitest run",
     "prepare": "husky",
-    "self-audit:export": "dotenv -e .env.local -- tsx scripts/self-audit-demo-export.ts"
+    "i3-audit:export": "dotenv -e .env.local -- tsx scripts/i3-audit-demo-export.ts"
   },
   "lint-staged": {
     "**/*": "prettier --write --ignore-unknown"

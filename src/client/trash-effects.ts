@@ -16,12 +16,12 @@ const owningRouter = {
     person: () => [trpc.personnel.pathFilter()],
     // Skill check sessions show their team; purging it leaves them org-wide (`SetNull`). The
     // scope switcher lists the caller's granted teams. A purge takes the team's
-    // Deleted self-audit campaigns with it.
+    // Deleted I3 audit campaigns with it.
     team: () => [
         trpc.teams.pathFilter(),
         trpc.skillCheckSessions.pathFilter(),
         trpc.user.listTeamGrants.pathFilter(),
-        trpc.selfAuditCampaigns.pathFilter(),
+        trpc.i3AuditCampaigns.pathFilter(),
     ],
     teamMembership: () => [trpc.teams.pathFilter()],
     // A bundle page shows its templates' names, status and D4H type.
@@ -30,7 +30,7 @@ const owningRouter = {
     skillPackage: () => [trpc.skillPackageBuilder.pathFilter()],
     skillGroup: () => [trpc.skillPackageBuilder.pathFilter()],
     skill: () => [trpc.skillPackageBuilder.pathFilter()],
-    selfAuditCampaign: () => [trpc.selfAuditCampaigns.pathFilter()],
+    i3AuditCampaign: () => [trpc.i3AuditCampaigns.pathFilter()],
 } satisfies Record<TrashableEntityId, () => unknown[]>;
 
 const trashCaches = (vars: { organizationId: string; type: TrashableEntityId }) => [

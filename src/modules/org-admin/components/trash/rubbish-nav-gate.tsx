@@ -22,7 +22,7 @@ export function RubbishNavGate({ children }: { children: ReactNode }) {
     const { roles } = useOrganization();
     const isSystemAdmin = useIsSystemAdmin();
 
-    // A `"systemAdmin"` entity (Self Audit Campaigns) has no org permission resource: it's in the
+    // A `"systemAdmin"` entity (Audit Campaigns) has no org permission resource: it's in the
     // bin for a system admin, as `trash-router` decides.
     const canDeleteAny = useMemo(
         () =>

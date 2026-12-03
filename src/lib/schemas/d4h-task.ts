@@ -32,7 +32,7 @@ export type D4HTaskStatus = z.infer<typeof D4HTaskStatus.schema>;
 
 /**
  * What the task does to its D4H resource: `Retire` (queued by an I3 Return), or `SetSerial`,
- * `SetVariant` and `MarkLost` (queued by a Self Audit Campaign's fixes).
+ * `SetVariant` and `MarkLost` (queued by an Audit Campaign's fixes).
  */
 export const D4HTaskKind = {
     schema: z.enum(["Retire", "SetSerial", "SetVariant", "MarkLost"]),
@@ -64,7 +64,7 @@ const retirePayloadSchema = z.object({
     note: z.string().min(1).optional(),
 });
 
-/** Context for whoever applies the task, e.g. which self-audit reported the change. */
+/** Context for whoever applies the task, e.g. which I3 audit reported the change. */
 const taskNoteSchema = z.string().min(1).optional();
 
 const setSerialPayloadSchema = z.object({

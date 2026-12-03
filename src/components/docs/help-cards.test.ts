@@ -43,11 +43,11 @@ const OPT_OUT_ROUTES = [
     "/teams/[slug]/d4h-i3/issued-types/[type_id]",
     "/teams/[slug]/d4h-i3/templates",
     "/teams/[slug]/d4h-i3/templates/[template_id]",
-    // Self audit campaigns: unlinked and for system admins only.
-    "/orgs/[slug]/d4h-i3/self-audit-campaigns",
-    "/orgs/[slug]/d4h-i3/self-audit-campaigns/[campaign_id]",
-    "/orgs/[slug]/d4h-i3/self-audit-campaigns/[campaign_id]/differences",
-    "/orgs/[slug]/d4h-i3/self-audit-campaigns/[campaign_id]/needs",
+    // Audit campaigns: unlinked and for system admins only.
+    "/orgs/[slug]/d4h-i3/audit-campaigns",
+    "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]",
+    "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
+    "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
     "/orgs/[slug]/d4h-i3/templates",
     "/orgs/[slug]/d4h-i3/templates/[template_id]",
     "/orgs/[slug]/d4h-today",

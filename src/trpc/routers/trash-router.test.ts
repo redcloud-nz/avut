@@ -6,10 +6,10 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { nanoId16 } from "@/lib/id";
+import { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
 import { I3TemplateId } from "@/lib/schemas/i3-template";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { PersonId } from "@/lib/schemas/person";
-import { SelfAuditCampaignId } from "@/lib/schemas/self-audit";
 import { SkillId } from "@/lib/schemas/skill";
 import { SkillGroupId } from "@/lib/schemas/skill-group";
 import { SkillPackageId } from "@/lib/schemas/skill-package";
@@ -401,14 +401,14 @@ describe("trash.recoverRecord / trash.purgeRecord", () => {
     });
 });
 
-describe("trash: Self Audit Campaigns are for system admins only", () => {
+describe("trash: Audit Campaigns are for system admins only", () => {
     const T = {
         org: OrganizationId.create(),
         orgAdminUser: UserId.create(),
         systemAdminUser: UserId.create(),
         team: TeamId.create(),
-        toRecover: SelfAuditCampaignId.create(),
-        toPurge: SelfAuditCampaignId.create(),
+        toRecover: I3AuditCampaignId.create(),
+        toPurge: I3AuditCampaignId.create(),
     };
 
     const db = createMockPrisma();
@@ -424,7 +424,7 @@ describe("trash: Self Audit Campaigns are for system admins only", () => {
             [T.toRecover, "Recruit Nov 2026"],
             [T.toPurge, "Responder Nov 2026"],
         ] as const) {
-            await db.selfAuditCampaign.create({
+            await db.i3AuditCampaign.create({
                 data: {
                     id,
                     organizationId: T.org,
@@ -463,12 +463,12 @@ describe("trash: Self Audit Campaigns are for system admins only", () => {
     it("hides them from, and refuses them to, an org admin who isn't a system admin", async () => {
         const orgAdmin = makeCaller(T.orgAdminUser, "user");
         const rows = await orgAdmin.listTrash({ organizationId: T.org });
-        expect(rows.filter((r) => r.type === "selfAuditCampaign")).toEqual([]);
+        expect(rows.filter((r) => r.type === "i3AuditCampaign")).toEqual([]);
 
-        const input = { organizationId: T.org, type: "selfAuditCampaign" as const, id: T.toPurge };
+        const input = { organizationId: T.org, type: "i3AuditCampaign" as const, id: T.toPurge };
         await expect(orgAdmin.purgeRecord(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
         await expect(orgAdmin.recoverRecord(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
-        expect((await db.selfAuditCampaign.findUnique({ where: { id: T.toPurge } }))?.status).toBe(
+        expect((await db.i3AuditCampaign.findUnique({ where: { id: T.toPurge } }))?.status).toBe(
             "Deleted",
         );
     });
@@ -478,25 +478,25 @@ describe("trash: Self Audit Campaigns are for system admins only", () => {
         const rows = await admin.listTrash({ organizationId: T.org });
         expect(rows.map((r) => [r.type, r.id]).sort()).toEqual(
             [
-                ["selfAuditCampaign", T.toPurge],
-                ["selfAuditCampaign", T.toRecover],
+                ["i3AuditCampaign", T.toPurge],
+                ["i3AuditCampaign", T.toRecover],
             ].sort(),
         );
 
         await admin.recoverRecord({
             organizationId: T.org,
-            type: "selfAuditCampaign",
+            type: "i3AuditCampaign",
             id: T.toRecover,
         });
-        expect(
-            (await db.selfAuditCampaign.findUnique({ where: { id: T.toRecover } }))?.status,
-        ).toBe("Active");
+        expect((await db.i3AuditCampaign.findUnique({ where: { id: T.toRecover } }))?.status).toBe(
+            "Active",
+        );
 
         await admin.purgeRecord({
             organizationId: T.org,
-            type: "selfAuditCampaign",
+            type: "i3AuditCampaign",
             id: T.toPurge,
         });
-        expect(await db.selfAuditCampaign.findUnique({ where: { id: T.toPurge } })).toBeNull();
+        expect(await db.i3AuditCampaign.findUnique({ where: { id: T.toPurge } })).toBeNull();
     });
 });

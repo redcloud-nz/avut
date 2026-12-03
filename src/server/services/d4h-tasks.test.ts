@@ -113,24 +113,24 @@ describe("d4h-tasks", () => {
 
         beforeAll(async () => {
             await db.formInstance.create({
-                data: { id: formInstanceId, organizationId: T.org, formKey: "self-audit" },
+                data: { id: formInstanceId, organizationId: T.org, formKey: "d4h-i3-audit" },
             });
         });
 
         it.each([
             {
                 kind: "SetSerial" as const,
-                payload: { serial: "SN-42", note: "Self-audit Winter: Ann reported serial SN-42." },
+                payload: { serial: "SN-42", note: "Audit Winter: Ann reported serial SN-42." },
                 description: "Queued D4H set serial task for #31 Helmet.",
             },
             {
                 kind: "SetVariant" as const,
-                payload: { brand: "Petzl", model: "Vertex", note: "Self-audit Winter: Ann." },
+                payload: { brand: "Petzl", model: "Vertex", note: "Audit Winter: Ann." },
                 description: "Queued D4H set brand/model task for #31 Helmet.",
             },
             {
                 kind: "MarkLost" as const,
-                payload: { note: "Self-audit Winter: Ann reported not having it." },
+                payload: { note: "Audit Winter: Ann reported not having it." },
                 description: "Queued D4H mark lost task for #31 Helmet.",
             },
         ])("creates a $kind task that round-trips, and logs it", async (args) => {

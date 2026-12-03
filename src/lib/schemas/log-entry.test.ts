@@ -87,11 +87,11 @@ describe("objectTypesForModule", () => {
         expect(objectTypesForModule("d4h-i3").sort()).toEqual([
             "D4HEquipmentItem",
             "D4HTask",
+            "I3AuditCampaign",
+            "I3AuditRequest",
             "I3Bundle",
             "I3Template",
             "I3TemplateVariant",
-            "SelfAuditCampaign",
-            "SelfAuditRequest",
         ]);
     });
 
@@ -115,15 +115,15 @@ describe("Operations", () => {
             "d4h-team-import",
             "d4h-team-link",
             "d4h-team-sync",
+            "i3-audit-add-members",
+            "i3-audit-apply-fixes",
+            "i3-audit-campaign-send",
             "i3-return-items",
             "invitation-accept",
             "invitation-reject",
             "organization-leave",
             "public-form-submission",
             "rubbish-purge",
-            "self-audit-add-members",
-            "self-audit-apply-fixes",
-            "self-audit-campaign-send",
             "skill-package-import",
         ]);
     });

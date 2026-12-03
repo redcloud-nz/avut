@@ -124,6 +124,8 @@ const logObjectTypeValues = [
     "D4HNagRule",
     "D4HTask",
     "FormInstance",
+    "I3AuditCampaign",
+    "I3AuditRequest",
     "I3Bundle",
     "I3Template",
     "I3TemplateVariant",
@@ -135,8 +137,6 @@ const logObjectTypeValues = [
     "OrganizationNote",
     "OrganizationSettings",
     "Person",
-    "SelfAuditCampaign",
-    "SelfAuditRequest",
     "Session", // DORMANT — reverted databaseHooks wire
     "Skill",
     "SkillCheckSession",
@@ -226,6 +226,8 @@ const moduleByObjectType: Record<LogObjectType, ModuleId | null> = {
     // Public form answers (`src/lib/public-forms.ts`) are org admin business. I3 forms also use
     // FormInstance but don't log it; if they start to, this mapping needs a closer look.
     FormInstance: "org-admin",
+    I3AuditCampaign: "d4h-i3",
+    I3AuditRequest: "d4h-i3",
     I3Bundle: "d4h-i3",
     I3Template: "d4h-i3",
     I3TemplateVariant: "d4h-i3",
@@ -237,8 +239,6 @@ const moduleByObjectType: Record<LogObjectType, ModuleId | null> = {
     OrganizationNote: "notes",
     OrganizationSettings: "org-admin",
     Person: "org-admin",
-    SelfAuditCampaign: "d4h-i3",
-    SelfAuditRequest: "d4h-i3",
     Session: null,
     Skill: "skill-package-builder",
     SkillCheckSession: "skill-track",

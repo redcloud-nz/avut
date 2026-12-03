@@ -27,6 +27,9 @@ export const Operations = {
     "d4h-team-import": { label: "D4H team import" },
     "d4h-team-link": { label: "D4H team link" },
     "d4h-team-sync": { label: "D4H team sync" },
+    "i3-audit-add-members": { label: "Audit Campaign members added" },
+    "i3-audit-apply-fixes": { label: "Audit fixes applied to D4H" },
+    "i3-audit-campaign-send": { label: "Audit Campaign send" },
     "i3-return-items": { label: "I3 Return items" },
     "invitation-accept": { label: "Invitation accepted" },
     "invitation-reject": { label: "Invitation rejected" },
@@ -35,9 +38,6 @@ export const Operations = {
     // name the person typed as `actorLabel`.
     "public-form-submission": { label: "Public form submission" },
     "rubbish-purge": { label: "Rubbish bin auto-purge" },
-    "self-audit-add-members": { label: "Self Audit Campaign members added" },
-    "self-audit-apply-fixes": { label: "Self Audit fixes applied to D4H" },
-    "self-audit-campaign-send": { label: "Self Audit Campaign send" },
     "skill-package-import": { label: "Skill package import" },
 } as const;
 

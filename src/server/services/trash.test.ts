@@ -7,11 +7,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { nanoId16 } from "@/lib/id";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
+import { I3AuditCampaignId, I3AuditRequestId } from "@/lib/schemas/i3-audit";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { I3TemplateId } from "@/lib/schemas/i3-template";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { PersonId } from "@/lib/schemas/person";
-import { SelfAuditCampaignId, SelfAuditRequestId } from "@/lib/schemas/self-audit";
 import { SkillId } from "@/lib/schemas/skill";
 import { SkillCheckId } from "@/lib/schemas/skill-check";
 import { SkillGroupId } from "@/lib/schemas/skill-group";
@@ -41,10 +41,10 @@ describe("Trash service", () => {
         expiredTeam: TeamId.create(),
         freshTeam: TeamId.create(),
         undatedTeam: TeamId.create(),
-        // A team in the bin, past its window, that only a Deleted self-audit campaign points at.
+        // A team in the bin, past its window, that only a Deleted I3 audit campaign points at.
         campaignTeam: TeamId.create(),
-        deletedCampaign: SelfAuditCampaignId.create(),
-        deletedCampaignRequest: SelfAuditRequestId.create(),
+        deletedCampaign: I3AuditCampaignId.create(),
+        deletedCampaignRequest: I3AuditRequestId.create(),
         deletedCampaignForm: FormInstanceId.create(),
         // A team in the bin, past its window, that an Active and an Archived campaign point at.
         blockedTeam: TeamId.create(),
@@ -234,10 +234,10 @@ describe("Trash service", () => {
 
         for (const [id, teamId, status] of [
             [T.deletedCampaign, T.campaignTeam, "Deleted"],
-            [SelfAuditCampaignId.create(), T.blockedTeam, "Active"],
-            [SelfAuditCampaignId.create(), T.blockedTeam, "Archived"],
+            [I3AuditCampaignId.create(), T.blockedTeam, "Active"],
+            [I3AuditCampaignId.create(), T.blockedTeam, "Archived"],
         ] as const) {
-            await db.selfAuditCampaign.create({
+            await db.i3AuditCampaign.create({
                 data: {
                     id,
                     organizationId: T.org,
@@ -255,12 +255,12 @@ describe("Trash service", () => {
         await db.formInstance.create({
             data: {
                 id: T.deletedCampaignForm,
-                formKey: "d4h-i3-self-audit",
+                formKey: "d4h-i3-audit",
                 organizationId: T.org,
                 userId: null,
             },
         });
-        await db.selfAuditRequest.create({
+        await db.i3AuditRequest.create({
             data: {
                 id: T.deletedCampaignRequest,
                 organizationId: T.org,
@@ -295,23 +295,23 @@ describe("Trash service", () => {
         expect(await db.skillPackage.findUnique({ where: { id: T.sharedPkg } })).not.toBeNull();
     });
 
-    it("refuses to purge a team an Active or Archived self-audit campaign points at", async () => {
+    it("refuses to purge a team an Active or Archived audit campaign points at", async () => {
         await expect(Trash.purge(ctx(), "team", T.blockedTeam)).rejects.toThrow(
-            "This team has 2 self-audit campaigns, so it can't be permanently deleted. A system admin needs to delete the sent campaigns or discard the drafts first.",
+            "This team has 2 audit campaigns, so it can't be permanently deleted. A system admin needs to delete the sent campaigns or discard the drafts first.",
         );
         expect(await db.team.findUnique({ where: { id: T.blockedTeam } })).not.toBeNull();
-        expect(await db.selfAuditCampaign.count({ where: { teamId: T.blockedTeam } })).toBe(2);
+        expect(await db.i3AuditCampaign.count({ where: { teamId: T.blockedTeam } })).toBe(2);
     });
 
-    it("purging a team takes its Deleted self-audit campaigns with it, logging a Purge for each", async () => {
+    it("purging a team takes its Deleted audit campaigns with it, logging a Purge for each", async () => {
         await Trash.purge(ctx(), "team", T.campaignTeam);
 
         expect(await db.team.findUnique({ where: { id: T.campaignTeam } })).toBeNull();
         expect(
-            await db.selfAuditCampaign.findUnique({ where: { id: T.deletedCampaign } }),
+            await db.i3AuditCampaign.findUnique({ where: { id: T.deletedCampaign } }),
         ).toBeNull();
         expect(
-            await db.selfAuditRequest.findUnique({ where: { id: T.deletedCampaignRequest } }),
+            await db.i3AuditRequest.findUnique({ where: { id: T.deletedCampaignRequest } }),
         ).toBeNull();
         expect(
             await db.formInstance.findUnique({ where: { id: T.deletedCampaignForm } }),
@@ -319,7 +319,7 @@ describe("Trash service", () => {
         expect(
             await db.logEntry.findMany({
                 where: {
-                    objectType: "SelfAuditCampaign",
+                    objectType: "I3AuditCampaign",
                     objectId: T.deletedCampaign,
                     action: "Purge",
                 },
@@ -409,15 +409,15 @@ describe("Trash service", () => {
     });
 });
 
-describe("Trash service: Self Audit Campaigns", () => {
+describe("Trash service: Audit Campaigns", () => {
     const T = {
         org: OrganizationId.create(),
         user: UserId.create(),
         team: TeamId.create(),
-        toRecover: SelfAuditCampaignId.create(),
-        toPurge: SelfAuditCampaignId.create(),
-        archived: SelfAuditCampaignId.create(),
-        request: SelfAuditRequestId.create(),
+        toRecover: I3AuditCampaignId.create(),
+        toPurge: I3AuditCampaignId.create(),
+        archived: I3AuditCampaignId.create(),
+        request: I3AuditRequestId.create(),
         form: FormInstanceId.create(),
     };
 
@@ -443,7 +443,7 @@ describe("Trash service: Self Audit Campaigns", () => {
             [T.toPurge, "Responder Nov 2026", "Deleted"],
             [T.archived, "Driver Nov 2026", "Archived"],
         ] as const) {
-            await db.selfAuditCampaign.create({
+            await db.i3AuditCampaign.create({
                 data: {
                     id,
                     organizationId: T.org,
@@ -459,9 +459,9 @@ describe("Trash service: Self Audit Campaigns", () => {
             });
         }
         await db.formInstance.create({
-            data: { id: T.form, formKey: "d4h-i3-self-audit", organizationId: T.org, userId: null },
+            data: { id: T.form, formKey: "d4h-i3-audit", organizationId: T.org, userId: null },
         });
-        await db.selfAuditRequest.create({
+        await db.i3AuditRequest.create({
             data: {
                 id: T.request,
                 organizationId: T.org,
@@ -477,25 +477,25 @@ describe("Trash service: Self Audit Campaigns", () => {
     });
 
     it("lists Deleted campaigns only", async () => {
-        const items = await Trash.list(ctx(), ["selfAuditCampaign"]);
+        const items = await Trash.list(ctx(), ["i3AuditCampaign"]);
         expect(items.map((i) => [i.type, i.id, i.name]).sort()).toEqual(
             [
-                ["selfAuditCampaign", T.toPurge, "Responder Nov 2026"],
-                ["selfAuditCampaign", T.toRecover, "Recruit Nov 2026"],
+                ["i3AuditCampaign", T.toPurge, "Responder Nov 2026"],
+                ["i3AuditCampaign", T.toRecover, "Recruit Nov 2026"],
             ].sort(),
         );
     });
 
-    it("recovers a campaign to Active through SelfAuditCampaigns, logging a Recover", async () => {
-        await Trash.recover(ctx(), "selfAuditCampaign", T.toRecover);
+    it("recovers a campaign to Active through I3AuditCampaigns, logging a Recover", async () => {
+        await Trash.recover(ctx(), "i3AuditCampaign", T.toRecover);
 
-        expect(
-            (await db.selfAuditCampaign.findUnique({ where: { id: T.toRecover } }))?.status,
-        ).toBe("Active");
+        expect((await db.i3AuditCampaign.findUnique({ where: { id: T.toRecover } }))?.status).toBe(
+            "Active",
+        );
         expect(
             await db.logEntry.findMany({
                 where: {
-                    objectType: "SelfAuditCampaign",
+                    objectType: "I3AuditCampaign",
                     objectId: T.toRecover,
                     action: "Recover",
                 },
@@ -504,23 +504,23 @@ describe("Trash service: Self Audit Campaigns", () => {
     });
 
     it("refuses to purge a campaign that isn't in the Rubbish bin", async () => {
-        await expect(Trash.purge(ctx(), "selfAuditCampaign", T.archived)).rejects.toThrow(
+        await expect(Trash.purge(ctx(), "i3AuditCampaign", T.archived)).rejects.toThrow(
             /only a Deleted record is in the Rubbish bin/,
         );
     });
 
     it("purging a campaign removes it, its requests and their form instances, and logs the Purge", async () => {
-        await Trash.purge(ctx(), "selfAuditCampaign", T.toPurge);
+        await Trash.purge(ctx(), "i3AuditCampaign", T.toPurge);
 
-        expect(await db.selfAuditCampaign.findUnique({ where: { id: T.toPurge } })).toBeNull();
-        expect(await db.selfAuditRequest.findUnique({ where: { id: T.request } })).toBeNull();
+        expect(await db.i3AuditCampaign.findUnique({ where: { id: T.toPurge } })).toBeNull();
+        expect(await db.i3AuditRequest.findUnique({ where: { id: T.request } })).toBeNull();
         expect(await db.formInstance.findUnique({ where: { id: T.form } })).toBeNull();
         // The team and the other campaigns are untouched.
         expect(await db.team.findUnique({ where: { id: T.team } })).not.toBeNull();
-        expect(await db.selfAuditCampaign.count({ where: { teamId: T.team } })).toBe(2);
+        expect(await db.i3AuditCampaign.count({ where: { teamId: T.team } })).toBe(2);
         expect(
             await db.logEntry.findMany({
-                where: { objectType: "SelfAuditCampaign", objectId: T.toPurge, action: "Purge" },
+                where: { objectType: "I3AuditCampaign", objectId: T.toPurge, action: "Purge" },
             }),
         ).toHaveLength(1);
     });
