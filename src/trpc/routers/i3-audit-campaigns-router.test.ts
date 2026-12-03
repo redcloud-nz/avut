@@ -29,6 +29,7 @@ import { fetchD4HTeamEquipmentItems } from "@/server/d4h-api/equipment";
 import { sendEmail } from "@/server/email";
 import { listFitsForD4HTeam } from "@/server/services/i3-templates";
 import { createMockPrisma } from "@/test/create-prisma-mock";
+import { seedI3Audit } from "@/test/i3-audits";
 import { createAuthenticatedMockContext } from "@/test/trpc-helpers";
 
 import { i3AuditCampaignsRouter } from "./i3-audit-campaigns-router";
@@ -423,7 +424,6 @@ describe("i3AuditCampaignsRouter", () => {
                 email: string | null;
                 deliveryStatus: "Sent" | "NoEmail" | "Failed";
                 openedAt?: Date;
-                submittedAt?: Date;
                 submittedData?: I3AuditResponseData;
                 formStatus: "Draft" | "Submitted";
             }[] = [
@@ -457,7 +457,6 @@ describe("i3AuditCampaignsRouter", () => {
                     email: "bo@example.com",
                     deliveryStatus: "Sent",
                     openedAt,
-                    submittedAt,
                     submittedData: submitted,
                     formStatus: "Submitted",
                 },
@@ -470,7 +469,6 @@ describe("i3AuditCampaignsRouter", () => {
                     email: "john@example.com",
                     deliveryStatus: "Sent",
                     openedAt,
-                    submittedAt,
                     submittedData: submitted,
                     formStatus: "Draft",
                 },
@@ -522,11 +520,15 @@ describe("i3AuditCampaignsRouter", () => {
                         deliveryStatus: request.deliveryStatus,
                         sentAt: sent ? sentAt : null,
                         openedAt: request.openedAt ?? null,
-                        submittedAt: request.submittedAt ?? null,
-                        submittedData: request.submittedData,
                         formInstanceId,
                     },
                 });
+                if (request.submittedData) {
+                    await seedI3Audit(db, request.id, {
+                        answers: request.submittedData,
+                        submittedAt,
+                    });
+                }
             }
         });
 
@@ -1098,21 +1100,23 @@ describe("i3AuditCampaignsRouter", () => {
                         formStatus: "Draft",
                     },
                 });
+                const id = I3AuditRequestId.create();
                 await db.i3AuditRequest.create({
                     data: {
-                        id: I3AuditRequestId.create(),
+                        id,
                         organizationId,
                         campaignId: request.campaign ? elsewhereCampaignId : campaignId,
                         d4hMemberId: request.memberId,
                         memberName: request.memberName,
                         heldItems: [],
                         deliveryStatus: "Sent",
-                        submittedAt: request.submittedData ? submittedAt : null,
                         withdrawnAt: request.withdrawn ? submittedAt : null,
-                        submittedData: request.submittedData ?? undefined,
                         formInstanceId,
                     },
                 });
+                if (request.submittedData) {
+                    await seedI3Audit(db, id, { answers: request.submittedData, submittedAt });
+                }
             }
         });
 
@@ -1252,21 +1256,23 @@ describe("i3AuditCampaignsRouter", () => {
                         formStatus: "Draft",
                     },
                 });
+                const id = request.id ?? I3AuditRequestId.create();
                 await db.i3AuditRequest.create({
                     data: {
-                        id: request.id ?? I3AuditRequestId.create(),
+                        id,
                         organizationId: T.org,
                         campaignId,
                         d4hMemberId: request.memberId,
                         memberName: request.memberName,
                         heldItems: [heldHelmet],
                         deliveryStatus: "Sent",
-                        submittedAt: request.unsubmitted ? null : submittedAt,
                         withdrawnAt: request.withdrawn ? submittedAt : null,
-                        submittedData: request.unsubmitted ? undefined : newSerial,
                         formInstanceId,
                     },
                 });
+                if (!request.unsubmitted) {
+                    await seedI3Audit(db, id, { answers: newSerial, submittedAt });
+                }
             }
         });
 

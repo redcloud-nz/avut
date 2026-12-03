@@ -12,6 +12,14 @@ import { zodNanoId16 } from "../validation";
 
 // IDs
 
+export const I3AuditId = {
+    schema: zodNanoId16("I3AuditId expected").brand<"I3AuditId">(),
+
+    create: (): I3AuditId => I3AuditId.schema.parse(nanoId16()),
+} as const;
+
+export type I3AuditId = string & z.BRAND<"I3AuditId">;
+
 export const I3AuditCampaignId = {
     schema: zodNanoId16("I3AuditCampaignId expected").brand<"I3AuditCampaignId">(),
 
@@ -145,7 +153,7 @@ export const I3AuditHeldItem = z.object({
 
 export type I3AuditHeldItem = z.infer<typeof I3AuditHeldItem>;
 
-// The member's answer: a `FormInstance`'s `formData`, and a request's `submittedData`
+// The member's answer: a `FormInstance`'s `formData`, and an `I3Audit`'s `answers`
 
 /**
  * The member's answer for one held item or one missing template. `has` is Yes, No, Not sure, or

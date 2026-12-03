@@ -87,6 +87,7 @@ describe("objectTypesForModule", () => {
         expect(objectTypesForModule("d4h-i3").sort()).toEqual([
             "D4HEquipmentItem",
             "D4HTask",
+            "I3Audit",
             "I3AuditCampaign",
             "I3AuditRequest",
             "I3Bundle",

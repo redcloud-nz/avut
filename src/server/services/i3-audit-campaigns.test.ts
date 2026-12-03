@@ -40,6 +40,7 @@ import { fetchD4HTeamEquipmentItems } from "@/server/d4h-api/equipment";
 import { createLinkToken } from "@/server/link-token";
 import { getD4HTeamFitContext, listFitsForD4HTeam } from "@/server/services/i3-templates";
 import { createMockPrisma } from "@/test/create-prisma-mock";
+import { seedI3Audit } from "@/test/i3-audits";
 import { createOrganizationMockContext } from "@/test/trpc-helpers";
 
 import {
@@ -1110,8 +1111,9 @@ describe("campaigns", () => {
             const answer = john.formInstance.formData as I3AuditResponseData;
             await db.i3AuditRequest.update({
                 where: { id: john.id },
-                data: { openedAt, submittedAt, submittedData: answer },
+                data: { openedAt },
             });
+            await seedI3Audit(db, john.id, { answers: answer, submittedAt });
             await db.formInstance.update({
                 where: { id: john.formInstanceId },
                 data: { formStatus: "Submitted" },
@@ -1122,7 +1124,7 @@ describe("campaigns", () => {
             expect(result.deliveryStatus).toBe("Failed");
             const after = await db.i3AuditRequest.findUniqueOrThrow({
                 where: { id: john.id },
-                include: { formInstance: true },
+                include: { formInstance: true, audit: true },
             });
             expect(after).toMatchObject({
                 deliveryStatus: "Failed",
@@ -1130,8 +1132,7 @@ describe("campaigns", () => {
                 expiresAt: null,
                 sentAt: john.sentAt,
                 openedAt,
-                submittedAt,
-                submittedData: answer,
+                audit: { submittedAt, answers: answer },
                 formInstanceId: john.formInstanceId,
             });
             expect(after.formInstance).toMatchObject({ formStatus: "Submitted", formData: answer });
@@ -1638,21 +1639,23 @@ describe("campaigns", () => {
                         formStatus: request.submittedData ? "Submitted" : "Draft",
                     },
                 });
+                const id = I3AuditRequestId.create();
                 await db.i3AuditRequest.create({
                     data: {
-                        id: I3AuditRequestId.create(),
+                        id,
                         organizationId: S.org,
                         campaignId,
                         d4hMemberId: request.memberId,
                         memberName: request.memberName,
                         heldItems: request.heldItems,
                         deliveryStatus: "Sent",
-                        submittedAt: request.submittedData ? submittedAt : null,
                         withdrawnAt: request.withdrawn ? submittedAt : null,
-                        submittedData: request.submittedData ?? undefined,
                         formInstanceId,
                     },
                 });
+                if (request.submittedData) {
+                    await seedI3Audit(db, id, { answers: request.submittedData, submittedAt });
+                }
             }
 
             await db.d4HTask.create({
@@ -1934,7 +1937,7 @@ describe("campaigns", () => {
             });
 
             const submittedAt = new Date("2026-11-22T09:00:00Z");
-            for (const request of [
+            for (const { submittedAt: submitted, ...request } of [
                 {
                     id: A.john,
                     formInstanceId: A.johnForm,
@@ -1965,7 +1968,7 @@ describe("campaigns", () => {
                         organizationId: S.org,
                         userId: null,
                         formData: johnAnswer,
-                        formStatus: request.submittedAt ? "Submitted" : "Draft",
+                        formStatus: submitted ? "Submitted" : "Draft",
                     },
                 });
                 await db.i3AuditRequest.create({
@@ -1975,9 +1978,14 @@ describe("campaigns", () => {
                         campaignId: A.campaign,
                         heldItems: [held(11, S.helmet, "Helmet"), held(12, A.radio, "Radio")],
                         deliveryStatus: "Sent",
-                        submittedData: request.submittedAt ? johnAnswer : undefined,
                     },
                 });
+                if (submitted) {
+                    await seedI3Audit(db, request.id, {
+                        answers: johnAnswer,
+                        submittedAt: submitted,
+                    });
+                }
             }
         });
 

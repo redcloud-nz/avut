@@ -237,7 +237,37 @@ describe("audit by token", () => {
     }
 
     const readRequest = (id: I3AuditRequestId) =>
-        db.i3AuditRequest.findUniqueOrThrow({ where: { id }, include: { formInstance: true } });
+        db.i3AuditRequest.findUniqueOrThrow({
+            where: { id },
+            include: { formInstance: true, audit: true },
+        });
+
+    /** The log entries about a request, its audit's included, oldest first. */
+    const entriesFor = (id: I3AuditRequestId) =>
+        db.logEntry.findMany({
+            where: { objects: { some: { objectId: id } } },
+            include: { objects: true },
+            orderBy: { sequence: "asc" },
+        });
+
+    /** Submit with `meanwhile` landing between the link check and the write; returns its error. */
+    async function submitRacing(token: string, meanwhile: () => Promise<unknown>) {
+        const findFirst = db.i3AuditRequest.findFirst.bind(db.i3AuditRequest);
+        const spy = vi.spyOn(db.i3AuditRequest, "findFirst").mockImplementationOnce((async (
+            args: Parameters<typeof findFirst>[0],
+        ) => {
+            const found = await findFirst(args);
+            await meanwhile();
+            return found;
+        }) as unknown as typeof findFirst);
+        try {
+            return await submitI3AuditByToken(ctx, { slug: "acme", token }, complete).catch(
+                (caught: unknown) => caught,
+            );
+        } finally {
+            spy.mockRestore();
+        }
+    }
 
     describe("a token that finds no live request", () => {
         async function expectNotFound(token: string, slug = "acme") {
@@ -352,7 +382,8 @@ describe("audit by token", () => {
         const after = await readRequest(id);
         expect(after.openedAt).toBeInstanceOf(Date);
         expect(after.formInstance).toMatchObject({ formStatus: "Draft", formData: complete });
-        expect(await db.logEntry.count({ where: { objectId: id } })).toBe(0);
+        expect(after.audit).toBeNull();
+        expect(await entriesFor(id)).toHaveLength(0);
     });
 
     it("refuses an incomplete submit", async () => {
@@ -361,26 +392,64 @@ describe("audit by token", () => {
         await expect(
             submitI3AuditByToken(ctx, { slug: "acme", token }, prefilled),
         ).rejects.toBeInstanceOf(ValidationError);
-        expect((await readRequest(id)).formInstance.formStatus).toBe("Draft");
+        expect(await readRequest(id)).toMatchObject({
+            formInstance: { formStatus: "Draft" },
+            audit: null,
+        });
     });
 
-    it("submits: the answers become the submitted answer, logged as the member", async () => {
-        const { token, id } = await seedRequest();
+    it("submits: the first submit creates the audit, logged as the member", async () => {
+        const { token, id, formInstanceId } = await seedRequest();
         const before = Date.now();
 
         await submitI3AuditByToken(ctx, { slug: "acme", token }, complete);
 
         const after = await readRequest(id);
-        expect(after).toMatchObject({ submittedData: complete });
-        expect(after.submittedAt!.getTime()).toBeGreaterThanOrEqual(before);
+        expect(after.audit).toMatchObject({
+            organizationId: S.org,
+            teamId: S.team,
+            d4hTeamId: TEAM_ID,
+            d4hTeamName: "Rescue Team",
+            campaignId: S.check,
+            campaignName: "Responder Nov 2026",
+            requestId: id,
+            d4hMemberId: after.d4hMemberId,
+            memberName: "John Smith",
+            bundleId: null,
+            bundleName: "Responder",
+            templates: [helmet, gloves],
+            heldItems: [heldHelmet],
+            answers: complete,
+            auditor: "Member",
+            recordedById: null,
+            formInstanceId,
+        });
+        expect(after.audit!.submittedAt.getTime()).toBeGreaterThanOrEqual(before);
         expect(after.openedAt).toBeInstanceOf(Date);
         expect(after.formInstance).toMatchObject({ formStatus: "Submitted", formData: complete });
 
-        const entries = await db.logEntry.findMany({ where: { objectId: id } });
+        const entries = await entriesFor(id);
         expect(entries).toHaveLength(1);
+        expect(entries[0].objects).toHaveLength(3);
+        expect(entries[0].objects).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ objectType: "I3Audit", role: "primary" }),
+                expect.objectContaining({
+                    objectType: "I3AuditRequest",
+                    objectId: id,
+                    role: "context",
+                }),
+                expect.objectContaining({
+                    objectType: "I3AuditCampaign",
+                    objectId: S.check,
+                    role: "context",
+                }),
+            ]),
+        );
         expect(entries[0]).toMatchObject({
-            action: "Update",
-            objectType: "I3AuditRequest",
+            action: "Create",
+            objectType: "I3Audit",
+            objectId: after.audit!.id,
             organizationId: S.org,
             actorLabel: "John Smith (Rescue Team)",
             description: "Audit submitted by John Smith (Rescue Team)",
@@ -416,7 +485,7 @@ describe("audit by token", () => {
         await submitI3AuditByToken(ctx, { slug: "acme", token }, unsure);
 
         const after = await readRequest(id);
-        expect(after).toMatchObject({ submittedData: unsure });
+        expect(after.audit).toMatchObject({ answers: unsure });
         expect(after.formInstance).toMatchObject({ formStatus: "Submitted", formData: unsure });
     });
 
@@ -437,7 +506,7 @@ describe("audit by token", () => {
         await expect(
             submitI3AuditByToken(ctx, { slug: "acme", token }, complete),
         ).rejects.toBeInstanceOf(ConflictError);
-        expect(await db.logEntry.count({ where: { objectId: id } })).toBe(1);
+        expect(await entriesFor(id)).toHaveLength(1);
     });
 
     it("refuses a second submit as a conflict even when it's incomplete", async () => {
@@ -479,7 +548,7 @@ describe("audit by token", () => {
             comments: "All good",
         };
         const after = await readRequest(id);
-        expect(after.submittedData).toEqual(expected);
+        expect(after.audit!.answers).toEqual(expected);
         expect(after.formInstance.formData).toEqual(expected);
     });
 
@@ -487,32 +556,81 @@ describe("audit by token", () => {
         const { token, id, formInstanceId } = await seedRequest();
         const submittedElsewhere: I3AuditResponseData = { ...complete, comments: "Other tab" };
         // The other tab's submit lands between this one's lookup (which saw a Draft) and its write.
-        const findFirst = db.i3AuditRequest.findFirst.bind(db.i3AuditRequest);
-        const spy = vi.spyOn(db.i3AuditRequest, "findFirst").mockImplementationOnce((async (
-            args: Parameters<typeof findFirst>[0],
-        ) => {
-            const found = await findFirst(args);
-            await db.formInstance.update({
+        const error = await submitRacing(token, () =>
+            db.formInstance.update({
                 where: { id: formInstanceId },
                 data: { formStatus: "Submitted", formData: submittedElsewhere },
-            });
-            return found;
-        }) as unknown as typeof findFirst);
-        try {
-            await expect(
-                submitI3AuditByToken(ctx, { slug: "acme", token }, complete),
-            ).rejects.toBeInstanceOf(ConflictError);
-        } finally {
-            spy.mockRestore();
-        }
+            }),
+        );
 
+        expect(error).toBeInstanceOf(ConflictError);
         const after = await readRequest(id);
-        expect(after).toMatchObject({ submittedData: null, submittedAt: null });
+        expect(after.audit).toBeNull();
         expect(after.formInstance.formData).toEqual(submittedElsewhere);
-        expect(await db.logEntry.count({ where: { objectId: id } })).toBe(0);
+        expect(await entriesFor(id)).toHaveLength(0);
     });
 
-    it("reopens keeping the submitted answer, and a resubmit replaces it", async () => {
+    it("leaves one audit when two submits race, even if the form was reopened between them", async () => {
+        for (const reopened of [false, true]) {
+            const { token, id } = await seedRequest();
+            const link = { slug: "acme", token };
+            const elsewhere: I3AuditResponseData = { ...complete, comments: "Other tab" };
+            const batchesBefore = await db.logBatch.count();
+
+            const error = await submitRacing(token, async () => {
+                await submitI3AuditByToken(ctx, link, elsewhere);
+                if (reopened) await reopenI3AuditByToken(ctx, link);
+            });
+
+            expect(error).toBeInstanceOf(ConflictError);
+            const audits = await db.i3Audit.findMany({ where: { requestId: id } });
+            expect(audits).toHaveLength(1);
+            expect(audits[0].answers).toEqual(elsewhere);
+            expect(await entriesFor(id)).toHaveLength(reopened ? 2 : 1);
+            expect(await db.logBatch.count()).toBe(batchesBefore + (reopened ? 2 : 1));
+        }
+    });
+
+    it.each([
+        [
+            "an archive",
+            (_id: I3AuditRequestId) =>
+                db.i3AuditCampaign.update({
+                    where: { id: S.archivedCheck },
+                    data: { status: "Archived" },
+                }),
+        ],
+        [
+            "a withdraw",
+            (id: I3AuditRequestId) =>
+                db.i3AuditRequest.update({
+                    where: { id },
+                    data: { withdrawnAt: new Date(), tokenHash: null, expiresAt: null },
+                }),
+        ],
+    ])("refuses a submit when %s lands after the link check, writing nothing", async (_, land) => {
+        await db.i3AuditCampaign.update({
+            where: { id: S.archivedCheck },
+            data: { status: "Active" },
+        });
+        const { token, id } = await seedRequest({ campaignId: S.archivedCheck });
+
+        const batches = await db.logBatch.count();
+
+        const error = await submitRacing(token, () => land(id));
+
+        expect(error).toBeInstanceOf(NotFoundError);
+        expect((error as Error).message).toBe(LINK_NOT_VALID);
+        expect(await readRequest(id)).toMatchObject({
+            openedAt: null,
+            audit: null,
+            formInstance: { formStatus: "Draft", formData: prefilled },
+        });
+        expect(await entriesFor(id)).toHaveLength(0);
+        expect(await db.logBatch.count()).toBe(batches);
+    });
+
+    it("reopens keeping the audit, and a resubmit updates it", async () => {
         const { token, id } = await seedRequest();
         await submitI3AuditByToken(ctx, { slug: "acme", token }, complete);
         const first = await readRequest(id);
@@ -520,27 +638,22 @@ describe("audit by token", () => {
         await reopenI3AuditByToken(ctx, { slug: "acme", token });
 
         const reopened = await readRequest(id);
-        expect(reopened).toMatchObject({
-            submittedData: complete,
-            submittedAt: first.submittedAt,
-        });
+        expect(reopened.audit).toEqual(first.audit);
         expect(reopened.formInstance.formStatus).toBe("Draft");
         expect(await getI3AuditByToken(ctx, { slug: "acme", token })).toMatchObject({
             formStatus: "Draft",
             submittedData: complete,
         });
-        const entries = await db.logEntry.findMany({
-            where: { objectId: id },
-            orderBy: { sequence: "asc" },
-        });
-        expect(entries.map((entry) => entry.description)).toEqual([
-            "Audit submitted by John Smith (Rescue Team)",
-            "Audit reopened by John Smith (Rescue Team)",
+        const entries = await entriesFor(id);
+        expect(entries.map(({ action, objectType }) => [action, objectType])).toEqual([
+            ["Create", "I3Audit"],
+            ["Update", "I3AuditRequest"],
         ]);
+        expect(entries[1].description).toBe("Audit reopened by John Smith (Rescue Team)");
 
         // A reopen of a Draft is a no-op.
         await reopenI3AuditByToken(ctx, { slug: "acme", token });
-        expect(await db.logEntry.count({ where: { objectId: id } })).toBe(2);
+        expect(await entriesFor(id)).toHaveLength(2);
 
         const changed: I3AuditResponseData = { ...complete, comments: "Changed my mind" };
         await saveI3AuditDraftByToken(ctx, { slug: "acme", token }, changed);
@@ -548,8 +661,16 @@ describe("audit by token", () => {
         await submitI3AuditByToken(ctx, { slug: "acme", token }, changed);
 
         const resubmitted = await readRequest(id);
-        expect(resubmitted.submittedData).toEqual(changed);
-        expect(resubmitted.submittedAt!.getTime()).toBeGreaterThan(first.submittedAt!.getTime());
+        expect(resubmitted.audit).toMatchObject({ id: first.audit!.id, answers: changed });
+        expect(resubmitted.audit!.submittedAt.getTime()).toBeGreaterThan(
+            first.audit!.submittedAt.getTime(),
+        );
         expect(resubmitted.formInstance.formStatus).toBe("Submitted");
+        expect(await db.i3Audit.count({ where: { requestId: id } })).toBe(1);
+        expect((await entriesFor(id)).at(-1)).toMatchObject({
+            action: "Update",
+            objectType: "I3Audit",
+            objectId: first.audit!.id,
+        });
     });
 });

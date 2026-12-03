@@ -124,6 +124,7 @@ const logObjectTypeValues = [
     "D4HNagRule",
     "D4HTask",
     "FormInstance",
+    "I3Audit",
     "I3AuditCampaign",
     "I3AuditRequest",
     "I3Bundle",
@@ -226,6 +227,7 @@ const moduleByObjectType: Record<LogObjectType, ModuleId | null> = {
     // Public form answers (`src/lib/public-forms.ts`) are org admin business. I3 forms also use
     // FormInstance but don't log it; if they start to, this mapping needs a closer look.
     FormInstance: "org-admin",
+    I3Audit: "d4h-i3",
     I3AuditCampaign: "d4h-i3",
     I3AuditRequest: "d4h-i3",
     I3Bundle: "d4h-i3",

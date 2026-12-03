@@ -469,25 +469,32 @@ const requestSelect = {
     deliveryStatus: true,
     sentAt: true,
     openedAt: true,
-    submittedAt: true,
     expiresAt: true,
     withdrawnAt: true,
+    audit: { select: { submittedAt: true } },
     formInstance: { select: { formStatus: true } },
 } as const;
 
 /** What `requestSelect` reads. */
-type RequestRecord = Omit<I3AuditRequestSummary, "id" | "formStatus" | "status"> & {
+type RequestRecord = Omit<I3AuditRequestSummary, "id" | "submittedAt" | "formStatus" | "status"> & {
     id: string;
+    audit: { submittedAt: Date } | null;
     formInstance: { formStatus: string };
 };
 
-function toRequestSummary({ formInstance, ...request }: RequestRecord): I3AuditRequestSummary {
+function toRequestSummary({
+    audit,
+    formInstance,
+    ...request
+}: RequestRecord): I3AuditRequestSummary {
     const { formStatus } = formInstance;
+    const submittedAt = audit?.submittedAt ?? null;
     return {
         ...request,
         id: I3AuditRequestId.schema.parse(request.id),
+        submittedAt,
         formStatus,
-        status: statusOf({ ...request, formStatus }),
+        status: statusOf({ ...request, submittedAt, formStatus }),
     };
 }
 
@@ -599,7 +606,7 @@ export async function getRequestAnswers(
         where: { id: requestId, organizationId: ctx.organizationId },
         select: {
             heldItems: true,
-            submittedData: true,
+            audit: { select: { answers: true } },
             campaign: { select: { templates: true } },
             formInstance: { select: { formData: true, formStatus: true } },
         },
@@ -609,10 +616,7 @@ export async function getRequestAnswers(
     return {
         templates: z.array(I3AuditTemplate).parse(request.campaign.templates),
         heldItems: z.array(I3AuditHeldItem).parse(request.heldItems),
-        submittedData:
-            request.submittedData === null
-                ? null
-                : I3AuditResponseData.parse(request.submittedData),
+        submittedData: request.audit ? I3AuditResponseData.parse(request.audit.answers) : null,
         formData: I3AuditResponseData.parse(request.formInstance.formData),
         formStatus: request.formInstance.formStatus,
     };
@@ -634,8 +638,12 @@ async function loadSubmittedAnswers(
         select: {
             templates: true,
             requests: {
-                where: { submittedAt: { not: null }, withdrawnAt: null },
-                select: { memberName: true, heldItems: true, submittedData: true },
+                where: { audit: { isNot: null }, withdrawnAt: null },
+                select: {
+                    memberName: true,
+                    heldItems: true,
+                    audit: { select: { answers: true } },
+                },
             },
         },
     });
@@ -644,13 +652,13 @@ async function loadSubmittedAnswers(
     return {
         templates: z.array(I3AuditTemplate).parse(campaign.templates),
         requests: campaign.requests.flatMap((request) =>
-            request.submittedData === null
+            request.audit === null
                 ? []
                 : [
                       {
                           memberName: request.memberName,
                           heldItems: z.array(I3AuditHeldItem).parse(request.heldItems),
-                          submittedData: I3AuditResponseData.parse(request.submittedData),
+                          submittedData: I3AuditResponseData.parse(request.audit.answers),
                       },
                   ],
         ),
@@ -1189,7 +1197,7 @@ export type I3AuditResendResult = {
  * `Pending` included, for a send that never finished; not for a Draft's `Unsent` member, who gets
  * theirs when the campaign is sent, nor a withdrawn one (decision 6 of the campaigns plan).
  *
- * Resend keeps the draft (decision 13): the form instance, its answers, `submittedData` and the
+ * Resend keeps the draft (decision 13): the form instance, its answers, any submitted audit and the
  * progress timestamps are left alone, so the member picks up where they left off. A failed resend
  * only marks the request `Failed` and clears its token. The outcome is logged under its own
  * `i3-audit-campaign-send` batch (decision 11).
@@ -2241,13 +2249,13 @@ export async function listDifferences(
             d4hTeamId: true,
             templates: true,
             requests: {
-                where: { submittedAt: { not: null }, withdrawnAt: null },
+                where: { audit: { isNot: null }, withdrawnAt: null },
                 select: {
                     id: true,
                     d4hMemberId: true,
                     memberName: true,
                     heldItems: true,
-                    submittedData: true,
+                    audit: { select: { answers: true } },
                 },
             },
         },
@@ -2255,7 +2263,7 @@ export async function listDifferences(
     if (!campaign) throw new NotFoundError(`I3AuditCampaign(id=${campaignId}) not found.`);
     const requests = campaign.requests
         .flatMap((request) =>
-            request.submittedData === null
+            request.audit === null
                 ? []
                 : [
                       {
@@ -2263,7 +2271,7 @@ export async function listDifferences(
                           d4hMemberId: request.d4hMemberId,
                           memberName: request.memberName,
                           heldItems: z.array(I3AuditHeldItem).parse(request.heldItems),
-                          answer: I3AuditResponseData.parse(request.submittedData),
+                          answer: I3AuditResponseData.parse(request.audit.answers),
                       },
                   ],
         )
@@ -2338,9 +2346,8 @@ export async function applyFixes(
             d4hMemberId: true,
             memberName: true,
             heldItems: true,
-            submittedAt: true,
-            submittedData: true,
             withdrawnAt: true,
+            audit: { select: { answers: true } },
             formInstanceId: true,
             campaign: { select: { name: true, status: true, d4hTeamId: true, templates: true } },
         },
@@ -2350,7 +2357,7 @@ export async function applyFixes(
     if (record.withdrawnAt !== null) {
         throw new ValidationError(`${record.memberName} has been withdrawn.`);
     }
-    if (record.submittedAt === null || record.submittedData === null) {
+    if (record.audit === null) {
         throw new ValidationError(`${record.memberName} hasn't submitted their audit.`);
     }
     const campaignId = I3AuditCampaignId.schema.parse(record.campaignId);
@@ -2361,7 +2368,7 @@ export async function applyFixes(
         d4hMemberId: record.d4hMemberId,
         memberName: record.memberName,
         heldItems: z.array(I3AuditHeldItem).parse(record.heldItems),
-        answer: I3AuditResponseData.parse(record.submittedData),
+        answer: I3AuditResponseData.parse(record.audit.answers),
     };
 
     const { comparison, members } = await compareRequests(ctx, {

@@ -171,9 +171,7 @@ describe("publicFormsRouter audit", () => {
         await expect(
             anonymous().submitI3AuditByToken({ slug: "acme", token, formData: complete }),
         ).rejects.toMatchObject({ code: "FORBIDDEN" });
-        expect(await db.i3AuditRequest.findUniqueOrThrow({ where: { id } })).toMatchObject({
-            submittedAt: null,
-        });
+        expect(await db.i3Audit.count({ where: { requestId: id } })).toBe(0);
     });
 
     it("saves, submits, refuses a later save CONFLICT, and reopens", async () => {
