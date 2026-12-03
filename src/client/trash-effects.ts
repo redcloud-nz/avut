@@ -27,7 +27,12 @@ const owningRouter = {
     teamMembership: () => [trpc.teams.pathFilter()],
     // A bundle page shows its templates' names, status and D4H type.
     i3Template: () => [trpc.i3.pathFilter(), trpc.i3Bundles.pathFilter()],
-    i3Bundle: () => [trpc.i3Bundles.pathFilter()],
+    // Audit campaigns and audits show their bundle's name.
+    i3Bundle: () => [
+        trpc.i3Bundles.pathFilter(),
+        trpc.i3AuditCampaigns.pathFilter(),
+        trpc.i3Audits.pathFilter(),
+    ],
     skillPackage: () => [trpc.skillPackageBuilder.pathFilter()],
     skillGroup: () => [trpc.skillPackageBuilder.pathFilter()],
     skill: () => [trpc.skillPackageBuilder.pathFilter()],

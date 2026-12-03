@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { nanoId16 } from "@/lib/id";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
@@ -551,6 +551,32 @@ describe("Trash service: a team's I3 audits", () => {
         expect(await db.i3AuditRequest.count()).toBe(4);
         expect(await db.i3Audit.count()).toBe(2);
         expect(await db.formInstance.count()).toBe(4);
+    });
+
+    it("deletes nothing if the team is recovered during its purge", async () => {
+        const ctx = createOrganizationMockContext({
+            organizationId: T.org,
+            user: { id: T.user },
+            prisma: db,
+        });
+        const where = { teamId: T.otherTeam };
+        const findMany = db.i3Audit.findMany.bind(db.i3Audit);
+        const spy = vi.spyOn(db.i3Audit, "findMany").mockImplementationOnce((async (
+            args: Parameters<typeof findMany>[0],
+        ) => {
+            const found = await findMany(args);
+            await db.team.update({ where: { id: T.otherTeam }, data: { status: "Active" } });
+            return found;
+        }) as unknown as typeof findMany);
+        try {
+            await expect(Trash.purge(ctx, "team", T.otherTeam)).rejects.toThrow();
+        } finally {
+            spy.mockRestore();
+        }
+
+        expect(await db.team.findUnique({ where: { id: T.otherTeam } })).not.toBeNull();
+        expect(await db.i3AuditCampaign.count({ where })).toBe(4);
+        expect(await db.i3Audit.count({ where })).toBe(2);
     });
 });
 

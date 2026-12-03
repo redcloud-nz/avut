@@ -218,7 +218,8 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
                 ),
                 ctx.prisma.i3AuditCampaign.deleteMany({ where: { id: { in: campaignIds } } }),
                 purgeLog(ctx, "team", id, name),
-                ctx.prisma.team.delete({ where: { id } }),
+                // Only while still Deleted: recovering the team meanwhile rolls the purge back.
+                ctx.prisma.team.delete({ where: { id, ...deletedIn(ctx) } }),
             ]);
         },
     },
