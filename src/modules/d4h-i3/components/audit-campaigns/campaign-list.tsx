@@ -4,7 +4,6 @@
  */
 "use client";
 
-import Link from "next/link";
 import { useMemo } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -18,10 +17,10 @@ import {
 
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
+import { I3AuditCampaignLink } from "@/components/entity-links/i3-audit-campaign-link";
 import { TeamLink } from "@/components/entity-links/team-link";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
-import { route } from "@/lib/routes";
 import { trpc } from "@/trpc/client";
 
 import { describeSubmitted } from "./campaign-labels";
@@ -43,17 +42,7 @@ export function D4HI3Module_AuditCampaignList() {
             Kaga.defineColumns<RowData>((col) => [
                 col.accessor("name", {
                     header: "Name",
-                    cell: (ctx) => (
-                        <Link
-                            href={route("/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]", {
-                                slug: organization.slug,
-                                campaign_id: ctx.row.original.id,
-                            })}
-                            className="hover:underline"
-                        >
-                            {ctx.getValue()}
-                        </Link>
-                    ),
+                    cell: (ctx) => <I3AuditCampaignLink campaign={ctx.row.original} />,
                     enableColumnFilter: false,
                 }),
                 col.accessor((row) => row.team.name, {
@@ -95,7 +84,7 @@ export function D4HI3Module_AuditCampaignList() {
                     cell: (ctx) => describeSubmitted(ctx.row.original.counts),
                 }),
             ]),
-        [formatDateTime, organization.slug],
+        [formatDateTime],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions

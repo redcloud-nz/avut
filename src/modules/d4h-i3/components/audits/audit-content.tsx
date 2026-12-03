@@ -177,10 +177,14 @@ function Differences({ auditId, canApply }: { auditId: I3AuditId; canApply: bool
     const organization = useOrganization();
 
     const { data } = useSuspenseQuery(
-        trpc.i3Audits.listAuditDifferences.queryOptions({
-            organizationId: organization.id,
-            auditId,
-        }),
+        trpc.i3Audits.listAuditDifferences.queryOptions(
+            { organizationId: organization.id, auditId },
+            {
+                // Refetch when the page opens, so a resubmit's differences match the answers above.
+                // Not a plain "always": the mount after suspending would read D4H a second time.
+                refetchOnMount: (query) => (query.isStaleByTime(1000) ? "always" : false),
+            },
+        ),
     );
 
     // The audit's member is the only entry.

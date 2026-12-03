@@ -26,7 +26,6 @@ import {
     type I3AuditProblem,
 } from "@/lib/schemas/i3-audit";
 import { I3BundleLine, type I3Bundle, type I3BundleId } from "@/lib/schemas/i3-bundle";
-import type { RecordStatus } from "@/lib/validation";
 import { toD4HCredentialRef } from "@/server/d4h-access-token";
 import {
     expireD4HTeamMembers,
@@ -330,8 +329,9 @@ export type I3AuditLiveComparison<M extends I3AuditMemberSource> = {
  * plan), not the bundle as it is now, with the D4H team's equipment read from D4H: what each
  * member would be asked, and what they hold now. Adding members passes the D4H team's current
  * members (`readTeamRecipients`), so a member added later is asked about the same templates as
- * everyone else. The differences pass a campaign's requests, so a member who has since left the
- * team is still compared (decision 4 of `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`).
+ * everyone else. The differences pass the members of the audits they compare, so one who has since
+ * left the team is still compared (decision 4 of
+ * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`).
  *
  * Each stored template is matched by its I3 template's current D4H type and rules. One since
  * deleted, or since unlinked from D4H, matches no items. Only the variants the stored template
@@ -477,20 +477,4 @@ export async function snapshotCampaignMembers<M extends I3AuditMemberSource>(
             ),
         ),
     };
-}
-
-// The campaign's state
-
-/**
- * Refuse a write to a campaign that isn't Active: an archived or deleted one is read-only (decision
- * 2 of `docs/plans/2026-11-30-self-audit-archive.md`).
- *
- * @throws ValidationError if the campaign isn't Active.
- */
-export function requireActive(campaign: { name: string; status: RecordStatus }): void {
-    if (campaign.status !== "Active") {
-        throw new ValidationError(
-            `Audit Campaign ${campaign.name} is ${campaign.status}, so it can't be changed.`,
-        );
-    }
 }

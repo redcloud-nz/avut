@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
+import { addDays } from "date-fns";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotConfiguredError } from "@/lib/errors";
@@ -148,6 +149,8 @@ describe("i3AuditsRouter", () => {
         memberName: string;
         submittedAt: Date;
         withdrawnAt?: Date;
+        tokenHash?: string;
+        expiresAt?: Date;
         formInstanceId?: FormInstanceId;
         formStatus?: string;
     }) {
@@ -222,7 +225,7 @@ describe("i3AuditsRouter", () => {
             },
         });
 
-        // Reopened since it was submitted.
+        // Reopened since it was submitted, with a live link.
         john = await seedMember({
             organizationId: T.org,
             campaignId: T.campaign,
@@ -231,6 +234,8 @@ describe("i3AuditsRouter", () => {
             submittedAt: new Date("2026-11-22T09:00:00Z"),
             formInstanceId: T.johnForm,
             formStatus: "Draft",
+            tokenHash: "john-hash",
+            expiresAt: addDays(new Date(), 14),
         });
         ana = await seedMember({
             organizationId: T.org,

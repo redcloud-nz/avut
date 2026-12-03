@@ -220,7 +220,7 @@ export async function requireAuditById(
             templates: true,
             heldItems: true,
             answers: true,
-            request: { select: { withdrawnAt: true } },
+            request: { select: { withdrawnAt: true, tokenHash: true, expiresAt: true } },
             formInstance: { select: { formStatus: true } },
         },
     });
@@ -237,8 +237,12 @@ export async function requireAuditById(
         heldItems: z.array(I3AuditHeldItem).parse(audit.heldItems),
         answers: I3AuditResponseData.parse(audit.answers),
         canApply: applyRefusal(audit) === null,
+        // Only while their link is live, as `findRequestByToken` in `i3-audit-public.ts` has it.
         isMemberEditing:
             audit.request !== null &&
+            audit.request.tokenHash !== null &&
+            audit.request.expiresAt !== null &&
+            audit.request.expiresAt > new Date() &&
             audit.request.withdrawnAt === null &&
             audit.campaign?.status === "Active" &&
             audit.formInstance.formStatus === "Draft",

@@ -55,7 +55,6 @@ import { createLogBatch } from "@/server/log-entry";
 import {
     emailOf,
     readTeamRecipients,
-    requireActive,
     requireReachableD4HTeam,
     snapshotCampaignMembers,
     snapshotTemplates,
@@ -362,6 +361,22 @@ export async function getRequestAnswers(
         formData: I3AuditResponseData.parse(request.formInstance.formData),
         formStatus: request.formInstance.formStatus,
     };
+}
+
+// The campaign's state
+
+/**
+ * Refuse a write to a campaign that isn't Active: an archived or deleted one is read-only (decision
+ * 2 of `docs/plans/2026-11-30-self-audit-archive.md`).
+ *
+ * @throws ValidationError if the campaign isn't Active.
+ */
+function requireActive(campaign: { name: string; status: RecordStatus }): void {
+    if (campaign.status !== "Active") {
+        throw new ValidationError(
+            `Audit Campaign ${campaign.name} is ${campaign.status}, so it can't be changed.`,
+        );
+    }
 }
 
 // Create

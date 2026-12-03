@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
+import { addDays } from "date-fns";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -601,6 +602,8 @@ describe("audits", () => {
                 d4hMemberId: number;
                 memberName: string;
                 withdrawnAt?: Date;
+                tokenHash?: string;
+                expiresAt?: Date;
             }) => {
                 await db.formInstance.create({
                     data: {
@@ -628,6 +631,8 @@ describe("audits", () => {
                 formInstanceId: A.johnForm,
                 d4hMemberId: 42,
                 memberName: "John Smith",
+                tokenHash: "john-hash",
+                expiresAt: addDays(new Date(), 14),
             });
             withdrawnAudit = await seedSubmitted({
                 id: A.withdrawn,
@@ -1044,6 +1049,29 @@ describe("audits", () => {
                 }
             },
         );
+
+        it("is being changed only while its reopened form's link is live", async () => {
+            const live = { tokenHash: "john-hash", expiresAt: addDays(new Date(), 14) };
+            const isMemberEditing = async (link: { tokenHash: string | null; expiresAt: Date }) => {
+                await db.i3AuditRequest.update({ where: { id: A.john }, data: link });
+                return (await requireAuditById(ctx(), johnAudit)).isMemberEditing;
+            };
+            await db.formInstance.update({
+                where: { id: A.johnForm },
+                data: { formStatus: "Draft" },
+            });
+            try {
+                expect(await isMemberEditing(live)).toBe(true);
+                expect(await isMemberEditing({ ...live, tokenHash: null })).toBe(false);
+                expect(await isMemberEditing({ ...live, expiresAt: new Date(0) })).toBe(false);
+            } finally {
+                await db.i3AuditRequest.update({ where: { id: A.john }, data: live });
+                await db.formInstance.update({
+                    where: { id: A.johnForm },
+                    data: { formStatus: "Submitted" },
+                });
+            }
+        });
 
         it("throws NotFoundError for an unknown audit", async () => {
             await expect(apply([K.lost], makeDeps(), I3AuditId.create())).rejects.toThrow(

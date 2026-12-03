@@ -31,7 +31,8 @@ import { trpc } from "@/trpc/client";
 
 /**
  * `?action=delete`: move a sent campaign (Active or Archived) to the Rubbish bin, then go back to
- * the list. Its links stop working; its members and answers are kept until it's purged.
+ * the list. Its links stop working; its members are kept until it's purged, and the audits they
+ * submitted outlive it.
  * Host-driven: the campaign's page owns the param and only offers this on a sent campaign that
  * isn't deleted.
  */
