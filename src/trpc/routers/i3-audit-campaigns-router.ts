@@ -24,6 +24,7 @@ import { TeamId } from "@/lib/schemas/team";
 import { recordStatusSchema } from "@/lib/validation";
 import { getConfiguredD4HAccessToken } from "@/server/d4h-access-token";
 import * as I3AuditCampaigns from "@/server/services/i3-audit-campaigns";
+import * as I3Audits from "@/server/services/i3-audits";
 
 import { createTrpcRouter, organizationProcedure } from "../init";
 
@@ -139,7 +140,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         .output(I3AuditApplyResult)
         .mutation(async ({ ctx, input: { requestId, keys } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
-            return I3AuditCampaigns.applyFixes(ctx, { accessToken, requestId, keys });
+            return I3Audits.applyFixes(ctx, { accessToken, requestId, keys });
         }),
 
     /**
@@ -232,7 +233,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(I3AuditNeedsReport)
         .query(async ({ ctx, input: { campaignId } }) => {
-            return I3AuditCampaigns.getNeedsReport(ctx, campaignId);
+            return I3Audits.getNeedsReport(ctx, campaignId);
         }),
 
     /**
@@ -245,7 +246,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(z.string())
         .query(async ({ ctx, input: { campaignId } }) => {
-            return I3AuditCampaigns.getNeedsReportCsv(ctx, campaignId);
+            return I3Audits.getNeedsReportCsv(ctx, campaignId);
         }),
 
     /**
@@ -324,7 +325,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         .output(I3AuditDifferences)
         .query(async ({ ctx, input: { campaignId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
-            return I3AuditCampaigns.listDifferences(ctx, { accessToken, campaignId });
+            return I3Audits.listDifferences(ctx, { accessToken, campaignId });
         }),
 
     /**

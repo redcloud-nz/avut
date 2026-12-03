@@ -4,7 +4,43 @@
  */
 
 import type { PrismaClient } from "@/generated/prisma/client";
+import type { D4HEquipmentListItem } from "@/lib/schemas/d4h/equipment-item";
 import { I3AuditId, type I3AuditResponseData } from "@/lib/schemas/i3-audit";
+import type { I3AuditIssuedItem } from "@/server/services/i3-audit-snapshot";
+
+/** The D4H team `item`s belong to. */
+export const TEAM_ID = 7;
+
+/** An OPERATIONAL D4H item of the kind, issued to the member. */
+export function item(
+    id: number,
+    holderId: number,
+    kindId: number,
+    overrides: Partial<D4HEquipmentListItem> = {},
+): I3AuditIssuedItem {
+    return {
+        id,
+        ref: String(id).padStart(6, "0"),
+        status: "OPERATIONAL",
+        serial: null,
+        owner: { resourceType: "Team", id: TEAM_ID },
+        category: { resourceType: "EquipmentCategory", id: 1 },
+        kind: { resourceType: "EquipmentKind", id: kindId, title: "Kind" },
+        brand: { resourceType: "EquipmentBrand", id: null },
+        model: null,
+        notes: "",
+        parents: [],
+        dateExpires: null,
+        dateFirstUse: null,
+        dateManufactured: null,
+        datePurchased: null,
+        dateRetired: null,
+        dateWarranty: null,
+        location: { resourceType: "Member", id: holderId },
+        holder: { id: holderId },
+        ...overrides,
+    };
+}
 
 /** Seed the `I3Audit` a member's submit leaves for a request, from the request and its campaign. */
 export async function seedI3Audit(
