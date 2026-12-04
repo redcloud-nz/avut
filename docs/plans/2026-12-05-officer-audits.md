@@ -38,7 +38,7 @@ Settled while planning:
   - **Do:** decision 7. Add the standalone form (`d4h-i3-standalone-audit`) beside `I3AuditForm`, and a set naming both as managed by their own procedures. `saveInstance`, `deleteFormInstance`, `saveFormInstanceItemData` and `deleteFormInstanceItem` treat an instance with a managed key as not found (or, for a save under a managed key, a `ConflictError`). Correct `listSubmittedInstances`'s comment, which says audit instances have no user.
   - **Done when:** `npm run check` passes; a test per procedure shows an audit's form instance owned by the caller is refused and unchanged.
 
-- [ ] **3. Officer campaigns** feat(d4h-i3): create audit campaigns that officers fill in
+- [x] **3. Officer campaigns** feat(d4h-i3): create audit campaigns that officers fill in
   - **Files:** `src/server/services/i3-audit-campaigns.ts` (+ `.test.ts`), `src/trpc/routers/i3-audit-campaigns-router.ts` (+ `.test.ts`), `src/lib/schemas/i3-audit.ts`, `src/modules/d4h-i3/components/audit-campaigns/campaign-labels.ts` (the new status's entries only, to typecheck).
   - **Do:** decisions 1 and 5. `createCampaign` takes `auditor` (default `Member`). `addMembers` on an `Officer` campaign emails no one, including a re-added member. `sendCampaign` and `resendRequest` refuse with a `ValidationError` that says officers fill this campaign in. Campaign summaries gain `auditor`. Request summaries gain `officer: { id, name } | null` (from the form instance's user) and `auditedBy: I3Auditor | null` (the audit's `auditor`). `statusOf` gains `WithOfficer`.
   - **Done when:** `npm run check` passes; tests cover the live-from-create fields, adding members with and without an email and `sendEmail` never called, both refusals, and `statusOf`'s new place in the order.

@@ -116,14 +116,21 @@ describe("statusOf", () => {
         openedAt: null,
         submittedAt: null,
         formStatus: "Draft",
+        officer: null,
         withdrawnAt: null,
     };
+    const officer = { id: UserId.create() };
     const at = new Date("2026-11-21T09:00:00Z");
 
     it.each([
         ["Withdrawn", { withdrawnAt: at, formStatus: "Submitted", submittedAt: at, openedAt: at }],
+        ["Withdrawn", { withdrawnAt: at, officer }],
         ["Submitted", { formStatus: "Submitted", submittedAt: at, openedAt: at }],
+        ["Submitted", { formStatus: "Submitted", submittedAt: at, officer }],
         ["Editing", { submittedAt: at, openedAt: at }],
+        ["Editing", { submittedAt: at, officer }],
+        ["WithOfficer", { officer, openedAt: at, deliveryStatus: "Failed" as const }],
+        ["WithOfficer", { officer, deliveryStatus: "Unsent" as const }],
         ["Opened", { openedAt: at, deliveryStatus: "Failed" as const }],
         ["Failed", { deliveryStatus: "Failed" as const }],
         ["NoEmail", { deliveryStatus: "NoEmail" as const }],
@@ -1125,6 +1132,144 @@ describe("campaigns", () => {
             await expect(add(campaignId, [42], deps)).rejects.toBeInstanceOf(ConflictError);
             expect(deps.sendEmail).not.toHaveBeenCalled();
             expect(await requestsOf(campaignId)).toHaveLength(0);
+        });
+    });
+
+    describe("an Officer campaign", () => {
+        const createOfficer = () =>
+            createCampaign(ctx(), {
+                accessToken,
+                teamId: S.team,
+                bundleId: S.bundle,
+                auditor: "Officer",
+            });
+        const add = (
+            campaignId: I3AuditCampaignId,
+            d4hMemberIds: number[],
+            deps: I3AuditSendDeps,
+        ) => addMembers(ctx(), { accessToken, campaignId, d4hMemberIds }, deps);
+
+        it("is live from creation, sent by its creator; a Member one is a Draft", async () => {
+            const before = Date.now();
+            const { campaignId } = await createOfficer();
+
+            const campaign = await requireCampaignById(ctx(), campaignId);
+            expect(campaign).toMatchObject({ auditor: "Officer", sentByName: "Ana Admin" });
+            expect(campaign.sentAt!.getTime()).toBeGreaterThanOrEqual(before);
+
+            const { campaignId: memberCampaignId } = await create();
+            expect(await requireCampaignById(ctx(), memberCampaignId)).toMatchObject({
+                auditor: "Member",
+                sentAt: null,
+            });
+        });
+
+        it("adds members Unsent, with an email in D4H or not, emailing no one", async () => {
+            const { campaignId } = await createOfficer();
+            const deps = makeDeps();
+
+            // Ana (43) has no email in D4H.
+            expect(await add(campaignId, [42, 43], deps)).toEqual({
+                campaignId,
+                added: 2,
+                sent: 0,
+                failed: 0,
+                noEmail: 0,
+                inactive: 0,
+            });
+
+            const requests = await requestsOf(campaignId);
+            expect(requests).toEqual([
+                expect.objectContaining({
+                    memberName: "John Smith",
+                    email: "john@example.com",
+                    deliveryStatus: "Unsent",
+                }),
+                expect.objectContaining({
+                    memberName: "Ana Lee",
+                    email: null,
+                    deliveryStatus: "Unsent",
+                }),
+            ]);
+            expect(deps.sendEmail).not.toHaveBeenCalled();
+            expect(deps.createLinkToken).not.toHaveBeenCalled();
+            const entries = await db.logEntry.findMany({
+                where: { objectId: { in: requests.map((request) => request.id) } },
+            });
+            expect(entries.map((entry) => entry.description).sort()).toEqual([
+                "Audit for Ana Lee",
+                "Audit for John Smith",
+            ]);
+        });
+
+        it("re-adds a withdrawn member Unsent, emailing no one", async () => {
+            const { campaignId } = await createOfficer();
+            const deps = makeDeps();
+            await add(campaignId, [42], deps);
+            const [request] = await requestsOf(campaignId);
+            await withdrawRequest(ctx(), I3AuditRequestId.schema.parse(request.id));
+
+            expect(await add(campaignId, [42], deps)).toMatchObject({ added: 1, sent: 0 });
+
+            expect(await requestsOf(campaignId)).toEqual([
+                expect.objectContaining({
+                    id: request.id,
+                    withdrawnAt: null,
+                    deliveryStatus: "Unsent",
+                }),
+            ]);
+            expect(deps.sendEmail).not.toHaveBeenCalled();
+        });
+
+        it("refuses to send, or to resend to a member, saying officers fill it in", async () => {
+            const { campaignId } = await createOfficer();
+            const deps = makeDeps();
+            await add(campaignId, [42], deps);
+            const [request] = await requestsOf(campaignId);
+            const requestId = I3AuditRequestId.schema.parse(request.id);
+
+            for (const refused of [
+                () => sendCampaign(ctx(), { accessToken, campaignId }, deps),
+                () => resendRequest(ctx(), requestId, deps),
+            ]) {
+                const error = await refused().catch((error: unknown) => error);
+                expect(error).toBeInstanceOf(ValidationError);
+                expect((error as Error).message).toMatch(/^Officers fill in Audit Campaign/);
+            }
+            expect(deps.sendEmail).not.toHaveBeenCalled();
+            expect(await requestsOf(campaignId)).toEqual([request]);
+        });
+
+        it("names the officer holding a member's form, and who filled in their audit", async () => {
+            const { campaignId } = await createOfficer();
+            await add(campaignId, [42], makeDeps());
+            const [request] = await requestsOf(campaignId);
+            expect((await requireCampaignById(ctx(), campaignId)).requests).toEqual([
+                expect.objectContaining({ officer: null, auditedBy: null, status: "Unsent" }),
+            ]);
+
+            await db.formInstance.update({
+                where: { id: request.formInstanceId },
+                data: { userId: S.admin },
+            });
+            const held = await requireCampaignById(ctx(), campaignId);
+            expect(held.requests).toEqual([
+                expect.objectContaining({
+                    officer: { id: S.admin, name: "Ana Admin" },
+                    auditedBy: null,
+                    status: "WithOfficer",
+                }),
+            ]);
+            expect(held.counts).toMatchObject({ WithOfficer: 1, Unsent: 0 });
+
+            const auditId = await seedI3Audit(db, request.id, {
+                answers: { held: {}, missing: {}, extras: [], comments: "" },
+                submittedAt: new Date(),
+            });
+            await db.i3Audit.update({ where: { id: auditId }, data: { auditor: "Officer" } });
+            expect((await requireCampaignById(ctx(), campaignId)).requests).toEqual([
+                expect.objectContaining({ auditId, auditedBy: "Officer", status: "Editing" }),
+            ]);
         });
     });
 

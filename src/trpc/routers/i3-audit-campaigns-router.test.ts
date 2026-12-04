@@ -648,6 +648,7 @@ describe("i3AuditCampaignsRouter", () => {
             Withdrawn: 0,
             Submitted: 1,
             Editing: 1,
+            WithOfficer: 0,
             Opened: 1,
             Failed: 0,
             NoEmail: 1,
@@ -665,6 +666,7 @@ describe("i3AuditCampaignsRouter", () => {
                     team: { id: T.team, name: "Rescue" },
                     d4hTeamName: "Rescue Team",
                     bundleName: "Responder",
+                    auditor: "Member",
                     sentAt,
                     status: "Active",
                     sentByName: "Sam Admin",
@@ -698,10 +700,12 @@ describe("i3AuditCampaignsRouter", () => {
                 sentAt,
                 openedAt,
                 auditId: auditIds.get(R.editing),
+                auditedBy: "Member",
                 submittedAt,
                 expiresAt,
                 withdrawnAt: null,
                 formStatus: "Draft",
+                officer: null,
                 status: "Editing",
             });
             expect(check.requests.find((request) => request.id === R.opened)?.auditId).toBeNull();
@@ -774,6 +778,19 @@ describe("i3AuditCampaignsRouter", () => {
                 sentByName: null,
                 requests: [],
             });
+            expect(sendEmail).not.toHaveBeenCalled();
+        });
+
+        it("creates one officers fill in live, and refuses to send it", async () => {
+            vi.mocked(sendEmail).mockClear();
+            const { campaignId } = await editor().createCampaign({ ...create, auditor: "Officer" });
+
+            const campaign = await editor().getCampaign({ organizationId: T.org, campaignId });
+            expect(campaign).toMatchObject({ auditor: "Officer", sentByName: "Sam Admin" });
+            expect(campaign.sentAt).not.toBeNull();
+            await expect(
+                editor().sendCampaign({ organizationId: T.org, campaignId }),
+            ).rejects.toMatchObject({ code: "BAD_REQUEST" });
             expect(sendEmail).not.toHaveBeenCalled();
         });
 

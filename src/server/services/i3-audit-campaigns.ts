@@ -38,9 +38,11 @@ import {
     I3AuditResponseData,
     I3AuditTemplate,
     type I3AuditDeliveryStatus,
+    type I3Auditor,
 } from "@/lib/schemas/i3-audit";
 import type { I3BundleId, I3BundleSummary } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
+import { UserRef } from "@/lib/schemas/user";
 import type { RecordStatus } from "@/lib/validation";
 import { toD4HCredentialRef } from "@/server/d4h-access-token";
 import {
@@ -119,19 +121,23 @@ export async function listBundles(ctx: OrgServiceContext): Promise<I3BundleSumma
 
 /**
  * A request's one status (decision 11 of the campaigns plan), by precedence: Withdrawn >
- * Submitted > Editing > Opened > Failed > No email > Sent (`Pending` included) > Not sent.
- * `Editing` is submitted, then reopened.
+ * Submitted > Editing > With officer > Opened > Failed > No email > Sent (`Pending` included) >
+ * Not sent. `Editing` is submitted, then reopened; `WithOfficer` is held by an officer and never
+ * submitted.
  */
 export function statusOf(request: {
     deliveryStatus: I3AuditDeliveryStatus;
     openedAt: Date | null;
     submittedAt: Date | null;
     formStatus: string;
+    /** The officer holding the form, if any. */
+    officer: { id: string } | null;
     withdrawnAt?: Date | null;
 }): I3AuditRequestStatus {
     if (request.withdrawnAt) return "Withdrawn";
     if (request.formStatus === "Submitted") return "Submitted";
     if (request.submittedAt !== null) return "Editing";
+    if (request.officer !== null) return "WithOfficer";
     if (request.openedAt !== null) return "Opened";
     switch (request.deliveryStatus) {
         case "Failed":
@@ -167,7 +173,9 @@ export type I3AuditCampaignSummary = {
     d4hTeamName: string;
     /** Null once the bundle is purged. */
     bundleName: string | null;
-    /** Null while a Draft. */
+    /** Who fills in its audits. An `Officer` campaign is never a Draft. */
+    auditor: I3Auditor;
+    /** Null while a Draft. An `Officer` campaign's is when it was created. */
     sentAt: Date | null;
     /** `Archived` or `Deleted` only once sent: a Draft is always `Active`. */
     status: RecordStatus;
@@ -189,12 +197,16 @@ export type I3AuditRequestSummary = {
     openedAt: Date | null;
     /** The member's audit; null until they submit. */
     auditId: I3AuditId | null;
+    /** Who filled in that audit; null until it's submitted. */
+    auditedBy: I3Auditor | null;
     submittedAt: Date | null;
     expiresAt: Date | null;
     /** Set while the member is withdrawn from the sent campaign. */
     withdrawnAt: Date | null;
     /** The instance's: `Submitted`, or `Draft` (never opened, being answered, or reopened). */
     formStatus: string;
+    /** The officer holding the form; null while it's the member's, or no one's. */
+    officer: UserRef | null;
     status: I3AuditRequestStatus;
 };
 
@@ -209,18 +221,20 @@ const requestSelect = {
     openedAt: true,
     expiresAt: true,
     withdrawnAt: true,
-    audit: { select: { id: true, submittedAt: true } },
-    formInstance: { select: { formStatus: true } },
+    audit: { select: { id: true, auditor: true, submittedAt: true } },
+    formInstance: {
+        select: { formStatus: true, user: { select: { id: true, name: true } } },
+    },
 } as const;
 
 /** What `requestSelect` reads. */
 type RequestRecord = Omit<
     I3AuditRequestSummary,
-    "id" | "auditId" | "submittedAt" | "formStatus" | "status"
+    "id" | "auditId" | "auditedBy" | "submittedAt" | "formStatus" | "officer" | "status"
 > & {
     id: string;
-    audit: { id: string; submittedAt: Date } | null;
-    formInstance: { formStatus: string };
+    audit: { id: string; auditor: I3Auditor; submittedAt: Date } | null;
+    formInstance: { formStatus: string; user: { id: string; name: string } | null };
 };
 
 function toRequestSummary({
@@ -228,15 +242,18 @@ function toRequestSummary({
     formInstance,
     ...request
 }: RequestRecord): I3AuditRequestSummary {
-    const { formStatus } = formInstance;
+    const { formStatus, user } = formInstance;
+    const officer = user && UserRef.schema.parse(user);
     const submittedAt = audit?.submittedAt ?? null;
     return {
         ...request,
         id: I3AuditRequestId.schema.parse(request.id),
         auditId: audit && I3AuditId.schema.parse(audit.id),
+        auditedBy: audit?.auditor ?? null,
         submittedAt,
         formStatus,
-        status: statusOf({ ...request, submittedAt, formStatus }),
+        officer,
+        status: statusOf({ ...request, submittedAt, formStatus, officer }),
     };
 }
 
@@ -245,6 +262,7 @@ const campaignSelect = {
     id: true,
     name: true,
     d4hTeamName: true,
+    auditor: true,
     sentAt: true,
     status: true,
     createdAt: true,
@@ -260,6 +278,7 @@ function toCampaignSummary(
         id: string;
         name: string;
         d4hTeamName: string;
+        auditor: I3Auditor;
         sentAt: Date | null;
         status: RecordStatus;
         createdAt: Date;
@@ -276,6 +295,7 @@ function toCampaignSummary(
         team: { id: TeamId.schema.parse(campaign.team.id), name: campaign.team.name },
         d4hTeamName: campaign.d4hTeamName,
         bundleName: campaign.bundle?.name ?? null,
+        auditor: campaign.auditor,
         sentAt: campaign.sentAt,
         status: campaign.status,
         sentByName: campaign.sentBy?.name ?? null,
@@ -383,13 +403,31 @@ function requireActive(campaign: { name: string; status: RecordStatus }): void {
     }
 }
 
+/**
+ * Refuse to email the members of an `Officer` campaign: officers fill in its audits, so it has no
+ * links (decision 1 of `docs/plans/2026-12-05-officer-audits.md`).
+ *
+ * @throws ValidationError if officers fill in the campaign.
+ */
+function requireMemberAudited(campaign: { name: string; auditor: I3Auditor }): void {
+    if (campaign.auditor === "Officer") {
+        throw new ValidationError(
+            `Officers fill in Audit Campaign ${campaign.name}, so it isn't sent to its members.`,
+        );
+    }
+}
+
 // Create
 
 /**
- * Create a Draft audit campaign of the bundle, pinned to the team: the team's D4H link and the
- * bundle's templates for that D4H team are snapshotted (decision 5 of the campaigns plan), and it
- * has no members yet. Without a name, it's named after the bundle and the month, in the
- * organization's time zone. Logged as one entry.
+ * Create an audit campaign of the bundle, pinned to the team: the team's D4H link and the bundle's
+ * templates for that D4H team are snapshotted (decision 5 of the campaigns plan), and it has no
+ * members yet. Without a name, it's named after the bundle and the month, in the organization's
+ * time zone. Logged as one entry.
+ *
+ * A `Member` campaign (the default) is a Draft until it's sent. An `Officer` one is live from
+ * creation: `sentAt` and `sentById` are set here, and nothing in it is ever emailed (decision 1 of
+ * `docs/plans/2026-12-05-officer-audits.md`).
  *
  * @throws NotFoundError if the team or the bundle isn't in the organization, or the token doesn't
  * reach the team's D4H team.
@@ -402,11 +440,13 @@ export async function createCampaign(
         teamId,
         bundleId,
         name,
+        auditor = "Member",
     }: {
         accessToken: D4HAccessToken_ServerOnly;
         teamId: TeamId;
         bundleId: I3BundleId;
         name?: string;
+        auditor?: I3Auditor;
     },
 ): Promise<{ campaignId: I3AuditCampaignId }> {
     const team = await ctx.prisma.team.findFirst({
@@ -442,6 +482,8 @@ export async function createCampaign(
                 d4hTeamName,
                 bundleId: bundle.id,
                 templates,
+                auditor,
+                ...(auditor === "Officer" && { sentAt: new Date(), sentById: ctx.userId }),
             },
         }),
         ctx.logEvent({
@@ -714,8 +756,8 @@ export type I3AuditSendResult = {
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
  * @throws ConflictError if the campaign has already been sent.
- * @throws ValidationError if it isn't Active, has no members, or D4H has an email for none of
- * them; nothing is claimed or written.
+ * @throws ValidationError if it isn't Active, officers fill it in, it has no members, or D4H has an
+ * email for none of them; nothing is claimed or written.
  */
 export async function sendCampaign(
     ctx: OrgServiceContext,
@@ -737,6 +779,7 @@ export async function sendCampaign(
             bundle: { select: { name: true } },
             d4hTeamId: true,
             d4hTeamName: true,
+            auditor: true,
             sentAt: true,
             status: true,
             requests: { where: toSendWhere, select: { id: true } },
@@ -748,6 +791,7 @@ export async function sendCampaign(
     const noMembers = () =>
         new ValidationError("Add members to the Audit Campaign before sending it.");
     requireActive(campaign);
+    requireMemberAudited(campaign);
     if (campaign.sentAt !== null) throw alreadySent();
     if (campaign.requests.length === 0) throw noMembers();
 
@@ -880,8 +924,8 @@ export type I3AuditResendResult = {
  * `i3-audit-campaign-send` batch (decision 11).
  *
  * @throws NotFoundError if the request isn't in the organization.
- * @throws ValidationError if the campaign isn't Active, or the request has no email (`NoEmail`),
- * isn't sent yet (`Unsent`), or is withdrawn.
+ * @throws ValidationError if the campaign isn't Active or officers fill it in, or the request has no
+ * email (`NoEmail`), isn't sent yet (`Unsent`), or is withdrawn.
  * @throws ConflictError if the campaign was archived or deleted since it was read.
  */
 export async function resendRequest(
@@ -901,6 +945,7 @@ export async function resendRequest(
                 select: {
                     name: true,
                     status: true,
+                    auditor: true,
                     d4hTeamName: true,
                     bundle: { select: { name: true } },
                 },
@@ -909,6 +954,7 @@ export async function resendRequest(
     });
     if (!request) throw new NotFoundError(`I3AuditRequest(id=${requestId}) not found.`);
     requireActive(request.campaign);
+    requireMemberAudited(request.campaign);
     if (request.withdrawnAt !== null) {
         throw new ValidationError(
             `${request.memberName} is withdrawn; re-add them to send them a link again.`,
@@ -1079,10 +1125,10 @@ export type I3AuditAddResult = {
     campaignId: I3AuditCampaignId;
     /** New members and re-added ones. */
     added: number;
-    /** Emailed now: only on a sent campaign. */
+    /** Emailed now: only on a sent `Member` campaign. */
     sent: number;
     failed: number;
-    /** Added with no email in D4H, so not emailed. */
+    /** Added with no email in D4H, so not emailed. Always 0 on an `Officer` campaign. */
     noEmail: number;
     /** Not emailed because the campaign was archived or deleted while they were being sent. */
     inactive: number;
@@ -1099,7 +1145,8 @@ export type I3AuditAddResult = {
  *
  * On a Draft they're `Unsent` (no link yet) and nobody is emailed. On a sent campaign they're
  * `Pending` and emailed at once, one at a time as a send is. Either way a member D4H has no email
- * for is `NoEmail`. Every entry joins one `i3-audit-add-members` batch.
+ * for is `NoEmail`. An `Officer` campaign emails no one: they're all `Unsent`, email or not. Every
+ * entry joins one `i3-audit-add-members` batch.
  *
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
@@ -1129,6 +1176,7 @@ export async function addMembers(
             d4hTeamId: true,
             d4hTeamName: true,
             templates: true,
+            auditor: true,
             sentAt: true,
             status: true,
             requests: {
@@ -1167,6 +1215,9 @@ export async function addMembers(
     });
 
     const isDraft = campaign.sentAt === null;
+    const emailsMembers = campaign.auditor === "Member";
+    /** Whether a member can't be emailed and should be: an `Officer` campaign emails no one. */
+    const lacksEmail = (member: { email: string | null }) => emailsMembers && member.email === null;
     const campaignRef = {
         objectType: "I3AuditCampaign",
         objectId: campaignId,
@@ -1193,8 +1244,11 @@ export async function addMembers(
 
             const added = chosen.map(({ member, heldItems, response }) => {
                 const prior = requestByMember.get(member.id);
-                const deliveryStatus: I3AuditDeliveryStatus =
-                    member.email === null ? "NoEmail" : isDraft ? "Unsent" : "Pending";
+                const deliveryStatus: I3AuditDeliveryStatus = lacksEmail(member)
+                    ? "NoEmail"
+                    : isDraft || !emailsMembers
+                      ? "Unsent"
+                      : "Pending";
                 return {
                     member,
                     heldItems,
@@ -1247,7 +1301,7 @@ export async function addMembers(
                 });
             }
             for (const { id, member, reAdded } of added) {
-                const noEmail = member.email === null ? ": no email in D4H" : "";
+                const noEmail = lacksEmail(member) ? ": no email in D4H" : "";
                 await batchCtx.logEvent(
                     {
                         action: reAdded ? "Update" : "Create",
@@ -1263,7 +1317,7 @@ export async function addMembers(
             }
 
             const toSend = added.flatMap(({ id, member }): SendableRequest[] =>
-                !isDraft && member.email !== null
+                emailsMembers && !isDraft && member.email !== null
                     ? [{ id, email: member.email, memberName: member.name }]
                     : [],
             );
@@ -1272,7 +1326,7 @@ export async function addMembers(
         { timeout: MEMBER_WRITES_TIMEOUT_MS },
     );
 
-    const noEmail = chosen.filter(({ member }) => member.email === null).length;
+    const noEmail = chosen.filter(({ member }) => lacksEmail(member)).length;
     if (toSend.length === 0) {
         return { campaignId, added: chosen.length, sent: 0, failed: 0, noEmail, inactive: 0 };
     }
