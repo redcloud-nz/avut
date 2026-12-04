@@ -89,7 +89,7 @@ review notes are folded into the tasks below.
 
 ### Review group A — data layer
 
-- [ ] **1. Permission resource**
+- [x] **1. Permission resource** — feat(permissions): add the i3Audit resource
   - **Files:** `src/lib/permissions.ts`, `src/lib/permissions.test.ts`,
     `src/lib/schemas/organization-role.ts`.
   - **Do:** decision 1. Add the `i3Audit` statement with a one-line comment and grant it to
