@@ -21,18 +21,25 @@ import { I3AuditCampaignLink } from "@/components/entity-links/i3-audit-campaign
 import { TeamLink } from "@/components/entity-links/team-link";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
+import { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
 import { describeSubmitted } from "./campaign-labels";
 import { D4HI3Module_CreateAuditCampaign_Dialog } from "./create-campaign-dialog";
 
-/** The organization's audit campaigns, newest first. A top-level page of the module, so no trail. */
-export function D4HI3Module_AuditCampaignList() {
+/**
+ * The organization's audit campaigns, newest first, or only one team's with `teamId`. A top-level
+ * page of the module, so no trail.
+ */
+export function D4HI3Module_AuditCampaignList({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
     const { formatDateTime } = usePreferences();
 
     const { data: i3AuditCampaigns } = useSuspenseQuery(
-        trpc.i3AuditCampaigns.listCampaigns.queryOptions({ organizationId: organization.id }),
+        trpc.i3AuditCampaigns.listCampaigns.queryOptions({
+            organizationId: organization.id,
+            teamId,
+        }),
     );
 
     type RowData = (typeof i3AuditCampaigns)[number];

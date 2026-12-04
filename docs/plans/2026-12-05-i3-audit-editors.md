@@ -134,7 +134,7 @@ review notes are folded into the tasks below.
 
 Team pages come first: `scopedRoute` types both patterns, so task 5a's links need task 4's routes.
 
-- [ ] **4. Team pages** `visual`
+- [x] **4. Team pages** `visual` — feat(d4h-i3): add team-scope audit campaign and audit pages
   - **Files:** new under `src/app/(wrapper)/(authenticated)/teams/[slug]/d4h-i3/`:
     `audit-campaigns/page.tsx`, `audit-campaigns/[campaign_id]/page.tsx`,
     `audit-campaigns/[campaign_id]/differences/page.tsx`, `audit-campaigns/[campaign_id]/needs/page.tsx`,

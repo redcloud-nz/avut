@@ -23,15 +23,19 @@ import { I3BundleLink } from "@/components/entity-links/i3-bundle-link";
 import { TeamLink } from "@/components/entity-links/team-link";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
+import { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
-/** The organization's audits, newest submit first. A top-level page of the module, so no trail. */
-export function D4HI3Module_AuditList() {
+/**
+ * The organization's audits, newest submit first, or only one team's with `teamId`. A top-level
+ * page of the module, so no trail.
+ */
+export function D4HI3Module_AuditList({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
     const { formatDateTime } = usePreferences();
 
     const { data: audits } = useSuspenseQuery(
-        trpc.i3Audits.listAudits.queryOptions({ organizationId: organization.id }),
+        trpc.i3Audits.listAudits.queryOptions({ organizationId: organization.id, teamId }),
     );
 
     type RowData = (typeof audits)[number];
