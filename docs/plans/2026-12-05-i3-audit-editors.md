@@ -219,7 +219,7 @@ I3 audits open to I3 editors/admins in org and team scope: new guide `d4h-i3/aud
 
 ## Parked
 
-- Trim the D4H I3 help card (`content/help/d4h-i3.mdx`) under the 250-word limit: about 305 words,
+- #645: Trim the D4H I3 help card (`content/help/d4h-i3.mdx`) under the 250-word limit: about 305 words,
   and already over before this branch. Older bullets, such as Templates, need cutting.
 
 ## Review notes
