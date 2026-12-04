@@ -76,9 +76,12 @@ function DraftAudit({ formInstanceId }: { formInstanceId: FormInstanceId }) {
     const organization = useOrganization();
     const visit = useVisitKey();
 
-    const { data: draft, error } = useSuspenseQuery(
-        trpc.i3Audits.getDraft.queryOptions({ organizationId: organization.id, formInstanceId }),
-    );
+    const { data: draft, error } = useSuspenseQuery({
+        ...trpc.i3Audits.getDraft.queryOptions({ organizationId: organization.id, formInstanceId }),
+        // Kept while the form isn't showing. If it were dropped, Back could restore the answers from the
+        // page's first load, and the next save would overwrite everything entered since.
+        gcTime: Infinity,
+    });
 
     // Kept, because neither sign lasts: a failed refetch leaves the old draft in `data`, and a later
     // save clears the error as it writes to the cache. A draft that's gone never comes back.

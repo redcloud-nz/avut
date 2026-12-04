@@ -49,12 +49,15 @@ export function D4HI3Module_AuditCampaign_RequestAudit_Content({
     const scopedRoute = useScopedRoute();
     const visit = useVisitKey();
 
-    const { data: form } = useSuspenseQuery(
-        trpc.i3AuditCampaigns.getRequestForm.queryOptions({
+    const { data: form } = useSuspenseQuery({
+        ...trpc.i3AuditCampaigns.getRequestForm.queryOptions({
             organizationId: organization.id,
             requestId,
         }),
-    );
+        // Kept while the form isn't showing. If it were dropped, Back could restore the answers from the
+        // page's first load, and the next save would overwrite everything entered since.
+        gcTime: Infinity,
+    });
 
     return (
         <Saratoga.Root>
