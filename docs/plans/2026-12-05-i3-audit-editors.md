@@ -227,3 +227,4 @@ I3 audits open to I3 editors/admins in org and team scope: new guide `d4h-i3/aud
 - (task 2) Both router tests: add the reverse case. Each procedure called with exactly `{ i3Audit: needs }` (plus the D4H pair for `applyFixes`) must not reject with FORBIDDEN (NOT_FOUND/PRECONDITION_FAILED from made-up ids is fine), so an over-gated procedure fails a test.
 - (task 2) After the refusal loops for `sendCampaign`/`resendRequest`, assert `sendEmail` wasn't called, as the old per-procedure tests did.
 - (task 3) `content/help/admin/rubbish-bin.mdx`: rewrap the edited paragraph (lines 9–10) to match its neighbours.
+- (task 5b) `create-campaign-dialog.tsx`: wrap the unreachable-team `FieldError` in `<Field><FieldTitle>Team</FieldTitle>…</Field>` so it reads as the Team field's state.
