@@ -27,8 +27,8 @@ import { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
 /**
- * The organization's audits, newest submit first, or only one team's with `teamId`. A top-level
- * page of the module, so no trail.
+ * The organization's audits, newest submit first, or only one team's with `teamId` (team scope),
+ * which leaves out the Team column. A top-level page of the module, so no trail.
  */
 export function D4HI3Module_AuditList({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
@@ -48,12 +48,17 @@ export function D4HI3Module_AuditList({ teamId }: { teamId?: TeamId }) {
                     cell: (ctx) => <I3AuditLink audit={ctx.row.original} />,
                     enableColumnFilter: false,
                 }),
-                col.accessor((row) => row.team.name, {
-                    id: "team",
-                    header: "Team",
-                    cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
-                    enableColumnFilter: false,
-                }),
+                // One team's list leaves the column out.
+                ...(teamId
+                    ? []
+                    : [
+                          col.accessor((row) => row.team.name, {
+                              id: "team",
+                              header: "Team",
+                              cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
+                              enableColumnFilter: false,
+                          }),
+                      ]),
                 col.accessor((row) => row.bundle?.name ?? "", {
                     id: "bundle",
                     header: "Bundle",
@@ -84,7 +89,7 @@ export function D4HI3Module_AuditList({ teamId }: { teamId?: TeamId }) {
                     enableGlobalFilter: false,
                 }),
             ]),
-        [formatDateTime],
+        [formatDateTime, teamId],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions

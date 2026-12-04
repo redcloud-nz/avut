@@ -29,7 +29,14 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { DialogBoundary } from "@/components/ui/dialog-boundary";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+    Field,
+    FieldDescription,
+    FieldError,
+    FieldGroup,
+    FieldLabel,
+    FieldTitle,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
     Select,
@@ -58,9 +65,10 @@ const formSchema = z.object({
 /**
  * `?action=create` — self-triggered: the "New Campaign" button lives here. Pick a team and a
  * bundle (and optionally a name) to make a Draft campaign, then go to it. Picking a team reads D4H
- * with the caller's personal D4H token, so without one the dialog says where to add it.
+ * with the caller's personal D4H token, so without one the dialog says where to add it. With
+ * `teamId` (team scope) the team is fixed: shown, not picked, and only if the token reaches it.
  */
-export function D4HI3Module_CreateAuditCampaign_Dialog() {
+export function D4HI3Module_CreateAuditCampaign_Dialog({ teamId }: { teamId?: TeamId }) {
     const [action, setAction] = useQueryState("action", parseAsStringLiteral(["create"] as const));
     const dialogOpen = action === "create";
 
@@ -86,7 +94,7 @@ export function D4HI3Module_CreateAuditCampaign_Dialog() {
                 </DialogHeader>
                 <DialogBoundary>
                     <D4HI3Module_AuditCampaign_D4HGate>
-                        <CreateCampaign_Body />
+                        <CreateCampaign_Body teamId={teamId} />
                     </D4HI3Module_AuditCampaign_D4HGate>
                 </DialogBoundary>
             </DialogContent>
@@ -94,7 +102,7 @@ export function D4HI3Module_CreateAuditCampaign_Dialog() {
     );
 }
 
-function CreateCampaign_Body() {
+function CreateCampaign_Body({ teamId }: { teamId?: TeamId }) {
     const logger = useLogger("I3", "CreateAuditCampaign");
     const organization = useOrganization();
     const scopedRoute = useScopedRoute();
@@ -107,11 +115,15 @@ function CreateCampaign_Body() {
         ],
     });
 
+    // The fixed team, when the token reaches it.
+    const fixedTeam = teamId ? teams.find((team) => team.id === teamId) : undefined;
+    const teamUnreachable = teamId !== undefined && fixedTeam === undefined;
+
     const formId = useId();
     const form = useForm({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            teamId: teams.length === 1 ? teams[0].id : undefined,
+            teamId: teamId ? fixedTeam?.id : teams.length === 1 ? teams[0].id : undefined,
             bundleId: bundles.length === 1 ? bundles[0].id : undefined,
             name: "",
         },
@@ -166,44 +178,60 @@ function CreateCampaign_Body() {
             <DialogBody>
                 <form id={formId} onSubmit={handleSubmit}>
                     <FieldGroup>
-                        <Controller
-                            name="teamId"
-                            control={form.control}
-                            render={({ field, fieldState }) => (
-                                <Field data-invalid={fieldState.invalid}>
-                                    <FieldLabel htmlFor={`${formId}-team`}>Team</FieldLabel>
-                                    <Select
-                                        value={field.value ?? ""}
-                                        onValueChange={(value) => {
-                                            // Radix fires "" when it resets inside a form; that isn't a choice.
-                                            if (value) field.onChange(value);
-                                        }}
-                                        disabled={teams.length === 0}
-                                    >
-                                        <SelectTrigger
-                                            id={`${formId}-team`}
-                                            aria-invalid={fieldState.invalid}
-                                            className="w-full"
-                                        >
-                                            <SelectValue placeholder="Select a team" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {teams.map((team) => (
-                                                <SelectItem key={team.id} value={team.id}>
-                                                    {team.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <FieldDescription>
-                                        {teams.length === 0
-                                            ? "No active team is linked to a D4H team your token reaches."
-                                            : "Active teams linked to a D4H team your token reaches."}
-                                    </FieldDescription>
-                                    {fieldState.error && <FieldError errors={[fieldState.error]} />}
+                        {teamId ? (
+                            fixedTeam ? (
+                                <Field>
+                                    <FieldTitle>Team</FieldTitle>
+                                    <p className="text-sm">{fixedTeam.name}</p>
                                 </Field>
-                            )}
-                        />
+                            ) : (
+                                <FieldError>
+                                    Your D4H token doesn&rsquo;t reach this team&rsquo;s D4H team,
+                                    so you can&rsquo;t start a campaign for it.
+                                </FieldError>
+                            )
+                        ) : (
+                            <Controller
+                                name="teamId"
+                                control={form.control}
+                                render={({ field, fieldState }) => (
+                                    <Field data-invalid={fieldState.invalid}>
+                                        <FieldLabel htmlFor={`${formId}-team`}>Team</FieldLabel>
+                                        <Select
+                                            value={field.value ?? ""}
+                                            onValueChange={(value) => {
+                                                // Radix fires "" when it resets inside a form; that isn't a choice.
+                                                if (value) field.onChange(value);
+                                            }}
+                                            disabled={teams.length === 0}
+                                        >
+                                            <SelectTrigger
+                                                id={`${formId}-team`}
+                                                aria-invalid={fieldState.invalid}
+                                                className="w-full"
+                                            >
+                                                <SelectValue placeholder="Select a team" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {teams.map((team) => (
+                                                    <SelectItem key={team.id} value={team.id}>
+                                                        {team.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FieldDescription>
+                                            {teams.length === 0
+                                                ? "No active team is linked to a D4H team your token reaches."
+                                                : "Active teams linked to a D4H team your token reaches."}
+                                        </FieldDescription>
+                                        {fieldState.error && (
+                                            <FieldError errors={[fieldState.error]} />
+                                        )}
+                                    </Field>
+                                )}
+                            />
+                        )}
                         <Controller
                             name="bundleId"
                             control={form.control}
@@ -272,7 +300,7 @@ function CreateCampaign_Body() {
                     type="submit"
                     form={formId}
                     status={mutation.status}
-                    disabled={teams.length === 0 || bundles.length === 0}
+                    disabled={teams.length === 0 || teamUnreachable || bundles.length === 0}
                     text={{
                         idle: "Create",
                         pending: "Creating",

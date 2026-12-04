@@ -28,8 +28,9 @@ import { describeSubmitted } from "./campaign-labels";
 import { D4HI3Module_CreateAuditCampaign_Dialog } from "./create-campaign-dialog";
 
 /**
- * The organization's audit campaigns, newest first, or only one team's with `teamId`. A top-level
- * page of the module, so no trail.
+ * The organization's audit campaigns, newest first, or only one team's with `teamId` (team scope),
+ * which leaves out the Team column and fixes the New Campaign dialog's team. A top-level page of
+ * the module, so no trail.
  */
 export function D4HI3Module_AuditCampaignList({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
@@ -52,12 +53,17 @@ export function D4HI3Module_AuditCampaignList({ teamId }: { teamId?: TeamId }) {
                     cell: (ctx) => <I3AuditCampaignLink campaign={ctx.row.original} />,
                     enableColumnFilter: false,
                 }),
-                col.accessor((row) => row.team.name, {
-                    id: "team",
-                    header: "Team",
-                    cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
-                    enableColumnFilter: false,
-                }),
+                // One team's list leaves the column out.
+                ...(teamId
+                    ? []
+                    : [
+                          col.accessor((row) => row.team.name, {
+                              id: "team",
+                              header: "Team",
+                              cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
+                              enableColumnFilter: false,
+                          }),
+                      ]),
                 col.accessor("status", {
                     header: "Status",
                     cell: (ctx) => ctx.getValue(),
@@ -91,7 +97,7 @@ export function D4HI3Module_AuditCampaignList({ teamId }: { teamId?: TeamId }) {
                     cell: (ctx) => describeSubmitted(ctx.row.original.counts),
                 }),
             ]),
-        [formatDateTime],
+        [formatDateTime, teamId],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
@@ -113,7 +119,7 @@ export function D4HI3Module_AuditCampaignList({ teamId }: { teamId?: TeamId }) {
             <Saratoga.Header>
                 <Saratoga.Title>Audit Campaigns</Saratoga.Title>
                 <Saratoga.Actions>
-                    <D4HI3Module_CreateAuditCampaign_Dialog />
+                    <D4HI3Module_CreateAuditCampaign_Dialog teamId={teamId} />
                 </Saratoga.Actions>
             </Saratoga.Header>
             <div>

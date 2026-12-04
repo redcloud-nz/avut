@@ -165,7 +165,7 @@ Team pages come first: `scopedRoute` types both patterns, so task 5a's links nee
     `useScopedRoute()` with both patterns.
   - **Done when:** `npm run check` passes; org pages navigate as before.
 
-- [ ] **5b. Team-aware lists and the fixed-team create dialog** `visual`
+- [x] **5b. Team-aware lists and the fixed-team create dialog** `visual` — feat(d4h-i3): fix the team in team-scope audit lists and the New Campaign dialog
   - **Files:** `campaign-list.tsx`, `audit-list.tsx`, `create-campaign-dialog.tsx`.
   - **Do:** decision 6's lists: with `teamId` set, hide the Team column; the campaign list passes
     `teamId` to the create dialog, which takes the fixed team, following
