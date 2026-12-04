@@ -32,6 +32,9 @@ export default async function Team_D4HI3_AuditList_Page(
     prefetch(
         trpc.i3Audits.listAudits.queryOptions({ organizationId: organization.id, teamId: team.id }),
     );
+    prefetch(
+        trpc.i3Audits.listDrafts.queryOptions({ organizationId: organization.id, teamId: team.id }),
+    );
 
     return (
         <HydrateClient>

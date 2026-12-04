@@ -27,15 +27,20 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
+import { D4HI3Module_CreateAudit_Dialog } from "./create-audit-dialog";
+import { D4HI3Module_DraftAudits } from "./draft-audits";
+
 /**
  * The organization's audits, newest submit first, or only one team's with `teamId` (team scope),
- * which leaves out the Team column. A top-level page of the module, so no trail.
+ * which leaves out the Team column and fixes the New Audit dialog's team. The viewer's own drafts
+ * sit above them. A top-level page of the module, so no trail.
  */
 export function D4HI3Module_AuditList({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
     const { formatDateTime } = usePreferences();
     // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
     const canViewTeam = useHasPermission({ team: ["view"] });
+    const canCreate = useHasPermission({ i3Audit: ["create"] });
 
     const { data: audits } = useSuspenseQuery(
         trpc.i3Audits.listAudits.queryOptions({ organizationId: organization.id, teamId }),
@@ -117,7 +122,13 @@ export function D4HI3Module_AuditList({ teamId }: { teamId?: TeamId }) {
         <Saratoga.Root>
             <Saratoga.Header>
                 <Saratoga.Title>Audits</Saratoga.Title>
+                {canCreate && (
+                    <Saratoga.Actions>
+                        <D4HI3Module_CreateAudit_Dialog teamId={teamId} />
+                    </Saratoga.Actions>
+                )}
             </Saratoga.Header>
+            {canCreate && <D4HI3Module_DraftAudits teamId={teamId} />}
             <div>
                 <Kaga.TableToolbar table={table} />
                 <Kaga.Table table={table} />
