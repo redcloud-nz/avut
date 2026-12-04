@@ -181,7 +181,7 @@ Team pages come first: `scopedRoute` types both patterns, so task 5a's links nee
   - **Do:** decisions 8 and 9.
   - **Done when:** `npm run check` passes; a holder of every permission sees every action as before.
 
-- [ ] **6. Org entry points** `visual`
+- [x] **6. Org entry points** `visual` — feat(d4h-i3): add org entry points for audits and audit campaigns
   - **Files:** the org `audit-campaigns` and `audits` pages and CSV route (comments only),
     `src/modules/d4h-i3/components/sidebar-menu.tsx`,
     `src/app/(wrapper)/(authenticated)/orgs/[slug]/d4h-i3/page.tsx`, `content/help/d4h-i3.mdx`.

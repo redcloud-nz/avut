@@ -35,7 +35,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     };
 }
 
-// Unlinked and for system admins only: `i3AuditCampaigns` and `i3Audits` refuse anyone else.
+// The procedures check `i3Audit: view`, so this page doesn't.
 export default async function D4HI3Module_AuditCampaignDifferences_Page(props: Props) {
     const { slug, campaign_id } = await props.params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-i3"))) return null;
