@@ -6,6 +6,7 @@
 import * as z from "zod";
 
 import { I3AuditApplyResult, I3AuditDifferences } from "@/lib/i3-audit-differences";
+import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
     I3AuditCampaignId,
     I3AuditHeldItem,
@@ -15,11 +16,12 @@ import {
     I3AuditResponseData,
     I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
-import { I3BundleRef } from "@/lib/schemas/i3-bundle";
+import { I3BundleId, I3BundleRef } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
 import { recordStatusSchema } from "@/lib/validation";
 import { getConfiguredD4HAccessToken } from "@/server/d4h-access-token";
 import * as I3Audits from "@/server/services/i3-audits";
+import * as I3OfficerAudits from "@/server/services/i3-officer-audits";
 
 import { createTrpcRouter, organizationProcedure } from "../init";
 
@@ -32,6 +34,14 @@ const I3AuditSummary = z.object({
         .object({ id: I3AuditCampaignId.schema, name: z.string(), status: recordStatusSchema })
         .nullable(),
     submittedAt: z.date(),
+});
+
+const I3AuditDraftSummary = z.object({
+    id: FormInstanceId.schema,
+    memberName: z.string(),
+    team: z.object({ id: TeamId.schema, name: z.string() }),
+    bundle: I3BundleRef.schema.nullable(),
+    createdAt: z.date(),
 });
 
 export const i3AuditsRouter = createTrpcRouter({
@@ -65,6 +75,17 @@ export const i3AuditsRouter = createTrpcRouter({
         }),
 
     /**
+     * Delete one of the caller's standalone audit drafts.
+     *
+     * @throws TRPCError(NOT_FOUND) if it isn't a draft of the caller's in the organization.
+     */
+    discardDraft: organizationProcedure({ i3Audit: ["create"] })
+        .input(z.object({ formInstanceId: FormInstanceId.schema }))
+        .mutation(async ({ ctx, input: { formInstanceId } }) => {
+            await I3OfficerAudits.discardDraft(ctx, formInstanceId);
+        }),
+
+    /**
      * An audit: what the member was asked (as snapshotted), the last submitted answers, its
      * campaign and request if it has them, whether its fixes can be applied, and who (the member
      * or an officer) is changing the answers.
@@ -90,6 +111,25 @@ export const i3AuditsRouter = createTrpcRouter({
         )
         .query(async ({ ctx, input: { auditId } }) => {
             return I3Audits.requireAuditById(ctx, auditId);
+        }),
+
+    /**
+     * One of the caller's standalone audit drafts: what the member is asked, and the answers so far.
+     *
+     * @throws TRPCError(NOT_FOUND) if it isn't a draft of the caller's in the organization.
+     */
+    getDraft: organizationProcedure({ i3Audit: ["create"] })
+        .input(z.object({ formInstanceId: FormInstanceId.schema }))
+        .output(
+            I3AuditDraftSummary.extend({
+                d4hTeamName: z.string(),
+                templates: z.array(I3AuditTemplate),
+                heldItems: z.array(I3AuditHeldItem),
+                answers: I3AuditResponseData,
+            }),
+        )
+        .query(async ({ ctx, input: { formInstanceId } }) => {
+            return I3OfficerAudits.requireDraftById(ctx, formInstanceId);
         }),
 
     /**
@@ -134,5 +174,66 @@ export const i3AuditsRouter = createTrpcRouter({
         .query(async ({ ctx, input: { campaignId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
             return I3Audits.listCampaignDifferences(ctx, { accessToken, campaignId });
+        }),
+
+    /**
+     * The caller's standalone audits not yet submitted, newest first. With a `teamId`, only that
+     * team's.
+     */
+    listDrafts: organizationProcedure({ i3Audit: ["create"] })
+        .input(z.object({ teamId: TeamId.schema.optional() }))
+        .output(z.array(I3AuditDraftSummary))
+        .query(async ({ ctx, input: { teamId } }) => {
+            return I3OfficerAudits.listDrafts(ctx, teamId);
+        }),
+
+    /**
+     * Save the answers of one of the caller's standalone audit drafts.
+     *
+     * @throws TRPCError(NOT_FOUND) if it isn't a draft of the caller's in the organization.
+     */
+    saveDraft: organizationProcedure({ i3Audit: ["create"] })
+        .input(z.object({ formInstanceId: FormInstanceId.schema, formData: I3AuditResponseData }))
+        .mutation(async ({ ctx, input: { formInstanceId, formData } }) => {
+            await I3OfficerAudits.saveDraft(ctx, { formInstanceId, answers: formData });
+        }),
+
+    /**
+     * Start a standalone audit of one D4H member against a bundle, as the caller's draft. If they
+     * already have one for the same team, member and bundle, that one is returned.
+     *
+     * @throws TRPCError(PRECONDITION_FAILED) if the caller has no personal D4H token here.
+     * @throws TRPCError(NOT_FOUND) if the team or the bundle isn't in the organization, or the
+     * token doesn't reach the team's D4H team.
+     * @throws TRPCError(BAD_REQUEST) if the team isn't Active or has no D4H link, the bundle is
+     * Deleted or has nothing to check for the team, or the member isn't in the D4H team.
+     */
+    startDraft: organizationProcedure({ i3Audit: ["create"] })
+        .input(
+            z.object({
+                teamId: TeamId.schema,
+                bundleId: I3BundleId.schema,
+                d4hMemberId: z.number().int(),
+            }),
+        )
+        .output(z.object({ formInstanceId: FormInstanceId.schema }))
+        .mutation(async ({ ctx, input: { teamId, bundleId, d4hMemberId } }) => {
+            const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
+            return I3OfficerAudits.startDraft(ctx, { accessToken, teamId, bundleId, d4hMemberId });
+        }),
+
+    /**
+     * Submit one of the caller's standalone audit drafts: it becomes an audit, which can't be
+     * changed afterwards.
+     *
+     * @throws TRPCError(NOT_FOUND) if it isn't a draft of the caller's in the organization.
+     * @throws TRPCError(BAD_REQUEST) if something the form asks is unanswered, or a variant isn't
+     * one the template offers.
+     */
+    submitDraft: organizationProcedure({ i3Audit: ["create"] })
+        .input(z.object({ formInstanceId: FormInstanceId.schema, formData: I3AuditResponseData }))
+        .output(z.object({ auditId: I3AuditId.schema }))
+        .mutation(async ({ ctx, input: { formInstanceId, formData } }) => {
+            return I3OfficerAudits.submitDraft(ctx, { formInstanceId, answers: formData });
         }),
 });

@@ -61,7 +61,7 @@ Settled while planning:
   - **Do:** decision 4. `resendRequest`, and `addMembers` for a re-added member of a `Member` campaign, clear `FormInstance.userId` before the link is sent. `sendRequest`'s claim also requires `formInstance: { userId: null }`, so a campaign send still working through its members doesn't email one an officer has just taken over. That's its own outcome: a campaign send counts it with the withdrawn ones, and `resendRequest` says an officer has the form.
   - **Done when:** `npm run check` passes; tests cover hand-back by resend and by re-add, a failed resend reading as Failed, the member's resubmit making the audit their own, and a claim landing during a campaign send and during a resend.
 
-- [ ] **6. Standalone audits** feat(d4h-i3): add standalone officer audits
+- [x] **6. Standalone audits** feat(d4h-i3): add standalone officer audits
   - **Files:** `src/lib/schemas/i3-audit.ts`, `src/server/services/i3-officer-audits.ts` (+ `.test.ts`), `src/server/services/i3-audit-campaigns.ts` (extract the linked-team check `createCampaign` makes, for both to use), `src/trpc/routers/i3-audits-router.ts` (+ `.test.ts`), `src/client/i3-audits-effects.ts`, `src/server/services/trash.ts` and `user-accounts.ts` (+ tests).
   - **Do:** decisions 6, 8 and 9. A Zod schema for the draft's `formData`. In `i3Audits`, add `startDraft` (team, bundle, D4H member), `getDraft`, `listDrafts` (optional `teamId`), `saveDraft`, `submitDraft` and `discardDraft`, all `i3Audit: ["create"]`. Only `submitDraft` is logged, as with the other draft forms.
     - `startDraft` snapshots with `snapshotTemplates`, `readTeamRecipients` and `snapshotCampaignMembers`. `ValidationError` if the member isn't in the D4H team or the bundle has nothing to check for that team.
@@ -108,3 +108,7 @@ Officer audits (officer campaigns, filling in for a member, standalone audits): 
 ## Parked
 
 None yet.
+
+## Review notes
+
+- (task 6) `startDraft` in `src/server/services/i3-officer-audits.ts`: two overlapping starts can create two drafts for the same team, member and bundle. Look for an open draft again and create in one transaction, under an advisory lock on the officer, team, member and bundle.

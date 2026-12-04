@@ -13,6 +13,9 @@ import type {
 import { nanoId16 } from "../id";
 import { zodNanoId16 } from "../validation";
 
+import { I3BundleId } from "./i3-bundle";
+import { TeamId } from "./team";
+
 // IDs
 
 export const I3AuditId = {
@@ -225,3 +228,21 @@ export const I3AuditResponseData = z.object({
 });
 
 export type I3AuditResponseData = z.infer<typeof I3AuditResponseData>;
+
+/**
+ * A standalone audit's `FormInstance.formData`: what the member is asked, snapshotted when the
+ * officer starts it, beside the answers. A save replaces only the answers.
+ */
+export const I3AuditDraftData = z.object({
+    teamId: TeamId.schema,
+    d4hTeamId: z.number().int(),
+    d4hTeamName: z.string(),
+    d4hMemberId: z.number().int(),
+    memberName: z.string(),
+    bundleId: I3BundleId.schema,
+    templates: z.array(I3AuditTemplate),
+    heldItems: z.array(I3AuditHeldItem),
+    answers: I3AuditResponseData,
+});
+
+export type I3AuditDraftData = z.infer<typeof I3AuditDraftData>;

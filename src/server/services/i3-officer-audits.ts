@@ -9,6 +9,9 @@
  *
  * An officer holds a campaign member's form by claiming it: the form's `userId` is theirs, and the
  * member's emailed link is cleared. Only the officer holding the form can save or submit it.
+ *
+ * A standalone audit has no campaign: its draft is a form instance of its own, which only the
+ * officer who started it sees.
  */
 
 import "server-only";
@@ -17,8 +20,12 @@ import * as z from "zod";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { I3StandaloneAuditForm } from "@/lib/forms";
+import type { D4HAccessToken_ServerOnly } from "@/lib/schemas/d4h-access-token";
+import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
     I3AuditCampaignId,
+    I3AuditDraftData,
     I3AuditHeldItem,
     I3AuditId,
     I3AuditResponseData,
@@ -26,15 +33,23 @@ import {
     type I3Auditor,
     type I3AuditRequestId,
 } from "@/lib/schemas/i3-audit";
+import { I3BundleRef, type I3BundleId } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
 import { UserRef } from "@/lib/schemas/user";
 import type { RecordStatus } from "@/lib/validation";
 import { isPrismaRecordNotFound } from "@/server/prisma-errors";
 
-import { lockCampaign, requireActive } from "./i3-audit-campaigns";
+import { lockCampaign, requireActive, requireLinkedTeam } from "./i3-audit-campaigns";
+import {
+    readTeamRecipients,
+    snapshotCampaignMembers,
+    snapshotTemplates,
+} from "./i3-audit-snapshot";
 import { checkI3AuditResponse, i3AuditSubmitWrites } from "./i3-audit-submit";
 import { hasLiveLink } from "./i3-audits";
 import type { OrgServiceContext } from "./service-context";
+
+// A campaign member's form
 
 /** A campaign member's form, as an officer sees it. Never carries the token hash. */
 export type I3AuditRequestForm = {
@@ -307,4 +322,284 @@ export async function submitRequestForm(
         auditId: I3AuditId.schema.parse(auditId),
         campaignId: I3AuditCampaignId.schema.parse(request.campaignId),
     };
+}
+
+// Standalone audits
+
+/** One of the caller's standalone audits not yet submitted, as a list shows it. */
+export type I3AuditDraftSummary = {
+    id: FormInstanceId;
+    memberName: string;
+    team: { id: TeamId; name: string };
+    /** Null once the bundle is purged. */
+    bundle: I3BundleRef | null;
+    /** When it was started. */
+    createdAt: Date;
+};
+
+/** A standalone audit not yet submitted: what the member is asked, and the answers so far. */
+export type I3AuditDraft = I3AuditDraftSummary & {
+    d4hTeamName: string;
+    templates: I3AuditTemplate[];
+    heldItems: I3AuditHeldItem[];
+    answers: I3AuditResponseData;
+};
+
+/** The caller's own drafts. Nobody else sees them, and a submitted one is no longer one. */
+const ownDrafts = (ctx: OrgServiceContext) => ({
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    formKey: I3StandaloneAuditForm.formKey,
+    formStatus: "Draft",
+});
+
+const draftNotFound = () =>
+    new NotFoundError("This draft audit wasn't found: it may have been submitted or discarded.");
+
+/** The caller's drafts (or the one given), newest first, leaving out any whose team is gone. */
+async function loadDrafts(ctx: OrgServiceContext, id?: FormInstanceId) {
+    const records = await ctx.prisma.formInstance.findMany({
+        where: { ...ownDrafts(ctx), id },
+        select: { id: true, formData: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+    });
+    const drafts = records.map((record) => ({
+        id: FormInstanceId.schema.parse(record.id),
+        createdAt: record.createdAt,
+        data: I3AuditDraftData.parse(record.formData),
+    }));
+    const [teams, bundles] = await Promise.all([
+        ctx.prisma.team.findMany({
+            where: {
+                organizationId: ctx.organizationId,
+                id: { in: drafts.map(({ data }) => data.teamId) },
+            },
+            select: { id: true, name: true },
+        }),
+        ctx.prisma.i3Bundle.findMany({
+            where: {
+                organizationId: ctx.organizationId,
+                id: { in: drafts.map(({ data }) => data.bundleId) },
+            },
+            select: { id: true, name: true },
+        }),
+    ]);
+    return drafts.flatMap((draft) => {
+        const team = teams.find((candidate) => candidate.id === draft.data.teamId);
+        if (!team) return [];
+        const bundle = bundles.find((candidate) => candidate.id === draft.data.bundleId);
+        return [
+            {
+                ...draft,
+                team: { id: draft.data.teamId, name: team.name },
+                bundle: bundle ? I3BundleRef.schema.parse(bundle) : null,
+            },
+        ];
+    });
+}
+
+/**
+ * The caller's standalone audits not yet submitted, newest first. With a `teamId`, only that
+ * team's.
+ */
+export async function listDrafts(
+    ctx: OrgServiceContext,
+    teamId?: TeamId,
+): Promise<I3AuditDraftSummary[]> {
+    const drafts = await loadDrafts(ctx);
+    return drafts
+        .filter(({ team }) => teamId === undefined || team.id === teamId)
+        .map(({ data, ...draft }) => ({ ...draft, memberName: data.memberName }));
+}
+
+/**
+ * One of the caller's standalone audits not yet submitted.
+ *
+ * @throws NotFoundError if it isn't a draft of the caller's in the organization.
+ */
+export async function requireDraftById(
+    ctx: OrgServiceContext,
+    id: FormInstanceId,
+): Promise<I3AuditDraft> {
+    const [draft] = await loadDrafts(ctx, id);
+    if (!draft) throw draftNotFound();
+    const { data, ...summary } = draft;
+    return {
+        ...summary,
+        memberName: data.memberName,
+        d4hTeamName: data.d4hTeamName,
+        templates: data.templates,
+        heldItems: data.heldItems,
+        answers: data.answers,
+    };
+}
+
+/**
+ * Start a standalone audit of one D4H member against a bundle, snapshotting what they're asked and
+ * the items D4H records as issued to them. If the caller already has a draft for the same team,
+ * member and bundle, that one is returned as it stands. Not logged: only the submit is.
+ *
+ * @throws NotFoundError if the team or the bundle isn't in the organization, or the token doesn't
+ * reach the team's D4H team.
+ * @throws ValidationError if the team isn't Active or has no D4H link, the bundle is Deleted or has
+ * nothing to check for the team, or the member isn't in the D4H team.
+ */
+export async function startDraft(
+    ctx: OrgServiceContext,
+    {
+        accessToken,
+        teamId,
+        bundleId,
+        d4hMemberId,
+    }: {
+        accessToken: D4HAccessToken_ServerOnly;
+        teamId: TeamId;
+        bundleId: I3BundleId;
+        d4hMemberId: number;
+    },
+): Promise<{ formInstanceId: FormInstanceId }> {
+    const open = (await loadDrafts(ctx)).find(
+        ({ data }) =>
+            data.teamId === teamId &&
+            data.bundleId === bundleId &&
+            data.d4hMemberId === d4hMemberId,
+    );
+    if (open) return { formInstanceId: open.id };
+
+    const { name, d4hTeamId, d4hTeamName } = await requireLinkedTeam(ctx, teamId);
+    const [{ bundle, templates }, recipients] = await Promise.all([
+        snapshotTemplates(ctx, { accessToken, bundleId, d4hTeamId }),
+        readTeamRecipients(accessToken, d4hTeamId),
+    ]);
+    if (templates.length === 0) {
+        throw new ValidationError(`${bundle.name} has nothing to check for ${name}.`);
+    }
+    const member = recipients.find((recipient) => recipient.id === d4hMemberId);
+    if (!member) {
+        throw new ValidationError(
+            `D4H member ${d4hMemberId} isn't in ${d4hTeamName}. Refresh and try again.`,
+        );
+    }
+    const { members } = await snapshotCampaignMembers(ctx, {
+        accessToken,
+        d4hTeamId,
+        templates,
+        members: [member],
+    });
+    const [{ heldItems, response }] = members;
+
+    const formInstanceId = FormInstanceId.create();
+    const formData: I3AuditDraftData = {
+        teamId,
+        d4hTeamId,
+        d4hTeamName,
+        d4hMemberId,
+        memberName: member.name,
+        bundleId,
+        templates,
+        heldItems,
+        answers: response,
+    };
+    await ctx.prisma.formInstance.create({
+        data: { ...ownDrafts(ctx), id: formInstanceId, formData },
+    });
+    return { formInstanceId };
+}
+
+/**
+ * Save the answers of one of the caller's drafts, keeping its snapshot. Not logged.
+ *
+ * @throws NotFoundError if it isn't a draft of the caller's in the organization.
+ */
+export async function saveDraft(
+    ctx: OrgServiceContext,
+    { formInstanceId, answers }: { formInstanceId: FormInstanceId; answers: I3AuditResponseData },
+): Promise<void> {
+    const where = { ...ownDrafts(ctx), id: formInstanceId };
+    const draft = await ctx.prisma.formInstance.findFirst({ where, select: { formData: true } });
+    if (!draft) throw draftNotFound();
+
+    // Nothing changes the snapshot once it's written, so writing back the one just read is safe.
+    const formData: I3AuditDraftData = { ...I3AuditDraftData.parse(draft.formData), answers };
+    const { count } = await ctx.prisma.formInstance.updateMany({
+        where,
+        data: { formData, updatedAt: new Date() },
+    });
+    if (count === 0) throw draftNotFound();
+}
+
+/**
+ * Submit one of the caller's drafts: its answers become an `I3Audit` with no campaign, recorded by
+ * the caller, which nothing can change afterwards. Logged against the audit.
+ *
+ * @throws NotFoundError if it isn't a draft of the caller's in the organization, or its team is
+ * gone.
+ * @throws ValidationError if the answers leave something the form asks unanswered, or pick a
+ * variant the template doesn't offer.
+ */
+export async function submitDraft(
+    ctx: OrgServiceContext,
+    {
+        formInstanceId,
+        answers: submitted,
+    }: { formInstanceId: FormInstanceId; answers: I3AuditResponseData },
+): Promise<{ auditId: I3AuditId }> {
+    const [draft] = await loadDrafts(ctx, formInstanceId);
+    if (!draft) throw draftNotFound();
+    const { data, team, bundle } = draft;
+    const { d4hTeamId, d4hTeamName, d4hMemberId, memberName, templates, heldItems } = data;
+
+    const answers = checkI3AuditResponse(submitted, templates, heldItems);
+    const formData: I3AuditDraftData = { ...data, answers };
+    const auditId = I3AuditId.create();
+    await ctx.prisma
+        .$transaction([
+            ctx.prisma.formInstance.update({
+                where: { ...ownDrafts(ctx), id: formInstanceId },
+                data: { formData, formStatus: "Submitted" },
+            }),
+            ctx.prisma.i3Audit.create({
+                data: {
+                    id: auditId,
+                    organizationId: ctx.organizationId,
+                    teamId: team.id,
+                    d4hTeamId,
+                    d4hTeamName,
+                    d4hMemberId,
+                    memberName,
+                    bundleId: bundle?.id ?? null,
+                    templates,
+                    heldItems,
+                    answers,
+                    auditor: "Officer",
+                    recordedById: ctx.userId,
+                    submittedAt: new Date(),
+                    formInstanceId,
+                },
+            }),
+            ctx.logEvent({
+                action: "Create",
+                objectType: "I3Audit",
+                objectId: auditId,
+                description: `Audit submitted for ${memberName} (${d4hTeamName})`,
+            }),
+        ])
+        .catch((error: unknown) => {
+            // It was submitted or discarded since the read.
+            if (isPrismaRecordNotFound(error)) throw draftNotFound();
+            throw error;
+        });
+    return { auditId };
+}
+
+/**
+ * Delete one of the caller's drafts. Not logged.
+ *
+ * @throws NotFoundError if it isn't a draft of the caller's in the organization.
+ */
+export async function discardDraft(ctx: OrgServiceContext, id: FormInstanceId): Promise<void> {
+    const { count } = await ctx.prisma.formInstance.deleteMany({
+        where: { ...ownDrafts(ctx), id },
+    });
+    if (count === 0) throw draftNotFound();
 }

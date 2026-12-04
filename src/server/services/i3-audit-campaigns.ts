@@ -111,6 +111,31 @@ export async function listTeams(
     );
 }
 
+/**
+ * A team that can be audited, with the D4H team it's linked to. Whether the caller's token reaches
+ * that D4H team isn't checked.
+ *
+ * @throws NotFoundError if the team isn't in the organization.
+ * @throws ValidationError if it isn't Active or has no D4H link.
+ */
+export async function requireLinkedTeam(
+    ctx: OrgServiceContext,
+    teamId: TeamId,
+): Promise<I3AuditTeamOption> {
+    const team = await ctx.prisma.team.findFirst({
+        where: { id: teamId, organizationId: ctx.organizationId },
+        select: {
+            name: true,
+            status: true,
+            d4h: { select: { d4hTeamId: true, d4hTeamName: true } },
+        },
+    });
+    if (!team) throw new NotFoundError(`Team(id=${teamId}) not found.`);
+    if (team.status !== "Active") throw new ValidationError(`${team.name} isn't active.`);
+    if (!team.d4h) throw new ValidationError(`${team.name} isn't linked to a D4H team.`);
+    return { id: teamId, name: team.name, ...team.d4h };
+}
+
 /** The organization's Active bundles, by name. */
 export async function listBundles(ctx: OrgServiceContext): Promise<I3BundleSummary[]> {
     const bundles = await I3Bundles.list(ctx);
@@ -449,19 +474,8 @@ export async function createCampaign(
         auditor?: I3Auditor;
     },
 ): Promise<{ campaignId: I3AuditCampaignId }> {
-    const team = await ctx.prisma.team.findFirst({
-        where: { id: teamId, organizationId: ctx.organizationId },
-        select: {
-            id: true,
-            name: true,
-            status: true,
-            d4h: { select: { d4hTeamId: true, d4hTeamName: true } },
-        },
-    });
-    if (!team) throw new NotFoundError(`Team(id=${teamId}) not found.`);
-    if (team.status !== "Active") throw new ValidationError(`${team.name} isn't active.`);
-    if (!team.d4h) throw new ValidationError(`${team.name} isn't linked to a D4H team.`);
-    const { d4hTeamId, d4hTeamName } = team.d4h;
+    const team = await requireLinkedTeam(ctx, teamId);
+    const { d4hTeamId, d4hTeamName } = team;
 
     const [{ bundle, templates }, settings] = await Promise.all([
         snapshotTemplates(ctx, { accessToken, bundleId, d4hTeamId }),

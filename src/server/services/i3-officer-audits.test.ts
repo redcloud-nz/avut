@@ -4,10 +4,11 @@
  */
 
 import { addDays } from "date-fns";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import type { D4HAccessToken_ServerOnly } from "@/lib/schemas/d4h-access-token";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
     I3AuditCampaignId,
@@ -17,19 +18,60 @@ import {
     type I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
+import { I3TemplateId } from "@/lib/schemas/i3-template";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { TeamId } from "@/lib/schemas/team";
 import { UserId } from "@/lib/schemas/user";
+import { fetchD4HTeamEquipmentItems } from "@/server/d4h-api/equipment";
+import { listFitsForD4HTeam } from "@/server/services/i3-templates";
 import { createMockPrisma } from "@/test/create-prisma-mock";
-import { seedI3Audit, TEAM_ID } from "@/test/i3-audits";
+import { item, seedI3Audit, TEAM_ID } from "@/test/i3-audits";
 import { createOrganizationMockContext } from "@/test/trpc-helpers";
 
 import {
     claimRequest,
+    discardDraft,
     getRequestForm,
+    listDrafts,
+    requireDraftById,
+    saveDraft,
     saveRequestForm,
+    startDraft,
+    submitDraft,
     submitRequestForm,
 } from "./i3-officer-audits";
+
+// D4H, which only starting a standalone audit reads.
+vi.mock("@/server/d4h-access-token", () => ({
+    toD4HCredentialRef: vi.fn((token: { id: string }) => ({
+        credentialId: token.id,
+        organizationId: null,
+        userId: null,
+    })),
+}));
+
+vi.mock("@/server/d4h-api/client", () => ({
+    expireD4HTeamMembers: vi.fn(),
+    fetchD4HWhoami: vi.fn(),
+    getD4HTokenMetadata: vi.fn(async () => ({ d4HTeams: [{ id: TEAM_ID }] })),
+    getD4HTeamMembers: vi.fn(async () => [
+        { id: 42, name: "John Smith" },
+        { id: 43, name: "Kim Tan" },
+    ]),
+}));
+
+vi.mock("@/server/d4h-api/equipment", async (importOriginal) => ({
+    createD4HEquipmentItem: vi.fn(),
+    patchD4HEquipmentItem: vi.fn(),
+    // Pure, so it runs for real.
+    filterTeamIssuedItems: (await importOriginal<typeof import("@/server/d4h-api/equipment")>())
+        .filterTeamIssuedItems,
+    fetchD4HTeamEquipmentItems: vi.fn(),
+}));
+
+vi.mock("@/server/services/i3-templates", () => ({
+    listFitsForD4HTeam: vi.fn(),
+}));
 
 const helmet: I3AuditTemplate = {
     id: "helmet",
@@ -466,5 +508,304 @@ describe("officer audits of a campaign's members", () => {
             expect(await readRequest(requestId)).toEqual(before);
             expect(await logOf(requestId)).toEqual(log);
         });
+    });
+});
+
+describe("standalone audits", () => {
+    const HELMET_KIND = 50;
+    const S = {
+        org: OrganizationId.create(),
+        otherOrg: OrganizationId.create(),
+        ana: UserId.create(),
+        bo: UserId.create(),
+        team: TeamId.create(),
+        otherTeam: TeamId.create(),
+        unlinkedTeam: TeamId.create(),
+        bundle: I3BundleId.create(),
+        otherBundle: I3BundleId.create(),
+        helmet: I3TemplateId.create(),
+    };
+    const db = createMockPrisma();
+    const accessToken = { id: "d4h-token-fixture-id" } as unknown as D4HAccessToken_ServerOnly;
+
+    const ctxOf = (id: UserId, organizationId = S.org) =>
+        createOrganizationMockContext({ organizationId, user: { id }, prisma: db });
+    const ana = () => ctxOf(S.ana);
+    const bo = () => ctxOf(S.bo);
+
+    /** John holds one helmet in D4H. */
+    const answers: I3AuditResponseData = {
+        ...unanswered,
+        held: { "1": { ...EMPTY_ANSWER, has: "yes" } },
+        comments: "Checked in the store",
+    };
+
+    beforeAll(async () => {
+        for (const id of [S.org, S.otherOrg]) {
+            await db.organization.create({
+                data: { id, name: "Acme", slug: id, createdAt: new Date() },
+            });
+        }
+        for (const id of [S.ana, S.bo]) {
+            await db.user.create({ data: { id, name: "Officer", email: `${id}@example.com` } });
+        }
+        for (const [id, name] of [
+            [S.team, "Rescue"],
+            [S.otherTeam, "Alpine"],
+            [S.unlinkedTeam, "Unlinked"],
+        ] as const) {
+            await db.team.create({ data: { id, organizationId: S.org, name } });
+            if (id === S.unlinkedTeam) continue;
+            await db.team_D4H.create({
+                data: {
+                    teamId: id,
+                    d4hTeamId: TEAM_ID,
+                    d4hTeamName: "Rescue Team",
+                    d4hServerCode: "ap",
+                },
+            });
+        }
+        await db.i3Template.create({
+            data: {
+                id: S.helmet,
+                organizationId: S.org,
+                name: "Helmet",
+                description: "",
+                d4h: {
+                    create: {
+                        categoryId: 1,
+                        categoryTitle: "PPE",
+                        kindId: HELMET_KIND,
+                        kindTitle: "Helmet",
+                        outputRefFormat: "",
+                        requireSN: false,
+                    },
+                },
+            },
+        });
+        for (const [id, name] of [
+            [S.bundle, "Responder"],
+            [S.otherBundle, "Recruit"],
+        ] as const) {
+            await db.i3Bundle.create({
+                data: { id, organizationId: S.org, name, description: "" },
+            });
+            await db.i3BundleItem.create({ data: { bundleId: id, templateId: S.helmet } });
+        }
+    });
+
+    beforeEach(async () => {
+        await db.formInstance.deleteMany({ where: { formStatus: "Draft" } });
+        vi.mocked(fetchD4HTeamEquipmentItems).mockResolvedValue([item(1, 42, HELMET_KIND)]);
+        vi.mocked(listFitsForD4HTeam).mockResolvedValue({
+            templateIds: [S.helmet],
+            variantIds: [],
+        });
+    });
+
+    const start = async (
+        ctx = ana(),
+        overrides: Partial<Omit<Parameters<typeof startDraft>[1], "accessToken">> = {},
+    ) => {
+        const { formInstanceId } = await startDraft(ctx, {
+            accessToken,
+            teamId: S.team,
+            bundleId: S.bundle,
+            d4hMemberId: 42,
+            ...overrides,
+        });
+        return formInstanceId;
+    };
+
+    const readForm = (id: FormInstanceId) =>
+        db.formInstance.findUniqueOrThrow({ where: { id }, include: { i3Audit: true } });
+
+    describe("startDraft", () => {
+        it("snapshots what the member is asked and holds, without logging", async () => {
+            const logged = await db.logEntry.count();
+
+            const id = await start();
+
+            expect(await requireDraftById(ana(), id)).toEqual({
+                id,
+                memberName: "John Smith",
+                team: { id: S.team, name: "Rescue" },
+                d4hTeamName: "Rescue Team",
+                bundle: { id: S.bundle, name: "Responder" },
+                createdAt: expect.any(Date),
+                templates: [expect.objectContaining({ id: S.helmet, name: "Helmet" })],
+                heldItems: [expect.objectContaining({ id: "1", templateId: S.helmet })],
+                answers: { ...unanswered, held: { "1": EMPTY_ANSWER } },
+            });
+            expect(await db.logEntry.count()).toBe(logged);
+        });
+
+        it("returns the officer's open draft for the same team, member and bundle", async () => {
+            const id = await start();
+            await saveDraft(ana(), { formInstanceId: id, answers });
+
+            expect(await start()).toBe(id);
+            expect((await requireDraftById(ana(), id)).answers).toEqual(answers);
+
+            const others = [
+                await start(bo()),
+                await start(ana(), { teamId: S.otherTeam }),
+                await start(ana(), { bundleId: S.otherBundle }),
+                await start(ana(), { d4hMemberId: 43 }),
+            ];
+            expect(new Set([id, ...others]).size).toBe(5);
+
+            // Once submitted, it's a new audit.
+            await submitDraft(ana(), { formInstanceId: id, answers });
+            expect(await start()).not.toBe(id);
+        });
+
+        it("refuses an unlinked team, a member not in the D4H team, and nothing to check", async () => {
+            await expect(start(ana(), { teamId: S.unlinkedTeam })).rejects.toBeInstanceOf(
+                ValidationError,
+            );
+            await expect(start(ana(), { d4hMemberId: 99 })).rejects.toThrow(/isn't in Rescue Team/);
+            vi.mocked(listFitsForD4HTeam).mockResolvedValue({ templateIds: [], variantIds: [] });
+            await expect(start()).rejects.toThrow("Responder has nothing to check for Rescue.");
+            expect(await listDrafts(ana())).toEqual([]);
+        });
+    });
+
+    it("lists only the caller's drafts, by team if asked", async () => {
+        const id = await start();
+        const alpine = await start(ana(), { teamId: S.otherTeam });
+        await start(bo());
+
+        const idsOf = async (teamId?: TeamId) =>
+            (await listDrafts(ana(), teamId)).map((draft) => draft.id).sort();
+        expect(await idsOf()).toEqual([id, alpine].sort());
+        expect(await idsOf(S.team)).toEqual([id]);
+    });
+
+    it("reads as not found for another officer, or from another organization", async () => {
+        const formInstanceId = await start();
+        const before = await readForm(formInstanceId);
+
+        for (const ctx of [bo(), ctxOf(S.ana, S.otherOrg)]) {
+            for (const call of [
+                () => requireDraftById(ctx, formInstanceId),
+                () => saveDraft(ctx, { formInstanceId, answers }),
+                () => submitDraft(ctx, { formInstanceId, answers }),
+                () => discardDraft(ctx, formInstanceId),
+            ]) {
+                await expect(call()).rejects.toBeInstanceOf(NotFoundError);
+            }
+        }
+        expect(await readForm(formInstanceId)).toEqual(before);
+    });
+
+    it("saves the answers and nothing else", async () => {
+        const formInstanceId = await start();
+        const before = await readForm(formInstanceId);
+
+        const forged = { ...answers, templates: [], heldItems: [], teamId: S.otherTeam };
+        await saveDraft(ana(), { formInstanceId, answers: forged });
+
+        expect((await readForm(formInstanceId)).formData).toEqual({
+            ...(before.formData as object),
+            answers: forged,
+        });
+        expect((await requireDraftById(ana(), formInstanceId)).answers).toEqual(answers);
+    });
+
+    describe("submitDraft", () => {
+        it("records an audit with no campaign, once, which nothing can change", async () => {
+            const formInstanceId = await start();
+
+            const { auditId } = await submitDraft(ana(), { formInstanceId, answers });
+
+            const submitted = await readForm(formInstanceId);
+            expect(submitted).toMatchObject({
+                formStatus: "Submitted",
+                i3Audit: {
+                    id: auditId,
+                    organizationId: S.org,
+                    teamId: S.team,
+                    d4hTeamId: TEAM_ID,
+                    d4hTeamName: "Rescue Team",
+                    campaignId: null,
+                    requestId: null,
+                    d4hMemberId: 42,
+                    memberName: "John Smith",
+                    bundleId: S.bundle,
+                    answers,
+                    auditor: "Officer",
+                    recordedById: S.ana,
+                },
+            });
+            expect(await db.logEntry.findMany({ where: { objectId: auditId } })).toEqual([
+                expect.objectContaining({
+                    action: "Create",
+                    objectType: "I3Audit",
+                    description: "Audit submitted for John Smith (Rescue Team)",
+                }),
+            ]);
+
+            for (const call of [
+                () => submitDraft(ana(), { formInstanceId, answers }),
+                () => saveDraft(ana(), { formInstanceId, answers: unanswered }),
+                () => discardDraft(ana(), formInstanceId),
+            ]) {
+                await expect(call()).rejects.toBeInstanceOf(NotFoundError);
+            }
+            expect(await readForm(formInstanceId)).toEqual(submitted);
+        });
+
+        it("refuses incomplete answers", async () => {
+            const formInstanceId = await start();
+            await expect(
+                submitDraft(ana(), { formInstanceId, answers: unanswered }),
+            ).rejects.toBeInstanceOf(ValidationError);
+            expect(await readForm(formInstanceId)).toMatchObject({
+                formStatus: "Draft",
+                i3Audit: null,
+            });
+        });
+
+        it("records no bundle once it's been purged", async () => {
+            const bundleId = I3BundleId.create();
+            await db.i3Bundle.create({
+                data: { id: bundleId, organizationId: S.org, name: "Old", description: "" },
+            });
+            await db.i3BundleItem.create({ data: { bundleId, templateId: S.helmet } });
+            const formInstanceId = await start(ana(), { bundleId });
+            await db.i3Bundle.delete({ where: { id: bundleId } });
+
+            expect(await requireDraftById(ana(), formInstanceId)).toMatchObject({ bundle: null });
+            await submitDraft(ana(), { formInstanceId, answers });
+
+            expect((await readForm(formInstanceId)).i3Audit).toMatchObject({ bundleId: null });
+        });
+
+        it("refuses when the draft is discarded after it's read, leaving no audit or log entry", async () => {
+            const formInstanceId = await start();
+            const before = [await db.i3Audit.count(), await db.logEntry.count()];
+            const findMany = db.i3Bundle.findMany.bind(db.i3Bundle);
+            const spy = vi.spyOn(db.i3Bundle, "findMany").mockImplementationOnce((async (
+                args: Parameters<typeof findMany>[0],
+            ) => {
+                await discardDraft(ana(), formInstanceId);
+                return findMany(args);
+            }) as unknown as typeof findMany);
+            try {
+                await expect(
+                    submitDraft(ana(), { formInstanceId, answers }),
+                ).rejects.toBeInstanceOf(NotFoundError);
+            } finally {
+                spy.mockRestore();
+            }
+            expect([await db.i3Audit.count(), await db.logEntry.count()]).toEqual(before);
+        });
+    });
+
+    it("discards a draft", async () => {
+        const id = await start();
+        await discardDraft(ana(), id);
+        expect(await db.formInstance.findUnique({ where: { id } })).toBeNull();
     });
 });

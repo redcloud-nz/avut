@@ -306,18 +306,39 @@ describe("i3AuditsRouter", () => {
     });
 
     describe("access", () => {
-        /** Every procedure, called for a made-up audit and campaign. */
+        const formInstanceId = FormInstanceId.create();
+        /** Every procedure, called for a made-up audit, campaign, draft or team. */
         const procedures = (caller: Caller) => ({
             ...callsFor(caller, I3AuditId.create(), I3AuditCampaignId.create()),
+            discardDraft: () => caller.discardDraft({ organizationId: T.org, formInstanceId }),
+            getDraft: () => caller.getDraft({ organizationId: T.org, formInstanceId }),
             listAudits: () => caller.listAudits({ organizationId: T.org }),
+            listDrafts: () => caller.listDrafts({ organizationId: T.org }),
+            saveDraft: () =>
+                caller.saveDraft({ organizationId: T.org, formInstanceId, formData: answers }),
+            startDraft: () =>
+                caller.startDraft({
+                    organizationId: T.org,
+                    teamId: TeamId.create(),
+                    bundleId: T.bundle,
+                    d4hMemberId: 42,
+                }),
+            submitDraft: () =>
+                caller.submitDraft({ organizationId: T.org, formInstanceId, formData: answers }),
         });
         /** The `i3Audit` actions decision 3 of the plan maps each procedure to. */
         const needs: Record<keyof ReturnType<typeof procedures>, I3AuditAction[]> = {
             applyFixes: ["update"],
+            discardDraft: ["create"],
             getAudit: ["view"],
+            getDraft: ["create"],
             listAuditDifferences: ["view"],
             listAudits: ["view"],
             listCampaignDifferences: ["view"],
+            listDrafts: ["create"],
+            saveDraft: ["create"],
+            startDraft: ["create"],
+            submitDraft: ["create"],
         };
         /** What `applyFixes` needs besides `i3Audit`: it writes D4H equipment and queues tasks. */
         const d4h: Permissions = { d4hEquipment: ["update"], d4hTask: ["apply"] };
@@ -403,6 +424,50 @@ describe("i3AuditsRouter", () => {
             await expect(call(), name).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
         }
         await expect(getAudit()).resolves.toMatchObject({ id: john });
+    });
+
+    it("gets, lists and saves a standalone audit draft", async () => {
+        const formInstanceId = FormInstanceId.create();
+        await db.formInstance.create({
+            data: {
+                id: formInstanceId,
+                formKey: "d4h-i3-standalone-audit",
+                organizationId: T.org,
+                userId: T.editor,
+                formData: {
+                    teamId: T.team,
+                    d4hTeamId: TEAM_ID,
+                    d4hTeamName: "Rescue Team",
+                    d4hMemberId: 42,
+                    memberName: "John Smith",
+                    bundleId: T.bundle,
+                    templates: [template],
+                    heldItems: [heldHelmet],
+                    answers: { held: {}, missing: {}, extras: [], comments: "" },
+                },
+            },
+        });
+        const summary = {
+            id: formInstanceId,
+            memberName: "John Smith",
+            team: { id: T.team, name: "Rescue" },
+            bundle: { id: T.bundle, name: "Responder" },
+            createdAt: expect.any(Date),
+        };
+        const draft = { organizationId: T.org, formInstanceId };
+
+        await editor().saveDraft({ ...draft, formData: answers });
+
+        expect(await editor().listDrafts({ organizationId: T.org })).toEqual([summary]);
+        expect(await editor().getDraft(draft)).toEqual({
+            ...summary,
+            d4hTeamName: "Rescue Team",
+            templates: [template],
+            heldItems: [heldHelmet],
+            answers,
+        });
+        await editor().discardDraft(draft);
+        await expect(editor().getDraft(draft)).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
 
     describe("listAudits", () => {
