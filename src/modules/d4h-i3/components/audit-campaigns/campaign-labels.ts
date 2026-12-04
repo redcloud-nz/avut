@@ -7,14 +7,14 @@ import type { ComponentProps } from "react";
 
 import type { Badge } from "@/components/ui/badge";
 import type { I3AuditDifferenceKind, I3AuditFix } from "@/lib/i3-audit-differences";
-import type { I3AuditRequestStatus } from "@/lib/schemas/i3-audit";
+import type { I3Auditor, I3AuditRequestStatus } from "@/lib/schemas/i3-audit";
 
 /**
- * How the admin pages name a request's status, in precedence order (Withdrawn first, Not sent
- * last), which is also the order the status strip and the Status filter list them in. `Sent`
- * includes a send not yet confirmed.
+ * How the admin pages name a request's status (see `statusLabel`), in precedence order (Withdrawn
+ * first, Not sent last), which is also the order the status strip and the Status filter list them
+ * in. `Sent` includes a send not yet confirmed.
  */
-export const STATUS_LABELS: Record<I3AuditRequestStatus, string> = {
+const STATUS_LABELS: Record<I3AuditRequestStatus, string> = {
     Withdrawn: "Withdrawn",
     Submitted: "Submitted",
     Editing: "Editing",
@@ -28,6 +28,31 @@ export const STATUS_LABELS: Record<I3AuditRequestStatus, string> = {
 
 /** Every status, in `STATUS_LABELS` order. */
 export const STATUS_ORDER = Object.keys(STATUS_LABELS) as I3AuditRequestStatus[];
+
+/** A request's status, as its campaign names it: an `Officer` campaign sends nothing. */
+export function statusLabel(status: I3AuditRequestStatus, auditor: I3Auditor): string {
+    return auditor === "Officer" && status === "Unsent" ? "Not started" : STATUS_LABELS[status];
+}
+
+/** The statuses of an `Officer` campaign's members, who are never emailed. */
+const OFFICER_STATUSES: readonly I3AuditRequestStatus[] = [
+    "Withdrawn",
+    "Submitted",
+    "Editing",
+    "WithOfficer",
+    "Unsent",
+];
+
+/**
+ * The statuses a campaign's members can have, in `STATUS_ORDER`. In a `Member` campaign, only a
+ * Draft's are `Unsent`, and only a sent one's can be taken over.
+ */
+export function campaignStatuses(auditor: I3Auditor, isDraft: boolean): I3AuditRequestStatus[] {
+    if (auditor === "Officer") {
+        return STATUS_ORDER.filter((status) => OFFICER_STATUSES.includes(status));
+    }
+    return STATUS_ORDER.filter((status) => status !== (isDraft ? "WithOfficer" : "Unsent"));
+}
 
 /** The badge each status renders as. */
 export const STATUS_BADGES: Record<I3AuditRequestStatus, ComponentProps<typeof Badge>["variant"]> =

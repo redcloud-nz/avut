@@ -47,6 +47,17 @@ function campaignAuditsChanged(organizationId: string) {
 }
 
 /**
+ * An officer took or saved a member's form. Only the campaign page's member dialog reads its
+ * answers, and it isn't open then: they're marked stale, and read afresh when it next opens.
+ */
+function requestAnswersChanged(organizationId: string, requestId: string) {
+    return invalidate(
+        trpc.i3AuditCampaigns.getRequestAnswers.queryFilter({ organizationId, requestId }),
+        { refetch: false },
+    );
+}
+
+/**
  * Cache effects for `i3AuditCampaigns` router mutations, keyed by procedure name.
  *
  * Passed as `meta.effects` on the corresponding `useMutation` call — see `useMutationEffector`.
@@ -73,9 +84,10 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
                 campaignId: form.campaign.id,
             }),
         ),
+        requestAnswersChanged(organizationId, requestId),
         invalidate(trpc.i3Audits.getAudit.queryFilter({ organizationId })),
     ],
-    // The new Draft joins the list. Its page isn't cached yet, but any entry for it is refetched.
+    // The new campaign joins the list. Its page isn't cached yet, but any entry for it is refetched.
     createCampaign: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
@@ -103,6 +115,10 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
         ...campaignAuditsChanged(organizationId),
+    ],
+    // The form itself is written as the save is sent (`saveRequestFormMutation`).
+    saveRequestForm: ({ organizationId, requestId }) => [
+        requestAnswersChanged(organizationId, requestId),
     ],
     // The campaign is no longer a Draft, and every member's delivery changes.
     sendCampaign: ({ organizationId }, { campaignId }) => [
@@ -157,6 +173,7 @@ export function saveRequestFormMutation({
     "onError"
 > = {}) {
     return trpc.i3AuditCampaigns.saveRequestForm.mutationOptions({
+        meta: { effects: i3AuditCampaignsEffects.saveRequestForm },
         async onMutate({ organizationId, requestId, formData }, { client }) {
             const queryKey = trpc.i3AuditCampaigns.getRequestForm.queryKey({
                 organizationId,

@@ -5,9 +5,10 @@
 "use client";
 
 import { Item } from "@/components/ui/item";
-import type { I3AuditRequestStatus } from "@/lib/schemas/i3-audit";
+import type { I3Auditor, I3AuditRequestStatus } from "@/lib/schemas/i3-audit";
+import { cn } from "@/lib/utils";
 
-import { STATUS_LABELS, STATUS_ORDER } from "./campaign-labels";
+import { statusLabel } from "./campaign-labels";
 
 /**
  * An audit campaign's members by status: one count tile per status, above the members table.
@@ -15,10 +16,15 @@ import { STATUS_LABELS, STATUS_ORDER } from "./campaign-labels";
  * the filter again.
  */
 export function D4HI3Module_AuditCampaign_StatusStrip({
+    auditor,
+    statuses,
     counts,
     activeStatus,
     onSelect,
 }: {
+    auditor: I3Auditor;
+    /** The statuses to show (`campaignStatuses`). */
+    statuses: readonly I3AuditRequestStatus[];
     counts: Record<I3AuditRequestStatus, number>;
     /** The status the table is filtered to alone, if any. */
     activeStatus: I3AuditRequestStatus | null;
@@ -26,8 +32,13 @@ export function D4HI3Module_AuditCampaign_StatusStrip({
     onSelect: (status: I3AuditRequestStatus | null) => void;
 }) {
     return (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-8">
-            {STATUS_ORDER.map((status) => {
+        <div
+            className={cn(
+                "grid grid-cols-2 gap-2",
+                auditor === "Officer" ? "sm:grid-cols-5" : "sm:grid-cols-4 md:grid-cols-8",
+            )}
+        >
+            {statuses.map((status) => {
                 const active = status === activeStatus;
                 return (
                     <Item
@@ -46,7 +57,7 @@ export function D4HI3Module_AuditCampaign_StatusStrip({
                                     {counts[status]}
                                 </span>
                                 <span className="text-sm text-muted-foreground group-data-active/item:text-selected-foreground">
-                                    {STATUS_LABELS[status]}
+                                    {statusLabel(status, auditor)}
                                 </span>
                             </div>
                         </button>
