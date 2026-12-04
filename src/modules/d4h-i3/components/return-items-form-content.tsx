@@ -30,9 +30,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { I3ReturnedItem, I3ReturnItemsFormData } from "@/forms/i3-return-items/schema";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { hasD4HTeamPermission } from "@/lib/d4h-permissions";
 import { I3ReturnItemsForm } from "@/lib/forms";
-import { route } from "@/lib/routes";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { useDraftFormAutosave, UserNameFieldValue } from "@/modules/d4h-i3/components/form-shared";
@@ -47,15 +47,24 @@ function pluralItems(count: number) {
  */
 export function D4HI3Module_ReturnItems_FormInstance_Content({
     instanceId,
+    teamId,
 }: {
     instanceId: FormInstanceId;
+    /** In team scope, the team's linked D4H team: the form is for its members only. */
+    teamId?: number;
 }) {
     const logger = useLogger("I3Module", "ReturnItems_FormInstance_Content");
     const idPrefix = useId();
     const organization = useOrganization();
     const router = useRouter();
-
-    const listHref = route("/orgs/[slug]/d4h-i3/forms/return-items", { slug: organization.slug });
+    const scopedRoute = useScopedRoute();
+    const listHref = scopedRoute(
+        {
+            organization: "/orgs/[slug]/d4h-i3/forms/return-items",
+            team: "/teams/[slug]/d4h-i3/forms/return-items",
+        },
+        {},
+    );
 
     const [{ data: instances }, { data: accessibleTeams }] = useSuspenseQueries({
         queries: [
@@ -79,7 +88,7 @@ export function D4HI3Module_ReturnItems_FormInstance_Content({
 
     const recipientTeam = accessibleTeams.find((team) => team.id === recipient.teamId);
     const lacksUpdatePermission =
-        recipient.id > 0 &&
+        recipient.teamId > 0 &&
         !hasD4HTeamPermission(recipientTeam?.permissions, "Equipment", "UPDATE");
 
     const {
@@ -168,6 +177,7 @@ export function D4HI3Module_ReturnItems_FormInstance_Content({
                                                     handleChange();
                                                 }}
                                                 organizationId={organization.id}
+                                                teamId={teamId}
                                                 id={`${idPrefix}-recipient`}
                                                 aria-invalid={fieldState.invalid}
                                             />
@@ -189,7 +199,7 @@ export function D4HI3Module_ReturnItems_FormInstance_Content({
                                     <AlertTitle>Can&apos;t return items for this team</AlertTitle>
                                     <AlertDescription>
                                         Your D4H account doesn&apos;t have permission to update
-                                        equipment in {recipientTeam?.title ?? "this person's team"}.
+                                        equipment in {recipientTeam?.title ?? "this team"}.
                                     </AlertDescription>
                                 </Alert>
                             )}

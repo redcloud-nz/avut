@@ -58,9 +58,9 @@ import {
 } from "@/forms/i3-issue-items/schema";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { hasD4HTeamPermission } from "@/lib/d4h-permissions";
 import { I3IssueItemsForm } from "@/lib/forms";
-import { route } from "@/lib/routes";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import { I3Template } from "@/lib/schemas/i3-template";
 import { I3TemplateVariant } from "@/lib/schemas/i3-template-variant";
@@ -73,14 +73,24 @@ import { trpc } from "@/trpc/client";
  */
 export function D4HI3Module_IssueItems_FormInstance_Content({
     instanceId,
+    teamId,
 }: {
     instanceId: FormInstanceId;
+    /** In team scope, the team's linked D4H team: the form is for its members only. */
+    teamId?: number;
 }) {
     const logger = useLogger("I3Module", "IssueItems_FormInstance_Content");
     const idPrefix = useId();
     const organization = useOrganization();
     const router = useRouter();
-    const slug = organization.slug;
+    const scopedRoute = useScopedRoute();
+    const listHref = scopedRoute(
+        {
+            organization: "/orgs/[slug]/d4h-i3/forms/issue-items",
+            team: "/teams/[slug]/d4h-i3/forms/issue-items",
+        },
+        {},
+    );
 
     const [{ data: instances }, { data: accessibleTeams }] = useSuspenseQueries({
         queries: [
@@ -104,7 +114,7 @@ export function D4HI3Module_IssueItems_FormInstance_Content({
 
     const recipientTeam = accessibleTeams.find((team) => team.id === recipient.teamId);
     const lacksCreatePermission =
-        recipient.id > 0 &&
+        recipient.teamId > 0 &&
         !hasD4HTeamPermission(recipientTeam?.permissions, "Equipment", "CREATE");
     const recipientTeamTitle = recipientTeam?.title ?? "this team";
 
@@ -139,7 +149,7 @@ export function D4HI3Module_IssueItems_FormInstance_Content({
         formKey: I3IssueItemsForm.formKey,
         instanceId,
         organizationId: organization.id,
-        onDeleting: () => router.push(route("/orgs/[slug]/d4h-i3/forms/issue-items", { slug })),
+        onDeleting: () => router.push(listHref),
     });
 
     function handleChange() {
@@ -155,7 +165,7 @@ export function D4HI3Module_IssueItems_FormInstance_Content({
             onSuccess() {
                 toast.success("Form processed successfully.");
 
-                router.push(route("/orgs/[slug]/d4h-i3/forms/issue-items", { slug }));
+                router.push(listHref);
             },
         }),
     );
@@ -180,7 +190,7 @@ export function D4HI3Module_IssueItems_FormInstance_Content({
                 items={[
                     {
                         label: "I3 Forms",
-                        href: route("/orgs/[slug]/d4h-i3/forms/issue-items", { slug }),
+                        href: listHref,
                     },
                 ]}
             />
@@ -215,6 +225,7 @@ export function D4HI3Module_IssueItems_FormInstance_Content({
                                                     handleChange();
                                                 }}
                                                 organizationId={organization.id}
+                                                teamId={teamId}
                                                 id={`${idPrefix}-recipient`}
                                                 aria-invalid={fieldState.invalid}
                                             />
@@ -236,7 +247,7 @@ export function D4HI3Module_IssueItems_FormInstance_Content({
                                     <AlertTitle>Can&apos;t issue items to this team</AlertTitle>
                                     <AlertDescription>
                                         Your D4H account doesn&apos;t have permission to create
-                                        equipment in {recipientTeam?.title ?? "this person's team"}.
+                                        equipment in {recipientTeamTitle}.
                                     </AlertDescription>
                                 </Alert>
                             )}

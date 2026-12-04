@@ -137,10 +137,17 @@ export async function requireInstanceById(
  * they never appear here.
  *
  * @param cursor - The id of the last instance on the previous page; omit for the first page.
+ * @param recipientTeamId - Only the instances whose `recipient` is in this D4H team, for the forms
+ * that have one (the I3 forms); omit for all of them.
  */
 export async function listSubmittedInstances(
     ctx: OrgServiceContext,
-    { formKey, cursor, limit }: { formKey: string; cursor?: FormInstanceId; limit: number },
+    {
+        formKey,
+        cursor,
+        limit,
+        recipientTeamId,
+    }: { formKey: string; cursor?: FormInstanceId; limit: number; recipientTeamId?: number },
 ): Promise<FormInstancePage> {
     const records = await ctx.prisma.formInstance.findMany({
         where: {
@@ -148,6 +155,9 @@ export async function listSubmittedInstances(
             userId: ctx.userId,
             formKey,
             formStatus: { not: "Draft" },
+            ...(recipientTeamId === undefined
+                ? {}
+                : { formData: { path: ["recipient", "teamId"], equals: recipientTeamId } }),
         },
         orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
         ...(cursor === undefined ? {} : { cursor: { id: cursor }, skip: 1 }),

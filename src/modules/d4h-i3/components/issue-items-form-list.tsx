@@ -30,16 +30,33 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { I3IssueItemsFormData } from "@/forms/i3-issue-items/schema";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { I3IssueItemsForm } from "@/lib/forms";
-import { route } from "@/lib/routes";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import { formatItemCount } from "@/modules/d4h-i3/components/form-shared";
 import { D4HI3Module_SubmittedFormList } from "@/modules/d4h-i3/components/submitted-form-list";
 import { trpc } from "@/trpc/client";
 
-export function D4HI3Module_IssueItems_FormInstanceList() {
+/**
+ * The caller's draft and submitted Issue Items forms.
+ *
+ * @param teamId - In team scope, the team's linked D4H team: lists only the forms for its members,
+ * and new forms are for it. Omit in org scope.
+ */
+export function D4HI3Module_IssueItems_FormInstanceList({ teamId }: { teamId?: number }) {
     const organization = useOrganization();
     const router = useRouter();
+    const scopedRoute = useScopedRoute();
+
+    function instanceHref(instanceId: FormInstanceId) {
+        return scopedRoute(
+            {
+                organization: "/orgs/[slug]/d4h-i3/forms/issue-items/[instance_id]",
+                team: "/teams/[slug]/d4h-i3/forms/issue-items/[instance_id]",
+            },
+            { instance_id: instanceId },
+        );
+    }
 
     // In the URL so a reload, or coming back from a form, keeps the tab. `replace` keeps tab
     // switches out of the history. The page reads it too, to prefetch the Submitted list.
@@ -64,15 +81,8 @@ export function D4HI3Module_IssueItems_FormInstanceList() {
         newFormInstanceMutation({
             // Navigate only once the draft is saved: the form page fetches it server-side
             // and 404s if it isn't there yet.
-            onSuccess(_result, data) {
-                startOpening(() =>
-                    router.push(
-                        route("/orgs/[slug]/d4h-i3/forms/issue-items/[instance_id]", {
-                            slug: organization.slug,
-                            instance_id: data.formInstanceId,
-                        }),
-                    ),
-                );
+            onSuccess(formInstance) {
+                startOpening(() => router.push(instanceHref(formInstance.id)));
             },
         }),
     );
@@ -83,6 +93,11 @@ export function D4HI3Module_IssueItems_FormInstanceList() {
     const openingId = isOpening ? newFormMutation.variables?.formInstanceId : undefined;
     const sortedInstances = [...instances]
         .filter((inst) => !inst.deleted && inst.id !== openingId)
+        .filter(
+            (inst) =>
+                teamId === undefined ||
+                (inst.formData as I3IssueItemsFormData).recipient?.teamId === teamId,
+        )
         .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
     function handleNewForm() {
@@ -92,7 +107,7 @@ export function D4HI3Module_IssueItems_FormInstanceList() {
             formKey: I3IssueItemsForm.formKey,
             organizationId: organization.id,
             formData: {
-                recipient: { id: 0, name: "" },
+                recipient: { id: 0, teamId: teamId ?? 0, name: "" },
                 items: [],
                 comments: "",
             },
@@ -150,15 +165,7 @@ export function D4HI3Module_IssueItems_FormInstanceList() {
                                     .length;
                                 return (
                                     <Item key={instance.id} variant="outline" asChild>
-                                        <Link
-                                            href={route(
-                                                "/orgs/[slug]/d4h-i3/forms/issue-items/[instance_id]",
-                                                {
-                                                    slug: organization.slug,
-                                                    instance_id: instance.id,
-                                                },
-                                            )}
-                                        >
+                                        <Link href={instanceHref(instance.id)}>
                                             <ItemContent>
                                                 <ItemTitle>
                                                     {(instance.formData as I3IssueItemsFormData)
@@ -189,12 +196,8 @@ export function D4HI3Module_IssueItems_FormInstanceList() {
                 <TabsContent value="submitted" className="space-y-2">
                     <D4HI3Module_SubmittedFormList
                         formKey={I3IssueItemsForm.formKey}
-                        instanceHref={(instanceId) =>
-                            route("/orgs/[slug]/d4h-i3/forms/issue-items/[instance_id]", {
-                                slug: organization.slug,
-                                instance_id: instanceId,
-                            })
-                        }
+                        instanceHref={instanceHref}
+                        teamId={teamId}
                         empty={{
                             title: "No submitted forms",
                             description: "Forms you submit are listed here.",

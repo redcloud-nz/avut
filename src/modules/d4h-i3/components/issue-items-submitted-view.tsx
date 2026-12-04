@@ -13,8 +13,8 @@ import { FieldGroup, FieldSeparator } from "@/components/ui/field";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { I3IssueItemsFormData } from "@/forms/i3-issue-items/schema";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { I3IssueItemsForm } from "@/lib/forms";
-import { route } from "@/lib/routes";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
     SubmittedAtFieldValue,
@@ -34,7 +34,14 @@ export function D4HI3Module_IssueItems_SubmittedView({
     instanceId: FormInstanceId;
 }) {
     const organization = useOrganization();
-    const slug = organization.slug;
+    const scopedRoute = useScopedRoute();
+    const listHref = scopedRoute(
+        {
+            organization: "/orgs/[slug]/d4h-i3/forms/issue-items",
+            team: "/teams/[slug]/d4h-i3/forms/issue-items",
+        },
+        {},
+    );
 
     const { data: instance } = useSuspenseQuery(
         trpc.forms.getFormInstance.queryOptions({
@@ -54,7 +61,7 @@ export function D4HI3Module_IssueItems_SubmittedView({
                 items={[
                     {
                         label: "I3 Forms",
-                        href: `${route("/orgs/[slug]/d4h-i3/forms/issue-items", { slug })}?tab=submitted`,
+                        href: `${listHref}?tab=submitted`,
                     },
                 ]}
             />

@@ -324,6 +324,31 @@ describe("Forms reads", () => {
             expect(second.nextCursor).toBeNull();
         });
 
+        it("lists only the submissions for a recipient in the given D4H team", async () => {
+            const teamForm = FormInstanceId.create();
+            await db.formInstance.createMany({
+                data: [
+                    { id: teamForm, teamId: 1 },
+                    { id: FormInstanceId.create(), teamId: 2 },
+                ].map(({ id, teamId }) => ({
+                    id,
+                    formKey: "team-form",
+                    organizationId: T.org,
+                    userId: T.user,
+                    formData: { recipient: { id: 10, teamId, name: "Someone" } },
+                    formStatus: "Processed" as const,
+                })),
+            });
+
+            const page = await Forms.listSubmittedInstances(ctx(), {
+                formKey: "team-form",
+                limit: 20,
+                recipientTeamId: 1,
+            });
+
+            expect(page.items.map((item) => item.id)).toEqual([teamForm]);
+        });
+
         it("lists only another user's own submissions for them", async () => {
             const page = await Forms.listSubmittedInstances(ctx(T.otherUser), {
                 formKey: "test-form",
