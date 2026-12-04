@@ -6,6 +6,7 @@
 import "server-only";
 
 import { ConflictError, NotFoundError } from "@/lib/errors";
+import { managedFormKeys } from "@/lib/forms";
 import {
     FormInstance,
     type FormInstanceId,
@@ -22,9 +23,10 @@ import type { OrgServiceContext } from "./service-context";
  * on the instance still being a draft, so a status write that lands between the read and the
  * write isn't reverted.
  *
- * @throws ConflictError if the instance belongs to a different user/organization, if `formKey`
- * doesn't match an existing instance with the same ID, if the existing instance isn't a draft, or
- * if a concurrent save created the instance first.
+ * @throws ConflictError if the form has its own procedures (`managedFormKeys`), if the instance
+ * belongs to a different user/organization, if `formKey` doesn't match an existing instance with the
+ * same ID, if the existing instance isn't a draft, or if a concurrent save created the instance
+ * first.
  */
 export async function saveInstance(
     ctx: OrgServiceContext,
@@ -34,6 +36,11 @@ export async function saveInstance(
         formData,
     }: { formInstanceId: FormInstanceId; formKey: string; formData: Record<string, unknown> },
 ): Promise<FormInstance> {
+    // An existing managed instance saved under another key is refused by the mismatch check below.
+    if (managedFormKeys.includes(formKey)) {
+        throw new ConflictError(`Form "${formKey}" can't be saved as a generic form`);
+    }
+
     const existing = await ctx.prisma.formInstance.findUnique({
         where: {
             id: formInstanceId,
@@ -132,9 +139,9 @@ export async function requireInstanceById(
 /**
  * One page of the caller's submitted instances of a form in the current organization, newest
  * first. "Submitted" is any status other than `Draft`, and the submitted time is `updatedAt`
- * (a non-draft is read-only, so nothing moves it afterwards). Audit instances are the one
- * exception: a member can reopen theirs to Draft (`i3-audit-public.ts`). They're user-less, so
- * they never appear here.
+ * (a non-draft is read-only, so nothing moves it afterwards). Campaign audit instances are the one
+ * exception: a submitted one can be reopened to Draft. They have no user unless an officer has
+ * claimed them, and no caller lists them here.
  *
  * @param cursor - The id of the last instance on the previous page; omit for the first page.
  * @param recipientTeamId - Only the instances whose `recipient` is in this D4H team, for the forms
