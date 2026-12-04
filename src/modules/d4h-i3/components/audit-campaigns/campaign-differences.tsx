@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { CardLoadingFallback } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
 import type { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
@@ -40,6 +41,12 @@ export function D4HI3Module_AuditCampaignDifferences({
 }) {
     const organization = useOrganization();
     const scopedRoute = useScopedRoute();
+    // `applyFixes` writes D4H equipment and queues D4H tasks, so it needs those permissions too.
+    const mayApply = useHasPermission({
+        i3Audit: ["update"],
+        d4hEquipment: ["update"],
+        d4hTask: ["apply"],
+    });
 
     const { data: campaign } = useSuspenseQuery(
         trpc.i3AuditCampaigns.getCampaign.queryOptions({
@@ -81,7 +88,7 @@ export function D4HI3Module_AuditCampaignDifferences({
                 <Suspense fallback={<CardLoadingFallback />}>
                     <DifferencesBody
                         campaignId={campaignId}
-                        canApply={campaign.status === "Active"}
+                        canApply={campaign.status === "Active" && mayApply}
                     />
                 </Suspense>
             </D4HI3Module_AuditCampaign_D4HGate>
@@ -91,7 +98,8 @@ export function D4HI3Module_AuditCampaignDifferences({
 
 /**
  * The members' cards, those with differences first, then the ones matching D4H. On a campaign that
- * isn't Active (`canApply` false) the differences are shown read-only.
+ * isn't Active, or for a viewer without `applyFixes`'s permissions (`canApply` false), the
+ * differences are shown read-only.
  */
 function DifferencesBody({
     campaignId,

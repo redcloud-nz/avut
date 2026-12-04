@@ -174,7 +174,7 @@ Team pages come first: `scopedRoute` types both patterns, so task 5a's links nee
 
 ### Review group C — permission gates and entry points (visual, checkpoint 2)
 
-- [ ] **5c. Per-action gates and link gating** `visual`
+- [x] **5c. Per-action gates and link gating** `visual` — feat(d4h-i3): gate each audit action on its own permission
   - **Files:** `campaign-content.tsx`, `campaign-differences.tsx`, `campaign-list.tsx`,
     `audit-content.tsx`, `audit-differences.tsx`, `audit-list.tsx`, and any other module component
     rendering `TeamLink`.

@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/data-item";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
 import type { I3AuditId } from "@/lib/schemas/i3-audit";
@@ -47,6 +48,14 @@ import { D4HI3Module_AuditDifferences, NOT_IN_TEAM } from "./audit-differences";
 export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
     const organization = useOrganization();
     const scopedRoute = useScopedRoute();
+    // `applyFixes` writes D4H equipment and queues D4H tasks, so it needs those permissions too.
+    const mayApply = useHasPermission({
+        i3Audit: ["update"],
+        d4hEquipment: ["update"],
+        d4hTask: ["apply"],
+    });
+    // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
+    const canViewTeam = useHasPermission({ team: ["view"] });
 
     const { data: audit } = useSuspenseQuery(
         trpc.i3Audits.getAudit.queryOptions({ organizationId: organization.id, auditId }),
@@ -82,7 +91,7 @@ export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
                         <DataItem>
                             <DataItemTitle>Team</DataItemTitle>
                             <DataItemValue>
-                                <TeamLink team={audit.team} />
+                                {canViewTeam ? <TeamLink team={audit.team} /> : audit.team.name}
                             </DataItemValue>
                         </DataItem>
                         <DataItem>
@@ -137,7 +146,7 @@ export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
             <section className="space-y-4 pt-4">
                 <h2 className="text-lg font-semibold tracking-tight">Differences from D4H</h2>
                 <DifferencesBoundary>
-                    <Differences auditId={auditId} canApply={audit.canApply} />
+                    <Differences auditId={auditId} canApply={audit.canApply && mayApply} />
                 </DifferencesBoundary>
             </section>
         </Saratoga.Root>
