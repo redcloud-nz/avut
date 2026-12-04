@@ -433,7 +433,8 @@ describe("i3AuditsRouter", () => {
                     heldItems: [heldHelmet],
                     answers,
                     canApply: true,
-                    isMemberEditing: true,
+                    requestId: expect.any(String),
+                    editing: { by: "Member", officerName: null },
                 },
             );
         });
@@ -441,7 +442,7 @@ describe("i3AuditsRouter", () => {
         it("can't have its fixes applied once its member is withdrawn", async () => {
             expect(await editor().getAudit({ organizationId: T.org, auditId: ana })).toMatchObject({
                 canApply: false,
-                isMemberEditing: false,
+                editing: null,
             });
         });
     });

@@ -11,6 +11,7 @@ import {
     I3AuditHeldItem,
     I3AuditId,
     I3Auditor,
+    I3AuditRequestId,
     I3AuditResponseData,
     I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
@@ -65,8 +66,8 @@ export const i3AuditsRouter = createTrpcRouter({
 
     /**
      * An audit: what the member was asked (as snapshotted), the last submitted answers, its
-     * campaign if it has one, whether its fixes can be applied, and whether the member is
-     * changing their answers.
+     * campaign and request if it has them, whether its fixes can be applied, and who (the member
+     * or an officer) is changing the answers.
      *
      * @throws TRPCError(NOT_FOUND) if the audit isn't in the organization.
      */
@@ -83,7 +84,8 @@ export const i3AuditsRouter = createTrpcRouter({
                 heldItems: z.array(I3AuditHeldItem),
                 answers: I3AuditResponseData,
                 canApply: z.boolean(),
-                isMemberEditing: z.boolean(),
+                requestId: I3AuditRequestId.schema.nullable(),
+                editing: z.object({ by: I3Auditor, officerName: z.string().nullable() }).nullable(),
             }),
         )
         .query(async ({ ctx, input: { auditId } }) => {

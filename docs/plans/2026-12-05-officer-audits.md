@@ -45,7 +45,7 @@ Settled while planning:
 
 ### Review group B: officer audits
 
-- [ ] **4. Claim, save, submit** feat(d4h-i3): let an officer fill in a campaign member's audit
+- [x] **4. Claim, save, submit** feat(d4h-i3): let an officer fill in a campaign member's audit
   - **Files:** new `src/server/services/i3-officer-audits.ts` (+ `.test.ts`); `src/server/services/i3-audits.ts` (+ `.test.ts`); both audit routers (+ tests); `src/client/i3-audit-campaigns-effects.ts`; `src/modules/d4h-i3/components/audits/audit-content.tsx` (the renamed field only).
   - **Do:** decisions 2, 3 and 8. In `i3AuditCampaigns`, add `getRequestForm`, `claimRequest`, `saveRequestForm` and `submitRequestForm`, all `i3Audit: ["update"]`.
     - `getRequestForm` returns the campaign (id, name, status, auditor, team id), the member, bundle name, templates, held items, answers, form status, who holds the form, whether an emailed link is live, and the audit's id and auditor.

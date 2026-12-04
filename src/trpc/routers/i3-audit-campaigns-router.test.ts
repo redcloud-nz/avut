@@ -289,6 +289,7 @@ describe("i3AuditCampaignsRouter", () => {
         const org = { organizationId: T.org };
         const campaignId = I3AuditCampaignId.create();
         const requestId = I3AuditRequestId.create();
+        const formData: I3AuditResponseData = { held: {}, missing: {}, extras: [], comments: "" };
 
         /** Every procedure, with the `i3Audit` actions decision 3 of the plan maps it to. */
         const procedures: Record<
@@ -302,6 +303,10 @@ describe("i3AuditCampaignsRouter", () => {
             archiveCampaign: {
                 needs: ["update"],
                 call: (c) => c.archiveCampaign({ ...org, campaignId }),
+            },
+            claimRequest: {
+                needs: ["update"],
+                call: (c) => c.claimRequest({ ...org, requestId }),
             },
             createCampaign: {
                 needs: ["create"],
@@ -333,6 +338,10 @@ describe("i3AuditCampaignsRouter", () => {
                 needs: ["view"],
                 call: (c) => c.getRequestAnswers({ ...org, requestId }),
             },
+            getRequestForm: {
+                needs: ["update"],
+                call: (c) => c.getRequestForm({ ...org, requestId }),
+            },
             listAddableMembers: {
                 needs: ["view"],
                 call: (c) => c.listAddableMembers({ ...org, campaignId }),
@@ -349,7 +358,15 @@ describe("i3AuditCampaignsRouter", () => {
                 needs: ["update"],
                 call: (c) => c.restoreCampaign({ ...org, campaignId }),
             },
+            saveRequestForm: {
+                needs: ["update"],
+                call: (c) => c.saveRequestForm({ ...org, requestId, formData }),
+            },
             sendCampaign: { needs: ["send"], call: (c) => c.sendCampaign({ ...org, campaignId }) },
+            submitRequestForm: {
+                needs: ["update"],
+                call: (c) => c.submitRequestForm({ ...org, requestId, formData }),
+            },
             withdrawRequest: {
                 needs: ["update"],
                 call: (c) => c.withdrawRequest({ ...org, requestId }),
@@ -751,6 +768,7 @@ describe("i3AuditCampaignsRouter", () => {
                 await editor().listCampaigns({ organizationId: T.org }),
                 await editor().getCampaign({ organizationId: T.org, campaignId: R.check }),
                 await editor().getRequestAnswers({ organizationId: T.org, requestId: R.editing }),
+                await editor().getRequestForm({ organizationId: T.org, requestId: R.editing }),
             ];
             for (const output of outputs) {
                 const json = JSON.stringify(output);

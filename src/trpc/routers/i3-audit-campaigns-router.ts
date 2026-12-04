@@ -26,6 +26,7 @@ import { recordStatusSchema } from "@/lib/validation";
 import { getConfiguredD4HAccessToken } from "@/server/d4h-access-token";
 import * as I3AuditCampaigns from "@/server/services/i3-audit-campaigns";
 import * as I3Audits from "@/server/services/i3-audits";
+import * as I3OfficerAudits from "@/server/services/i3-officer-audits";
 
 import { createTrpcRouter, organizationProcedure } from "../init";
 
@@ -61,6 +62,29 @@ const I3AuditRequestSummary = z.object({
     formStatus: z.string(),
     officer: UserRef.schema.nullable(),
     status: I3AuditRequestStatus,
+});
+
+/** A member's form as an officer sees it. Deliberately has no token hash. */
+const I3AuditRequestForm = z.object({
+    campaign: z.object({
+        id: I3AuditCampaignId.schema,
+        name: z.string(),
+        status: recordStatusSchema,
+        auditor: I3Auditor,
+        sentAt: z.date().nullable(),
+        teamId: TeamId.schema,
+        d4hTeamName: z.string(),
+    }),
+    memberName: z.string(),
+    withdrawnAt: z.date().nullable(),
+    bundleName: z.string(),
+    templates: z.array(I3AuditTemplate),
+    heldItems: z.array(I3AuditHeldItem),
+    answers: I3AuditResponseData,
+    formStatus: z.string(),
+    officer: UserRef.schema.nullable(),
+    hasLiveLink: z.boolean(),
+    audit: z.object({ id: I3AuditId.schema, auditor: I3Auditor }).nullable(),
 });
 
 const I3AuditSendResult = z.object({
@@ -123,6 +147,23 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         .output(I3AuditCampaignRef)
         .mutation(async ({ ctx, input: { campaignId } }) => {
             return I3AuditCampaigns.archiveCampaign(ctx, campaignId);
+        }),
+
+    /**
+     * Take a member's form to fill it in for them: it becomes the caller's Draft, with the answers
+     * so far, and the member's emailed link stops working. Also how an officer reopens an audit an
+     * officer submitted.
+     *
+     * @throws TRPCError(NOT_FOUND) if the request isn't in the organization.
+     * @throws TRPCError(BAD_REQUEST) if the campaign is a Draft or isn't Active, or the member is
+     * withdrawn or has submitted their own audit.
+     * @throws TRPCError(CONFLICT) if the campaign was archived or deleted meanwhile.
+     */
+    claimRequest: organizationProcedure({ i3Audit: ["update"] })
+        .input(z.object({ requestId: I3AuditRequestId.schema }))
+        .output(I3AuditRequestForm)
+        .mutation(async ({ ctx, input: { requestId } }) => {
+            return I3OfficerAudits.claimRequest(ctx, requestId);
         }),
 
     /**
@@ -246,6 +287,19 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         }),
 
     /**
+     * A member's form, for an officer to fill in: what they're asked, the answers so far, and who
+     * holds it.
+     *
+     * @throws TRPCError(NOT_FOUND) if the request isn't in the organization.
+     */
+    getRequestForm: organizationProcedure({ i3Audit: ["update"] })
+        .input(z.object({ requestId: I3AuditRequestId.schema }))
+        .output(I3AuditRequestForm)
+        .query(async ({ ctx, input: { requestId } }) => {
+            return I3OfficerAudits.getRequestForm(ctx, requestId);
+        }),
+
+    /**
      * The members of the campaign's D4H team who can be added: those not in it, and withdrawn
      * ones (with the request re-adding them would reinstate).
      *
@@ -362,6 +416,19 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         }),
 
     /**
+     * Save the answers of a form the caller holds.
+     *
+     * @throws TRPCError(NOT_FOUND) if the request isn't in the organization.
+     * @throws TRPCError(CONFLICT) if the form isn't a Draft the caller holds, the member is
+     * withdrawn, or the campaign isn't Active.
+     */
+    saveRequestForm: organizationProcedure({ i3Audit: ["update"] })
+        .input(z.object({ requestId: I3AuditRequestId.schema, formData: I3AuditResponseData }))
+        .mutation(async ({ ctx, input: { requestId, formData } }) => {
+            await I3OfficerAudits.saveRequestForm(ctx, { requestId, formData });
+        }),
+
+    /**
      * Send a Draft audit campaign: refresh each member's name and email from D4H (those
      * added with no email too), mark the campaign sent, then email each of them their own link,
      * one at a time. Returns how many were sent, failed, had no email,
@@ -380,6 +447,23 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         .mutation(async ({ ctx, input: { campaignId } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
             return I3AuditCampaigns.sendCampaign(ctx, { accessToken, campaignId });
+        }),
+
+    /**
+     * Submit a form the caller holds: its answers become the member's audit, recorded by the
+     * caller, or update the one an officer submitted before.
+     *
+     * @throws TRPCError(NOT_FOUND) if the request isn't in the organization.
+     * @throws TRPCError(CONFLICT) if the form isn't a Draft the caller holds, the member is
+     * withdrawn, or the campaign isn't Active.
+     * @throws TRPCError(BAD_REQUEST) if something the form asks is unanswered, or a variant isn't
+     * one the template offers.
+     */
+    submitRequestForm: organizationProcedure({ i3Audit: ["update"] })
+        .input(z.object({ requestId: I3AuditRequestId.schema, formData: I3AuditResponseData }))
+        .output(z.object({ auditId: I3AuditId.schema, campaignId: I3AuditCampaignId.schema }))
+        .mutation(async ({ ctx, input: { requestId, formData } }) => {
+            return I3OfficerAudits.submitRequestForm(ctx, { requestId, formData });
         }),
 
     /**

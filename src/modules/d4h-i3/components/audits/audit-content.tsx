@@ -125,7 +125,7 @@ export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
                     </DataList>
                 </CardContent>
             </RecordCard>
-            {audit.isMemberEditing && (
+            {audit.editing?.by === "Member" && (
                 <Alert variant="info">
                     <AlertTitle>Being changed</AlertTitle>
                     <AlertDescription>

@@ -395,7 +395,7 @@ export async function getRequestAnswers(
  *
  * @throws ValidationError if the campaign isn't Active.
  */
-function requireActive(campaign: { name: string; status: RecordStatus }): void {
+export function requireActive(campaign: { name: string; status: RecordStatus }): void {
     if (campaign.status !== "Active") {
         throw new ValidationError(
             `Audit Campaign ${campaign.name} is ${campaign.status}, so it can't be changed.`,
@@ -1006,7 +1006,7 @@ export async function resendRequest(
  * @throws ConflictError if the campaign was sent (or discarded), archived or deleted since it was
  * read.
  */
-async function lockCampaign(
+export async function lockCampaign(
     ctx: OrgServiceContext,
     tx: Prisma.TransactionClient,
     campaign: { id: I3AuditCampaignId; name: string; sentAt: Date | null },
