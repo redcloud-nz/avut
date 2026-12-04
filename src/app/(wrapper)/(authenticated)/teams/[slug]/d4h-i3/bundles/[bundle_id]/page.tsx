@@ -46,7 +46,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 /**
  * A bundle, read-only, with a card linking to its comparison with the team's linked D4H team.
- * It reads no D4H data, so it works without a D4H token.
+ * It reads no D4H data beyond optional extras, so it works without a D4H token.
  */
 export default async function Team_D4HI3_Bundle_Page(props: Props) {
     const { slug, bundle_id } = await props.params;

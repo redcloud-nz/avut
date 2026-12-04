@@ -68,7 +68,7 @@ The D4H wrappers have a few quirks of their own:
   `D4HEquipmentModelLink` follow the scope: they link to the team's catalogue pages
   (`/teams/[slug]/d4h/{categories,types,brands,models}/…`) in team scope and the org's
   (`/orgs/[slug]/d4h/…`) in org scope (`useD4HCatalogueLinkScope` + `scopedRoute()`). In team
-  scope, a record whose `owner` is another D4H team links to the org page, since the team's
+  scope, a record whose `owner` is another D4H team renders as plain text, since the team's
   catalogue doesn't have it; pass `owner` when you have it. They render only inside one of those
   two scopes (they throw elsewhere).
 - A catalogue record's `owner` (category, type, brand, model) is the resolved owner with its
