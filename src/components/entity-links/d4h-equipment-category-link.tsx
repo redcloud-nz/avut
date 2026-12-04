@@ -21,11 +21,14 @@ export type D4HEquipmentCategoryLinkProps = {
 
 /**
  * Links to the category's page in the current scope: the team's D4H pages in team scope,
- * the org's in org scope, and for a record another D4H team owns (it isn't in the team's catalogue).
+ * the org's in org scope. In team scope, a record another D4H team owns is plain text (it isn't in
+ * the team's catalogue).
  */
 export function D4HEquipmentCategoryLink({ category }: D4HEquipmentCategoryLinkProps) {
     const { owner } = category;
     const linkScope = useD4HCatalogueLinkScope(owner);
+
+    if (linkScope === null) return <>{category.title}</>;
 
     return (
         <EntityLink

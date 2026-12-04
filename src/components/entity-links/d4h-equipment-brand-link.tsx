@@ -18,11 +18,14 @@ export type D4HEquipmentBrandLinkProps = {
 
 /**
  * Links to the brand's page in the current scope: the team's D4H pages in team scope,
- * the org's in org scope, and for a record another D4H team owns (it isn't in the team's catalogue).
+ * the org's in org scope. In team scope, a record another D4H team owns is plain text (it isn't in
+ * the team's catalogue).
  */
 export function D4HEquipmentBrandLink({ brand }: D4HEquipmentBrandLinkProps) {
     const { owner } = brand;
     const linkScope = useD4HCatalogueLinkScope(owner);
+
+    if (linkScope === null) return <>{brand.title}</>;
 
     return (
         <EntityLink

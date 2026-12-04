@@ -19,7 +19,6 @@ import { D4HTeamLink } from "./d4h-team-link";
 /** The current team scope's team, or null for org scope. */
 let currentTeam: { slug: string; d4h: { d4hTeamId: number } | null } | null = null;
 
-vi.mock("@/hooks/use-organization", () => ({ useOrganization: () => ({ slug: "acme" }) }));
 // vitest has no `PathnameContext`, so the scope comes from `currentTeam` rather than the URL.
 vi.mock("@/hooks/use-current-scope", () => ({
     useCurrentScope: () =>
@@ -168,14 +167,12 @@ describe.each([
         );
     });
 
-    it("links to the org page in team scope for a record another D4H team owns", () => {
+    it("renders plain text in team scope for a record another D4H team owns", () => {
         inTeamScope();
-        render(make(teamOwner(8)));
+        const { container } = render(make(teamOwner(8)));
 
-        expect(screen.getByRole("link", { name: "Vector" })).toHaveAttribute(
-            "href",
-            `/orgs/acme/d4h/${segment}/9`,
-        );
+        expect(container).toHaveTextContent("Vector");
+        expect(screen.queryByRole("link")).toBeNull();
     });
 });
 

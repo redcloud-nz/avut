@@ -26,8 +26,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { I3ReturnItemsFormData } from "@/forms/i3-return-items/schema";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { I3ReturnItemsForm } from "@/lib/forms";
-import { route } from "@/lib/routes";
 import { D4HTaskStatus } from "@/lib/schemas/d4h-task";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import { OrganizationId } from "@/lib/schemas/organization";
@@ -49,7 +49,14 @@ export function D4HI3Module_ReturnItems_SubmittedView({
     instanceId: FormInstanceId;
 }) {
     const organization = useOrganization();
-    const slug = organization.slug;
+    const scopedRoute = useScopedRoute();
+    const listHref = scopedRoute(
+        {
+            organization: "/orgs/[slug]/d4h-i3/forms/return-items",
+            team: "/teams/[slug]/d4h-i3/forms/return-items",
+        },
+        {},
+    );
 
     const { data: instance } = useSuspenseQuery(
         trpc.forms.getFormInstance.queryOptions({
@@ -69,7 +76,7 @@ export function D4HI3Module_ReturnItems_SubmittedView({
                 items={[
                     {
                         label: "I3 Forms",
-                        href: `${route("/orgs/[slug]/d4h-i3/forms/return-items", { slug })}?tab=submitted`,
+                        href: `${listHref}?tab=submitted`,
                     },
                 ]}
             />

@@ -19,6 +19,7 @@ import { Kaga } from "@/components/blocks/kaga";
 import { D4HEquipmentCategoryLink } from "@/components/entity-links/d4h-equipment-category-link";
 import { D4HEquipmentTypeLink } from "@/components/entity-links/d4h-equipment-type-link";
 import { I3TemplateLink } from "@/components/entity-links/i3-template-link";
+import { useCurrentScope } from "@/hooks/use-current-scope";
 import { useOrganization } from "@/hooks/use-organization";
 import { usesOtherRecords, variantUsesOtherRecords } from "@/lib/i3-template-fit";
 import { useOrganisationOnlyId } from "@/modules/d4h-i3/lib/use-organisation-only-id";
@@ -38,20 +39,23 @@ export function D4HI3Module_TemplateList() {
     type RowData = (typeof templates)[number];
 
     // The flag only shows while the organisation-only setting is on, so the D4H lists are only
-    // fetched then. Not suspending: a D4H failure leaves the flags out rather than blanking the
-    // list.
+    // fetched then. Team scope also needs the category and type owners: the links drop a record
+    // another D4H team owns. Not suspending: a D4H failure leaves these extras out rather than
+    // blanking the list.
     const organisationOnlyId = useOrganisationOnlyId();
+    const inTeam = useCurrentScope()?.scope === "team";
     const catalogueQueryOpts = { enabled: organisationOnlyId != null };
+    const ownerQueryOpts = { enabled: organisationOnlyId != null || inTeam };
     const { data: categories } = useQuery(
         trpc.d4hApi.listEquipmentCategories.queryOptions(
             { organizationId: organization.id },
-            catalogueQueryOpts,
+            ownerQueryOpts,
         ),
     );
     const { data: kinds } = useQuery(
         trpc.d4hApi.listEquipmentKinds.queryOptions(
             { organizationId: organization.id },
-            catalogueQueryOpts,
+            ownerQueryOpts,
         ),
     );
     const { data: brands } = useQuery(
@@ -109,7 +113,11 @@ export function D4HI3Module_TemplateList() {
                         if (!d4h) return "—";
                         return (
                             <D4HEquipmentCategoryLink
-                                category={{ id: d4h.categoryId, title: d4h.categoryTitle }}
+                                category={{
+                                    id: d4h.categoryId,
+                                    title: d4h.categoryTitle,
+                                    owner: categories?.find((c) => c.id === d4h.categoryId)?.owner,
+                                }}
                             />
                         );
                     },
@@ -123,7 +131,13 @@ export function D4HI3Module_TemplateList() {
                         const { d4h } = ctx.row.original;
                         if (!d4h) return "—";
                         return (
-                            <D4HEquipmentTypeLink type={{ id: d4h.kindId, title: d4h.kindTitle }} />
+                            <D4HEquipmentTypeLink
+                                type={{
+                                    id: d4h.kindId,
+                                    title: d4h.kindTitle,
+                                    owner: kinds?.find((k) => k.id === d4h.kindId)?.owner,
+                                }}
+                            />
                         );
                     },
                     enableColumnFilter: false,
@@ -159,7 +173,7 @@ export function D4HI3Module_TemplateList() {
                 //     },
                 // }),
             ]),
-        [flaggedIds],
+        [flaggedIds, categories, kinds],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
