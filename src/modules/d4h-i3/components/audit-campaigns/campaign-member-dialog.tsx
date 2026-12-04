@@ -33,7 +33,7 @@ import {
 import { DialogBoundary } from "@/components/ui/dialog-boundary";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import type { I3AuditId, I3AuditRequestId, I3AuditRequestStatus } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
@@ -86,6 +86,7 @@ export function D4HI3Module_AuditCampaignMember_Dialog({
 
 function I3AuditMember_Body({ request }: { request: MemberRequest }) {
     const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
     const { status } = request;
 
     const { data: answers } = useSuspenseQuery(
@@ -150,10 +151,13 @@ function I3AuditMember_Body({ request }: { request: MemberRequest }) {
                 {request.auditId && (
                     <Button asChild variant="outline">
                         <Link
-                            href={route("/orgs/[slug]/d4h-i3/audits/[audit_id]", {
-                                slug: organization.slug,
-                                audit_id: request.auditId,
-                            })}
+                            href={scopedRoute(
+                                {
+                                    organization: "/orgs/[slug]/d4h-i3/audits/[audit_id]",
+                                    team: "/teams/[slug]/d4h-i3/audits/[audit_id]",
+                                },
+                                { audit_id: request.auditId },
+                            )}
                         >
                             View audit
                         </Link>

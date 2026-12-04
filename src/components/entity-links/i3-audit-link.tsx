@@ -5,8 +5,7 @@
 
 "use client";
 
-import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { I3AuditRef } from "@/lib/schemas/i3-audit";
 
 import { EntityLink } from "./entity-link";
@@ -15,16 +14,19 @@ export type I3AuditLinkProps = {
     audit: I3AuditRef;
 };
 
-/** Links to the audit's page, by its member's name. */
+/** Links to the audit's page in the current scope, by its member's name. */
 export function I3AuditLink({ audit }: I3AuditLinkProps) {
-    const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
 
     return (
         <EntityLink
-            href={route("/orgs/[slug]/d4h-i3/audits/[audit_id]", {
-                slug: organization.slug,
-                audit_id: audit.id,
-            })}
+            href={scopedRoute(
+                {
+                    organization: "/orgs/[slug]/d4h-i3/audits/[audit_id]",
+                    team: "/teams/[slug]/d4h-i3/audits/[audit_id]",
+                },
+                { audit_id: audit.id },
+            )}
             title={audit.memberName}
             type="Audit"
         />

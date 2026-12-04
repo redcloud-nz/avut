@@ -28,7 +28,7 @@ import {
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import type { I3AuditId } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
@@ -46,6 +46,7 @@ import { D4HI3Module_AuditDifferences, NOT_IN_TEAM } from "./audit-differences";
  */
 export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
     const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
 
     const { data: audit } = useSuspenseQuery(
         trpc.i3Audits.getAudit.queryOptions({ organizationId: organization.id, auditId }),
@@ -57,7 +58,13 @@ export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
                 items={[
                     {
                         label: "Audits",
-                        href: route("/orgs/[slug]/d4h-i3/audits", { slug: organization.slug }),
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h-i3/audits",
+                                team: "/teams/[slug]/d4h-i3/audits",
+                            },
+                            {},
+                        ),
                     },
                 ]}
             />

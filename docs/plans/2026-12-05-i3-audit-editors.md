@@ -153,7 +153,7 @@ Team pages come first: `scopedRoute` types both patterns, so task 5a's links nee
     (task 7 moves them onto the card). Run `npx next typegen`.
   - **Done when:** `npm run check` passes; pages load for the team (checked at the checkpoint).
 
-- [ ] **5a. Scoped links and navigation** `visual`
+- [x] **5a. Scoped links and navigation** `visual` — feat(d4h-i3): build audit campaign and audit links for the current scope
   - **Files:** `src/lib/scoped-routes.ts`; `src/components/entity-links/i3-audit-link.tsx`,
     `i3-audit-campaign-link.tsx`; the breadcrumbs in `campaign-content.tsx`,
     `campaign-differences.tsx`, `campaign-needs.tsx`, `audit-content.tsx`; the `router.push`/links in

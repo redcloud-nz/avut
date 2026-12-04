@@ -42,7 +42,7 @@ import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { RecordCardMenu } from "@/components/ui/record-card-actions";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import type {
     I3AuditCampaignId,
     I3AuditDeliveryStatus,
@@ -142,6 +142,7 @@ export function D4HI3Module_AuditCampaign_Content({
     campaignId: I3AuditCampaignId;
 }) {
     const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
     const { formatDateTime } = usePreferences();
 
     const { data: campaign } = useSuspenseQuery(
@@ -344,9 +345,13 @@ export function D4HI3Module_AuditCampaign_Content({
                 items={[
                     {
                         label: "Audit Campaigns",
-                        href: route("/orgs/[slug]/d4h-i3/audit-campaigns", {
-                            slug: organization.slug,
-                        }),
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h-i3/audit-campaigns",
+                                team: "/teams/[slug]/d4h-i3/audit-campaigns",
+                            },
+                            {},
+                        ),
                     },
                 ]}
             />
@@ -356,9 +361,13 @@ export function D4HI3Module_AuditCampaign_Content({
                     {!isDraft && (
                         <Button asChild variant="outline">
                             <Link
-                                href={route(
-                                    "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
-                                    { slug: organization.slug, campaign_id: campaign.id },
+                                href={scopedRoute(
+                                    {
+                                        organization:
+                                            "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
+                                        team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
+                                    },
+                                    { campaign_id: campaign.id },
                                 )}
                             >
                                 <ClipboardListIcon />
@@ -369,9 +378,13 @@ export function D4HI3Module_AuditCampaign_Content({
                     {!isDraft && (
                         <Button asChild variant="outline">
                             <Link
-                                href={route(
-                                    "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
-                                    { slug: organization.slug, campaign_id: campaign.id },
+                                href={scopedRoute(
+                                    {
+                                        organization:
+                                            "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
+                                        team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
+                                    },
+                                    { campaign_id: campaign.id },
                                 )}
                             >
                                 <GitCompareIcon />

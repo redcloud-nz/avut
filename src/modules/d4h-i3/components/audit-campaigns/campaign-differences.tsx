@@ -16,7 +16,7 @@ import { CardLoadingFallback } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import type { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
@@ -39,7 +39,7 @@ export function D4HI3Module_AuditCampaignDifferences({
     campaignId: I3AuditCampaignId;
 }) {
     const organization = useOrganization();
-    const { slug } = organization;
+    const scopedRoute = useScopedRoute();
 
     const { data: campaign } = useSuspenseQuery(
         trpc.i3AuditCampaigns.getCampaign.queryOptions({
@@ -54,14 +54,23 @@ export function D4HI3Module_AuditCampaignDifferences({
                 items={[
                     {
                         label: "Audit Campaigns",
-                        href: route("/orgs/[slug]/d4h-i3/audit-campaigns", { slug }),
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h-i3/audit-campaigns",
+                                team: "/teams/[slug]/d4h-i3/audit-campaigns",
+                            },
+                            {},
+                        ),
                     },
                     {
                         label: campaign.name,
-                        href: route("/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]", {
-                            slug,
-                            campaign_id: campaign.id,
-                        }),
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]",
+                                team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]",
+                            },
+                            { campaign_id: campaign.id },
+                        ),
                     },
                 ]}
             />

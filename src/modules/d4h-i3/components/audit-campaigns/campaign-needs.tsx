@@ -22,8 +22,8 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import type { I3AuditNeedsGroup } from "@/lib/i3-audit-needs";
-import { route } from "@/lib/routes";
 import type { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
@@ -33,7 +33,7 @@ import { trpc } from "@/trpc/client";
  */
 export function D4HI3Module_AuditCampaignNeeds({ campaignId }: { campaignId: I3AuditCampaignId }) {
     const organization = useOrganization();
-    const { slug } = organization;
+    const scopedRoute = useScopedRoute();
 
     const [{ data: campaign }, { data: report }] = useSuspenseQueries({
         queries: [
@@ -70,14 +70,23 @@ export function D4HI3Module_AuditCampaignNeeds({ campaignId }: { campaignId: I3A
                 items={[
                     {
                         label: "Audit Campaigns",
-                        href: route("/orgs/[slug]/d4h-i3/audit-campaigns", { slug }),
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h-i3/audit-campaigns",
+                                team: "/teams/[slug]/d4h-i3/audit-campaigns",
+                            },
+                            {},
+                        ),
                     },
                     {
                         label: campaign.name,
-                        href: route("/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]", {
-                            slug,
-                            campaign_id: campaign.id,
-                        }),
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]",
+                                team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]",
+                            },
+                            { campaign_id: campaign.id },
+                        ),
                     },
                 ]}
             />
@@ -88,9 +97,13 @@ export function D4HI3Module_AuditCampaignNeeds({ campaignId }: { campaignId: I3A
                         {/* A route handler, so a plain `<a download>` rather than a `Link`. */}
                         <Button asChild variant="outline">
                             <a
-                                href={route(
-                                    "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs/csv",
-                                    { slug, campaign_id: campaign.id },
+                                href={scopedRoute(
+                                    {
+                                        organization:
+                                            "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs/csv",
+                                        team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs/csv",
+                                    },
+                                    { campaign_id: campaign.id },
                                 )}
                                 download
                             >

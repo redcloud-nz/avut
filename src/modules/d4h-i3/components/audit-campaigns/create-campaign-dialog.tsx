@@ -40,8 +40,8 @@ import {
 } from "@/components/ui/select";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { defaultCampaignName } from "@/lib/i3-audit-campaign-name";
-import { route } from "@/lib/routes";
 import { I3_AUDIT_CAMPAIGN_NAME_MAX } from "@/lib/schemas/i3-audit";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
@@ -97,6 +97,7 @@ export function D4HI3Module_CreateAuditCampaign_Dialog() {
 function CreateCampaign_Body() {
     const logger = useLogger("I3", "CreateAuditCampaign");
     const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
     const router = useRouter();
 
     const [{ data: teams }, { data: bundles }] = useSuspenseQueries({
@@ -133,10 +134,13 @@ function CreateCampaign_Body() {
             },
             onSuccess({ campaignId }) {
                 router.push(
-                    route("/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]", {
-                        slug: organization.slug,
-                        campaign_id: campaignId,
-                    }),
+                    scopedRoute(
+                        {
+                            organization: "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]",
+                            team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]",
+                        },
+                        { campaign_id: campaignId },
+                    ),
                 );
             },
         }),
