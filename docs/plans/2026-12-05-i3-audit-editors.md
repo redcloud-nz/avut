@@ -228,3 +228,5 @@ I3 audits open to I3 editors/admins in org and team scope: new guide `d4h-i3/aud
 - (task 2) After the refusal loops for `sendCampaign`/`resendRequest`, assert `sendEmail` wasn't called, as the old per-procedure tests did.
 - (task 3) `content/help/admin/rubbish-bin.mdx`: rewrap the edited paragraph (lines 9–10) to match its neighbours.
 - (task 5b) `create-campaign-dialog.tsx`: wrap the unreachable-team `FieldError` in `<Field><FieldTitle>Team</FieldTitle>…</Field>` so it reads as the Team field's state.
+- (task 6) `content/help/d4h-i3.mdx`: the card is over the 250-word limit in `content/README.md`. Merge the two new bullets into one short one ("**Audit Campaigns** ask members to check the kit they hold; **Audits** lists what they submitted."), which also drops the wrong on-screen names "Differences" and "Needs".
+- (task 7) `content/help/d4h-i3/audits.mdx`: add that members added after sending are emailed straight away, and say once that campaigns need your own D4H token (New Campaign as well as applying fixes).
