@@ -214,6 +214,7 @@ export const formsRouter = createTrpcRouter({
      * @param formKey - The key of the form to list instances of.
      * @param cursor - The `nextCursor` of the previous page; omit for the first page.
      * @param limit - The page size.
+     * @param recipientTeamId - Only the instances whose recipient is in this D4H team; omit for all.
      * @returns The page, with `nextCursor` `null` on the last page.
      */
     listSubmittedFormInstances: organizationProcedure()
@@ -223,11 +224,12 @@ export const formsRouter = createTrpcRouter({
                 /** Named `cursor` so `infiniteQueryOptions` pages through it. */
                 cursor: FormInstanceId.schema.optional(),
                 limit: z.number().int().min(1).max(100).default(20),
+                recipientTeamId: z.number().int().optional(),
             }),
         )
         .output(FormInstancePage.schema)
-        .query(async ({ ctx, input: { formKey, cursor, limit } }) => {
-            return Forms.listSubmittedInstances(ctx, { formKey, cursor, limit });
+        .query(async ({ ctx, input: { formKey, cursor, limit, recipientTeamId } }) => {
+            return Forms.listSubmittedInstances(ctx, { formKey, cursor, limit, recipientTeamId });
         }),
 
     /**

@@ -4,6 +4,8 @@ guide: d4h-i3/returning
 routes:
   - "/orgs/[slug]/d4h-i3/forms/return-items"
   - "/orgs/[slug]/d4h-i3/forms/return-items/[instance_id]"
+  - "/teams/[slug]/d4h-i3/forms/return-items"
+  - "/teams/[slug]/d4h-i3/forms/return-items/[instance_id]"
 keyTerms: ["d4h"]
 ---
 
@@ -12,10 +14,11 @@ forms, newest first. Only you see them. **New** starts one and opens it. A draft
 saves itself as you fill it in, and the bin button at the bottom discards it.
 **Submitted** lists the forms you've submitted, newest first. Opening one shows
 it read-only, with the D4H tasks it queued and where each stands. An item no
-task was queued for is marked **Not returned**.
+task was queued for is marked **Not returned**. On a team's page, both tabs list
+only your forms for that team's members.
 
 Pick the member handing items back under **Returned by**, typing to search by
-name or team. You're recorded under **Recorded by**. Their items are listed with
+name or team. On a team's page, only that team's members are listed. You're recorded under **Recorded by**. Their items are listed with
 each one's ref, type, brand, model and serial number: tick each one they're
 handing back. Items already returned and waiting to be retired in D4H aren't
 listed, and picking a different member clears the ticks.

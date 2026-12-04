@@ -23,6 +23,18 @@ export function D4HI3_Team_Sidebar_Menu() {
 
     return (
         <>
+            <Protect permissions={{ i3Item: ["issue"] }}>
+                <NavSubItem
+                    label="Issue"
+                    href={route("/teams/[slug]/d4h-i3/forms/issue-items", { slug })}
+                />
+            </Protect>
+            <Protect permissions={{ i3Item: ["return"] }}>
+                <NavSubItem
+                    label="Return"
+                    href={route("/teams/[slug]/d4h-i3/forms/return-items", { slug })}
+                />
+            </Protect>
             <Protect permissions={{ i3Item: ["view"] }}>
                 <NavSubItem
                     label="Issued Types"

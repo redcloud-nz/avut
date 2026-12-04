@@ -26,7 +26,7 @@ import { requireTeam } from "@/server/team-access";
 // The team layout's title template adds the team's name.
 export const metadata: Metadata = { title: "D4H I3" };
 
-/** The team's I3 pages: its issued types, the bundles and their comparisons, and the templates. */
+/** The team's I3 pages: the Issue and Return forms, its issued types, the bundles and their comparisons, and the templates. */
 export default async function Team_D4HI3_Index_Page(props: PageProps<"/teams/[slug]/d4h-i3">) {
     const { slug } = await props.params;
     // Cached per request, and already run by the team layout.
@@ -40,6 +40,36 @@ export default async function Team_D4HI3_Index_Page(props: PageProps<"/teams/[sl
         <Std.ScrollContainer>
             <Std.IndexPage title="D4H I3">
                 <ItemGroup>
+                    <Protect permissions={{ i3Item: ["issue"] }}>
+                        <Item variant="outline" asChild>
+                            <Link href={route("/teams/[slug]/d4h-i3/forms/issue-items", { slug })}>
+                                <ItemContent>
+                                    <ItemTitle>Issue Items</ItemTitle>
+                                    <ItemDescription>
+                                        Record items being issued to the team&apos;s members
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                    </Protect>
+                    <Protect permissions={{ i3Item: ["return"] }}>
+                        <Item variant="outline" asChild>
+                            <Link href={route("/teams/[slug]/d4h-i3/forms/return-items", { slug })}>
+                                <ItemContent>
+                                    <ItemTitle>Return Items</ItemTitle>
+                                    <ItemDescription>
+                                        Record items being returned by the team&apos;s members
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    <ChevronRightIcon className="size-4" />
+                                </ItemActions>
+                            </Link>
+                        </Item>
+                    </Protect>
                     <Protect permissions={{ i3Item: ["view"] }}>
                         <Item variant="outline" asChild>
                             <Link href={route("/teams/[slug]/d4h-i3/issued-types", { slug })}>
