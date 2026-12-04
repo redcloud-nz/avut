@@ -118,7 +118,7 @@ review notes are folded into the tasks below.
     `src/test/trpc-helpers.ts` checks exact actions).
   - **Done when:** `npm run check` passes; the tests above exist and pass.
 
-- [ ] **3. Rubbish bin gating**
+- [x] **3. Rubbish bin gating** — feat(trash): gate audit campaigns in the bin on i3Audit:delete
   - **Files:** `src/lib/trash-registry.ts`, `src/trpc/routers/trash-router.ts` (+ test),
     `src/modules/org-admin/components/trash/rubbish-nav-gate.tsx`, `src/hooks/use-is-system-admin.ts`
     (deleted if unused), `src/server/services/trash.ts` (+ `trash.test.ts`),
