@@ -58,15 +58,23 @@ export function D4HI3Module_Template_Variants_List({
         }),
     );
 
-    // Not suspending: owners and the flag are extras, so a D4H failure leaves them out rather
+    // Only the flag (while the organisation-only setting is on) and team scope's links (which drop a
+    // record another D4H team owns) need these. Not suspending: a D4H failure leaves them out rather
     // than blanking the variants.
+    const organisationOnlyId = useOrganisationOnlyId();
+    const catalogueQueryOpts = { enabled: organisationOnlyId != null || readOnly };
     const { data: brands } = useQuery(
-        trpc.d4hApi.listEquipmentBrands.queryOptions({ organizationId: organization.id }),
+        trpc.d4hApi.listEquipmentBrands.queryOptions(
+            { organizationId: organization.id },
+            catalogueQueryOpts,
+        ),
     );
     const { data: models } = useQuery(
-        trpc.d4hApi.listEquipmentModels.queryOptions({ organizationId: organization.id }),
+        trpc.d4hApi.listEquipmentModels.queryOptions(
+            { organizationId: organization.id },
+            catalogueQueryOpts,
+        ),
     );
-    const organisationOnlyId = useOrganisationOnlyId();
 
     const [action, setAction] = useQueryState(
         "action",
