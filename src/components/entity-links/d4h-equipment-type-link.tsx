@@ -21,11 +21,14 @@ export type D4HEquipmentTypeLinkProps = {
 
 /**
  * Links to the type's page in the current scope: the team's D4H pages in team scope,
- * the org's in org scope, and for a record another D4H team owns (it isn't in the team's catalogue).
+ * the org's in org scope. In team scope, a record another D4H team owns is plain text (it isn't in
+ * the team's catalogue).
  */
 export function D4HEquipmentTypeLink({ type }: D4HEquipmentTypeLinkProps) {
     const { owner } = type;
     const linkScope = useD4HCatalogueLinkScope(owner);
+
+    if (linkScope === null) return <>{type.title}</>;
 
     return (
         <EntityLink
