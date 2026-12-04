@@ -185,10 +185,13 @@ function CreateCampaign_Body({ teamId }: { teamId?: TeamId }) {
                                     <p className="text-sm">{fixedTeam.name}</p>
                                 </Field>
                             ) : (
-                                <FieldError>
-                                    Your D4H token doesn&rsquo;t reach this team&rsquo;s D4H team,
-                                    so you can&rsquo;t start a campaign for it.
-                                </FieldError>
+                                <Field>
+                                    <FieldTitle>Team</FieldTitle>
+                                    <FieldError>
+                                        Your D4H token doesn&rsquo;t reach this team&rsquo;s D4H
+                                        team, so you can&rsquo;t start a campaign for it.
+                                    </FieldError>
+                                </Field>
                             )
                         ) : (
                             <Controller

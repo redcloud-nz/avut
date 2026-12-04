@@ -303,7 +303,15 @@ describe("i3AuditCampaignsRouter", () => {
                 needs: ["update"],
                 call: (c) => c.archiveCampaign({ ...org, campaignId }),
             },
-            createCampaign: { needs: ["create"], call: (c) => c.createCampaign(create) },
+            createCampaign: {
+                needs: ["create"],
+                call: (c) =>
+                    c.createCampaign({
+                        ...org,
+                        teamId: TeamId.create(),
+                        bundleId: I3BundleId.create(),
+                    }),
+            },
             deleteCampaign: {
                 needs: ["delete"],
                 call: (c) => c.deleteCampaign({ ...org, campaignId }),
@@ -377,16 +385,33 @@ describe("i3AuditCampaignsRouter", () => {
                 }
             }
             expect(getConfiguredD4HAccessToken).not.toHaveBeenCalled();
+            expect(sendEmail).not.toHaveBeenCalled();
         });
 
-        it("refuses each procedure to a caller holding every i3Audit action but its own", async () => {
+        it("refuses each procedure to a caller missing any one action it needs", async () => {
             for (const [name, { needs, call }] of Object.entries(procedures)) {
-                const caller = callerWith({
-                    i3Audit: I3_AUDIT_ACTIONS.filter((action) => !needs.includes(action)),
-                });
-                await expect(call(caller), name).rejects.toMatchObject({ code: "FORBIDDEN" });
+                for (const missing of needs) {
+                    const caller = callerWith({
+                        i3Audit: I3_AUDIT_ACTIONS.filter((action) => action !== missing),
+                    });
+                    await expect(call(caller), `${name} without ${missing}`).rejects.toMatchObject({
+                        code: "FORBIDDEN",
+                    });
+                }
             }
             expect(getConfiguredD4HAccessToken).not.toHaveBeenCalled();
+            expect(sendEmail).not.toHaveBeenCalled();
+        });
+
+        it("lets a caller holding only the actions it needs past each procedure's gate", async () => {
+            for (const [name, { needs, call }] of Object.entries(procedures)) {
+                // The ids are made up, so most are refused further in, as NOT_FOUND.
+                const error = await call(callerWith({ i3Audit: needs })).then(
+                    () => null,
+                    (error: unknown) => error,
+                );
+                expect(error, name).not.toMatchObject({ code: "FORBIDDEN" });
+            }
         });
 
         it("is PRECONDITION_FAILED without a personal D4H token", async () => {

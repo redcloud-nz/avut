@@ -306,11 +306,12 @@ describe("i3AuditsRouter", () => {
     });
 
     describe("access", () => {
-        /** Every procedure, with the `i3Audit` actions decision 3 of the plan maps it to. */
+        /** Every procedure, called for a made-up audit and campaign. */
         const procedures = (caller: Caller) => ({
-            ...callsFor(caller, john, T.campaign),
+            ...callsFor(caller, I3AuditId.create(), I3AuditCampaignId.create()),
             listAudits: () => caller.listAudits({ organizationId: T.org }),
         });
+        /** The `i3Audit` actions decision 3 of the plan maps each procedure to. */
         const needs: Record<keyof ReturnType<typeof procedures>, I3AuditAction[]> = {
             applyFixes: ["update"],
             getAudit: ["view"],
@@ -354,6 +355,22 @@ describe("i3AuditsRouter", () => {
                 await expect(call(), name).rejects.toMatchObject({ code: "FORBIDDEN" });
             }
             expect(getConfiguredD4HAccessToken).not.toHaveBeenCalled();
+        });
+
+        it("lets a caller holding only the actions it needs past each procedure's gate", async () => {
+            for (const [name, actions] of Object.entries(needs)) {
+                const caller = callerWith({
+                    ...(name === "applyFixes" ? d4h : {}),
+                    i3Audit: actions,
+                });
+                const call = procedures(caller)[name as keyof typeof needs];
+                // The ids are made up, so most are refused further in, as NOT_FOUND.
+                const error = await call().then(
+                    () => null,
+                    (error: unknown) => error,
+                );
+                expect(error, name).not.toMatchObject({ code: "FORBIDDEN" });
+            }
         });
 
         it("refuses applyFixes without d4hEquipment: update or d4hTask: apply", async () => {
