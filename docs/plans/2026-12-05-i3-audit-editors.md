@@ -194,7 +194,7 @@ Team pages come first: `scopedRoute` types both patterns, so task 5a's links nee
     Editor line.
   - **Done when:** `npm run check` passes.
 
-- [ ] **7. Team entry points and help card** `visual`
+- [x] **7. Team entry points and help card** `visual` — feat(d4h-i3): add team entry points and help card for audits
   - **Files:** `src/modules/d4h-i3/components/team-sidebar-menu.tsx`,
     `src/app/(wrapper)/(authenticated)/teams/[slug]/d4h-i3/page.tsx`, new
     `content/help/d4h-i3/audits.mdx`, `src/components/docs/help-cards.test.ts`.

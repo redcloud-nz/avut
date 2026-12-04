@@ -41,6 +41,13 @@ export function D4HI3_Team_Sidebar_Menu() {
                     href={route("/teams/[slug]/d4h-i3/templates", { slug })}
                 />
             </Protect>
+            <Protect permissions={{ i3Audit: ["view"] }}>
+                <NavSubItem
+                    label="Audit Campaigns"
+                    href={route("/teams/[slug]/d4h-i3/audit-campaigns", { slug })}
+                />
+                <NavSubItem label="Audits" href={route("/teams/[slug]/d4h-i3/audits", { slug })} />
+            </Protect>
         </>
     );
 }
