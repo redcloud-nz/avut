@@ -107,8 +107,12 @@ Officer audits (officer campaigns, filling in for a member, standalone audits): 
 
 ## Parked
 
-None yet.
+- The same officer with one audit form open on two devices can overwrite their own answers: the server checks who holds the form, not which version they have. Send the last-known `updatedAt` with each save and refuse a stale one.
 
 ## Review notes
 
 - (task 6) `startDraft` in `src/server/services/i3-officer-audits.ts`: two overlapping starts can create two drafts for the same team, member and bundle. Look for an open draft again and create in one transaction, under an advisory lock on the officer, team, member and bundle.
+- (task 9) `startDraft` refuses a member the New Audit picker offers when they were only just added in D4H: the picker reads D4H live, `startDraft` reads a member list cached for hours. Re-read with `fresh: true` when the member isn't in the cached list.
+- (tasks 8, 9) `create-audit-dialog.tsx` (the `router.push` in the mutation's own `onSuccess`) and `handleStartAudit` in `campaign-content.tsx`: an officer who cancels or leaves while an audit is starting is still taken to it. Navigate only if the component is still mounted and showing, as the form pages do by putting the push on the `mutate` call.
+- (task 10) `content/help/d4h-i3/audits.mdx`: a member's ⋮ has **Remove** only on a draft campaign. Sent campaigns and every officer campaign show **Withdraw**.
+- (task 7) `request-audit-content.tsx`: after a refused save, taking the form back shows "Error" beside Submit until the next save. Call `save.reset()` when the claim succeeds.
