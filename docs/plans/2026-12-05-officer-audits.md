@@ -28,7 +28,7 @@ Settled while planning:
 
 ### Review group A: groundwork
 
-- [ ] **1. Shared submit** refactor(d4h-i3): share the I3 audit submit between members and officers
+- [x] **1. Shared submit** refactor(d4h-i3): share the I3 audit submit between members and officers
   - **Files:** new `src/server/services/i3-audit-submit.ts`; `src/server/services/i3-audit-public.ts` (+ `.test.ts`).
   - **Do:** move `isI3AuditComplete`, `pruneI3AuditResponse` and `assertKnownI3AuditVariants` out of `i3-audit-public.ts`, unchanged. Add one function that prunes and checks an answer (throwing the same `ValidationError`s), and one that returns the request submit's transaction writes (campaign lock, form instance, request, `I3Audit` upsert), taking who submitted it (`auditor`, `recordedById`) and the extra `where` guards. `openedAt` is set only by a member's submit. `submitI3AuditByToken` uses both. Guard every member write against a claim: submit, save and reopen each require `userId: null` on the form instance, and submit also requires the request's `tokenHash` to be the link's. When one is refused, check the link again first, so a claimed form reads as a dead link and not as "already been sent in".
   - **Done when:** `npm run check` passes; the existing public tests pass with only their imports changed; new tests claim the form after the link lookup and before the write, for submit, save and reopen, and see each refused as a dead link with nothing written.
