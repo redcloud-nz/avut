@@ -98,7 +98,7 @@ review notes are folded into the tasks below.
     (and, if it lists abilities, `i3-admin`) description in `organization-role.ts` to mention audits.
   - **Done when:** `npm run check` passes.
 
-- [ ] **2. Router gates and team filters**
+- [x] **2. Router gates and team filters** — feat(d4h-i3): gate I3 audits on the i3Audit permission
   - **Files:** `src/trpc/i3-audit-procedure.ts` (deleted),
     `src/trpc/routers/i3-audit-campaigns-router.ts` (+ `.test.ts`),
     `src/trpc/routers/i3-audits-router.ts` (+ `.test.ts`),

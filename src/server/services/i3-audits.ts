@@ -184,11 +184,15 @@ function toAuditSummary(audit: {
 }
 
 /**
- * The organization's audits, newest submit first, withdrawn members' included.
+ * The organization's audits, newest submit first, withdrawn members' included. With a `teamId`,
+ * only that team's audits.
  */
-export async function listAudits(ctx: OrgServiceContext): Promise<I3AuditSummary[]> {
+export async function listAudits(
+    ctx: OrgServiceContext,
+    teamId?: TeamId,
+): Promise<I3AuditSummary[]> {
     const audits = await ctx.prisma.i3Audit.findMany({
-        where: { organizationId: ctx.organizationId },
+        where: { organizationId: ctx.organizationId, teamId },
         select: summarySelect,
         orderBy: { submittedAt: "desc" },
     });
