@@ -57,6 +57,7 @@ import {
     type I3AuditSendDeps,
 } from "./i3-audit-campaigns";
 import { getI3AuditByToken } from "./i3-audit-public";
+import { claimRequest, saveRequestForm } from "./i3-officer-audits";
 
 // A small member cap, so the cap test needn't add hundreds.
 vi.mock("@/lib/schemas/i3-audit", async (importOriginal) => ({
@@ -74,6 +75,7 @@ vi.mock("@/server/d4h-access-token", () => ({
 
 vi.mock("@/server/d4h-api/client", () => ({
     expireD4HTeamMembers: vi.fn(),
+    fetchD4HWhoami: vi.fn(),
     getD4HTokenMetadata: vi.fn(async () => ({
         d4HTeams: [{ id: TEAM_ID, resourceType: "Team", title: "Rescue Team", permissions: {} }],
         d4HOrganisations: [],
@@ -86,6 +88,8 @@ vi.mock("@/server/d4h-api/client", () => ({
 }));
 
 vi.mock("@/server/d4h-api/equipment", async (importOriginal) => ({
+    createD4HEquipmentItem: vi.fn(),
+    patchD4HEquipmentItem: vi.fn(),
     // Pure, so it runs for real.
     filterTeamIssuedItems: (await importOriginal<typeof import("@/server/d4h-api/equipment")>())
         .filterTeamIssuedItems,
@@ -850,6 +854,90 @@ describe("campaigns", () => {
             expect(after.formInstance).toMatchObject({ formStatus: "Submitted", formData: answer });
         });
 
+        /** The form as an officer left it. */
+        const officersAnswers: I3AuditResponseData = {
+            held: {},
+            missing: {},
+            extras: [],
+            comments: "Checked in the store",
+        };
+
+        it("hands a taken-over form back to the member, with the answers as they stand", async () => {
+            const { campaignId, john } = await sentCampaign();
+            await claimRequest(ctx(), john.id);
+            await saveRequestForm(ctx(), { requestId: john.id, formData: officersAnswers });
+
+            const result = await resendRequest(ctx(), john.id, resendDeps());
+
+            expect(result).toEqual({ campaignId, deliveryStatus: "Sent" });
+            expect(
+                await db.i3AuditRequest.findUniqueOrThrow({
+                    where: { id: john.id },
+                    include: { formInstance: true },
+                }),
+            ).toMatchObject({
+                tokenHash: "resent-hash",
+                formInstance: { userId: null, formStatus: "Draft", formData: officersAnswers },
+            });
+        });
+
+        it("reads as Failed when the resend of a taken-over form fails", async () => {
+            const { campaignId, john } = await sentCampaign();
+            await claimRequest(ctx(), john.id);
+
+            const result = await resendRequest(ctx(), john.id, resendDeps(true));
+
+            expect(result.deliveryStatus).toBe("Failed");
+            const { requests } = await requireCampaignById(ctx(), campaignId);
+            expect(requests.find(({ id }) => id === john.id)).toMatchObject({
+                officer: null,
+                status: "Failed",
+            });
+        });
+
+        it.each([
+            ["the member's", false],
+            ["another officer's", true],
+        ])(
+            "refuses when an officer claims %s form meanwhile, leaving it theirs",
+            async (_, heldBefore) => {
+                const { john } = await sentCampaign();
+                if (heldBefore) await claimRequest(ctx(), john.id);
+                const bo = createOrganizationMockContext({
+                    organizationId: S.org,
+                    user: { id: UserId.create(), name: "Bo Officer", role: "admin" },
+                    prisma: db,
+                });
+                // The claim lands after the resend has read the request.
+                const findFirst = db.i3AuditRequest.findFirst.bind(db.i3AuditRequest);
+                const spy = vi.spyOn(db.i3AuditRequest, "findFirst").mockImplementationOnce((async (
+                    args: Parameters<typeof findFirst>[0],
+                ) => {
+                    const found = await findFirst(args);
+                    await claimRequest(bo, john.id);
+                    return found;
+                }) as unknown as typeof findFirst);
+                const deps = resendDeps();
+                try {
+                    const error = await resendRequest(ctx(), john.id, deps).catch(
+                        (caught: unknown) => caught,
+                    );
+                    expect(error).toBeInstanceOf(ConflictError);
+                    expect((error as Error).message).toContain("An officer has taken over");
+                } finally {
+                    spy.mockRestore();
+                }
+
+                expect(deps.sendEmail).not.toHaveBeenCalled();
+                expect(
+                    await db.i3AuditRequest.findUniqueOrThrow({
+                        where: { id: john.id },
+                        include: { formInstance: true },
+                    }),
+                ).toMatchObject({ tokenHash: null, formInstance: { userId: bo.userId } });
+            },
+        );
+
         it("refuses a NoEmail request, sending nothing", async () => {
             const { lee } = await sentCampaign();
             const deps = resendDeps();
@@ -1046,6 +1134,25 @@ describe("campaigns", () => {
                 heldItems,
             });
             expect(ana.tokenHash).not.toBeNull();
+        });
+
+        it("hands a taken-over form back to a member it re-adds", async () => {
+            const { campaignId, ids } = await draftWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
+            await claimRequest(ctx(), ids[42]);
+            await withdrawRequest(ctx(), ids[42]);
+
+            expect(await add(campaignId, [42])).toMatchObject({ added: 1, sent: 1 });
+
+            const john = await db.i3AuditRequest.findUniqueOrThrow({
+                where: { id: ids[42] },
+                include: { formInstance: true },
+            });
+            expect(john).toMatchObject({
+                deliveryStatus: "Sent",
+                formInstance: { userId: null, formStatus: "Draft" },
+            });
+            expect(john.tokenHash).not.toBeNull();
         });
 
         it("reads D4H fresh to re-add a withdrawn member, and from the cache otherwise", async () => {
@@ -1453,6 +1560,27 @@ describe("campaigns", () => {
             expect(
                 await db.i3AuditRequest.findUniqueOrThrow({ where: { id: ids[44] } }),
             ).toMatchObject({ tokenHash: null, deliveryStatus: "Pending" });
+        });
+    });
+
+    it("stops a send in progress from emailing a member an officer takes over meanwhile", async () => {
+        const { campaignId, ids } = await draftWithMembers();
+        const deps = makeDeps();
+        // An officer takes over Kim's audit while John's email goes.
+        deps.sendEmail.mockImplementationOnce(async () => {
+            await claimRequest(ctx(), ids[44]);
+            return { ok: true as const };
+        });
+
+        const result = await sendCampaign(ctx(), { accessToken, campaignId }, deps);
+
+        expect(result).toMatchObject({ sent: 1, failed: 0, inactive: 0 });
+        expect(deps.sendEmail).toHaveBeenCalledTimes(1);
+        const { requests } = await requireCampaignById(ctx(), campaignId);
+        expect(requests.find(({ id }) => id === ids[44])).toMatchObject({
+            officer: { id: S.admin },
+            expiresAt: null,
+            status: "WithOfficer",
         });
     });
 

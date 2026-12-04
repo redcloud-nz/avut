@@ -577,7 +577,8 @@ async function loadSendContext(
  * Send one request's link: a fresh token, valid for `I3_AUDIT_TOKEN_DAYS`, replacing any earlier
  * one (decision 1). Shared by send, add and resend. A withdrawn request is skipped: nothing is
  * written or sent, and the outcome is `Withdrawn`. So is one whose campaign is no longer Active
- * (archived or deleted since it was read), with the outcome `Inactive`.
+ * (archived or deleted since it was read), with the outcome `Inactive`, and one whose form an officer
+ * holds, with the outcome `WithOfficer`.
  *
  * The hash and expiry go on (`Pending`) just before the send, as in the nag runner, so the link
  * works even if the `Sent` write is lost: then it stays `Pending` and still counts as sent. On
@@ -589,29 +590,37 @@ async function sendRequest(
     request: SendableRequest,
     send: I3AuditSendContext,
     deps: I3AuditSendDeps,
-): Promise<"Sent" | "Failed" | "Withdrawn" | "Inactive"> {
+): Promise<"Sent" | "Failed" | "Withdrawn" | "Inactive" | "WithOfficer"> {
     const link = deps.createLinkToken();
     const expiresAt = addDays(new Date(), I3_AUDIT_TOKEN_DAYS);
-    // Only while not withdrawn (decision 6 of the campaigns plan), and while the campaign is
-    // Active: a member withdrawn, or a campaign archived or deleted, since the send read them gets
-    // no link, and no email.
-    const { count } = await ctx.prisma.i3AuditRequest.updateMany({
-        where: {
-            id: request.id,
-            organizationId: ctx.organizationId,
-            withdrawnAt: null,
-            campaign: { status: "Active" },
-        },
-        data: { tokenHash: link.hash, expiresAt, deliveryStatus: "Pending" },
-    });
+    // Only while not withdrawn (decision 6 of the campaigns plan), while the campaign is Active, and
+    // while no officer holds the form: a member withdrawn or taken over, or a campaign archived or
+    // deleted, since the send read them gets no link, and no email.
+    const [, { count }] = await ctx.prisma.$transaction([
+        // Locks the campaign's row, as `lockCampaign` does, so the guards below see an officer's
+        // claim or an archive that's under way.
+        ctx.prisma.i3AuditCampaign.updateMany({
+            where: { organizationId: ctx.organizationId, requests: { some: { id: request.id } } },
+            data: { updatedAt: new Date() },
+        }),
+        ctx.prisma.i3AuditRequest.updateMany({
+            where: {
+                id: request.id,
+                organizationId: ctx.organizationId,
+                withdrawnAt: null,
+                campaign: { status: "Active" },
+                formInstance: { userId: null },
+            },
+            data: { tokenHash: link.hash, expiresAt, deliveryStatus: "Pending" },
+        }),
+    ]);
     if (count === 0) {
         const current = await ctx.prisma.i3AuditRequest.findFirst({
             where: { id: request.id, organizationId: ctx.organizationId },
             select: { withdrawnAt: true, campaign: { select: { status: true } } },
         });
-        return current && current.withdrawnAt === null && current.campaign.status !== "Active"
-            ? "Inactive"
-            : "Withdrawn";
+        if (!current || current.withdrawnAt !== null) return "Withdrawn";
+        return current.campaign.status === "Active" ? "WithOfficer" : "Inactive";
     }
 
     const result = await deps.sendEmail({
@@ -687,8 +696,9 @@ async function markFailed(
  * Send each request its link in turn, `SEND_SPACING_MS` apart; one failure marks that request
  * `Failed` and the rest carry on (decision 14). Once the campaign is seen to be no longer Active,
  * the loop stops: that request and the rest get no link, and are marked `Failed` so that, if the
- * campaign is restored, they read as unsent and Resend applies. They count as `inactive`. Pass a
- * context bound to the send's batch.
+ * campaign is restored, they read as unsent and Resend applies. They count as `inactive`. A member
+ * an officer has taken over meanwhile counts as `withdrawn`: they get no link either. Pass a context
+ * bound to the send's batch.
  */
 async function sendRequests(
     ctx: OrgServiceContext,
@@ -716,7 +726,7 @@ async function sendRequests(
                 break;
             }
             if (outcome === "Sent") result.sent++;
-            else if (outcome === "Withdrawn") result.withdrawn++;
+            else if (outcome === "Withdrawn" || outcome === "WithOfficer") result.withdrawn++;
             else result.failed++;
         } catch {
             // A database error mustn't stop the loop: the rest would stay `Pending`, and they'd
@@ -923,10 +933,14 @@ export type I3AuditResendResult = {
  * only marks the request `Failed` and clears its token. The outcome is logged under its own
  * `i3-audit-campaign-send` batch (decision 11).
  *
+ * A form an officer holds is handed back to the member first, with the answers as they stand
+ * (decision 4 of `docs/plans/2026-12-05-officer-audits.md`), even if the resend then fails.
+ *
  * @throws NotFoundError if the request isn't in the organization.
  * @throws ValidationError if the campaign isn't Active or officers fill it in, or the request has no
  * email (`NoEmail`), isn't sent yet (`Unsent`), or is withdrawn.
- * @throws ConflictError if the campaign was archived or deleted since it was read.
+ * @throws ConflictError if the campaign was archived or deleted, or an officer took the form, since
+ * it was read.
  */
 export async function resendRequest(
     ctx: OrgServiceContext,
@@ -941,6 +955,8 @@ export async function resendRequest(
             memberName: true,
             deliveryStatus: true,
             withdrawnAt: true,
+            formInstanceId: true,
+            formInstance: { select: { userId: true } },
             campaign: {
                 select: {
                     name: true,
@@ -976,20 +992,38 @@ export async function resendRequest(
         ctx.prisma,
     );
     const send = await loadSendContext(ctx, request.campaign);
+    const officerId = request.formInstance.userId;
+    if (officerId !== null) {
+        // Only from the officer seen above: one who claimed the form since keeps it, and the send is
+        // refused below.
+        await ctx.prisma.formInstance.updateMany({
+            where: {
+                id: request.formInstanceId,
+                userId: officerId,
+                i3AuditRequest: { withdrawnAt: null, campaign: { status: "Active" } },
+            },
+            data: { userId: null },
+        });
+    }
     const deliveryStatus = await sendRequest(
         withBatch(ctx, batch.id),
         { id: requestId, email: request.email, memberName: request.memberName },
         send,
         deps,
     );
-    // Withdrawn, or the campaign archived or deleted, between the read and the send: nothing was
-    // written or sent.
+    // Withdrawn, taken by an officer, or the campaign archived or deleted, between the read and the
+    // send: no link was written or sent.
     if (deliveryStatus === "Withdrawn") {
         throw new ValidationError(`${request.memberName} has been withdrawn.`);
     }
     if (deliveryStatus === "Inactive") {
         throw new ConflictError(
             `Audit Campaign ${request.campaign.name} was archived or deleted meanwhile, so no link was sent.`,
+        );
+    }
+    if (deliveryStatus === "WithOfficer") {
+        throw new ConflictError(
+            `An officer has taken over ${request.memberName}'s audit, so no link was sent.`,
         );
     }
     return { campaignId: I3AuditCampaignId.schema.parse(request.campaignId), deliveryStatus };
@@ -1141,7 +1175,8 @@ export type I3AuditAddResult = {
  *
  * - **A new member** gets a Draft `FormInstance` with the pre-filled answer and a request.
  * - **A withdrawn member** is re-added: the same request, `withdrawnAt` cleared and their name
- *   and email refreshed from D4H. Their held items, answers and progress are kept.
+ *   and email refreshed from D4H. Their held items, answers and progress are kept. In a `Member`
+ *   campaign, a form an officer holds is handed back to them.
  *
  * On a Draft they're `Unsent` (no link yet) and nobody is emailed. On a sent campaign they're
  * `Pending` and emailed at once, one at a time as a send is. Either way a member D4H has no email
@@ -1270,6 +1305,7 @@ export async function addMembers(
                         memberName: member.name,
                         email: member.email,
                         deliveryStatus,
+                        ...(emailsMembers && { formInstance: { update: { userId: null } } }),
                     },
                 });
             }

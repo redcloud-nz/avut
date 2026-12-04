@@ -23,7 +23,9 @@ import { TeamId } from "@/lib/schemas/team";
 import { UserId } from "@/lib/schemas/user";
 import { hashLinkToken } from "@/server/link-token";
 import { createMockPrisma } from "@/test/create-prisma-mock";
+import { createOrganizationMockContext } from "@/test/trpc-helpers";
 
+import { resendRequest } from "./i3-audit-campaigns";
 import {
     getI3AuditByToken,
     LINK_NOT_VALID,
@@ -34,6 +36,7 @@ import {
     type I3AuditLink,
 } from "./i3-audit-public";
 import { assertKnownI3AuditVariants, isI3AuditComplete } from "./i3-audit-submit";
+import { claimRequest, submitRequestForm } from "./i3-officer-audits";
 
 const TEAM_ID = 7;
 
@@ -746,6 +749,45 @@ describe("audit by token", () => {
             action: "Update",
             objectType: "I3Audit",
             objectId: first.audit!.id,
+        });
+    });
+
+    it("opens on an officer's submitted answers once handed back, and a resubmit makes the audit the member's", async () => {
+        const { id } = await seedRequest();
+        const officer = createOrganizationMockContext({
+            organizationId: S.org,
+            user: { id: S.sender, name: "Ana Admin", role: "admin" },
+            prisma: db,
+        });
+        await claimRequest(officer, id);
+        const { auditId } = await submitRequestForm(officer, { requestId: id, formData: complete });
+        expect((await readRequest(id)).audit).toMatchObject({
+            auditor: "Officer",
+            recordedById: S.sender,
+        });
+
+        const link = { slug: "acme", token: `handed-back-${id}` };
+        await resendRequest(officer, id, {
+            sendEmail: async () => ({ ok: true }),
+            sleep: async () => {},
+            createLinkToken: () => ({ token: link.token, hash: hashLinkToken(link.token) }),
+        });
+        expect(await getI3AuditByToken(ctx, link)).toMatchObject({
+            state: "ok",
+            formStatus: "Submitted",
+            formData: complete,
+            submittedData: complete,
+        });
+
+        await reopenI3AuditByToken(ctx, link);
+        const changed: I3AuditResponseData = { ...complete, comments: "My own answers" };
+        await submitI3AuditByToken(ctx, link, changed);
+
+        expect((await readRequest(id)).audit).toMatchObject({
+            id: auditId,
+            answers: changed,
+            auditor: "Member",
+            recordedById: null,
         });
     });
 });
