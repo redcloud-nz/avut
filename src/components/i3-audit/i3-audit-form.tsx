@@ -38,6 +38,7 @@ import {
     proposalFit,
     visibleFields,
     type I3AuditField,
+    type I3AuditVoice,
 } from "@/lib/i3-audit-validate";
 import { cn } from "@/lib/utils";
 
@@ -50,8 +51,76 @@ const PROBLEM_LABELS = {
     variant: "No brand or model on our records",
 } as const;
 
+/** The form's text that depends on who's filling it in. */
+const WORDING = {
+    member: {
+        heldTitle: "What D4H says you have",
+        heldDescription: "Items our records show as issued to you.",
+        heldEmpty: "Our records show nothing issued to you.",
+        missingTitle: "What items you should have",
+        missingDescription: "Items on the kit list that our records don't show you as having.",
+        missingEmpty: "Our records show you have everything on the kit list.",
+        optionalTitle: "Things you might have",
+        optionalDescription: "Only some members hold these. Tell us if you have one.",
+        extrasDescription:
+            "Team gear you have that isn't listed above, or something else you need.",
+        submit: "Send my answers",
+        submitting: "Sending…",
+        stillHave: "Do you still have this?",
+        have: "Do you have this?",
+        usingOwn: "Using my own",
+        whichHave: "Which one do you have?",
+        sameOrDifferent: "Same as you have, or a different one?",
+        whichWant: "Which one would you like?",
+        doNeed: "Do you need one?",
+        need: "I need one",
+        dontNeed: "I don't need one",
+        ownPlaceholder: "What do you use? Brand, model",
+        unsurePlaceholder: "Why not sure? Anything you know helps",
+        lostPlaceholder: "What happened to it, if you know",
+        sizePlaceholder: "Your size",
+        extraHave: "I have this",
+        extraNeed: "I need this",
+    },
+    officer: {
+        heldTitle: "What D4H says they have",
+        heldDescription: "Items our records show as issued to them.",
+        heldEmpty: "Our records show nothing issued to them.",
+        missingTitle: "What items they should have",
+        missingDescription: "Items on the kit list that our records don't show them as having.",
+        missingEmpty: "Our records show they have everything on the kit list.",
+        optionalTitle: "Things they might have",
+        optionalDescription: "Only some members hold these.",
+        extrasDescription:
+            "Team gear they have that isn't listed above, or something else they need.",
+        submit: "Submit audit",
+        submitting: "Submitting…",
+        stillHave: "Do they still have this?",
+        have: "Do they have this?",
+        usingOwn: "Using their own",
+        whichHave: "Which one do they have?",
+        sameOrDifferent: "Same as they have, or a different one?",
+        whichWant: "Which one would they like?",
+        doNeed: "Do they need one?",
+        need: "They need one",
+        dontNeed: "They don't need one",
+        ownPlaceholder: "What do they use? Brand, model",
+        unsurePlaceholder: "Why not sure? Anything known helps",
+        lostPlaceholder: "What happened to it, if known",
+        sizePlaceholder: "Their size",
+        extraHave: "They have this",
+        extraNeed: "They need this",
+    },
+} as const satisfies Record<I3AuditVoice, Record<string, string>>;
+
+/** Who the form speaks to. An officer's form has no greeting, so it doesn't name who asked. */
+type VoiceProps =
+    | { voice?: "member"; subject: I3AuditSubject }
+    | { voice: "officer"; subject: Omit<I3AuditSubject, "requestedBy"> };
+
 /**
- * The member's side of an I3 audit, in two parts: the items D4H records as issued to them, and the
+ * The form of an I3 audit, filled in by the member or, with `voice="officer"`, by an equipment
+ * officer for them. It's in two parts: the items D4H records as issued to the member, and the
  * bundle's items D4H has nothing for. Each asks Have it (Yes, No or Not sure). Yes asks for whatever the record
  * lacks (serial, which variant) and offers a replacement; No asks which variant they want. Then
  * free rows for anything not on the list. Every visible question must be answered to submit.
@@ -60,6 +129,7 @@ const PROBLEM_LABELS = {
  * draft), and `onChange` hears the whole response after every edit (to autosave it).
  */
 export function I3Audit_Form({
+    voice,
     subject,
     templates,
     heldItems,
@@ -70,11 +140,10 @@ export function I3Audit_Form({
     submitting = false,
     footer,
     notice,
-}: {
-    subject: I3AuditSubject;
+}: VoiceProps & {
     templates: I3AuditTemplate[];
     heldItems: I3AuditHeldItem[];
-    /** Items the team is considering, to gauge interest. */
+    /** Items the team is considering, to gauge interest. Always worded for the member. */
     proposals?: I3AuditProposal[];
     /** The answers to start from. Read once, on mount. */
     initialResponse?: I3AuditResponse;
@@ -88,6 +157,8 @@ export function I3Audit_Form({
     /** A last line in the intro card (e.g. that answers save as you go). */
     notice?: React.ReactNode;
 }) {
+    const speaksTo = voice ?? "member";
+    const wording = WORDING[speaksTo];
     const [response, setResponse] = useState<I3AuditResponse>(
         () => initialResponse ?? { held: {}, missing: {}, extras: [], comments: "", proposals: {} },
     );
@@ -142,11 +213,11 @@ export function I3Audit_Form({
     const rows = [
         ...heldRows.map(({ item, template }) => ({
             key: `${formId}-held-${item.id}`,
-            errors: answerErrors(heldAnswer(item.id), template, item),
+            errors: answerErrors(heldAnswer(item.id), template, item, speaksTo),
         })),
         ...[...requiredMissing, ...optionalMissing].map((template) => ({
             key: `${formId}-missing-${template.id}`,
-            errors: answerErrors(missingAnswer(template.id), template, null),
+            errors: answerErrors(missingAnswer(template.id), template, null, speaksTo),
         })),
         ...proposals.map((proposal) => ({
             key: `${formId}-proposal-${proposal.id}`,
@@ -168,11 +239,14 @@ export function I3Audit_Form({
     const renderMissing = (template: I3AuditTemplate) => (
         <I3Audit_ItemCard
             key={template.id}
+            voice={speaksTo}
             idPrefix={`${formId}-missing-${template.id}`}
             template={template}
             held={null}
             answer={missingAnswer(template.id)}
-            errors={showErrors ? answerErrors(missingAnswer(template.id), template, null) : {}}
+            errors={
+                showErrors ? answerErrors(missingAnswer(template.id), template, null, speaksTo) : {}
+            }
             onChange={(patch) =>
                 setMissing((prev) => ({
                     ...prev,
@@ -205,42 +279,62 @@ export function I3Audit_Form({
         <form onSubmit={handleSubmit} className="flex flex-col gap-12" noValidate>
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-xl">Issued Equipment Self-Audit</CardTitle>
+                    <CardTitle className="text-xl">
+                        {voice === "officer"
+                            ? "Issued Equipment Audit"
+                            : "Issued Equipment Self-Audit"}
+                    </CardTitle>
                     <CardDescription>
                         {subject.teamName} · {subject.bundleName}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3 text-sm">
-                    <p>Hi {subject.memberName},</p>
-                    <p>
-                        We&apos;re checking our equipment records against the kit each member
-                        actually has. Please go through each part below: what our records (D4H) say
-                        you have, the items everyone should have,{" "}
-                        {hasOptional && "things only some members hold, "}
-                        and anything else. Tell us what you need as you go.
-                    </p>
-                    <p className="text-muted-foreground">
-                        It takes about 5 minutes. No login is needed: this link is just for you.
-                        Your answers go to {subject.requestedBy}.
-                    </p>
+                    {voice === "officer" ? (
+                        <p>
+                            Check {subject.memberName}&apos;s kit against our records (D4H): what
+                            the records say they have, the items everyone should have,{" "}
+                            {hasOptional && "things only some members hold, "}
+                            and anything else. Note what they need as you go.
+                        </p>
+                    ) : (
+                        <>
+                            <p>Hi {subject.memberName},</p>
+                            <p>
+                                We&apos;re checking our equipment records against the kit each
+                                member actually has. Please go through each part below: what our
+                                records (D4H) say you have, the items everyone should have,{" "}
+                                {hasOptional && "things only some members hold, "}
+                                and anything else. Tell us what you need as you go.
+                            </p>
+                            <p className="text-muted-foreground">
+                                It takes about 5 minutes. No login is needed: this link is just for
+                                you. Your answers go to {subject.requestedBy}.
+                            </p>
+                        </>
+                    )}
                     {notice && <p className="text-muted-foreground">{notice}</p>}
                 </CardContent>
             </Card>
 
             <I3Audit_Section
                 number={1}
-                title="What D4H says you have"
-                description="Items our records show as issued to you."
-                empty="Our records show nothing issued to you."
+                title={wording.heldTitle}
+                description={wording.heldDescription}
+                empty={wording.heldEmpty}
             >
                 {heldRows.map(({ item, template }) => (
                     <I3Audit_ItemCard
                         key={item.id}
+                        voice={speaksTo}
                         idPrefix={`${formId}-held-${item.id}`}
                         template={template}
                         held={item}
                         answer={heldAnswer(item.id)}
-                        errors={showErrors ? answerErrors(heldAnswer(item.id), template, item) : {}}
+                        errors={
+                            showErrors
+                                ? answerErrors(heldAnswer(item.id), template, item, speaksTo)
+                                : {}
+                        }
                         onChange={(patch) =>
                             setHeld((prev) => ({
                                 ...prev,
@@ -253,9 +347,9 @@ export function I3Audit_Form({
 
             <I3Audit_Section
                 number={2}
-                title="What items you should have"
-                description="Items on the kit list that our records don't show you as having."
-                empty="Our records show you have everything on the kit list."
+                title={wording.missingTitle}
+                description={wording.missingDescription}
+                empty={wording.missingEmpty}
             >
                 {requiredMissing.map(renderMissing)}
             </I3Audit_Section>
@@ -263,8 +357,8 @@ export function I3Audit_Form({
             {hasOptional && (
                 <I3Audit_Section
                     number={sectionNumbers.optional ?? 3}
-                    title="Things you might have"
-                    description="Only some members hold these. Tell us if you have one."
+                    title={wording.optionalTitle}
+                    description={wording.optionalDescription}
                 >
                     {optionalMissing.map(renderMissing)}
                 </I3Audit_Section>
@@ -301,13 +395,14 @@ export function I3Audit_Form({
             <I3Audit_Section
                 number={sectionNumbers.anythingElse}
                 title="Anything else"
-                description="Team gear you have that isn't listed above, or something else you need."
+                description={wording.extrasDescription}
             >
                 <Card>
                     <CardContent className="flex flex-col gap-4">
                         {extras.map((extra) => (
                             <I3Audit_ExtraRow
                                 key={extra.id}
+                                voice={speaksTo}
                                 idPrefix={`${formId}-extra-${extra.id}`}
                                 extra={extra}
                                 onChange={(patch) =>
@@ -354,7 +449,13 @@ export function I3Audit_Form({
                 </Card>
             </I3Audit_Section>
 
-            <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-4 border-t bg-background/95 px-4 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur">
+            <div
+                className={cn(
+                    "sticky bottom-0 -mx-4 flex items-center justify-between gap-4 border-t bg-background/95 px-4 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur",
+                    // In the app it sticks inside `Std.ScrollContainer`'s own bottom padding.
+                    voice === "officer" && "-bottom-4",
+                )}
+            >
                 <span className="text-xs text-muted-foreground">
                     {answeredCount} of {rows.length}
                     {/* Dropped on narrow phones (320 px), where the bar would crowd. */}
@@ -363,7 +464,7 @@ export function I3Audit_Form({
                 <div className="flex items-center gap-3">
                     {footer}
                     <Button type="submit" size="sm" disabled={submitting}>
-                        {submitting ? "Sending…" : "Send my answers"}
+                        {submitting ? wording.submitting : wording.submit}
                     </Button>
                 </div>
             </div>
@@ -465,6 +566,7 @@ function heldDetail(held: I3AuditHeldItem, template: I3AuditTemplate): string {
 }
 
 function I3Audit_ItemCard({
+    voice,
     idPrefix,
     template,
     held,
@@ -472,6 +574,7 @@ function I3Audit_ItemCard({
     errors,
     onChange,
 }: {
+    voice: I3AuditVoice;
     idPrefix: string;
     template: I3AuditTemplate;
     /** The D4H record, or `null` for a kit-list item D4H has nothing for. */
@@ -480,14 +583,15 @@ function I3Audit_ItemCard({
     errors: Errors;
     onChange: (patch: Partial<I3AuditAnswer>) => void;
 }) {
+    const wording = WORDING[voice];
     const visible = visibleFields(answer, template, held);
     const hasError = Object.keys(errors).length > 0;
 
     const wantOptions =
         template.variants.length > 0
             ? variantOptions(template)
-            : [{ value: ANY_VARIANT, label: "I need one" }];
-    if (answer.has === "no") wantOptions.push({ value: NOT_NEEDED, label: "I don't need one" });
+            : [{ value: ANY_VARIANT, label: wording.need }];
+    if (answer.has === "no") wantOptions.push({ value: NOT_NEEDED, label: wording.dontNeed });
 
     const otherPicked =
         answer.variantId === OTHER_VARIANT || answer.wantVariantId === OTHER_VARIANT;
@@ -513,12 +617,12 @@ function I3Audit_ItemCard({
                 </div>
 
                 <ChoiceChips
-                    label={held ? "Do you still have this?" : "Do you have this?"}
+                    label={held ? wording.stillHave : wording.have}
                     options={[
                         { value: "yes", label: "Yes" },
                         { value: "no", label: "No" },
                         { value: "unsure", label: "Not sure" },
-                        ...(template.allowOwn ? [{ value: "own", label: "Using my own" }] : []),
+                        ...(template.allowOwn ? [{ value: "own", label: wording.usingOwn }] : []),
                     ]}
                     value={answer.has ?? ""}
                     onChange={(has) =>
@@ -533,7 +637,7 @@ function I3Audit_ItemCard({
 
                 {visible.has("variantId") && (
                     <ChoiceChips
-                        label={variantQuestion(template, "Which one do you have?")}
+                        label={variantQuestion(template, wording.whichHave)}
                         options={variantOptions(template)}
                         value={answer.variantId}
                         onChange={(variantId) => onChange({ variantId })}
@@ -575,7 +679,7 @@ function I3Audit_ItemCard({
                             </div>
                             {visible.has("replaceWith") && (
                                 <ChoiceChips
-                                    label="Same as you have, or a different one?"
+                                    label={wording.sameOrDifferent}
                                     options={[
                                         { value: "same", label: "The same" },
                                         { value: "different", label: "A different one" },
@@ -595,7 +699,7 @@ function I3Audit_ItemCard({
                             )}
                             {visible.has("wantVariantId") && (
                                 <ChoiceChips
-                                    label={variantQuestion(template, "Which one would you like?")}
+                                    label={variantQuestion(template, wording.whichWant)}
                                     options={variantOptions(template)}
                                     value={answer.wantVariantId}
                                     onChange={(wantVariantId) => onChange({ wantVariantId })}
@@ -604,6 +708,7 @@ function I3Audit_ItemCard({
                             )}
                             {visible.has("size") && (
                                 <SizeField
+                                    voice={voice}
                                     id={`${idPrefix}-size`}
                                     template={template}
                                     value={answer.size}
@@ -628,8 +733,8 @@ function I3Audit_ItemCard({
                         <ChoiceChips
                             label={
                                 template.variants.length > 0
-                                    ? variantQuestion(template, "Which one would you like?")
-                                    : "Do you need one?"
+                                    ? variantQuestion(template, wording.whichWant)
+                                    : wording.doNeed
                             }
                             options={wantOptions}
                             value={answer.wantVariantId}
@@ -638,6 +743,7 @@ function I3Audit_ItemCard({
                         />
                         {visible.has("size") && (
                             <SizeField
+                                voice={voice}
                                 id={`${idPrefix}-size`}
                                 template={template}
                                 value={answer.size}
@@ -657,11 +763,11 @@ function I3Audit_ItemCard({
                         otherPicked
                             ? "Which one? Brand and model"
                             : answer.has === "own"
-                              ? "What do you use? Brand, model"
+                              ? wording.ownPlaceholder
                               : answer.has === "unsure"
-                                ? "Why not sure? Anything you know helps"
+                                ? wording.unsurePlaceholder
                                 : held && answer.has === "no"
-                                  ? "What happened to it, if you know"
+                                  ? wording.lostPlaceholder
                                   : "Condition, or anything else"
                     }
                 />
@@ -671,12 +777,14 @@ function I3Audit_ItemCard({
 }
 
 function SizeField({
+    voice,
     id,
     template,
     value,
     onChange,
     error,
 }: {
+    voice: I3AuditVoice;
     id: string;
     template: I3AuditTemplate;
     value: string;
@@ -691,7 +799,7 @@ function SizeField({
                 label={label}
                 value={value}
                 onChange={onChange}
-                placeholder={template.sizeHint ?? "Your size"}
+                placeholder={template.sizeHint ?? WORDING[voice].sizePlaceholder}
                 error={error}
                 className="max-w-56"
             />
@@ -796,11 +904,13 @@ function I3Audit_ProposalCard({
 }
 
 function I3Audit_ExtraRow({
+    voice,
     idPrefix,
     extra,
     onChange,
     onRemove,
 }: {
+    voice: I3AuditVoice;
     idPrefix: string;
     extra: I3AuditExtraItem;
     onChange: (patch: Partial<I3AuditExtraItem>) => void;
@@ -834,10 +944,10 @@ function I3Audit_ExtraRow({
                 aria-label="Have or need"
             >
                 <ToggleGroupItem value="have" className="px-4">
-                    I have this
+                    {WORDING[voice].extraHave}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="need" className="px-4">
-                    I need this
+                    {WORDING[voice].extraNeed}
                 </ToggleGroupItem>
             </ToggleGroup>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[10rem_1fr]">

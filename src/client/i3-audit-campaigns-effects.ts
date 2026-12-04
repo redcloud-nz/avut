@@ -109,8 +109,18 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
     ],
-    // A new audit, or new answers to one: everything that reads the campaign's answers.
-    submitRequestForm: ({ organizationId, requestId }, { campaignId }) => [
+    // A new audit, or new answers to one: everything that reads the campaign's answers. The form is
+    // written too: its page navigates away (`meta.navigates`), and a return mustn't find the Draft.
+    submitRequestForm: ({ organizationId, requestId }, { auditId, campaignId }) => [
+        write(
+            trpc.i3AuditCampaigns.getRequestForm.queryKey({ organizationId, requestId }),
+            (old) =>
+                old && {
+                    ...old,
+                    formStatus: "Submitted",
+                    audit: { id: auditId, auditor: "Officer" as const },
+                },
+        ),
         invalidate(trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId, requestId })),
         invalidate(
             trpc.i3AuditCampaigns.getRequestAnswers.queryFilter({ organizationId, requestId }),

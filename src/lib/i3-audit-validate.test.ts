@@ -86,6 +86,25 @@ describe("answerErrors", () => {
     });
 });
 
+describe("answerErrors for an officer", () => {
+    it("speaks of the member, not to them", () => {
+        const yes = { ...EMPTY_ANSWER, has: "yes" as const };
+        const no = { ...EMPTY_ANSWER, has: "no" as const };
+        expect(answerErrors(yes, harness, null, "officer").variantId).toBe(
+            "Please pick which one they have.",
+        );
+        expect(
+            answerErrors({ ...yes, replace: true }, harness, heldComplete, "officer").replaceWith,
+        ).toBe("Same as they have, or a different one?");
+        expect(answerErrors(no, harness, null, "officer").wantVariantId).toBe(
+            "Please pick one, or say they don't need one.",
+        );
+        expect(
+            answerErrors({ ...no, wantVariantId: "falcon" }, harness, null, "officer").size,
+        ).toBe("Please give their size.");
+    });
+});
+
 describe("a template with no variants", () => {
     const lamp = { ...harness, variants: [], requireSN: false, sized: false };
     const heldLamp = {
