@@ -19,20 +19,32 @@ import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { I3AuditCampaignLink } from "@/components/entity-links/i3-audit-campaign-link";
 import { TeamLink } from "@/components/entity-links/team-link";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
+import { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
 import { describeSubmitted } from "./campaign-labels";
 import { D4HI3Module_CreateAuditCampaign_Dialog } from "./create-campaign-dialog";
 
-/** The organization's audit campaigns, newest first. A top-level page of the module, so no trail. */
-export function D4HI3Module_AuditCampaignList() {
+/**
+ * The organization's audit campaigns, newest first, or only one team's with `teamId` (team scope),
+ * which leaves out the Team column and fixes the New Campaign dialog's team. A top-level page of
+ * the module, so no trail.
+ */
+export function D4HI3Module_AuditCampaignList({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
     const { formatDateTime } = usePreferences();
+    const canCreate = useHasPermission({ i3Audit: ["create"] });
+    // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
+    const canViewTeam = useHasPermission({ team: ["view"] });
 
     const { data: i3AuditCampaigns } = useSuspenseQuery(
-        trpc.i3AuditCampaigns.listCampaigns.queryOptions({ organizationId: organization.id }),
+        trpc.i3AuditCampaigns.listCampaigns.queryOptions({
+            organizationId: organization.id,
+            teamId,
+        }),
     );
 
     type RowData = (typeof i3AuditCampaigns)[number];
@@ -45,12 +57,22 @@ export function D4HI3Module_AuditCampaignList() {
                     cell: (ctx) => <I3AuditCampaignLink campaign={ctx.row.original} />,
                     enableColumnFilter: false,
                 }),
-                col.accessor((row) => row.team.name, {
-                    id: "team",
-                    header: "Team",
-                    cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
-                    enableColumnFilter: false,
-                }),
+                // One team's list leaves the column out.
+                ...(teamId
+                    ? []
+                    : [
+                          col.accessor((row) => row.team.name, {
+                              id: "team",
+                              header: "Team",
+                              cell: (ctx) =>
+                                  canViewTeam ? (
+                                      <TeamLink team={ctx.row.original.team} />
+                                  ) : (
+                                      ctx.getValue()
+                                  ),
+                              enableColumnFilter: false,
+                          }),
+                      ]),
                 col.accessor("status", {
                     header: "Status",
                     cell: (ctx) => ctx.getValue(),
@@ -84,7 +106,7 @@ export function D4HI3Module_AuditCampaignList() {
                     cell: (ctx) => describeSubmitted(ctx.row.original.counts),
                 }),
             ]),
-        [formatDateTime],
+        [formatDateTime, teamId, canViewTeam],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
@@ -105,9 +127,11 @@ export function D4HI3Module_AuditCampaignList() {
         <Saratoga.Root>
             <Saratoga.Header>
                 <Saratoga.Title>Audit Campaigns</Saratoga.Title>
-                <Saratoga.Actions>
-                    <D4HI3Module_CreateAuditCampaign_Dialog />
-                </Saratoga.Actions>
+                {canCreate && (
+                    <Saratoga.Actions>
+                        <D4HI3Module_CreateAuditCampaign_Dialog teamId={teamId} />
+                    </Saratoga.Actions>
+                )}
             </Saratoga.Header>
             <div>
                 <Kaga.TableToolbar table={table} />

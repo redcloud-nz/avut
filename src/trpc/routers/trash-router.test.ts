@@ -401,11 +401,11 @@ describe("trash.recoverRecord / trash.purgeRecord", () => {
     });
 });
 
-describe("trash: Audit Campaigns are for system admins only", () => {
+describe("trash: Audit Campaigns gate on i3Audit:delete", () => {
     const T = {
         org: OrganizationId.create(),
         orgAdminUser: UserId.create(),
-        systemAdminUser: UserId.create(),
+        editorUser: UserId.create(),
         team: TeamId.create(),
         toRecover: I3AuditCampaignId.create(),
         toPurge: I3AuditCampaignId.create(),
@@ -438,10 +438,10 @@ describe("trash: Audit Campaigns are for system admins only", () => {
                 },
             });
         }
-        // An org admin who isn't a system admin, and a system admin who is a plain member.
+        // An org admin (who holds no I3 role), and an I3 editor. Roles are read from these rows.
         for (const [userId, role] of [
             [T.orgAdminUser, "admin"],
-            [T.systemAdminUser, "member"],
+            [T.editorUser, "member,i3-editor"],
         ] as const) {
             await db.organizationUser.create({
                 data: { id: nanoId16(), organizationId: T.org, userId, role },
@@ -449,7 +449,7 @@ describe("trash: Audit Campaigns are for system admins only", () => {
         }
     });
 
-    function makeCaller(userId: string, role: "user" | "admin") {
+    function makeCaller(userId: string, role: "user" | "admin" = "user") {
         return trashRouter.createCaller(
             createAuthenticatedMockContext({
                 user: { id: userId, role },
@@ -459,8 +459,8 @@ describe("trash: Audit Campaigns are for system admins only", () => {
         );
     }
 
-    it("hides them from, and refuses them to, an org admin who isn't a system admin", async () => {
-        const orgAdmin = makeCaller(T.orgAdminUser, "user");
+    it("hides them from, and refuses them to, an org admin, even one who is a system admin", async () => {
+        const orgAdmin = makeCaller(T.orgAdminUser, "admin");
         const rows = await orgAdmin.listTrash({ organizationId: T.org });
         expect(rows.filter((r) => r.type === "i3AuditCampaign")).toEqual([]);
 
@@ -472,9 +472,9 @@ describe("trash: Audit Campaigns are for system admins only", () => {
         );
     });
 
-    it("lists, recovers and purges them for a system admin", async () => {
-        const admin = makeCaller(T.systemAdminUser, "admin");
-        const rows = await admin.listTrash({ organizationId: T.org });
+    it("lists, recovers and purges them for an i3-editor", async () => {
+        const editor = makeCaller(T.editorUser);
+        const rows = await editor.listTrash({ organizationId: T.org });
         expect(rows.map((r) => [r.type, r.id]).sort()).toEqual(
             [
                 ["i3AuditCampaign", T.toPurge],
@@ -482,7 +482,7 @@ describe("trash: Audit Campaigns are for system admins only", () => {
             ].sort(),
         );
 
-        await admin.recoverRecord({
+        await editor.recoverRecord({
             organizationId: T.org,
             type: "i3AuditCampaign",
             id: T.toRecover,
@@ -491,7 +491,7 @@ describe("trash: Audit Campaigns are for system admins only", () => {
             "Active",
         );
 
-        await admin.purgeRecord({
+        await editor.purgeRecord({
             organizationId: T.org,
             type: "i3AuditCampaign",
             id: T.toPurge,

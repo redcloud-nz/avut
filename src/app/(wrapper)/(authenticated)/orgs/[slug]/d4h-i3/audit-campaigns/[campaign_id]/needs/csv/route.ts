@@ -17,8 +17,8 @@ import { fetchQuery, trpc } from "@/trpc/server";
 type Ctx = { params: Promise<{ slug: string; campaign_id: string }> };
 
 /**
- * An audit campaign's needs report as a CSV download, a row per need. For system admins only:
- * the procedure checks the caller, so this route doesn't.
+ * An audit campaign's needs report as a CSV download, a row per need. The procedure checks
+ * `i3Audit: view`, so this route doesn't.
  */
 export async function GET(_request: Request, { params }: Ctx) {
     const { slug, campaign_id } = await params;
@@ -45,7 +45,7 @@ export async function GET(_request: Request, { params }: Ctx) {
             },
         });
     } catch (error) {
-        // `fetchQuery` already turns FORBIDDEN (not a system admin) into Next's 403 and NOT_FOUND
+        // `fetchQuery` already turns FORBIDDEN (no `i3Audit: view`) into Next's 403 and NOT_FOUND
         // into its 404; an expired session reaches here as UNAUTHORIZED.
         if (error instanceof TRPCError && error.code === "UNAUTHORIZED") {
             return new Response("Sign in first.", { status: 401 });

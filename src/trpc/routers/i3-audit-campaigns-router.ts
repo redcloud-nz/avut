@@ -25,8 +25,7 @@ import { getConfiguredD4HAccessToken } from "@/server/d4h-access-token";
 import * as I3AuditCampaigns from "@/server/services/i3-audit-campaigns";
 import * as I3Audits from "@/server/services/i3-audits";
 
-import { i3AuditProcedure } from "../i3-audit-procedure";
-import { createTrpcRouter } from "../init";
+import { createTrpcRouter, organizationProcedure } from "../init";
 
 const I3AuditCampaignSummary = z.object({
     id: I3AuditCampaignId.schema,
@@ -84,7 +83,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * isn't in its D4H team, or it would have too many members.
      * @throws TRPCError(CONFLICT) if the campaign was sent meanwhile.
      */
-    addMembers: i3AuditProcedure
+    addMembers: organizationProcedure({ i3Audit: ["update", "send"] })
         .input(
             z.object({
                 campaignId: I3AuditCampaignId.schema,
@@ -114,7 +113,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * @throws TRPCError(BAD_REQUEST) if it's a Draft or isn't Active.
      * @throws TRPCError(CONFLICT) if its status changed meanwhile.
      */
-    archiveCampaign: i3AuditProcedure
+    archiveCampaign: organizationProcedure({ i3Audit: ["update"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(I3AuditCampaignRef)
         .mutation(async ({ ctx, input: { campaignId } }) => {
@@ -132,7 +131,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * @throws TRPCError(BAD_REQUEST) if the team isn't Active or has no D4H link, or the bundle is
      * Deleted.
      */
-    createCampaign: i3AuditProcedure
+    createCampaign: organizationProcedure({ i3Audit: ["create"] })
         .input(
             z.object({
                 teamId: TeamId.schema,
@@ -153,7 +152,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * @throws TRPCError(BAD_REQUEST) if it's a Draft, already Deleted, or has a submitted audit.
      * @throws TRPCError(CONFLICT) if its status changed meanwhile.
      */
-    deleteCampaign: i3AuditProcedure
+    deleteCampaign: organizationProcedure({ i3Audit: ["delete"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(I3AuditCampaignRef)
         .mutation(async ({ ctx, input: { campaignId } }) => {
@@ -167,7 +166,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * @throws TRPCError(BAD_REQUEST) if it has been sent.
      * @throws TRPCError(CONFLICT) if it was sent meanwhile.
      */
-    discardCampaign: i3AuditProcedure
+    discardCampaign: organizationProcedure({ i3Audit: ["delete"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(I3AuditCampaignRef)
         .mutation(async ({ ctx, input: { campaignId } }) => {
@@ -179,7 +178,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      *
      * @throws TRPCError(NOT_FOUND) if the audit campaign isn't in the organization.
      */
-    getCampaign: i3AuditProcedure
+    getCampaign: organizationProcedure({ i3Audit: ["view"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(I3AuditCampaignSummary.extend({ requests: z.array(I3AuditRequestSummary) }))
         .query(async ({ ctx, input: { campaignId } }) => {
@@ -192,7 +191,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      *
      * @throws TRPCError(NOT_FOUND) if the audit campaign isn't in the organization.
      */
-    getNeedsReport: i3AuditProcedure
+    getNeedsReport: organizationProcedure({ i3Audit: ["view"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(I3AuditNeedsReport)
         .query(async ({ ctx, input: { campaignId } }) => {
@@ -205,7 +204,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      *
      * @throws TRPCError(NOT_FOUND) if the audit campaign isn't in the organization.
      */
-    getNeedsReportCsv: i3AuditProcedure
+    getNeedsReportCsv: organizationProcedure({ i3Audit: ["view"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(z.string())
         .query(async ({ ctx, input: { campaignId } }) => {
@@ -218,7 +217,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      *
      * @throws TRPCError(NOT_FOUND) if the request isn't in the organization.
      */
-    getRequestAnswers: i3AuditProcedure
+    getRequestAnswers: organizationProcedure({ i3Audit: ["view"] })
         .input(z.object({ requestId: I3AuditRequestId.schema }))
         .output(
             z.object({
@@ -241,7 +240,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization, or the token doesn't
      * reach its D4H team.
      */
-    listAddableMembers: i3AuditProcedure
+    listAddableMembers: organizationProcedure({ i3Audit: ["view"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(
             z.array(
@@ -261,17 +260,21 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
     /**
      * The organization's Active I3 bundles, to pick one to send.
      */
-    listBundles: i3AuditProcedure.output(z.array(I3BundleSummary.schema)).query(async ({ ctx }) => {
-        return I3AuditCampaigns.listBundles(ctx);
-    }),
+    listBundles: organizationProcedure({ i3Audit: ["view"] })
+        .output(z.array(I3BundleSummary.schema))
+        .query(async ({ ctx }) => {
+            return I3AuditCampaigns.listBundles(ctx);
+        }),
 
     /**
-     * The organization's audit campaigns, newest first, with counts by status.
+     * The organization's audit campaigns, newest first, with counts by status. With a `teamId`,
+     * only that team's campaigns.
      */
-    listCampaigns: i3AuditProcedure
+    listCampaigns: organizationProcedure({ i3Audit: ["view"] })
+        .input(z.object({ teamId: TeamId.schema.optional() }))
         .output(z.array(I3AuditCampaignSummary))
-        .query(async ({ ctx }) => {
-            return I3AuditCampaigns.listCampaigns(ctx);
+        .query(async ({ ctx, input: { teamId } }) => {
+            return I3AuditCampaigns.listCampaigns(ctx, teamId);
         }),
 
     /**
@@ -280,7 +283,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      *
      * @throws TRPCError(PRECONDITION_FAILED) if the caller has no personal D4H token here.
      */
-    listTeams: i3AuditProcedure
+    listTeams: organizationProcedure({ i3Audit: ["view"] })
         .output(
             z.array(
                 z.object({
@@ -303,7 +306,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * @throws TRPCError(BAD_REQUEST) if the campaign has been sent (withdraw instead).
      * @throws TRPCError(CONFLICT) if it was sent meanwhile.
      */
-    removeRequest: i3AuditProcedure
+    removeRequest: organizationProcedure({ i3Audit: ["update"] })
         .input(z.object({ requestId: I3AuditRequestId.schema }))
         .output(I3AuditCampaignRef)
         .mutation(async ({ ctx, input: { requestId } }) => {
@@ -318,7 +321,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * @throws TRPCError(NOT_FOUND) if the request isn't in the organization.
      * @throws TRPCError(BAD_REQUEST) if the member has no email, isn't sent yet, or is withdrawn.
      */
-    resendRequest: i3AuditProcedure
+    resendRequest: organizationProcedure({ i3Audit: ["send"] })
         .input(z.object({ requestId: I3AuditRequestId.schema }))
         .output(
             z.object({
@@ -337,7 +340,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * @throws TRPCError(BAD_REQUEST) if it isn't Archived.
      * @throws TRPCError(CONFLICT) if its status changed meanwhile.
      */
-    restoreCampaign: i3AuditProcedure
+    restoreCampaign: organizationProcedure({ i3Audit: ["update"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(I3AuditCampaignRef)
         .mutation(async ({ ctx, input: { campaignId } }) => {
@@ -356,7 +359,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * @throws TRPCError(CONFLICT) if the campaign has already been sent.
      * @throws TRPCError(BAD_REQUEST) if it has no members, or D4H has an email for none of them.
      */
-    sendCampaign: i3AuditProcedure
+    sendCampaign: organizationProcedure({ i3Audit: ["send"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(I3AuditSendResult)
         .mutation(async ({ ctx, input: { campaignId } }) => {
@@ -372,7 +375,7 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      * @throws TRPCError(BAD_REQUEST) if the campaign is a Draft (remove instead), or the member is
      * already withdrawn.
      */
-    withdrawRequest: i3AuditProcedure
+    withdrawRequest: organizationProcedure({ i3Audit: ["update"] })
         .input(z.object({ requestId: I3AuditRequestId.schema }))
         .output(I3AuditCampaignRef)
         .mutation(async ({ ctx, input: { requestId } }) => {

@@ -287,11 +287,14 @@ function toCampaignSummary(
 
 /**
  * The organization's audit campaigns, newest first, each with its counts by status. Deleted
- * ones are left out: they're in the Rubbish bin.
+ * ones are left out: they're in the Rubbish bin. With a `teamId`, only that team's campaigns.
  */
-export async function listCampaigns(ctx: OrgServiceContext): Promise<I3AuditCampaignSummary[]> {
+export async function listCampaigns(
+    ctx: OrgServiceContext,
+    teamId?: TeamId,
+): Promise<I3AuditCampaignSummary[]> {
     const campaigns = await ctx.prisma.i3AuditCampaign.findMany({
-        where: { organizationId: ctx.organizationId, status: { not: "Deleted" } },
+        where: { organizationId: ctx.organizationId, status: { not: "Deleted" }, teamId },
         select: campaignSelect,
         orderBy: { createdAt: "desc" },
     });

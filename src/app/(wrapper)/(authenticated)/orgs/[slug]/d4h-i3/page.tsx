@@ -93,6 +93,37 @@ export default async function D4HI3_Index_Page(props: PageProps<`/orgs/[slug]/d4
                                 </Link>
                             </Item>
                         </Protect>
+                        <Protect permissions={{ i3Audit: ["view"] }}>
+                            <Item variant="outline" asChild>
+                                <Link href={route("/orgs/[slug]/d4h-i3/audit-campaigns", { slug })}>
+                                    <ItemContent>
+                                        <ItemTitle>Audit Campaigns</ItemTitle>
+                                        <ItemDescription>
+                                            Ask members to check the kit they hold, then fix D4H and
+                                            see what&apos;s needed
+                                        </ItemDescription>
+                                    </ItemContent>
+                                    <ItemActions>
+                                        <ChevronRightIcon className="size-4" />
+                                    </ItemActions>
+                                </Link>
+                            </Item>
+                        </Protect>
+                        <Protect permissions={{ i3Audit: ["view"] }}>
+                            <Item variant="outline" asChild>
+                                <Link href={route("/orgs/[slug]/d4h-i3/audits", { slug })}>
+                                    <ItemContent>
+                                        <ItemTitle>Audits</ItemTitle>
+                                        <ItemDescription>
+                                            Every submitted audit, and its differences from D4H
+                                        </ItemDescription>
+                                    </ItemContent>
+                                    <ItemActions>
+                                        <ChevronRightIcon className="size-4" />
+                                    </ItemActions>
+                                </Link>
+                            </Item>
+                        </Protect>
                     </ItemGroup>
                 </Std.IndexPage>
             </Std.ScrollContainer>

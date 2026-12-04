@@ -6,7 +6,6 @@
 
 import { ReactNode, useMemo } from "react";
 
-import { useIsSystemAdmin } from "@/hooks/use-is-system-admin";
 import { useOrganization } from "@/hooks/use-organization";
 import { hasAnyRoleWithPermissions } from "@/lib/permissions";
 import { trashableEntityList } from "@/lib/trash-registry";
@@ -20,18 +19,12 @@ import { trashableEntityList } from "@/lib/trash-registry";
  */
 export function RubbishNavGate({ children }: { children: ReactNode }) {
     const { roles } = useOrganization();
-    const isSystemAdmin = useIsSystemAdmin();
-
-    // A `"systemAdmin"` entity (Audit Campaigns) has no org permission resource: it's in the
-    // bin for a system admin, as `trash-router` decides.
     const canDeleteAny = useMemo(
         () =>
             trashableEntityList.some((entity) =>
-                entity.permission === "systemAdmin"
-                    ? isSystemAdmin
-                    : hasAnyRoleWithPermissions(roles, { [entity.permission]: ["delete"] }),
+                hasAnyRoleWithPermissions(roles, { [entity.permission]: ["delete"] }),
             ),
-        [roles, isSystemAdmin],
+        [roles],
     );
 
     return canDeleteAny ? children : null;

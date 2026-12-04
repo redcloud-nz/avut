@@ -21,17 +21,24 @@ import { I3AuditCampaignLink } from "@/components/entity-links/i3-audit-campaign
 import { I3AuditLink } from "@/components/entity-links/i3-audit-link";
 import { I3BundleLink } from "@/components/entity-links/i3-bundle-link";
 import { TeamLink } from "@/components/entity-links/team-link";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
+import { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
-/** The organization's audits, newest submit first. A top-level page of the module, so no trail. */
-export function D4HI3Module_AuditList() {
+/**
+ * The organization's audits, newest submit first, or only one team's with `teamId` (team scope),
+ * which leaves out the Team column. A top-level page of the module, so no trail.
+ */
+export function D4HI3Module_AuditList({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
     const { formatDateTime } = usePreferences();
+    // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
+    const canViewTeam = useHasPermission({ team: ["view"] });
 
     const { data: audits } = useSuspenseQuery(
-        trpc.i3Audits.listAudits.queryOptions({ organizationId: organization.id }),
+        trpc.i3Audits.listAudits.queryOptions({ organizationId: organization.id, teamId }),
     );
 
     type RowData = (typeof audits)[number];
@@ -44,12 +51,22 @@ export function D4HI3Module_AuditList() {
                     cell: (ctx) => <I3AuditLink audit={ctx.row.original} />,
                     enableColumnFilter: false,
                 }),
-                col.accessor((row) => row.team.name, {
-                    id: "team",
-                    header: "Team",
-                    cell: (ctx) => <TeamLink team={ctx.row.original.team} />,
-                    enableColumnFilter: false,
-                }),
+                // One team's list leaves the column out.
+                ...(teamId
+                    ? []
+                    : [
+                          col.accessor((row) => row.team.name, {
+                              id: "team",
+                              header: "Team",
+                              cell: (ctx) =>
+                                  canViewTeam ? (
+                                      <TeamLink team={ctx.row.original.team} />
+                                  ) : (
+                                      ctx.getValue()
+                                  ),
+                              enableColumnFilter: false,
+                          }),
+                      ]),
                 col.accessor((row) => row.bundle?.name ?? "", {
                     id: "bundle",
                     header: "Bundle",
@@ -80,7 +97,7 @@ export function D4HI3Module_AuditList() {
                     enableGlobalFilter: false,
                 }),
             ]),
-        [formatDateTime],
+        [formatDateTime, teamId, canViewTeam],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions

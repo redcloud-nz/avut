@@ -60,6 +60,18 @@ describe("Roles", () => {
         expect(can("member", { d4hNag: ["view"] })).toBe(false);
     });
 
+    it("gives I3 audits only to the I3 roles", () => {
+        expect(
+            roles.filter((role) =>
+                can(role, { i3Audit: ["view", "create", "update", "delete", "send"] }),
+            ),
+        ).toEqual(["i3-editor", "i3-admin"]);
+        // An owner or admin who works in I3 also holds an I3 role.
+        expect(can("owner", { i3Audit: ["view"] })).toBe(false);
+        expect(can("admin", { i3Audit: ["view"] })).toBe(false);
+        expect(can("member", { i3Audit: ["view"] })).toBe(false);
+    });
+
     describe("i3-editor", () => {
         // getLinkedPerson / listPersonLinks / getLinkedUser all require both halves.
         it("can read the user↔person link", () => {

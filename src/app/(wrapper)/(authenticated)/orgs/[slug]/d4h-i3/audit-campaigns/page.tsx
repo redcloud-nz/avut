@@ -15,7 +15,7 @@ export const metadata = {
     title: "Audit Campaigns",
 };
 
-// Unlinked and for system admins only: `i3AuditCampaigns` refuses anyone else.
+// The procedures check `i3Audit: view`, so this page doesn't.
 export default async function D4HI3Module_AuditCampaignList_Page(
     props: PageProps<"/orgs/[slug]/d4h-i3/audit-campaigns">,
 ) {

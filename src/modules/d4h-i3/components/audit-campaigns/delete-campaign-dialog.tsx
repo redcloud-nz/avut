@@ -25,7 +25,7 @@ import { ObjectName } from "@/components/ui/typography";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import type { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
@@ -46,6 +46,7 @@ export function D4HI3Module_DeleteAuditCampaign_Dialog({
 }) {
     const logger = useLogger("I3", "DeleteAuditCampaign");
     const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
     const router = useRouter();
     const returnFocus = useReturnFocus(returnFocusRef);
 
@@ -63,7 +64,13 @@ export function D4HI3Module_DeleteAuditCampaign_Dialog({
                     </>,
                 );
                 router.push(
-                    route("/orgs/[slug]/d4h-i3/audit-campaigns", { slug: organization.slug }),
+                    scopedRoute(
+                        {
+                            organization: "/orgs/[slug]/d4h-i3/audit-campaigns",
+                            team: "/teams/[slug]/d4h-i3/audit-campaigns",
+                        },
+                        {},
+                    ),
                 );
             },
         }),

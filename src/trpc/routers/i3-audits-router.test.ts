@@ -8,6 +8,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotConfiguredError } from "@/lib/errors";
 import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { Roles, type Permissions, type Role } from "@/lib/permissions";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
     I3AuditCampaignId,
@@ -100,8 +101,9 @@ describe("i3AuditsRouter", () => {
     const T = {
         org: OrganizationId.create(),
         otherOrg: OrganizationId.create(),
-        admin: UserId.create(),
-        owner: UserId.create(),
+        editor: UserId.create(),
+        alpineTeam: TeamId.create(),
+        alpineCampaign: I3AuditCampaignId.create(),
         team: TeamId.create(),
         otherTeam: TeamId.create(),
         helmet: I3TemplateId.create(),
@@ -265,32 +267,37 @@ describe("i3AuditsRouter", () => {
             .mockResolvedValue(accessToken as never);
     });
 
-    /** A system admin with no membership of the org. */
-    const admin = () =>
+    type Caller = ReturnType<typeof i3AuditsRouter.createCaller>;
+    type I3AuditAction = NonNullable<Permissions["i3Audit"]>[number];
+    const I3_AUDIT_ACTIONS: I3AuditAction[] = ["view", "create", "update", "delete", "send"];
+
+    /**
+     * What a role holds, read from its real statements on purpose: these tests then track the
+     * role definitions, so taking `i3Audit` from `i3-editor` fails them.
+     */
+    const permissionsOf = (role: Role) =>
+        Object.fromEntries(
+            Object.entries(Roles[role].statements).map(([resource, actions]) => [
+                resource,
+                [...actions],
+            ]),
+        ) as Permissions;
+
+    /** A caller holding `permissions` in the org (`null`: not a member). */
+    const callerWith = (permissions: Permissions | null, role?: "admin") =>
         i3AuditsRouter.createCaller(
             createAuthenticatedMockContext({
-                user: { id: T.admin, role: "admin" },
-                permissions: null,
+                user: { id: T.editor, role },
+                permissions,
                 prisma: db,
             }),
         );
 
-    /** An org owner without the system admin role. */
-    const owner = () =>
-        i3AuditsRouter.createCaller(
-            createAuthenticatedMockContext({
-                user: { id: T.owner },
-                permissions: { member: ["owner"], i3Bundle: ["view"], d4hEquipment: ["view"] },
-                prisma: db,
-            }),
-        );
+    /** An I3 editor of the org, the role every audit procedure is for. */
+    const editor = () => callerWith(permissionsOf("i3-editor"));
 
     /** Every procedure that names an audit or a campaign, called for the given ones. */
-    const callsFor = (
-        caller: ReturnType<typeof admin>,
-        auditId: I3AuditId,
-        campaignId: I3AuditCampaignId,
-    ) => ({
+    const callsFor = (caller: Caller, auditId: I3AuditId, campaignId: I3AuditCampaignId) => ({
         applyFixes: () => caller.applyFixes({ organizationId: T.org, auditId, keys: [SERIAL_KEY] }),
         getAudit: () => caller.getAudit({ organizationId: T.org, auditId }),
         listAuditDifferences: () => caller.listAuditDifferences({ organizationId: T.org, auditId }),
@@ -298,19 +305,90 @@ describe("i3AuditsRouter", () => {
             caller.listCampaignDifferences({ organizationId: T.org, campaignId }),
     });
 
-    it("refuses an org owner without the system admin role", async () => {
-        const calls = {
-            ...callsFor(owner(), john, T.campaign),
-            listAudits: () => owner().listAudits({ organizationId: T.org }),
+    describe("access", () => {
+        /** Every procedure, called for a made-up audit and campaign. */
+        const procedures = (caller: Caller) => ({
+            ...callsFor(caller, I3AuditId.create(), I3AuditCampaignId.create()),
+            listAudits: () => caller.listAudits({ organizationId: T.org }),
+        });
+        /** The `i3Audit` actions decision 3 of the plan maps each procedure to. */
+        const needs: Record<keyof ReturnType<typeof procedures>, I3AuditAction[]> = {
+            applyFixes: ["update"],
+            getAudit: ["view"],
+            listAuditDifferences: ["view"],
+            listAudits: ["view"],
+            listCampaignDifferences: ["view"],
         };
-        for (const [name, call] of Object.entries(calls)) {
-            await expect(call(), name).rejects.toMatchObject({ code: "FORBIDDEN" });
-        }
-        expect(getConfiguredD4HAccessToken).not.toHaveBeenCalled();
+        /** What `applyFixes` needs besides `i3Audit`: it writes D4H equipment and queues tasks. */
+        const d4h: Permissions = { d4hEquipment: ["update"], d4hTask: ["apply"] };
+
+        it("covers every procedure", () => {
+            expect(Object.keys(needs).sort()).toEqual(
+                Object.keys(i3AuditsRouter._def.procedures).sort(),
+            );
+        });
+
+        it("refuses a member, an admin, an owner, and a system admin who isn't a member", async () => {
+            const callers = {
+                member: callerWith(permissionsOf("member")),
+                admin: callerWith(permissionsOf("admin")),
+                owner: callerWith(permissionsOf("owner")),
+                "system admin": callerWith(null, "admin"),
+            };
+            for (const [who, caller] of Object.entries(callers)) {
+                for (const [name, call] of Object.entries(procedures(caller))) {
+                    await expect(call(), `${who}: ${name}`).rejects.toMatchObject({
+                        code: "FORBIDDEN",
+                    });
+                }
+            }
+            expect(getConfiguredD4HAccessToken).not.toHaveBeenCalled();
+        });
+
+        it("refuses each procedure to a caller holding every i3Audit action but its own", async () => {
+            for (const [name, actions] of Object.entries(needs)) {
+                const caller = callerWith({
+                    ...d4h,
+                    i3Audit: I3_AUDIT_ACTIONS.filter((action) => !actions.includes(action)),
+                });
+                const call = procedures(caller)[name as keyof typeof needs];
+                await expect(call(), name).rejects.toMatchObject({ code: "FORBIDDEN" });
+            }
+            expect(getConfiguredD4HAccessToken).not.toHaveBeenCalled();
+        });
+
+        it("lets a caller holding only the actions it needs past each procedure's gate", async () => {
+            for (const [name, actions] of Object.entries(needs)) {
+                const caller = callerWith({
+                    ...(name === "applyFixes" ? d4h : {}),
+                    i3Audit: actions,
+                });
+                const call = procedures(caller)[name as keyof typeof needs];
+                // The ids are made up, so most are refused further in, as NOT_FOUND.
+                const error = await call().then(
+                    () => null,
+                    (error: unknown) => error,
+                );
+                expect(error, name).not.toMatchObject({ code: "FORBIDDEN" });
+            }
+        });
+
+        it("refuses applyFixes without d4hEquipment: update or d4hTask: apply", async () => {
+            for (const permissions of [
+                { i3Audit: I3_AUDIT_ACTIONS, d4hTask: ["apply"] },
+                { i3Audit: I3_AUDIT_ACTIONS, d4hEquipment: ["update"] },
+            ] satisfies Permissions[]) {
+                await expect(
+                    procedures(callerWith(permissions)).applyFixes(),
+                    JSON.stringify(permissions),
+                ).rejects.toMatchObject({ code: "FORBIDDEN" });
+            }
+            expect(getConfiguredD4HAccessToken).not.toHaveBeenCalled();
+        });
     });
 
     it("is NOT_FOUND for another org's audit or campaign", async () => {
-        const calls = callsFor(admin(), elsewhere, T.otherCampaign);
+        const calls = callsFor(editor(), elsewhere, T.otherCampaign);
         for (const [name, call] of Object.entries(calls)) {
             await expect(call(), name).rejects.toMatchObject({ code: "NOT_FOUND" });
         }
@@ -320,7 +398,7 @@ describe("i3AuditsRouter", () => {
         vi.mocked(getConfiguredD4HAccessToken).mockRejectedValue(
             new NotConfiguredError("No personal D4H access token."),
         );
-        const { getAudit, ...calls } = callsFor(admin(), john, T.campaign);
+        const { getAudit, ...calls } = callsFor(editor(), john, T.campaign);
         for (const [name, call] of Object.entries(calls)) {
             await expect(call(), name).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
         }
@@ -329,7 +407,7 @@ describe("i3AuditsRouter", () => {
 
     describe("listAudits", () => {
         it("lists the org's audits, newest submit first, a withdrawn member's included", async () => {
-            const audits = await admin().listAudits({ organizationId: T.org });
+            const audits = await editor().listAudits({ organizationId: T.org });
 
             expect(audits.map((audit) => audit.id)).toEqual([ana, john]);
             expect(audits[1]).toEqual({
@@ -345,21 +423,23 @@ describe("i3AuditsRouter", () => {
 
     describe("getAudit", () => {
         it("gets what the member was asked and their answers, while they change them", async () => {
-            expect(await admin().getAudit({ organizationId: T.org, auditId: john })).toMatchObject({
-                memberName: "John Smith",
-                campaign: { id: T.campaign, name: "Winter", status: "Active" },
-                auditor: "Member",
-                recordedByName: null,
-                templates: [template],
-                heldItems: [heldHelmet],
-                answers,
-                canApply: true,
-                isMemberEditing: true,
-            });
+            expect(await editor().getAudit({ organizationId: T.org, auditId: john })).toMatchObject(
+                {
+                    memberName: "John Smith",
+                    campaign: { id: T.campaign, name: "Winter", status: "Active" },
+                    auditor: "Member",
+                    recordedByName: null,
+                    templates: [template],
+                    heldItems: [heldHelmet],
+                    answers,
+                    canApply: true,
+                    isMemberEditing: true,
+                },
+            );
         });
 
         it("can't have its fixes applied once its member is withdrawn", async () => {
-            expect(await admin().getAudit({ organizationId: T.org, auditId: ana })).toMatchObject({
+            expect(await editor().getAudit({ organizationId: T.org, auditId: ana })).toMatchObject({
                 canApply: false,
                 isMemberEditing: false,
             });
@@ -392,7 +472,7 @@ describe("i3AuditsRouter", () => {
 
         it("lists a campaign's submitted, not withdrawn, members' differences", async () => {
             expect(
-                await admin().listCampaignDifferences({
+                await editor().listCampaignDifferences({
                     organizationId: T.org,
                     campaignId: T.campaign,
                 }),
@@ -401,7 +481,7 @@ describe("i3AuditsRouter", () => {
 
         it("lists one audit's differences", async () => {
             expect(
-                await admin().listAuditDifferences({ organizationId: T.org, auditId: john }),
+                await editor().listAuditDifferences({ organizationId: T.org, auditId: john }),
             ).toEqual(johnsDifferences());
         });
     });
@@ -409,7 +489,7 @@ describe("i3AuditsRouter", () => {
     // After the differences' own tests: an apply queues a task, which they'd then see.
     describe("applyFixes", () => {
         it("queues the audit's selected task fix, reading whoami uncached", async () => {
-            const result = await admin().applyFixes({
+            const result = await editor().applyFixes({
                 organizationId: T.org,
                 auditId: john,
                 keys: [SERIAL_KEY, "gone:9"],
@@ -440,18 +520,57 @@ describe("i3AuditsRouter", () => {
 
         it("is BAD_REQUEST for a withdrawn member", async () => {
             await expect(
-                admin().applyFixes({ organizationId: T.org, auditId: ana, keys: [SERIAL_KEY] }),
+                editor().applyFixes({ organizationId: T.org, auditId: ana, keys: [SERIAL_KEY] }),
             ).rejects.toMatchObject({ code: "BAD_REQUEST" });
         });
 
         it("is BAD_REQUEST for more than 300 keys", async () => {
             await expect(
-                admin().applyFixes({
+                editor().applyFixes({
                     organizationId: T.org,
                     auditId: john,
                     keys: Array.from({ length: 301 }, (_, i) => `gone:${i}`),
                 }),
             ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        });
+    });
+
+    // Last: it adds an audit the earlier lists don't expect.
+    describe("listAudits with a teamId", () => {
+        let alpine: I3AuditId;
+
+        beforeAll(async () => {
+            await db.team.create({
+                data: { id: T.alpineTeam, organizationId: T.org, name: "Alpine" },
+            });
+            await db.i3AuditCampaign.create({
+                data: {
+                    id: T.alpineCampaign,
+                    organizationId: T.org,
+                    name: "Alpine winter",
+                    teamId: T.alpineTeam,
+                    d4hTeamId: TEAM_ID,
+                    d4hTeamName: "Rescue Team",
+                    templates: [template],
+                    sentAt: new Date("2026-11-20T09:00:00Z"),
+                },
+            });
+            alpine = await seedMember({
+                organizationId: T.org,
+                campaignId: T.alpineCampaign,
+                d4hMemberId: 44,
+                memberName: "Mia Stone",
+                submittedAt: new Date("2026-11-25T09:00:00Z"),
+            });
+        });
+
+        it("lists only that team's audits", async () => {
+            const byTeam = async (teamId?: TeamId) =>
+                (await editor().listAudits({ organizationId: T.org, teamId })).map(({ id }) => id);
+
+            expect(await byTeam(T.alpineTeam)).toEqual([alpine]);
+            expect(await byTeam(T.team)).toEqual([ana, john]);
+            expect(await byTeam()).toEqual([alpine, ana, john]);
         });
     });
 });

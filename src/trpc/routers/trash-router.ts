@@ -40,12 +40,10 @@ async function callerRoles(ctx: AuthenticatedOrganizationContext) {
 
 /**
  * Whether the caller can see and act on an entity's rows in the Rubbish bin: its `delete`
- * permission (#258), or, for an entity with no org permission resource (`"systemAdmin"`), being a
- * system admin.
+ * permission (#258).
  */
-function canDelete(ctx: AuthenticatedOrganizationContext, roles: Role[], type: TrashableEntityId) {
+function canDelete(roles: Role[], type: TrashableEntityId) {
     const { permission } = TrashableEntities[type];
-    if (permission === "systemAdmin") return ctx.auth.user.role === "admin";
     return hasAnyRoleWithPermissions(roles, { [permission]: ["delete"] });
 }
 
@@ -54,15 +52,12 @@ async function requireDeletePermission(
     ctx: AuthenticatedOrganizationContext,
     type: TrashableEntityId,
 ) {
-    if (canDelete(ctx, await callerRoles(ctx), type)) return;
+    if (canDelete(await callerRoles(ctx), type)) return;
 
-    const { label, permission } = TrashableEntities[type];
+    const { permission } = TrashableEntities[type];
     throw new TRPCError({
         code: "FORBIDDEN",
-        message:
-            permission === "systemAdmin"
-                ? `Only a system admin can recover or permanently delete a ${label}.`
-                : `You need ${permission}:delete to do that.`,
+        message: `You need ${permission}:delete to do that.`,
     });
 }
 
@@ -88,8 +83,7 @@ const trashRecordInput = z.object({ type: TrashableEntityIdSchema, id: z.string(
 export const trashRouter = createTrpcRouter({
     /**
      * Lists every `Deleted`-status record across the trashable-model registry
-     * (`src/lib/trash-registry.ts`) that the caller has `delete` permission on (a
-     * system-admin-only entity: that the caller is a system admin). Entities the
+     * (`src/lib/trash-registry.ts`) that the caller has `delete` permission on. Entities the
      * caller lacks `delete` permission for are silently omitted, rather than 403ing the whole
      * call — a screen mixing entities of differing permission is expected to show only what the
      * viewer can act on.
@@ -115,7 +109,7 @@ export const trashRouter = createTrpcRouter({
         .query(async ({ ctx }) => {
             const roles = await callerRoles(ctx);
             const types = trashableEntityList
-                .filter((entity) => canDelete(ctx, roles, entity.id))
+                .filter((entity) => canDelete(roles, entity.id))
                 .map((entity) => entity.id);
 
             const rows = await Trash.list(ctx, types);

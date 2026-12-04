@@ -20,8 +20,7 @@ import { recordStatusSchema } from "@/lib/validation";
 import { getConfiguredD4HAccessToken } from "@/server/d4h-access-token";
 import * as I3Audits from "@/server/services/i3-audits";
 
-import { i3AuditProcedure } from "../i3-audit-procedure";
-import { createTrpcRouter } from "../init";
+import { createTrpcRouter, organizationProcedure } from "../init";
 
 const I3AuditSummary = z.object({
     id: I3AuditId.schema,
@@ -45,7 +44,11 @@ export const i3AuditsRouter = createTrpcRouter({
      * reach its D4H team.
      * @throws TRPCError(BAD_REQUEST) if its campaign isn't Active, or its member is withdrawn.
      */
-    applyFixes: i3AuditProcedure
+    applyFixes: organizationProcedure({
+        i3Audit: ["update"],
+        d4hEquipment: ["update"],
+        d4hTask: ["apply"],
+    })
         .input(
             z.object({
                 auditId: I3AuditId.schema,
@@ -67,7 +70,7 @@ export const i3AuditsRouter = createTrpcRouter({
      *
      * @throws TRPCError(NOT_FOUND) if the audit isn't in the organization.
      */
-    getAudit: i3AuditProcedure
+    getAudit: organizationProcedure({ i3Audit: ["view"] })
         .input(z.object({ auditId: I3AuditId.schema }))
         .output(
             I3AuditSummary.extend({
@@ -95,7 +98,7 @@ export const i3AuditsRouter = createTrpcRouter({
      * @throws TRPCError(NOT_FOUND) if the audit isn't in the organization, or the token doesn't
      * reach its D4H team.
      */
-    listAuditDifferences: i3AuditProcedure
+    listAuditDifferences: organizationProcedure({ i3Audit: ["view"] })
         .input(z.object({ auditId: I3AuditId.schema }))
         .output(I3AuditDifferences)
         .query(async ({ ctx, input: { auditId } }) => {
@@ -104,11 +107,15 @@ export const i3AuditsRouter = createTrpcRouter({
         }),
 
     /**
-     * The organization's audits, newest submit first, withdrawn members' included.
+     * The organization's audits, newest submit first, withdrawn members' included. With a
+     * `teamId`, only that team's audits.
      */
-    listAudits: i3AuditProcedure.output(z.array(I3AuditSummary)).query(async ({ ctx }) => {
-        return I3Audits.listAudits(ctx);
-    }),
+    listAudits: organizationProcedure({ i3Audit: ["view"] })
+        .input(z.object({ teamId: TeamId.schema.optional() }))
+        .output(z.array(I3AuditSummary))
+        .query(async ({ ctx, input: { teamId } }) => {
+            return I3Audits.listAudits(ctx, teamId);
+        }),
 
     /**
      * A campaign's differences from D4H, read live, per submitted (and not withdrawn) member:
@@ -119,7 +126,7 @@ export const i3AuditsRouter = createTrpcRouter({
      * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization, or the token doesn't
      * reach its D4H team.
      */
-    listCampaignDifferences: i3AuditProcedure
+    listCampaignDifferences: organizationProcedure({ i3Audit: ["view"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(I3AuditDifferences)
         .query(async ({ ctx, input: { campaignId } }) => {

@@ -56,11 +56,9 @@ interface TrashableEntityDef {
         | "I3AuditCampaign";
     /**
      * The permission resource name — restoring or listing a row gates on
-     * `{ [permission]: ["delete"] }`. `"systemAdmin"` is for an entity with no org permission
-     * resource (Audit Campaigns are for system admins only): it gates on the caller being a
-     * system admin (`user.role === "admin"`) instead.
+     * `{ [permission]: ["delete"] }`.
      */
-    permission: "person" | "team" | "i3Template" | "i3Bundle" | "skillPackage" | "systemAdmin";
+    permission: "person" | "team" | "i3Template" | "i3Bundle" | "skillPackage" | "i3Audit";
     /**
      * Link to the entity's own detail page, or `null` if it isn't addressable by a single id —
      * `SkillGroup`/`Skill`'s detail page is keyed by (packageId, id), not a single id, so the
@@ -141,7 +139,7 @@ export const TrashableEntities = {
         id: "i3AuditCampaign",
         label: "Audit Campaign",
         objectType: "I3AuditCampaign",
-        permission: "systemAdmin",
+        permission: "i3Audit",
         href: (slug, id) =>
             route("/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]", {
                 slug,

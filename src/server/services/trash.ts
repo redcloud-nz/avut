@@ -174,7 +174,7 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
         async purge(ctx, id, name) {
             // All the team's audit campaigns and audits go with it, whatever their status, each with
             // its own `Purge` entry. Deliberately (#589, #633): this needs only the team's delete
-            // permission, not the system admin a campaign's own purge needs, and ignores each
+            // permission, not the i3Audit:delete a campaign's own purge needs, and ignores each
             // campaign's own retention.
             const [campaigns, audits] = await Promise.all([
                 ctx.prisma.i3AuditCampaign.findMany({
