@@ -1,19 +1,16 @@
 # Pattern: `EntityLink` entity-name links
 
 `EntityLink` (`src/components/entity-links/entity-link.tsx`) is the standard way to render
-an entity's name as a link to its detail page. It wraps `Link` in a shadcn `HoverCard`
-(`src/components/ui/hover-card.tsx`) so hovering (or focusing) the name always confirms
-what it links to before navigating — closing a gap where entity-name links used to exist
-in several inconsistent styles (bare `<Link>`, `hover:underline`,
-`underline-offset-2 hover:underline`) with no shared visual cue that they navigate anywhere.
+an entity's name as a link to its detail page. It gives every such link the same look (underlined
+on hover), in place of the several inconsistent styles there used to be.
 
-Design discussed in #299.
+Design discussed in #299. The hover card it started with was removed in #647.
 
 ---
 
 ## Use the wrapper, not `EntityLink` directly
 
-`EntityLink` itself is a thin primitive — `{ href, title, type, children? }` — but callers
+`EntityLink` itself is a thin primitive — `{ href, title }` — but callers
 should reach for the per-entity wrapper in `src/components/entity-links/`, not `EntityLink`
 directly:
 
@@ -32,14 +29,14 @@ directly:
 | I3 Bundle              | `I3BundleLink`             | `bundle: I3BundleRef`                                                              |
 | I3 Template            | `I3TemplateLink`           | `template: I3TemplateRef`                                                          |
 | Organisation Group     | `OrganizationGroupLink`    | `group: OrganizationGroupRef`                                                      |
-| Person                 | `PersonLink`               | `person: PersonRef & Partial<Pick<PersonData, "email">>`                           |
+| Person                 | `PersonLink`               | `person: PersonRef`                                                                |
 | Skill                  | `SkillLink`                | `skill: SkillRef`                                                                  |
 | Skill Group            | `SkillGroupLink`           | `group: SkillGroupRef`                                                             |
 | Skill Package          | `SkillPackageLink`         | `skillPackage: SkillPackageRef`                                                    |
-| Team                   | `TeamLink`                 | `team: TeamRef & Partial<Pick<TeamData, "description">>`                           |
+| Team                   | `TeamLink`                 | `team: TeamRef`                                                                    |
 | Team Membership        | `TeamMembershipLink`       | `teamMembership: TeamMembershipRef`                                                |
-| User (system admin)    | `UserLink`                 | `user: UserRef & Partial<Pick<UserData, "email">>`                                 |
-| User (org admin)       | `OrgUserLink`              | `user: UserRef & Partial<Pick<UserData, "email">>`                                 |
+| User (system admin)    | `UserLink`                 | `user: UserRef`                                                                    |
+| User (org admin)       | `OrgUserLink`              | `user: UserRef`                                                                    |
 
 `UserLink` goes to the system admin's user page (`/system/admin/users/[user_id]`), which only
 system admins can open. On an org-scoped page use `OrgUserLink`, which goes to the user's page in
@@ -71,17 +68,15 @@ The D4H wrappers have a few quirks of their own:
   scope, a record whose `owner` is another D4H team renders as plain text, since the team's
   catalogue doesn't have it; pass `owner` when you have it. They render only inside one of those
   two scopes (they throw elsewhere).
-- A catalogue record's `owner` (category, type, brand, model) is the resolved owner with its
-  `title`, which the hover card shows. A caller building the ref from a template's snapshot
-  titles adds the owner it looked up, or leaves it out.
+- A caller building a catalogue ref from a template's snapshot titles adds the `owner` it looked up,
+  or leaves it out.
 - D4H brand and model ids on an item can be `null`; render those as plain text at the call
   site rather than building a link.
 
 Each wrapper resolves its own route internally, so callers don't need a slug in scope just to
 render a link (drop it from `useMemo` deps if it's no longer used for anything else). The
 `route()` wrappers source `organization.slug` from `useOrganization()`; the catalogue links above
-take the slug from the current scope. Each renders whatever
-enrichment field it has as the `HoverCardContent` body:
+take the slug from the current scope.
 
 ```tsx
 // Table cell — no route()/organization.slug needed at the call site
@@ -101,18 +96,16 @@ cell: (ctx) => <PersonLink person={ctx.row.original} />;
 Only reach for `EntityLink` directly when adding a new entity type (see below) — never as a
 substitute for an existing wrapper.
 
-## Prop typing: intersect the `Ref` schema, don't hand-roll the shape
+## Prop typing: use the `Ref` schema, don't hand-roll the shape
 
-A wrapper's prop is typed as `<Entity>Ref & Partial<Pick<<Entity>Data, "<enrichment field>">>`
-— the `Ref` schema (`src/lib/schemas/<entity>.ts`) supplies `{id, name}` (or, for
-`TeamMembershipRef`, `{teamId, personId, name}` — team memberships have no single-id detail
-route), and the `Partial<Pick<...>>` half adds whatever extra field the hover card shows
-(`email` for `PersonLink`/`UserLink`, `description` for `TeamLink`). `TeamMembershipLink`
-has no enrichment field, so its prop is just `TeamMembershipRef`.
+A wrapper's prop is typed as `<Entity>Ref`, from `src/lib/schemas/<entity>.ts`: `{id, name}`, or for
+`TeamMembershipRef` `{teamId, personId, name}`, as team memberships have no single-id detail route.
+Add a field only when the link itself needs it, as the D4H catalogue links do with `owner`:
+`<Entity>Ref & Partial<Pick<<Entity>, "owner">>`.
 
 This is a structural type, not a request to construct a bare `Ref` at the call site: a
 caller already holding the full `PersonData`/`TeamData`/`UserData` (the common case) can
-pass it straight through — it satisfies the intersection as-is. Only construct a literal
+pass it straight through — it satisfies the type as-is. Only construct a literal
 `{id, name, ...}` object when the call site's data doesn't already carry an `id`/`name` in
 that shape (e.g. `organization-content.tsx`'s system-admin member row, which parses the
 router's plain `string` `userId` through `UserId.schema.parse` first to get a branded
@@ -128,9 +121,4 @@ use the `Ref` schema.
    `TeamMembershipRef` does) when it doesn't. A Ref may carry `title` instead of `name` when
    the record itself does, as the D4H records do.
 2. Add `src/components/entity-links/<entity>-link.tsx`, following an existing wrapper as a
-   template: resolve the route with `route()`, pass `title`/`type` to `EntityLink`, and put
-   any enrichment field in `children`.
-3. Only build the enrichment fields a wrapper actually needs right now. `EntityLink` never
-   fetches on hover — it renders only data the caller already has in hand (no loading state,
-   no round trip) — so don't widen a `Ref` schema speculatively for a field no call site
-   passes yet.
+   template: resolve the route with `route()` and pass it and the `title` to `EntityLink`.

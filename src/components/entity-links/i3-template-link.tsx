@@ -28,7 +28,6 @@ export function I3TemplateLink({ template }: I3TemplateLinkProps) {
                 { template_id: template.id },
             )}
             title={template.name}
-            type="Template"
         />
     );
 }

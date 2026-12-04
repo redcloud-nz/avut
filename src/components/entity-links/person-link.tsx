@@ -7,12 +7,12 @@
 
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
-import { PersonData, PersonRef } from "@/lib/schemas/person";
+import { PersonRef } from "@/lib/schemas/person";
 
 import { EntityLink } from "./entity-link";
 
 export type PersonLinkProps = {
-    person: PersonRef & Partial<Pick<PersonData, "email">>;
+    person: PersonRef;
 };
 
 export function PersonLink({ person }: PersonLinkProps) {
@@ -25,9 +25,6 @@ export function PersonLink({ person }: PersonLinkProps) {
                 person_id: person.id,
             })}
             title={person.name}
-            type="Person"
-        >
-            {person.email && <span className="text-muted-foreground">{person.email}</span>}
-        </EntityLink>
+        />
     );
 }

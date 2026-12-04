@@ -7,12 +7,12 @@
 
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
-import { TeamData, TeamRef } from "@/lib/schemas/team";
+import { TeamRef } from "@/lib/schemas/team";
 
 import { EntityLink } from "./entity-link";
 
 export type TeamLinkProps = {
-    team: TeamRef & Partial<Pick<TeamData, "description">>;
+    team: TeamRef;
 };
 
 export function TeamLink({ team }: TeamLinkProps) {
@@ -25,9 +25,6 @@ export function TeamLink({ team }: TeamLinkProps) {
                 team_id: team.id,
             })}
             title={team.name}
-            type="Team"
-        >
-            {team.description && <span className="text-muted-foreground">{team.description}</span>}
-        </EntityLink>
+        />
     );
 }

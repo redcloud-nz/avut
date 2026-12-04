@@ -24,11 +24,5 @@ export function D4HTeamLink({ team }: D4HTeamLinkProps) {
 
     if (teamSlug === null) return <>{team.title}</>;
 
-    return (
-        <EntityLink
-            href={route("/teams/[slug]/d4h", { slug: teamSlug })}
-            title={team.title}
-            type="D4H Team"
-        />
-    );
+    return <EntityLink href={route("/teams/[slug]/d4h", { slug: teamSlug })} title={team.title} />;
 }

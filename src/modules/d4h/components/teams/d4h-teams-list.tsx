@@ -96,7 +96,6 @@ export function D4HModule_Teams_List() {
                                               key={team.id}
                                               href={route("/teams/[slug]/d4h", { slug: team.slug })}
                                               title={team.name}
-                                              type="Team"
                                           />
                                       ),
                                   )}

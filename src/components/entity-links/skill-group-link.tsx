@@ -28,7 +28,6 @@ export function SkillGroupLink({ group }: SkillGroupLinkProps) {
                 { package_id: group.skillPackageId, group_id: group.id },
             )}
             title={group.name}
-            type="Skill Group"
         />
     );
 }
