@@ -53,6 +53,7 @@ import {
     SEND_SPACING_MS,
     sendCampaign,
     statusOf,
+    updateCampaign,
     withdrawRequest,
     type I3AuditSendDeps,
 } from "./i3-audit-campaigns";
@@ -1768,6 +1769,88 @@ describe("campaigns", () => {
             expect(await requireCampaignById(ctx(), deletedId)).toMatchObject({
                 status: "Deleted",
             });
+        });
+    });
+
+    describe("updateCampaign", () => {
+        const nameOf = async (campaignId: I3AuditCampaignId) =>
+            (await db.i3AuditCampaign.findUniqueOrThrow({ where: { id: campaignId } })).name;
+
+        /** The changes each rename logged (other updates, such as a send, log none). */
+        const renamesOf = async (campaignId: I3AuditCampaignId) => {
+            const entries = await db.logEntry.findMany({
+                where: { objectId: campaignId, objectType: "I3AuditCampaign", action: "Update" },
+            });
+            return entries
+                .map((entry) => entry.changes)
+                .filter((changes) => Array.isArray(changes) && changes.length > 0);
+        };
+
+        it("renames a Draft and a live campaign, logging the old and new name", async () => {
+            const { campaignId: draftId } = await draftWithMembers();
+            const { campaignId: liveId } = await draftWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId: liveId }, makeDeps());
+
+            for (const campaignId of [draftId, liveId]) {
+                const prev = await nameOf(campaignId);
+
+                expect(await updateCampaign(ctx(), campaignId, { name: "Renamed" })).toEqual({
+                    campaignId,
+                });
+
+                expect(await nameOf(campaignId)).toBe("Renamed");
+                expect(await renamesOf(campaignId)).toEqual([
+                    [{ type: "obj_mod", path: ["name"], prev, curr: "Renamed" }],
+                ]);
+            }
+        });
+
+        it("writes nothing for the name it already has", async () => {
+            const { campaignId } = await draftWithMembers();
+
+            await updateCampaign(ctx(), campaignId, { name: await nameOf(campaignId) });
+
+            expect(await renamesOf(campaignId)).toEqual([]);
+        });
+
+        it("refuses an Archived or a Deleted campaign, changing nothing", async () => {
+            for (const status of ["Archived", "Deleted"] as const) {
+                const { campaignId } = await draftWithMembers();
+                await db.i3AuditCampaign.update({ where: { id: campaignId }, data: { status } });
+                const name = await nameOf(campaignId);
+
+                await expect(
+                    updateCampaign(ctx(), campaignId, { name: "Renamed" }),
+                ).rejects.toBeInstanceOf(ValidationError);
+
+                expect(await nameOf(campaignId)).toBe(name);
+            }
+        });
+
+        it("refuses a campaign archived meanwhile, logging nothing", async () => {
+            const { campaignId } = await draftWithMembers();
+            const name = await nameOf(campaignId);
+            // Archived between the rename's read and its write.
+            const findFirst = db.i3AuditCampaign.findFirst.bind(db.i3AuditCampaign);
+            const spy = vi.spyOn(db.i3AuditCampaign, "findFirst").mockImplementationOnce(((
+                args: Parameters<typeof findFirst>[0],
+            ) =>
+                findFirst(args).then(async (campaign) => {
+                    await db.i3AuditCampaign.update({
+                        where: { id: campaignId },
+                        data: { status: "Archived" },
+                    });
+                    return campaign;
+                })) as unknown as typeof findFirst);
+            try {
+                await expect(
+                    updateCampaign(ctx(), campaignId, { name: "Renamed" }),
+                ).rejects.toBeInstanceOf(ConflictError);
+            } finally {
+                spy.mockRestore();
+            }
+            expect(await nameOf(campaignId)).toBe(name);
+            expect(await renamesOf(campaignId)).toEqual([]);
         });
     });
 

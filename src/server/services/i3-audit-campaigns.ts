@@ -22,6 +22,7 @@ import * as z from "zod";
 import { baseUrl } from "@/emails/base-url";
 import I3AuditRequestEmail, { i3AuditRequestSubject } from "@/emails/i3-audit-request";
 import type { Prisma } from "@/generated/prisma/client";
+import { diffObject } from "@/lib/diff";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { I3AuditForm } from "@/lib/forms";
 import { defaultCampaignName } from "@/lib/i3-audit-campaign-name";
@@ -511,6 +512,49 @@ export async function createCampaign(
             ],
         }),
     ]);
+    return { campaignId };
+}
+
+// Update
+
+/**
+ * Rename an Active campaign, Draft or live, logged as one entry. The name it already has writes
+ * nothing.
+ *
+ * @throws NotFoundError if the campaign isn't in the organization.
+ * @throws ValidationError if it isn't Active.
+ * @throws ConflictError if it was discarded, archived or deleted since it was read.
+ */
+export async function updateCampaign(
+    ctx: OrgServiceContext,
+    campaignId: I3AuditCampaignId,
+    update: { name: string },
+): Promise<{ campaignId: I3AuditCampaignId }> {
+    const campaign = await ctx.prisma.i3AuditCampaign.findFirst({
+        where: { id: campaignId, organizationId: ctx.organizationId },
+        select: { name: true, status: true },
+    });
+    if (!campaign) throw new NotFoundError(`I3AuditCampaign(id=${campaignId}) not found.`);
+    requireActive(campaign);
+
+    const changes = diffObject({ name: campaign.name }, { name: update.name });
+    if (changes.length === 0) return { campaignId };
+
+    await ctx.prisma.$transaction(async (tx) => {
+        const { count } = await tx.i3AuditCampaign.updateMany({
+            where: { id: campaignId, organizationId: ctx.organizationId, status: "Active" },
+            data: { name: update.name },
+        });
+        if (count === 0) {
+            throw new ConflictError(
+                `Audit Campaign ${campaign.name} changed meanwhile. Refresh and try again.`,
+            );
+        }
+        await ctx.logEvent(
+            { action: "Update", objectType: "I3AuditCampaign", objectId: campaignId, changes },
+            tx,
+        );
+    });
     return { campaignId };
 }
 

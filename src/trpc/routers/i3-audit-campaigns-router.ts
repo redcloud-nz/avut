@@ -485,6 +485,27 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         }),
 
     /**
+     * Rename an Active campaign, Draft or live.
+     *
+     * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization.
+     * @throws TRPCError(BAD_REQUEST) if it isn't Active.
+     * @throws TRPCError(CONFLICT) if it was discarded, archived or deleted meanwhile.
+     */
+    updateCampaign: organizationProcedure({ i3Audit: ["update"] })
+        .input(
+            z.object({
+                campaignId: I3AuditCampaignId.schema,
+                update: z.object({
+                    name: z.string().trim().min(1).max(I3_AUDIT_CAMPAIGN_NAME_MAX),
+                }),
+            }),
+        )
+        .output(I3AuditCampaignRef)
+        .mutation(async ({ ctx, input: { campaignId, update } }) => {
+            return I3AuditCampaigns.updateCampaign(ctx, campaignId, update);
+        }),
+
+    /**
      * Withdraw a member from a sent campaign: their link stops working at once; their request and
      * answers are kept, shown as Withdrawn.
      *

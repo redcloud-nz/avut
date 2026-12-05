@@ -40,7 +40,10 @@ function memberAuditsChanged(organizationId: string, campaignId: I3AuditCampaign
     ];
 }
 
-/** The campaign's status changed: its forms and audits carry it, and their fixes follow it. */
+/**
+ * The campaign's name or status changed: its forms and audits carry both, and their fixes follow
+ * its status.
+ */
 function campaignAuditsChanged(organizationId: string) {
     return [
         invalidate(trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId })),
@@ -160,6 +163,12 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
         invalidate(
             trpc.i3Audits.listCampaignDifferences.queryFilter({ organizationId, campaignId }),
         ),
+    ],
+    // Its name shows on its own pages, the list, its audits and its members' forms.
+    updateCampaign: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        ...campaignAuditsChanged(organizationId),
     ],
     // The member's link dies and they become re-addable.
     withdrawRequest: ({ organizationId }, { campaignId }) => [

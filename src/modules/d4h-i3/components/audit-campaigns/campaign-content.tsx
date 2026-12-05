@@ -70,10 +70,19 @@ import { D4HI3Module_ReaddAuditRequest_Dialog } from "./readd-request-dialog";
 import { D4HI3Module_RemoveAuditRequest_Dialog } from "./remove-request-dialog";
 import { D4HI3Module_RestoreAuditCampaign_Dialog } from "./restore-campaign-dialog";
 import { D4HI3Module_SendAuditCampaign_Dialog } from "./send-campaign-dialog";
+import { D4HI3Module_UpdateAuditCampaign_Dialog } from "./update-campaign-dialog";
 import { D4HI3Module_WithdrawAuditRequest_Dialog } from "./withdraw-request-dialog";
 
 const REQUEST_ACTIONS = ["view-answers", "resend", "remove", "withdraw", "re-add"] as const;
-const PAGE_ACTIONS = ["add-members", "send", "discard", "archive", "restore", "delete"] as const;
+const PAGE_ACTIONS = [
+    "add-members",
+    "send",
+    "update",
+    "discard",
+    "archive",
+    "restore",
+    "delete",
+] as const;
 
 type RequestAction = (typeof REQUEST_ACTIONS)[number];
 type PageAction = (typeof PAGE_ACTIONS)[number];
@@ -150,9 +159,9 @@ function lastActivityOf(request: {
 /**
  * An audit campaign's page: the campaign's record, its members by status, and the members
  * table, which the status strip filters. Hosts the page's dialogs, `?action=add-members` and, on a
- * Draft, `?action=send`; the record card's ⋮ ones, `?action=discard` on a Draft, `archive` on a
- * sent Active campaign, `restore` on an Archived one and `delete` on either until it has an audit;
- * and the per-request ones, `?action=…&requestId=…`:
+ * Draft, `?action=send`; the record card's pencil one, `?action=update`, and its ⋮ ones,
+ * `?action=discard` on a Draft, `archive` on a sent Active campaign, `restore` on an Archived one
+ * and `delete` on either until it has an audit; and the per-request ones, `?action=…&requestId=…`:
  * `view-answers` and, as the member's state allows, `resend`, `remove` (Draft), `withdraw` (sent)
  * and `re-add` (withdrawn). An officer fills in a member's form from their row. An `Officer`
  * campaign is never a Draft, and nothing is sent in it.
@@ -170,7 +179,7 @@ export function D4HI3Module_AuditCampaign_Content({
     const scopedRoute = useScopedRoute();
     const { formatDateTime } = usePreferences();
 
-    // One check per procedure gate: archive/restore/remove/withdraw and filling in a form need
+    // One check per procedure gate: rename/archive/restore/remove/withdraw and filling in a form need
     // `update`, delete/discard `delete`, send/resend `send`, and `addMembers` (add members, re-add)
     // both `update` and `send`.
     const mayUpdate = useHasPermission({ i3Audit: ["update"] });
@@ -220,6 +229,7 @@ export function D4HI3Module_AuditCampaign_Content({
     const canDelete = !isDraft && campaign.status !== "Deleted" && !hasAudit && mayDelete;
     const canAddMembers = isActive && mayAddMembers;
     const canSend = isDraft && isActive && maySend;
+    const canUpdate = isActive && mayUpdate;
     // The per-request actions, before the member's own state (which `RequestMenu` checks).
     const requestActions: RequestActionFlags = useMemo(
         () => ({
@@ -277,6 +287,7 @@ export function D4HI3Module_AuditCampaign_Content({
     const strandedAction =
         (action === "add-members" && !canAddMembers) ||
         (action === "send" && !canSend) ||
+        (action === "update" && !canUpdate) ||
         (action === "resend" && !requestActions.resend) ||
         (action === "remove" && !requestActions.remove) ||
         (action === "withdraw" && !(requestActions.withdraw && target && isWithdrawable(target))) ||
@@ -473,12 +484,21 @@ export function D4HI3Module_AuditCampaign_Content({
                 label="Audit Campaign"
                 updatedAt={campaign.updatedAt}
                 action={
-                    <RecordCardMenu
-                        actions={recordActions}
-                        category="Audit Campaigns"
-                        primary
-                        triggerRef={menuTriggerRef}
-                    />
+                    <>
+                        {canUpdate && (
+                            <D4HI3Module_UpdateAuditCampaign_Dialog
+                                campaign={campaign}
+                                open={action === "update"}
+                                onOpenChange={(open) => handlePageActionOpenChange("update", open)}
+                            />
+                        )}
+                        <RecordCardMenu
+                            actions={recordActions}
+                            category="Audit Campaigns"
+                            primary
+                            triggerRef={menuTriggerRef}
+                        />
+                    </>
                 }
             >
                 <CardContent>

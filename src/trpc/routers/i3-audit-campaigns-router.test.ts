@@ -11,6 +11,7 @@ import { Roles, type Permissions, type Role } from "@/lib/permissions";
 import type { D4HEquipmentListItem } from "@/lib/schemas/d4h/equipment-item";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
+    I3_AUDIT_CAMPAIGN_NAME_MAX,
     I3AuditCampaignId,
     I3AuditRequestId,
     I3AuditSessionId,
@@ -372,6 +373,10 @@ describe("i3AuditCampaignsRouter", () => {
             submitRequestForm: {
                 needs: ["update"],
                 call: (c) => c.submitRequestForm({ ...org, requestId, formData, version }),
+            },
+            updateCampaign: {
+                needs: ["update"],
+                call: (c) => c.updateCampaign({ ...org, campaignId, update: { name: "Renamed" } }),
             },
             withdrawRequest: {
                 needs: ["update"],
@@ -765,6 +770,13 @@ describe("i3AuditCampaignsRouter", () => {
                 editor().getCampaign({ organizationId: T.org, campaignId: R.otherCheck }),
             ).rejects.toMatchObject({ code: "NOT_FOUND" });
             await expect(
+                editor().updateCampaign({
+                    organizationId: T.org,
+                    campaignId: R.otherCheck,
+                    update: { name: "Renamed" },
+                }),
+            ).rejects.toMatchObject({ code: "NOT_FOUND" });
+            await expect(
                 editor().getRequestAnswers({ organizationId: T.org, requestId: R.otherRequest }),
             ).rejects.toMatchObject({ code: "NOT_FOUND" });
         });
@@ -843,6 +855,24 @@ describe("i3AuditCampaignsRouter", () => {
             await expect(editor().createCampaign(create)).rejects.toMatchObject({
                 code: "PRECONDITION_FAILED",
             });
+        });
+    });
+
+    describe("updateCampaign", () => {
+        it("renames a campaign, trimming the name, and refuses an empty or too long one", async () => {
+            const { campaignId } = await editor().createCampaign(create);
+            const campaign = { organizationId: T.org, campaignId };
+
+            for (const name of ["", "  ", "x".repeat(I3_AUDIT_CAMPAIGN_NAME_MAX + 1)]) {
+                await expect(
+                    editor().updateCampaign({ ...campaign, update: { name } }),
+                ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+            }
+            expect(
+                await editor().updateCampaign({ ...campaign, update: { name: " Renamed " } }),
+            ).toEqual({ campaignId });
+
+            expect((await editor().getCampaign(campaign)).name).toBe("Renamed");
         });
     });
 
