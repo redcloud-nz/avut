@@ -9,6 +9,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { OrganizationSettings } from "@/lib/schemas/organization-settings";
 import { UserId } from "@/lib/schemas/user";
+import { UserSettings } from "@/lib/schemas/user-settings";
 import { createMockPrisma } from "@/test/create-prisma-mock";
 import { createAuthenticatedMockContext } from "@/test/trpc-helpers";
 
@@ -396,6 +397,25 @@ describe("settings module requirements", () => {
         const settings = await update(T.heldOrg, "modules.d4h-i3", false);
 
         expect(settings.modules["d4h-i3"].enabled).toBe(false);
+    });
+});
+
+describe("settings updateUserSettingsSlice", () => {
+    it("logs a change, but not a write that changes nothing", async () => {
+        const db = createMockPrisma();
+        const caller = settingsRouter.createCaller(
+            createAuthenticatedMockContext({ user: { id: UserId.create() }, prisma: db }),
+        );
+        const saveTimeZone = (timeZone: string) =>
+            caller.updateUserSettingsSlice({ update: { slice: "display", patch: { timeZone } } });
+
+        const unchanged = await saveTimeZone(UserSettings.default().display.timeZone);
+        expect(unchanged).toEqual(UserSettings.default());
+        expect(await db.logEntry.findMany()).toHaveLength(0);
+
+        await saveTimeZone("America/New_York");
+        await saveTimeZone("America/New_York");
+        expect(await db.logEntry.findMany()).toHaveLength(1);
     });
 });
 
