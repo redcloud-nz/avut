@@ -20,7 +20,8 @@ Design and the lists still to convert: #634.
   `packages-list.tsx` (`src/modules/skill-track/components/`).
 - **`search`** on each column the search box should look at. It returns the text the cell shows, so the
   match can be highlighted.
-- **`stacked`** on the columns worth keeping on a narrow page. They go under the first column.
+- **`stacked`** on the columns worth keeping on a narrow page. They go under the first column. A control,
+  like a switch, is **`pinned`** instead and stays at the end of the row (`assessors-list.tsx`).
 
 ## The record's page
 

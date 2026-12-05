@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
+import { Switch } from "@/components/ui/switch";
+
 import { Ranger } from "./ranger";
 
 // Next's App Router brings its own React, which has ViewTransition. The installed one doesn't.
@@ -285,6 +287,27 @@ describe("Ranger.List keyboard", () => {
         press("ArrowLeft", { metaKey: true });
         press("ArrowLeft", { altKey: true });
         expect(focused()).toBe("Ann");
+    });
+
+    it("moves between switches, past a row without one", () => {
+        renderList({
+            columns: [
+                { id: "name", header: "Name", cell: (item) => item.name },
+                {
+                    id: "on",
+                    header: "On",
+                    pinned: true,
+                    cell: (item) =>
+                        item.id === "b" ? "Locked" : <Switch aria-label={item.name} />,
+                },
+            ],
+        });
+        const axe = screen.getByRole("switch", { name: "Axe" });
+        axe.focus();
+        fireEvent.click(axe);
+        expect(axe.getAttribute("aria-checked")).toBe("true");
+        press("ArrowDown");
+        expect(document.activeElement).toBe(screen.getByRole("switch", { name: "Cup" }));
     });
 
     it("is one tab stop, back at the first link after focus leaves", () => {

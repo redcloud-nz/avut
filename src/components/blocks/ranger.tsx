@@ -80,6 +80,8 @@ type RangerColumn<TRecord> = {
     optional?: "shown" | "hidden";
     /** On a narrow page, show this column under the first one. The other columns are hidden there. */
     stacked?: boolean;
+    /** On a narrow page, keep this column at the end of the row. For a control, like a switch. */
+    pinned?: boolean;
     /** Share of the table's width relative to the other columns. Default 1. */
     width?: number;
     /** The tabs (their `value`s) that have this column. Default all of them. */
@@ -139,7 +141,7 @@ type RangerListProps<TRecord> = {
  *
  * Arrow keys move between links in both directions (see `useRangerNavigation`). When the page is
  * narrow (a container query at 36rem, as the sidebar takes width from the page), each row collapses
- * to its first column over the `stacked` ones.
+ * to its first column over the `stacked` ones, with any `pinned` ones at the end.
  */
 function RangerList<TRecord extends { id: string | number }>({
     id,
@@ -438,7 +440,10 @@ function RangerRow<TRecord>({
                     data-search={column.search && ""}
                     className={cn(
                         CELL_CLASS,
-                        "hidden truncate @xl:table-cell",
+                        "truncate",
+                        column.pinned
+                            ? "w-32 pr-4 text-right @xl:text-left"
+                            : "hidden @xl:table-cell",
                         link && "text-muted-foreground",
                     )}
                 >
