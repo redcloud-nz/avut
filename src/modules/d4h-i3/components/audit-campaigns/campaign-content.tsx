@@ -8,7 +8,7 @@ import { ClipboardListIcon, GitCompareIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-import { useEffect, useMemo, useRef, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -729,7 +729,16 @@ function RequestMenu({
     const queryClient = useQueryClient();
     const router = useRouter();
     const scopedRoute = useScopedRoute();
-    const [isStarting, startAudit] = useTransition();
+    const [isStarting, setIsStarting] = useState(false);
+    const [isOpening, startOpening] = useTransition();
+
+    const isShowing = useRef(false);
+    useEffect(() => {
+        isShowing.current = true;
+        return () => {
+            isShowing.current = false;
+        };
+    }, []);
 
     const auditHref = scopedRoute(
         {
@@ -749,23 +758,24 @@ function RequestMenu({
         }),
     );
 
-    /** Claims a form nobody has started on, then opens it. */
-    function handleStartAudit() {
+    /** Claims a form nobody has started on, then opens it, unless the officer has left the page. */
+    async function handleStartAudit() {
         const input = { organizationId: organization.id, requestId: request.id };
-        startAudit(async () => {
-            try {
-                // Read afresh: claiming a form another officer has started on since this page loaded
-                // would take it from them. The form's page asks first.
-                const form = await queryClient.fetchQuery({
-                    ...trpc.i3AuditCampaigns.getRequestForm.queryOptions(input),
-                    staleTime: 0,
-                });
-                if (!form.officer && !form.audit) await claim.mutateAsync(input);
-            } catch {
-                // The form's page says what's wrong, or offers the claim again.
-            }
-            startAudit(() => router.push(auditHref));
-        });
+        // Not a transition: React would hold back the officer's own navigation until it finished.
+        setIsStarting(true);
+        try {
+            // Read afresh: claiming a form another officer has started on since this page loaded
+            // would take it from them. The form's page asks first.
+            const form = await queryClient.fetchQuery({
+                ...trpc.i3AuditCampaigns.getRequestForm.queryOptions(input),
+                staleTime: 0,
+            });
+            if (!form.officer && !form.audit && isShowing.current) await claim.mutateAsync(input);
+        } catch {
+            // The form's page says what's wrong, or offers the claim again.
+        }
+        setIsStarting(false);
+        if (isShowing.current) startOpening(() => router.push(auditHref));
     }
 
     return (
@@ -775,9 +785,9 @@ function RequestMenu({
                     variant="ghost"
                     size="icon"
                     aria-label={`Actions for ${request.memberName}`}
-                    disabled={isStarting}
+                    disabled={isStarting || isOpening}
                 >
-                    {isStarting ? <Spinner /> : <DropdownMenuTriggerIcon />}
+                    {isStarting || isOpening ? <Spinner /> : <DropdownMenuTriggerIcon />}
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

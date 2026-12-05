@@ -41,12 +41,14 @@ type WorkingCopy = {
 };
 
 /**
- * Holds a form's working copy until the app is reloaded. Nothing fetches it, so unlike the form's
- * own query, no refetch or hydration can put older answers in it. Null once it's been dropped.
+ * Holds one officer's working copy of a form until the app is reloaded. Nothing fetches it, so
+ * unlike the form's own query, no refetch or hydration can put older answers in it. Null once it's
+ * been dropped.
  */
-export const workingCopyQuery = (formId: string) =>
+export const workingCopyQuery = (userId: string | undefined, formId: string) =>
     queryOptions<WorkingCopy | null>({
-        queryKey: ["i3-audit-working-copy", formId],
+        // By user: another can sign in without the app being reloaded.
+        queryKey: ["i3-audit-working-copy", userId, formId],
         queryFn: skipToken,
         gcTime: Infinity,
     });
@@ -69,17 +71,18 @@ function currentCopy(copy: WorkingCopy | null | undefined, version: I3AuditAnswe
  * starts again when those are newer ones from somewhere else and nothing is unsaved.
  */
 export function useWorkingCopy(
+    userId: string | undefined,
     formId: string,
     { answers, version }: { answers: I3AuditResponseData; version: I3AuditAnswersVersion },
 ) {
     const client = useQueryClient();
-    const { queryKey } = workingCopyQuery(formId);
-    const { data: stored } = useQuery(workingCopyQuery(formId));
+    const { queryKey } = workingCopyQuery(userId, formId);
+    const { data: stored } = useQuery(workingCopyQuery(userId, formId));
     const copy = currentCopy(stored, version);
 
     useEffect(() => {
         client.setQueryData(
-            workingCopyQuery(formId).queryKey,
+            workingCopyQuery(userId, formId).queryKey,
             (latest) =>
                 currentCopy(latest, version) ?? {
                     sessionId: I3AuditSessionId.create(),
@@ -90,7 +93,7 @@ export function useWorkingCopy(
                 },
         );
         // `stored`: one that's dropped is started again.
-    }, [client, formId, answers, version, stored]);
+    }, [client, userId, formId, answers, version, stored]);
 
     return {
         answers: copy?.answers ?? answers,
@@ -132,15 +135,13 @@ export function useWorkingCopy(
  */
 export function showChangedElsewhere(
     client: QueryClient,
-    formId: string,
+    { queryKey }: ReturnType<typeof workingCopyQuery>,
     sent: I3AuditSaveVersion,
     latest: I3AuditAnswersVersion,
 ): boolean {
     const { sessionId } = sent.save;
     if (!isFromElsewhere(latest, { sessionId, startedFrom: sent.savedAt })) return false;
-    client.setQueryData(workingCopyQuery(formId).queryKey, (copy) =>
-        copy?.sessionId === sessionId ? null : copy,
-    );
+    client.setQueryData(queryKey, (copy) => (copy?.sessionId === sessionId ? null : copy));
     const message = "This audit was changed somewhere else. Showing the latest answers.";
     toast.info(message, { id: message });
     return true;

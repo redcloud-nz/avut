@@ -52,6 +52,9 @@ export function D4HI3Module_AuditCampaign_RequestAudit_Content({
             organizationId: organization.id,
             requestId,
         }),
+        // Kept while the page isn't showing: Back could otherwise restore a first load from before the
+        // officer took the form, and taking it again would drop their unsaved answers.
+        gcTime: Infinity,
         // The officer may have changed it on another device, Back can restore the page's first load,
         // and a reload can read the form before the save sent on leaving lands.
         refetchOnMount: "always",
@@ -99,6 +102,7 @@ function RequestAudit({ requestId, form }: { requestId: I3AuditRequestId; form: 
     const router = useRouter();
     const scopedRoute = useScopedRoute();
     const user = useCurrentUser();
+    const workingCopy = workingCopyQuery(user?.id, requestId);
 
     const holdsDraft = (latest: RequestForm) =>
         !closedReason(latest) &&
@@ -119,10 +123,10 @@ function RequestAudit({ requestId, form }: { requestId: I3AuditRequestId; form: 
         const latest = await refetchRequestForm(client, variables);
         if (!latest) return false;
         if (!holdsDraft(latest)) {
-            client.setQueryData(workingCopyQuery(requestId).queryKey, null);
+            client.setQueryData(workingCopy.queryKey, null);
             return false;
         }
-        return showChangedElsewhere(client, requestId, variables.version, latest.version);
+        return showChangedElsewhere(client, workingCopy, variables.version, latest.version);
     }
 
     const save = useMutation(

@@ -130,7 +130,10 @@ beforeEach(() => {
         vi.fn(() => new Promise(() => {})),
     );
 });
-afterEach(() => {
+afterEach(async () => {
+    // Send a call still waiting to be batched: tRPC would hold every later one behind it.
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    T.user.id = userId;
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -156,6 +159,7 @@ describe("returning to an officer's audit form with Back", () => {
             );
 
         const { unmount } = visit();
+        await act(() => vi.advanceTimersByTimeAsync(100));
         expect(comments()).toHaveValue("first load");
         edit("entered since");
         await act(() => vi.advanceTimersByTimeAsync(3000));
@@ -171,6 +175,17 @@ describe("returning to an officer's audit form with Back", () => {
     it("keeps a campaign member's answers", async () => {
         await expectAnswersKept(
             (server) => server.setQueryData(requestFormKey, requestForm),
+            <D4HI3Module_AuditCampaign_RequestAudit_Content requestId={requestId} />,
+        );
+    });
+
+    it("keeps a campaign member's answers when the page was loaded before the officer took it", async () => {
+        // Every read since the first load finds it theirs.
+        vi.mocked(fetch).mockImplementation(async (url) =>
+            String(url).includes("getRequestForm") ? answered(requestForm) : new Promise(() => {}),
+        );
+        await expectAnswersKept(
+            (server) => server.setQueryData(requestFormKey, { ...requestForm, officer: null }),
             <D4HI3Module_AuditCampaign_RequestAudit_Content requestId={requestId} />,
         );
     });
@@ -377,4 +392,52 @@ describe.each(kinds)("$kind left with answers the server doesn't have", (kind) =
         await leaveAndReturn();
         expect(comments()).toHaveValue("typed here");
     });
+});
+
+describe.each(kinds)("$kind opened by another officer, with no reload between", (kind) => {
+    const { key, data, content } = kind;
+
+    it("doesn't show the last officer's answers", async () => {
+        const client = makeQueryClient();
+        client.setQueryData<unknown>(key, data);
+        const visit = () =>
+            render(<QueryClientProvider client={client}>{content}</QueryClientProvider>);
+
+        const { unmount } = visit();
+        edit("the last officer's");
+        unmount();
+
+        T.user.id = UserId.create();
+        client.setQueryData<unknown>(key, {
+            ...data,
+            ...("officer" in data && { officer: { id: T.user.id, name: "Bo" } }),
+        });
+        visit();
+        expect(comments()).toHaveValue("first load");
+    });
+});
+
+it("doesn't show a refused save as an error once the officer takes the form back", async () => {
+    const takenByAnother = { ...requestForm, officer: { id: UserId.create(), name: "Bo" } };
+    vi.mocked(fetch).mockImplementation(async (url) =>
+        String(url).includes("getRequestForm") ? answered(takenByAnother) : refused(),
+    );
+    const client = makeQueryClient();
+    client.setQueryData(requestFormKey, requestForm);
+    render(
+        <QueryClientProvider client={client}>
+            <D4HI3Module_AuditCampaign_RequestAudit_Content requestId={requestId} />
+        </QueryClientProvider>,
+    );
+    edit("typed here");
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(screen.getByRole("button", { name: "Take over" })).toBeInTheDocument();
+
+    // As taking it over does.
+    await act(async () => {
+        client.setQueryData(requestFormKey, requestForm);
+        await vi.advanceTimersByTimeAsync(0);
+    });
+    edit("typed again");
+    expect(screen.queryByText("Error")).not.toBeInTheDocument();
 });

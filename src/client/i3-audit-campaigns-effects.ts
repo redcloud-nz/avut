@@ -83,7 +83,7 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
     // member's status changes, and who's changing their audit.
     claimRequest: ({ organizationId, requestId }, form) => [
         write(trpc.i3AuditCampaigns.getRequestForm.queryKey({ organizationId, requestId }), form),
-        write(workingCopyQuery(requestId).queryKey, null),
+        write(workingCopyQuery(form.officer?.id, requestId).queryKey, null),
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(
             trpc.i3AuditCampaigns.getCampaign.queryFilter({

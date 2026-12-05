@@ -25,6 +25,7 @@ import { I3TemplateId } from "@/lib/schemas/i3-template";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { TeamId } from "@/lib/schemas/team";
 import { UserId } from "@/lib/schemas/user";
+import { getD4HTeamMembers } from "@/server/d4h-api/client";
 import { fetchD4HTeamEquipmentItems } from "@/server/d4h-api/equipment";
 import { listFitsForD4HTeam } from "@/server/services/i3-templates";
 import { createMockPrisma } from "@/test/create-prisma-mock";
@@ -627,7 +628,8 @@ describe("standalone audits", () => {
         otherBundle: I3BundleId.create(),
         helmet: I3TemplateId.create(),
     };
-    const db = createMockPrisma();
+    // prisma-mock has no raw SQL. Only starting a draft uses it, for its lock.
+    const db = Object.assign(createMockPrisma(), { $executeRaw: vi.fn() });
     const accessToken = { id: "d4h-token-fixture-id" } as unknown as D4HAccessToken_ServerOnly;
 
     const ctxOf = (id: UserId, organizationId = S.org) =>
@@ -772,6 +774,25 @@ describe("standalone audits", () => {
             // Once submitted, it's a new audit.
             await submit(ana(), { formInstanceId: id, answers });
             expect(await start()).not.toBe(id);
+        });
+
+        it("returns the draft another start made while this one read D4H", async () => {
+            let other: FormInstanceId | undefined;
+            vi.mocked(fetchD4HTeamEquipmentItems).mockImplementationOnce(async () => {
+                other = await start();
+                return [item(1, 42, HELMET_KIND)];
+            });
+
+            expect(await start()).toBe(other);
+            expect(await listDrafts(ana())).toHaveLength(1);
+        });
+
+        it("finds a member added in D4H since its members were cached", async () => {
+            vi.mocked(getD4HTeamMembers).mockResolvedValueOnce([]);
+
+            const id = await start();
+
+            expect((await requireDraftById(ana(), id)).memberName).toBe("John Smith");
         });
 
         it("refuses an unlinked team, a member not in the D4H team, and nothing to check", async () => {

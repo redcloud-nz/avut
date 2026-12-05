@@ -11,11 +11,12 @@ import { toast } from "sonner";
 
 import { useMutation, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 
-import { showChangedElsewhere } from "@/client/i3-audit-answers";
+import { showChangedElsewhere, workingCopyQuery } from "@/client/i3-audit-answers";
 import { i3AuditsEffects, refetchDraft } from "@/client/i3-audits-effects";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { trpcErrorCode } from "@/components/errors/describe-error";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
@@ -115,6 +116,7 @@ function DraftAudit_Form({
     const organization = useOrganization();
     const router = useRouter();
     const scopedRoute = useScopedRoute();
+    const workingCopy = workingCopyQuery(useCurrentUser()?.id, draft.id);
 
     /**
      * After a save or submit was refused: show the latest answers.
@@ -127,7 +129,7 @@ function DraftAudit_Form({
     ): Promise<boolean> {
         const latest = await refetchDraft(client, variables);
         return (
-            !!latest && showChangedElsewhere(client, draft.id, variables.version, latest.version)
+            !!latest && showChangedElsewhere(client, workingCopy, variables.version, latest.version)
         );
     }
 

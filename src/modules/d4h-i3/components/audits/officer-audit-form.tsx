@@ -5,13 +5,14 @@
 
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import type { MutationStatus } from "@tanstack/react-query";
 
 import { useWorkingCopy } from "@/client/i3-audit-answers";
 import { I3Audit_Form } from "@/components/i3-audit/i3-audit-form";
 import { SaveStatusIndicator } from "@/components/ui/save-status-indicator";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useDebouncedAutosave } from "@/hooks/use-debounced-autosave";
 import { useOnPageHide } from "@/hooks/use-on-page-hide";
 import type { I3AuditResponse, I3AuditSubject } from "@/lib/i3-audit-types";
@@ -68,7 +69,13 @@ export function D4HI3Module_OfficerAudit_Form({
     submitting: boolean;
     actions?: ReactNode;
 }) {
-    const copy = useWorkingCopy(formId, { answers, version });
+    const copy = useWorkingCopy(useCurrentUser()?.id, formId, { answers, version });
+
+    // A save refused before this copy was started isn't an error in it.
+    const startedFrom = copy.startedFrom.getTime();
+    useEffect(() => {
+        resetSave();
+    }, [startedFrom, resetSave]);
 
     async function sendSave() {
         try {
@@ -105,7 +112,7 @@ export function D4HI3Module_OfficerAudit_Form({
         // clipped at the page's edge, so the form still lines up with the title.
         <div className="-mx-2 overflow-x-clip px-2 md:-mx-4 md:px-4">
             <I3Audit_Form
-                key={copy.startedFrom.getTime()}
+                key={startedFrom}
                 voice="officer"
                 notice="Your answers save as you go."
                 subject={subject}

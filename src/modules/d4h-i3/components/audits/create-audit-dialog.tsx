@@ -6,7 +6,7 @@
 
 import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
-import { Suspense, useId, useTransition } from "react";
+import { Suspense, useId } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
@@ -49,6 +49,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
+import { useVisitKey } from "@/hooks/use-visit-key";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
@@ -65,48 +66,6 @@ const formSchema = z.object({
 });
 
 /**
- * Starts a standalone audit (or finds the officer's open draft of the same one) and opens it.
- * `starting` lasts until the draft's page is showing. Not the mutation's status: Next keeps this
- * page mounted, and a return to it would find the button still saying "Started".
- */
-function useStartAudit() {
-    const logger = useLogger("I3", "StartAudit");
-    const organization = useOrganization();
-    const router = useRouter();
-    const scopedRoute = useScopedRoute();
-    const [isOpening, startOpening] = useTransition();
-
-    const mutation = useMutation(
-        trpc.i3Audits.startDraft.mutationOptions({
-            meta: { effects: i3AuditsEffects.startDraft, navigates: true },
-            onError(error) {
-                logger.error("Failed to start the audit", error.message);
-                toast.error(`Failed to start the audit: ${error.message}`);
-            },
-            onSuccess({ formInstanceId }) {
-                startOpening(() =>
-                    router.push(
-                        scopedRoute(
-                            {
-                                organization: "/orgs/[slug]/d4h-i3/audits/drafts/[instance_id]",
-                                team: "/teams/[slug]/d4h-i3/audits/drafts/[instance_id]",
-                            },
-                            { instance_id: formInstanceId },
-                        ),
-                    ),
-                );
-            },
-        }),
-    );
-
-    return {
-        start: (input: { teamId: TeamId; bundleId: I3BundleId; d4hMemberId: number }) =>
-            mutation.mutate({ organizationId: organization.id, ...input }),
-        starting: mutation.isPending || isOpening,
-    };
-}
-
-/**
  * `?action=create` — self-triggered: the "New Audit" button lives here. Pick a team, one of its D4H
  * members and a bundle, then go to the new draft. Reads D4H with the caller's personal D4H token,
  * so without one the dialog says where to add it. With `teamId` (team scope) the team is fixed:
@@ -115,6 +74,7 @@ function useStartAudit() {
 export function D4HI3Module_CreateAudit_Dialog({ teamId }: { teamId?: TeamId }) {
     const [action, setAction] = useQueryState("action", parseAsStringLiteral(["create"] as const));
     const dialogOpen = action === "create";
+    const visit = useVisitKey();
 
     function handleOpenChange(open: boolean) {
         void setAction(open ? "create" : null, { history: open ? "push" : "replace" });
@@ -136,7 +96,7 @@ export function D4HI3Module_CreateAudit_Dialog({ teamId }: { teamId?: TeamId }) 
                 </DialogHeader>
                 <DialogBoundary>
                     <D4HI3Module_AuditCampaign_D4HGate>
-                        <CreateAudit_Body fixedTeamId={teamId} />
+                        <CreateAudit_Body key={visit} fixedTeamId={teamId} />
                     </D4HI3Module_AuditCampaign_D4HGate>
                 </DialogBoundary>
             </DialogContent>
@@ -144,9 +104,12 @@ export function D4HI3Module_CreateAudit_Dialog({ teamId }: { teamId?: TeamId }) 
     );
 }
 
+/** Keyed on the visit, so a return to the page starts with a fresh mutation. */
 function CreateAudit_Body({ fixedTeamId }: { fixedTeamId?: TeamId }) {
+    const logger = useLogger("I3", "CreateAudit_Body");
     const organization = useOrganization();
-    const { start, starting } = useStartAudit();
+    const router = useRouter();
+    const scopedRoute = useScopedRoute();
 
     const [{ data: teams }, { data: bundles }] = useSuspenseQueries({
         queries: [
@@ -171,8 +134,35 @@ function CreateAudit_Body({ fixedTeamId }: { fixedTeamId?: TeamId }) {
     const teamId = useWatch({ control: form.control, name: "teamId" });
     const team = teams.find((it) => it.id === teamId);
 
+    const mutation = useMutation(
+        trpc.i3Audits.startDraft.mutationOptions({
+            meta: { effects: i3AuditsEffects.startDraft, navigates: true },
+            onError(error) {
+                logger.error("Failed to start the audit", error.message);
+                toast.error(`Failed to start the audit: ${error.message}`);
+            },
+        }),
+    );
+
     const handleSubmit = form.handleSubmit(
-        ({ teamId, member, bundleId }) => start({ teamId, bundleId, d4hMemberId: member.id }),
+        ({ teamId, member, bundleId }) =>
+            mutation.mutate(
+                { organizationId: organization.id, teamId, bundleId, d4hMemberId: member.id },
+                {
+                    // Here, not on the mutation: an officer who has cancelled or left isn't taken to it.
+                    onSuccess({ formInstanceId }) {
+                        router.push(
+                            scopedRoute(
+                                {
+                                    organization: "/orgs/[slug]/d4h-i3/audits/drafts/[instance_id]",
+                                    team: "/teams/[slug]/d4h-i3/audits/drafts/[instance_id]",
+                                },
+                                { instance_id: formInstanceId },
+                            ),
+                        );
+                    },
+                },
+            ),
         (fieldErrors) => {
             console.warn("Form validation errors:", fieldErrors);
         },
@@ -317,7 +307,7 @@ function CreateAudit_Body({ fixedTeamId }: { fixedTeamId?: TeamId }) {
                 <MutationButton
                     type="submit"
                     form={formId}
-                    status={starting ? "pending" : "idle"}
+                    status={mutation.status}
                     disabled={teams.length === 0 || teamUnreachable || bundles.length === 0}
                     text={{ idle: "Start audit", pending: "Starting", success: "Started" }}
                 />

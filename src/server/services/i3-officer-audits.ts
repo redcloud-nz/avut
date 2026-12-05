@@ -569,13 +569,22 @@ export async function startDraft(
         d4hMemberId: number;
     },
 ): Promise<{ formInstanceId: FormInstanceId }> {
-    const open = (await loadDrafts(ctx)).find(
-        ({ data }) =>
-            data.teamId === teamId &&
-            data.bundleId === bundleId &&
-            data.d4hMemberId === d4hMemberId,
-    );
-    if (open) return { formInstanceId: open.id };
+    const findOpenDraft = async (client: Prisma.TransactionClient) => {
+        const draft = await client.formInstance.findFirst({
+            where: {
+                ...ownDrafts(ctx),
+                AND: [
+                    { formData: { path: ["teamId"], equals: teamId } },
+                    { formData: { path: ["bundleId"], equals: bundleId } },
+                    { formData: { path: ["d4hMemberId"], equals: d4hMemberId } },
+                ],
+            },
+            select: { id: true },
+        });
+        return draft && { formInstanceId: FormInstanceId.schema.parse(draft.id) };
+    };
+    const open = await findOpenDraft(ctx.prisma);
+    if (open) return open;
 
     const { name, d4hTeamId, d4hTeamName } = await requireLinkedTeam(ctx, teamId);
     const [{ bundle, templates }, recipients] = await Promise.all([
@@ -585,7 +594,11 @@ export async function startDraft(
     if (templates.length === 0) {
         throw new ValidationError(`${bundle.name} has nothing to check for ${name}.`);
     }
-    const member = recipients.find((recipient) => recipient.id === d4hMemberId);
+    const isMember = (recipient: { id: number }) => recipient.id === d4hMemberId;
+    const member =
+        recipients.find(isMember) ??
+        // Perhaps only just added in D4H, so not in the cached list.
+        (await readTeamRecipients(accessToken, d4hTeamId, { fresh: true })).find(isMember);
     if (!member) {
         throw new ValidationError(
             `D4H member ${d4hMemberId} isn't in ${d4hTeamName}. Refresh and try again.`,
@@ -599,7 +612,6 @@ export async function startDraft(
     });
     const [{ heldItems, response }] = members;
 
-    const formInstanceId = FormInstanceId.create();
     const formData: I3AuditDraftData = {
         teamId,
         d4hTeamId,
@@ -611,10 +623,19 @@ export async function startDraft(
         heldItems,
         answers: response,
     };
-    await ctx.prisma.formInstance.create({
-        data: { ...ownDrafts(ctx), id: formInstanceId, formData },
+    const lockKey = ["i3-audit-draft", ctx.userId, teamId, d4hMemberId, bundleId].join(":");
+    return ctx.prisma.$transaction(async (tx) => {
+        // One start at a time, so a second one finds the first one's draft.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+        const openNow = await findOpenDraft(tx);
+        if (openNow) return openNow;
+
+        const formInstanceId = FormInstanceId.create();
+        await tx.formInstance.create({
+            data: { ...ownDrafts(ctx), id: formInstanceId, formData },
+        });
+        return { formInstanceId };
     });
-    return { formInstanceId };
 }
 
 /**
