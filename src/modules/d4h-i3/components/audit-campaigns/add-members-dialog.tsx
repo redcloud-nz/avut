@@ -95,7 +95,6 @@ function AddMembers_Body({
     const idPrefix = useId();
 
     const emailsMembers = campaign.auditor === "Member";
-    const startsTicked = campaign.requests.length === 0;
 
     const { data: members } = useSuspenseQuery(
         trpc.i3AuditCampaigns.listAddableMembers.queryOptions({
@@ -108,6 +107,8 @@ function AddMembers_Body({
     // `I3_AUDIT_RECIPIENTS_MAX` counts the members not withdrawn, as the service does.
     const memberCount = campaign.requests.filter((request) => request.withdrawnAt === null).length;
     const room = Math.max(0, I3_AUDIT_RECIPIENTS_MAX - memberCount);
+    // Everyone starts ticked only when nobody is on the campaign (decision 14): withdrawn don't count.
+    const startsTicked = memberCount === 0;
 
     const [selected, setSelected] = useState<ReadonlySet<number>>(
         () =>
