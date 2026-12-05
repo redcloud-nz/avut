@@ -795,7 +795,7 @@ describe("i3AuditCampaignsRouter", () => {
     });
 
     describe("createCampaign", () => {
-        it("creates a Draft with no members, and lists it", async () => {
+        it("creates a campaign with no members, and lists it", async () => {
             const { campaignId } = await editor().createCampaign({
                 ...create,
                 name: "Winter check",
@@ -907,7 +907,7 @@ describe("i3AuditCampaignsRouter", () => {
             expect(sendEmail).not.toHaveBeenCalled();
         });
 
-        it("is BAD_REQUEST for a Draft with no members", async () => {
+        it("is BAD_REQUEST for a campaign with no members", async () => {
             const { campaignId } = await editor().createCampaign(create);
             await expect(
                 editor().sendCampaign({ organizationId: T.org, campaignId }),

@@ -436,7 +436,7 @@ describe("Trash service: Audit Campaigns", () => {
 describe("Trash service: a team's I3 audits", () => {
     /** The team's campaigns, with whether the one member of each submitted an audit. */
     const CAMPAIGNS = [
-        { name: "Draft", status: "Active", submitted: false },
+        { name: "Fresh", status: "Active", submitted: false },
         { name: "Active", status: "Active", submitted: true },
         { name: "Archived", status: "Archived", submitted: true },
         { name: "Deleted", status: "Deleted", submitted: false },

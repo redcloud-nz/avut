@@ -1282,14 +1282,17 @@ describe("campaigns", () => {
                 email: "ana.new@example.com",
                 deliveryStatus: "Unsent",
                 tokenHash: null,
-                openedAt,
+                // Withdrawing killed her link, so she starts over as not sent.
+                sentAt: null,
+                sentById: null,
+                openedAt: null,
                 heldItems,
             });
 
-            // Shown as Opened, but Send counts her: she hasn't been sent a link since.
+            // Not sent again, and Send counts her.
             const campaign = await requireCampaignById(ctx(), campaignId);
             expect(campaign.requests.find(({ id }) => id === ids[43])).toMatchObject({
-                status: "Opened",
+                status: "Unsent",
             });
             expect(campaign).toMatchObject({ toSend: 1, toSendNoEmail: 1 });
         });

@@ -40,6 +40,8 @@ type ReaddRequest = {
     id: I3AuditRequestId;
     d4hMemberId: number;
     memberName: string;
+    /** Set once they've submitted: Send skips them (`toSendWhere`), so they're sent from their ⋮. */
+    auditId: string | null;
 };
 
 /**
@@ -86,7 +88,13 @@ export function D4HI3Module_ReaddAuditRequest_Dialog({
                         </>,
                     );
                 } else {
-                    toast.success(<>{name} re-added. They&rsquo;ll get theirs at the next Send.</>);
+                    toast.success(
+                        request.auditId === null ? (
+                            <>{name} re-added. They&rsquo;ll get theirs at the next Send.</>
+                        ) : (
+                            <>{name} re-added. Send them theirs from their ⋮.</>
+                        ),
+                    );
                 }
                 props.onOpenChange?.(false);
             },
@@ -119,7 +127,10 @@ export function D4HI3Module_ReaddAuditRequest_Dialog({
                                     Their name and email are read fresh from D4H first. Anything
                                     they&rsquo;d answered before they were withdrawn is kept.
                                     They&rsquo;re emailed a new link, lasting {I3_AUDIT_TOKEN_DAYS}{" "}
-                                    days, at the next Send.
+                                    days,{" "}
+                                    {request.auditId === null
+                                        ? "at the next Send."
+                                        : "when you send it from their ⋮."}
                                 </p>
                             ) : (
                                 <p>

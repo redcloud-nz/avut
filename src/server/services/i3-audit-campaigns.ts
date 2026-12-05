@@ -848,10 +848,9 @@ async function markFailed(
  * Send each request its link in turn, `SEND_SPACING_MS` apart; one failure marks that request
  * `Failed` and the rest carry on (decision 14). Once the campaign is seen to be no longer Active,
  * the loop stops: that request and the rest get no link, and are marked `Failed` so that, if the
- * campaign is restored, they read as unsent, and Send (or Resend) applies. They count as `inactive`. A member
- * an officer has taken over, or one resent, meanwhile counts as `withdrawn`: this send emails them no
- * link either. Pass a context
- * bound to the send's batch.
+ * campaign is restored, they read as unsent, and Send (or Resend) applies. They count as
+ * `inactive`. A member an officer has taken over, or one resent, meanwhile counts as `withdrawn`:
+ * this send emails them no link either. Pass a context bound to the send's batch.
  */
 async function sendRequests(
     ctx: OrgServiceContext,
@@ -1331,11 +1330,13 @@ export type I3AuditAddResult = {
  *
  * - **A new member** gets a Draft `FormInstance` with the pre-filled answer and a request.
  * - **A withdrawn member** is re-added: the same request, `withdrawnAt` cleared and their name
- *   and email refreshed from D4H. Their held items, answers and progress are kept. In a `Member`
+ *   and email refreshed from D4H. Their held items and answers are kept, but they start over as
+ *   not sent (`sentAt` and `openedAt` cleared): withdrawing killed their link. In a `Member`
  *   campaign, a form an officer holds is handed back to them.
  *
- * Nobody is emailed (decision 2 of the no-Draft plan): they're `Unsent` until the next Send, or `NoEmail` when D4H has no email for them. An `Officer` campaign emails no one: they're
- * all `Unsent`, email or not. Every entry joins one `i3-audit-add-members` batch.
+ * Nobody is emailed (decision 2 of the no-Draft plan): they're `Unsent` until the next Send, or
+ * `NoEmail` when D4H has no email for them. An `Officer` campaign emails no one: they're all
+ * `Unsent`, email or not. Every entry joins one `i3-audit-add-members` batch.
  *
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
@@ -1444,7 +1445,7 @@ export async function addMembers(
             });
             const created = added.filter((entry) => !entry.reAdded);
 
-            // Re-added: the held items stay, since the saved answers refer to them.
+            // Re-added: the held items and answers stay, since the saved answers refer to the items.
             for (const { id, member, deliveryStatus } of added.filter((entry) => entry.reAdded)) {
                 await tx.i3AuditRequest.update({
                     where: { id, organizationId: ctx.organizationId },
@@ -1453,6 +1454,11 @@ export async function addMembers(
                         memberName: member.name,
                         email: member.email,
                         deliveryStatus,
+                        // Withdrawing killed their link, so they start over as not sent: Send
+                        // includes them (`toSendWhere`), and their ⋮ offers Send, not Resend.
+                        sentAt: null,
+                        sentBy: { disconnect: true },
+                        openedAt: null,
                         ...(emailsMembers && { formInstance: { update: { userId: null } } }),
                     },
                 });
