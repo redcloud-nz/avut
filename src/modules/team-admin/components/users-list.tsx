@@ -20,8 +20,8 @@ import { useTeam } from "@/hooks/use-team";
 import type { Permissions } from "@/lib/permissions";
 import { trpc } from "@/trpc/client";
 
+import { TeamAdmin_AddToTeam_Dialog } from "./add-to-team";
 import { TeamAdmin_Invitation_Menu } from "./invitation-menu";
-import { TeamAdmin_InviteToTeam_Dialog } from "./invite-to-team";
 
 // Module-level, so `useHasPermission`'s memo sees the same object each render.
 const MEMBER_UPDATE: Permissions = { member: ["update"] };
@@ -31,17 +31,17 @@ const MEMBER_UPDATE: Permissions = { member: ["update"] };
  * Names are plain text, since org admin's user pages may be out of reach here.
  *
  * With `member: ["update"]`, the permission every team invitation procedure takes, the team's
- * pending invitations are on a second tab, and **Invite** is beside **Grant Access**. Owns the
- * `?action=invite` param.
+ * pending invitations are on a second tab, and **Add** (in place of **Grant Access**) both grants
+ * access and invites. Owns the `?action=add` param.
  */
 export function TeamAdmin_Users_List() {
     const router = useRouter();
     const organization = useOrganization();
     const { id: teamId } = useTeam();
-    const canInvite = useHasPermission(MEMBER_UPDATE);
+    const canAdd = useHasPermission(MEMBER_UPDATE);
 
-    const [action, setAction] = useQueryState("action", parseAsStringLiteral(["invite"] as const));
-    const inviteButtonRef = useRef<HTMLButtonElement>(null);
+    const [action, setAction] = useQueryState("action", parseAsStringLiteral(["add"] as const));
+    const addButtonRef = useRef<HTMLButtonElement>(null);
 
     const { data: team } = useSuspenseQuery(
         trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }),
@@ -49,7 +49,7 @@ export function TeamAdmin_Users_List() {
     const teamIsActive = team.status === "Active";
 
     // One query or none, as a suspense query can't be disabled.
-    const invitationQueries = canInvite
+    const invitationQueries = canAdd
         ? [
               trpc.invitations.listTeamInvitations.queryOptions({
                   organizationId: organization.id,
@@ -64,9 +64,9 @@ export function TeamAdmin_Users_List() {
     useActionHotkeys([
         {
             verb: "create",
-            run: () => void setAction("invite", { history: "push" }),
-            enabled: canInvite && teamIsActive,
-            name: "Invite",
+            run: () => void setAction("add", { history: "push" }),
+            enabled: canAdd && teamIsActive,
+            name: "Add to team",
             category: "Users",
         },
     ]);
@@ -80,21 +80,21 @@ export function TeamAdmin_Users_List() {
                 // Replaces only the dialog's `?action=` entry, so Back still reaches this (now
                 // not-found) page. Accepted.
                 onSelfRevoked={() => router.replace("/user")}
-                actions={
-                    canInvite &&
+                addButton={
+                    canAdd &&
                     teamIsActive && (
                         <Button
-                            ref={inviteButtonRef}
+                            ref={addButtonRef}
                             variant="outline"
-                            onClick={() => setAction("invite", { history: "push" })}
+                            onClick={() => setAction("add", { history: "push" })}
                         >
                             <ObjectIcons.Create />{" "}
-                            <span className="sr-only md:not-sr-only">Invite</span>
+                            <span className="sr-only md:not-sr-only">Add</span>
                         </Button>
                     )
                 }
                 invitations={
-                    canInvite
+                    canAdd
                         ? {
                               records: invitations,
                               menu: (invitation) => (
@@ -105,12 +105,12 @@ export function TeamAdmin_Users_List() {
                 }
             />
 
-            <TeamAdmin_InviteToTeam_Dialog
+            <TeamAdmin_AddToTeam_Dialog
                 team={team}
-                returnFocusRef={inviteButtonRef}
-                open={action === "invite" && canInvite && teamIsActive}
+                returnFocusRef={addButtonRef}
+                open={action === "add" && canAdd && teamIsActive}
                 onOpenChange={(open) =>
-                    setAction(open ? "invite" : null, { history: open ? "push" : "replace" })
+                    setAction(open ? "add" : null, { history: open ? "push" : "replace" })
                 }
             />
         </>

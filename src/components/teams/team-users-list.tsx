@@ -46,7 +46,7 @@ export function Teams_TeamUsers_List({
     breadcrumbs,
     linkPeople = true,
     onSelfRevoked,
-    actions,
+    addButton,
     invitations,
 }: {
     teamId: TeamId;
@@ -56,8 +56,11 @@ export function Teams_TeamUsers_List({
     linkPeople?: boolean;
     /** Called after the signed-in user revokes their own grant, in place of closing the dialog. */
     onSelfRevoked?: () => void;
-    /** More buttons for the header, after **Grant Access**. */
-    actions?: ReactNode;
+    /**
+     * A button for the header in place of **Grant Access**, whose dialog the host owns (team
+     * admin's **Add**, which also invites). The grant dialog is then never opened.
+     */
+    addButton?: ReactNode;
     invitations?: {
         records: OrganizationInvitationData[];
         menu: (invitation: OrganizationInvitationData) => ReactNode;
@@ -117,19 +120,24 @@ export function Teams_TeamUsers_List({
                         {title}
                     </Saratoga.Title>
                     <Saratoga.Actions>
-                        {team.status === "Active" && (
-                            <Protect permissions={{ member: ["update"] }}>
-                                <Button
-                                    ref={grantButtonRef}
-                                    variant="outline"
-                                    onClick={() => setAction("grant-access", { history: "push" })}
-                                >
-                                    <ObjectIcons.Create />{" "}
-                                    <span className="sr-only md:not-sr-only">Grant Access</span>
-                                </Button>
-                            </Protect>
-                        )}
-                        {actions}
+                        {addButton !== undefined
+                            ? addButton
+                            : team.status === "Active" && (
+                                  <Protect permissions={{ member: ["update"] }}>
+                                      <Button
+                                          ref={grantButtonRef}
+                                          variant="outline"
+                                          onClick={() =>
+                                              setAction("grant-access", { history: "push" })
+                                          }
+                                      >
+                                          <ObjectIcons.Create />{" "}
+                                          <span className="sr-only md:not-sr-only">
+                                              Grant Access
+                                          </span>
+                                      </Button>
+                                  </Protect>
+                              )}
                     </Saratoga.Actions>
                 </Saratoga.Header>
 
