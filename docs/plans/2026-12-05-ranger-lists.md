@@ -99,7 +99,7 @@ as the worked example.
 
 ### Group B: D4H, D4H I3 and Attendance Reminders, org and team scope (`visual`)
 
-- [ ] **5. D4H: Equipment Categories and Brands** (`visual`)
+- [x] **5. D4H: Equipment Categories and Brands** (`visual`)
   - **Files:** `src/modules/d4h/components/catalogue/{categories-list,brands-list,category-content,brand-content}.tsx`,
     the `d4h/categories` and `d4h/brands` list and record pages under both `orgs/[slug]` and
     `teams/[slug]`

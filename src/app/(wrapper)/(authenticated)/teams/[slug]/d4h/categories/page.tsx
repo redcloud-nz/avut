@@ -8,6 +8,7 @@
 import { Metadata } from "next";
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HModule_Categories_List } from "@/modules/d4h/components/catalogue/categories-list";
 import { isTeamModuleUsable } from "@/server/module-flags";
@@ -43,9 +44,11 @@ export default async function Team_D4H_Categories_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <D4HModule_Categories_List />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <D4HModule_Categories_List />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

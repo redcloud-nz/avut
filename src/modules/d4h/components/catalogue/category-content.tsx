@@ -19,10 +19,12 @@ import {
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { D4HOwner } from "@/components/d4h/d4h-owner";
+import { SharedName } from "@/components/drilldown-transition";
 import { D4HEquipmentTypeLink } from "@/components/entity-links/d4h-equipment-type-link";
 import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
@@ -51,6 +53,12 @@ export function D4HModule_Category_Content({ categoryId }: { categoryId: number 
             }),
         ],
     });
+
+    const listHref = scopedRoute(
+        { organization: "/orgs/[slug]/d4h/categories", team: "/teams/[slug]/d4h/categories" },
+        {},
+    );
+    useBackHotkey(listHref, "Equipment Categories");
 
     const category = categories.find((c) => c.id === categoryId);
     if (!category) notFound();
@@ -98,21 +106,15 @@ export function D4HModule_Category_Content({ categoryId }: { categoryId: number 
     return (
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
-                items={[
-                    {
-                        label: "Equipment Categories",
-                        href: scopedRoute(
-                            {
-                                organization: "/orgs/[slug]/d4h/categories",
-                                team: "/teams/[slug]/d4h/categories",
-                            },
-                            {},
-                        ),
-                    },
-                ]}
+                drillUp
+                items={[{ label: "Equipment Categories", href: listHref }]}
             />
             <Saratoga.Header>
-                <Saratoga.Title>{category.title}</Saratoga.Title>
+                <Saratoga.Title>
+                    <SharedName name={`d4h-category-title-${category.id}`}>
+                        {category.title}
+                    </SharedName>
+                </Saratoga.Title>
                 <Saratoga.Actions>
                     <D4HModule_OpenRecordInD4H_Button
                         record="category"

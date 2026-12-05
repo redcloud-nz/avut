@@ -12,6 +12,7 @@ import { connection } from "next/server";
 import { TRPCError } from "@trpc/server";
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HModule_Brand_Content } from "@/modules/d4h/components/catalogue/brand-content";
 import { getOrganizationSettings } from "@/server/cache/organization-settings";
@@ -82,9 +83,11 @@ export default async function Team_D4H_Brand_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <D4HModule_Brand_Content brandId={brandId} />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <D4HModule_Brand_Content brandId={brandId} />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }
