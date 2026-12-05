@@ -68,7 +68,7 @@ as the worked example.
   - **Done when:** a new test covers a `null` row (no link, same cell count, click does nothing), the
     existing `d4h-entity-links.test.tsx` passes, `npm run check`.
 
-- [ ] **2. Admin: Users** (`visual`, `mechanical`)
+- [x] **2. Admin: Users** (`visual`, `mechanical`) — feat(org-admin): convert the Users list to Ranger (#634)
   - **Files:** `src/modules/org-admin/components/users/{users-list,user-content}.tsx`, the
     `orgs/[slug]/admin/users` pages, `content/help/admin/users.mdx` if its text no longer fits
   - **Do:** convert. Columns: Name; Email (searchable, stacked, optional shown); Person (a
