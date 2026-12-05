@@ -47,5 +47,5 @@ export function D4HEquipmentItemLink({ item, label, member }: D4HEquipmentItemLi
                   item_id: String(item.id),
               });
 
-    return <EntityLink href={href} title={title} type="D4H Equipment Item" />;
+    return <EntityLink href={href} title={title} />;
 }

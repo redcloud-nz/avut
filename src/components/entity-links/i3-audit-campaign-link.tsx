@@ -28,7 +28,6 @@ export function I3AuditCampaignLink({ campaign }: I3AuditCampaignLinkProps) {
                 { campaign_id: campaign.id },
             )}
             title={campaign.name}
-            type="Audit Campaign"
         />
     );
 }

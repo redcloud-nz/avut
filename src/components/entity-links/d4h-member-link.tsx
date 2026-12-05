@@ -36,7 +36,6 @@ export function D4HMemberLink({ member }: D4HMemberLinkProps) {
                 member_id: String(member.id),
             })}
             title={member.name}
-            type="D4H Member"
         />
     );
 }
