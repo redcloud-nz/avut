@@ -5,7 +5,7 @@
 
 "use client";
 
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -17,14 +17,15 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { SaveStatusIndicator } from "@/components/ui/save-status-indicator";
 import { useDebouncedAutosave } from "@/hooks/use-debounced-autosave";
 import { useLogger } from "@/hooks/use-logger";
+import { useOnPageHide } from "@/hooks/use-on-page-hide";
 import {
     DEFAULT_DISPLAY_PREFERENCES,
     formatDate,
     formatDateTime,
     type DisplayPreferences,
 } from "@/lib/datetime";
-import type { I3AuditAnswer, I3AuditResponse } from "@/lib/i3-audit-types";
-import type { I3AuditAnswerData, I3AuditResponseData } from "@/lib/schemas/i3-audit";
+import type { I3AuditResponse } from "@/lib/i3-audit-types";
+import { toResponseData } from "@/lib/i3-audit-validate";
 import { trpc, type RouterOutput } from "@/trpc/client";
 
 import { I3Audit_Form } from "./i3-audit-form";
@@ -170,21 +171,9 @@ function I3Audit_MemberDraft({
 
     // Hiding the page sends a save still waiting to go, unless a submit carries it. On a tab or
     // app switch the save is reliable; on a close it's best effort, as the browser may drop it.
-    const onHide = useEffectEvent(() => {
+    useOnPageHide(() => {
         if (!submitting) flush();
     });
-    useEffect(() => {
-        const onPageHide = () => onHide();
-        const onVisibilityChange = () => {
-            if (document.visibilityState === "hidden") onHide();
-        };
-        window.addEventListener("pagehide", onPageHide);
-        document.addEventListener("visibilitychange", onVisibilityChange);
-        return () => {
-            window.removeEventListener("pagehide", onPageHide);
-            document.removeEventListener("visibilitychange", onVisibilityChange);
-        };
-    }, []);
 
     function handleSubmit(response: I3AuditResponse) {
         if (submit.isPending) return;
@@ -286,22 +275,5 @@ function I3Audit_MemberSubmitted({
                 Change my answers
             </Button>
         </>
-    );
-}
-
-/**
- * The form's response as the procedures take it. The emailed form offers no "Using my own" and
- * no considered items (decision 4), so `own` never comes up and `proposals` is dropped.
- */
-function toResponseData({ held, missing, extras, comments }: I3AuditResponse): I3AuditResponseData {
-    return { held: toAnswersData(held), missing: toAnswersData(missing), extras, comments };
-}
-
-function toAnswersData(answers: Record<string, I3AuditAnswer>): Record<string, I3AuditAnswerData> {
-    return Object.fromEntries(
-        Object.entries(answers).map(([key, { has, ...rest }]) => [
-            key,
-            { ...rest, has: has === "own" ? null : has },
-        ]),
     );
 }

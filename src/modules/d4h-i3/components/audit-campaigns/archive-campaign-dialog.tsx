@@ -24,7 +24,7 @@ import { ObjectName } from "@/components/ui/typography";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import type { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
+import type { I3AuditCampaignId, I3Auditor } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
 /**
@@ -38,7 +38,7 @@ export function D4HI3Module_ArchiveAuditCampaign_Dialog({
     returnFocusRef,
     ...props
 }: ComponentProps<typeof Dialog> & {
-    campaign: { id: I3AuditCampaignId; name: string };
+    campaign: { id: I3AuditCampaignId; name: string; auditor: I3Auditor };
     /** The record card's ⋮, for focus to return to once the Archive item has gone. */
     returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
@@ -76,7 +76,8 @@ export function D4HI3Module_ArchiveAuditCampaign_Dialog({
                     <DialogTitle>Archive campaign</DialogTitle>
                     <DialogDescription>
                         Archive <ObjectName>{campaign.name}</ObjectName>. Its members and answers
-                        are kept, but it can&rsquo;t be changed or sent, its links stop working, and
+                        are kept, but it can&rsquo;t be changed
+                        {campaign.auditor === "Member" && " or sent, its links stop working,"} and
                         it drops out of the default Active filter. You can restore it later.
                     </DialogDescription>
                 </DialogHeader>

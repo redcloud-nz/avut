@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { ComponentProps, useEffect } from "react";
+import { ComponentProps, useEffect, type RefObject } from "react";
 import { toast } from "sonner";
 
 import { useMutation } from "@tanstack/react-query";
@@ -50,11 +50,16 @@ type SendCampaign = {
  */
 export function D4HI3Module_SendAuditCampaign_Dialog({
     campaign,
+    returnFocusRef,
     ...props
-}: ComponentProps<typeof Dialog> & { campaign: SendCampaign }) {
+}: ComponentProps<typeof Dialog> & {
+    campaign: SendCampaign;
+    /** Where focus goes once the send has taken its button away. */
+    returnFocusRef?: RefObject<HTMLElement | null>;
+}) {
     const logger = useLogger("I3", "SendAuditCampaign");
     const organization = useOrganization();
-    const returnFocus = useReturnFocus();
+    const returnFocus = useReturnFocus(returnFocusRef);
 
     const mutation = useMutation(
         trpc.i3AuditCampaigns.sendCampaign.mutationOptions({
