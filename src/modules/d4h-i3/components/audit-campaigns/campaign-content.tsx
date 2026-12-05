@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { type MenuActionProps } from "@/components/ui/menu-action";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
-import { RecordCardMenu } from "@/components/ui/record-card-actions";
+import { ActionsCard, RecordCardMenu } from "@/components/ui/record-card-actions";
 import { Spinner } from "@/components/ui/spinner";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useLogger } from "@/hooks/use-logger";
@@ -281,6 +281,8 @@ export function D4HI3Module_AuditCampaign_Content({
     }
     // A send tries every member of a Draft: `NoEmail` ones are checked against D4H again.
     const sendCount = campaign.counts.Unsent + campaign.counts.NoEmail;
+    const showSend = canSend && sendCount > 0;
+    const hasSecondary = showSend || !isDraft;
 
     // A param whose dialog can't open (a stale link, a back navigation, or the action's own
     // success) is cleared, so it can't open the dialog later when the state comes round again.
@@ -426,139 +428,137 @@ export function D4HI3Module_AuditCampaign_Content({
             />
             <Saratoga.Header>
                 <Saratoga.Title>{campaign.name}</Saratoga.Title>
-                <Saratoga.Actions>
-                    {!isDraft && (
-                        <Button asChild variant="outline">
-                            <Link
-                                href={scopedRoute(
-                                    {
-                                        organization:
-                                            "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
-                                        team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
-                                    },
-                                    { campaign_id: campaign.id },
-                                )}
-                            >
-                                <ClipboardListIcon />
-                                <span className="sr-only md:not-sr-only">Needs Report</span>
-                            </Link>
-                        </Button>
-                    )}
-                    {!isDraft && (
-                        <Button asChild variant="outline">
-                            <Link
-                                href={scopedRoute(
-                                    {
-                                        organization:
-                                            "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
-                                        team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
-                                    },
-                                    { campaign_id: campaign.id },
-                                )}
-                            >
-                                <GitCompareIcon />
-                                <span className="sr-only md:not-sr-only">Differences from D4H</span>
-                            </Link>
-                        </Button>
-                    )}
-                    {canAddMembers && (
-                        <Button
-                            variant="outline"
-                            onClick={() => handlePageActionOpenChange("add-members", true)}
-                        >
-                            <ObjectIcons.Create />
-                            <span className="sr-only md:not-sr-only">Add members</span>
-                        </Button>
-                    )}
-                    {canSend && (
-                        <Button
-                            disabled={sendCount === 0}
-                            onClick={() => handlePageActionOpenChange("send", true)}
-                        >
-                            <ObjectIcons.Invite /> Send to {sendCount}
-                        </Button>
-                    )}
-                </Saratoga.Actions>
             </Saratoga.Header>
-            <RecordCard
-                label="Audit Campaign"
-                updatedAt={campaign.updatedAt}
-                action={
-                    <>
-                        {canUpdate && (
-                            <D4HI3Module_UpdateAuditCampaign_Dialog
-                                campaign={campaign}
-                                open={action === "update"}
-                                onOpenChange={(open) => handlePageActionOpenChange("update", open)}
-                            />
-                        )}
-                        <RecordCardMenu
-                            actions={recordActions}
-                            category="Audit Campaigns"
-                            primary
-                            triggerRef={menuTriggerRef}
-                        />
-                    </>
-                }
-            >
-                <CardContent>
-                    <DataList>
-                        <RecordCardId label="ID" id={campaign.id} />
-                        <DataItem>
-                            <DataItemTitle>Name</DataItemTitle>
-                            <DataItemValue>{campaign.name}</DataItemValue>
-                        </DataItem>
-                        <DataItem>
-                            <DataItemTitle>Team</DataItemTitle>
-                            <DataItemValue>
-                                {canViewTeam ? (
-                                    <TeamLink team={campaign.team} />
-                                ) : (
-                                    campaign.team.name
+            <Saratoga.Columns className={hasSecondary ? undefined : "lg:grid-cols-1"}>
+                <Saratoga.Column slot="main">
+                    <RecordCard
+                        label="Audit Campaign"
+                        updatedAt={campaign.updatedAt}
+                        action={
+                            <>
+                                {canUpdate && (
+                                    <D4HI3Module_UpdateAuditCampaign_Dialog
+                                        campaign={campaign}
+                                        open={action === "update"}
+                                        onOpenChange={(open) =>
+                                            handlePageActionOpenChange("update", open)
+                                        }
+                                    />
                                 )}
-                            </DataItemValue>
-                        </DataItem>
-                        <DataItem>
-                            <DataItemTitle>Bundle</DataItemTitle>
-                            <DataItemValue>{campaign.bundleName ?? "—"}</DataItemValue>
-                        </DataItem>
-                        <DataItem>
-                            <DataItemTitle>Audited by</DataItemTitle>
-                            <DataItemValue>
-                                {auditor === "Officer" ? "Equipment officers" : "Each member"}
-                            </DataItemValue>
-                        </DataItem>
-                        <DataItem>
-                            <DataItemTitle>Status</DataItemTitle>
-                            <DataItemValue>{campaign.status}</DataItemValue>
-                        </DataItem>
-                        <DataItem>
-                            <DataItemTitle>
-                                {auditor === "Officer" ? "Started" : "Sent"}
-                            </DataItemTitle>
-                            <DataItemValue>
-                                {campaign.sentAt ? (
-                                    <>
-                                        <time
-                                            dateTime={campaign.sentAt.toISOString()}
-                                            className="block"
-                                        >
-                                            {formatDateTime(campaign.sentAt)}
-                                        </time>
-                                        {campaign.sentByName && (
-                                            <span className="text-muted-foreground">
-                                                by {campaign.sentByName}
-                                            </span>
+                                <RecordCardMenu
+                                    actions={recordActions}
+                                    category="Audit Campaigns"
+                                    primary
+                                    triggerRef={menuTriggerRef}
+                                />
+                            </>
+                        }
+                    >
+                        <CardContent>
+                            <DataList>
+                                <RecordCardId label="ID" id={campaign.id} />
+                                <DataItem>
+                                    <DataItemTitle>Name</DataItemTitle>
+                                    <DataItemValue>{campaign.name}</DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Team</DataItemTitle>
+                                    <DataItemValue>
+                                        {canViewTeam ? (
+                                            <TeamLink team={campaign.team} />
+                                        ) : (
+                                            campaign.team.name
                                         )}
-                                    </>
-                                ) : (
-                                    "Draft"
-                                )}
-                            </DataItemValue>
-                        </DataItem>
-                    </DataList>
-                </CardContent>
-            </RecordCard>
+                                    </DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Bundle</DataItemTitle>
+                                    <DataItemValue>{campaign.bundleName ?? "—"}</DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Audited by</DataItemTitle>
+                                    <DataItemValue>
+                                        {auditor === "Officer"
+                                            ? "Equipment officers"
+                                            : "Each member"}
+                                    </DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Status</DataItemTitle>
+                                    <DataItemValue>{campaign.status}</DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>
+                                        {auditor === "Officer" ? "Started" : "Sent"}
+                                    </DataItemTitle>
+                                    <DataItemValue>
+                                        {campaign.sentAt ? (
+                                            <>
+                                                <time
+                                                    dateTime={campaign.sentAt.toISOString()}
+                                                    className="block"
+                                                >
+                                                    {formatDateTime(campaign.sentAt)}
+                                                </time>
+                                                {campaign.sentByName && (
+                                                    <span className="text-muted-foreground">
+                                                        by {campaign.sentByName}
+                                                    </span>
+                                                )}
+                                            </>
+                                        ) : (
+                                            "Draft"
+                                        )}
+                                    </DataItemValue>
+                                </DataItem>
+                            </DataList>
+                        </CardContent>
+                    </RecordCard>
+                </Saratoga.Column>
+                {hasSecondary && (
+                    <Saratoga.Column slot="secondary">
+                        <ActionsCard>
+                            {showSend ? (
+                                <Button onClick={() => handlePageActionOpenChange("send", true)}>
+                                    <ObjectIcons.Invite /> Send to {sendCount}
+                                </Button>
+                            ) : null}
+                            {isDraft ? null : (
+                                <Button asChild variant="outline">
+                                    <Link
+                                        href={scopedRoute(
+                                            {
+                                                organization:
+                                                    "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
+                                                team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
+                                            },
+                                            { campaign_id: campaign.id },
+                                        )}
+                                    >
+                                        <ClipboardListIcon /> Needs Report
+                                    </Link>
+                                </Button>
+                            )}
+                            {isDraft ? null : (
+                                <Button asChild variant="outline">
+                                    <Link
+                                        href={scopedRoute(
+                                            {
+                                                organization:
+                                                    "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
+                                                team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
+                                            },
+                                            { campaign_id: campaign.id },
+                                        )}
+                                    >
+                                        <GitCompareIcon /> Differences from D4H
+                                    </Link>
+                                </Button>
+                            )}
+                        </ActionsCard>
+                    </Saratoga.Column>
+                )}
+            </Saratoga.Columns>
             {campaign.status === "Archived" && (
                 <Alert variant="info">
                     <AlertTitle>
@@ -577,21 +577,34 @@ export function D4HI3Module_AuditCampaign_Content({
                     </AlertTitle>
                 </Alert>
             )}
-            <D4HI3Module_AuditCampaign_StatusStrip
-                auditor={auditor}
-                statuses={statuses}
-                counts={campaign.counts}
-                activeStatus={activeStatus}
-                onSelect={(status) => {
-                    statusColumn?.setFilterValue(status ? [status] : undefined);
-                    table.setPageIndex(0);
-                }}
-            />
-            <div>
-                <Kaga.TableToolbar table={table} />
-                <Kaga.Table table={table} />
-                <Kaga.TablePagination table={table} />
-            </div>
+            <section className="space-y-2 pt-4">
+                <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-lg font-semibold tracking-tight">Members</h2>
+                    {canAddMembers && (
+                        <Button
+                            variant="outline"
+                            onClick={() => handlePageActionOpenChange("add-members", true)}
+                        >
+                            <ObjectIcons.Create /> Add members
+                        </Button>
+                    )}
+                </div>
+                <D4HI3Module_AuditCampaign_StatusStrip
+                    auditor={auditor}
+                    statuses={statuses}
+                    counts={campaign.counts}
+                    activeStatus={activeStatus}
+                    onSelect={(status) => {
+                        statusColumn?.setFilterValue(status ? [status] : undefined);
+                        table.setPageIndex(0);
+                    }}
+                />
+                <div>
+                    <Kaga.TableToolbar table={table} />
+                    <Kaga.Table table={table} />
+                    <Kaga.TablePagination table={table} />
+                </div>
+            </section>
 
             <D4HI3Module_AddAuditMembers_Dialog
                 campaign={campaign}
@@ -606,6 +619,7 @@ export function D4HI3Module_AuditCampaign_Content({
                     memberCount: sendCount,
                     noEmailCount: campaign.counts.NoEmail,
                 }}
+                returnFocusRef={menuTriggerRef}
                 open={action === "send" && canSend}
                 onOpenChange={(open) => handlePageActionOpenChange("send", open)}
             />

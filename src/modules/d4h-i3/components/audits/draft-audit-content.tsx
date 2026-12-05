@@ -23,6 +23,7 @@ import { useVisitKey } from "@/hooks/use-visit-key";
 import type { FormInstanceId } from "@/lib/schemas/form-instance";
 import { trpc, type RouterInput, type RouterOutput } from "@/trpc/client";
 
+import { D4HI3Module_DiscardDraftAudit_Dialog } from "./discard-draft-dialog";
 import { D4HI3Module_OfficerAudit_Form } from "./officer-audit-form";
 
 /**
@@ -220,6 +221,7 @@ function DraftAudit_Form({
                 )
             }
             submitting={submitting}
+            actions={!submitting && <D4HI3Module_DiscardDraftAudit_Dialog draft={draft} />}
         />
     );
 }

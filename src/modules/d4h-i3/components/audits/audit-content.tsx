@@ -88,13 +88,13 @@ export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
                 items={[
                     {
                         label: "Audits",
-                        href: scopedRoute(
+                        href: `${scopedRoute(
                             {
                                 organization: "/orgs/[slug]/d4h-i3/audits",
                                 team: "/teams/[slug]/d4h-i3/audits",
                             },
                             {},
-                        ),
+                        )}?tab=submitted`,
                     },
                 ]}
             />

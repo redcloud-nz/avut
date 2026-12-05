@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { toast as sonner } from "sonner";
 import superjson from "superjson";
@@ -56,6 +57,13 @@ const form = {
     answers: { held: {}, missing: {}, extras: [], comments: "first load" },
     version: { savedAt: new Date("2026-12-01T09:00:00Z"), save: null },
 };
+
+/** A draft's discard dialog reads the URL. */
+const DraftAudit = () => (
+    <NuqsTestingAdapter>
+        <D4HI3Module_DraftAudit_Content formInstanceId={formInstanceId} />
+    </NuqsTestingAdapter>
+);
 
 const requestFormKey = trpc.i3AuditCampaigns.getRequestForm.queryKey({ organizationId, requestId });
 const requestForm: RouterOutput["i3AuditCampaigns"]["getRequestForm"] = {
@@ -168,10 +176,7 @@ describe("returning to an officer's audit form with Back", () => {
     });
 
     it("keeps a standalone draft's answers", async () => {
-        await expectAnswersKept(
-            (server) => server.setQueryData(draftKey, draft),
-            <D4HI3Module_DraftAudit_Content formInstanceId={formInstanceId} />,
-        );
+        await expectAnswersKept((server) => server.setQueryData(draftKey, draft), <DraftAudit />);
     });
 });
 
@@ -188,7 +193,7 @@ const kinds = [
         key: draftKey,
         data: draft,
         query: "i3Audits.getDraft",
-        content: <D4HI3Module_DraftAudit_Content formInstanceId={formInstanceId} />,
+        content: <DraftAudit />,
     },
 ];
 

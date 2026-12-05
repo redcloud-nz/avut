@@ -5,6 +5,8 @@
 
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { MutationStatus } from "@tanstack/react-query";
 
 import { useWorkingCopy } from "@/client/i3-audit-answers";
@@ -37,6 +39,7 @@ import type {
  * `showChangedElsewhere` before it rejects.
  * @param submit Submits the answers, rejecting in the same way.
  * @param submitting Stays true after a success, until the caller has navigated away.
+ * @param actions Buttons for the bar at the bottom, beside the save status.
  */
 export function D4HI3Module_OfficerAudit_Form({
     formId,
@@ -50,6 +53,7 @@ export function D4HI3Module_OfficerAudit_Form({
     resetSave,
     submit,
     submitting,
+    actions,
 }: {
     formId: string;
     subject: Omit<I3AuditSubject, "requestedBy">;
@@ -62,6 +66,7 @@ export function D4HI3Module_OfficerAudit_Form({
     resetSave: () => void;
     submit: (answers: I3AuditResponseData, version: I3AuditSaveVersion) => Promise<unknown>;
     submitting: boolean;
+    actions?: ReactNode;
 }) {
     const copy = useWorkingCopy(formId, { answers, version });
 
@@ -115,16 +120,19 @@ export function D4HI3Module_OfficerAudit_Form({
                 onSubmit={handleSubmit}
                 submitting={submitting}
                 footer={
-                    <div role="status" aria-live="polite">
-                        <SaveStatusIndicator
-                            status={
-                                // Edits that were refused and replaced aren't an error any more.
-                                submitting || (saveStatus === "error" && !copy.unsaved)
-                                    ? "idle"
-                                    : saveStatus
-                            }
-                        />
-                    </div>
+                    <>
+                        <div role="status" aria-live="polite">
+                            <SaveStatusIndicator
+                                status={
+                                    // Edits that were refused and replaced aren't an error any more.
+                                    submitting || (saveStatus === "error" && !copy.unsaved)
+                                        ? "idle"
+                                        : saveStatus
+                                }
+                            />
+                        </div>
+                        {actions}
+                    </>
                 }
             />
         </div>

@@ -123,7 +123,7 @@ Officer audits (officer campaigns, filling in for a member, standalone audits): 
 
 ## Parked
 
-None yet. (The two-device problem became task 11, and renaming a campaign task 12.)
+- Retry a failed autosave and keep showing that it failed, on every form that saves as you go: filed as #651.
 
 ## Review notes
 
@@ -132,3 +132,6 @@ None yet. (The two-device problem became task 11, and renaming a campaign task 1
 - (tasks 8, 9) `create-audit-dialog.tsx` (the `router.push` in the mutation's own `onSuccess`) and `handleStartAudit` in `campaign-content.tsx`: an officer who cancels or leaves while an audit is starting is still taken to it. Navigate only if the component is still mounted and showing, as the form pages do by putting the push on the `mutate` call.
 - (task 10) `content/help/d4h-i3/audits.mdx`: a member's ⋮ has **Remove** only on a draft campaign. Sent campaigns and every officer campaign show **Withdraw**.
 - (task 7) `request-audit-content.tsx`: after a refused save, taking the form back shows "Error" beside Submit until the next save. Call `save.reset()` when the claim succeeds.
+- (task 11) `request-audit-content.tsx`: browser Back to a page loaded before the officer claimed the form shows the claim card again until a refetch lands, and pressing it drops their unsaved answers. Put `gcTime: Infinity` back on that query, beside `refetchOnMount: "always"`.
+- (task 11) `officer-audit-form.tsx`: after a refused save is replaced by newer answers, the first new edit shows "Error" for a moment. Call `resetSave()` when the form starts from a new copy. This may cover the task 7 note about taking the form back, which 5318a1ed may already have fixed.
+- (task 11) `useWorkingCopy` in `src/client/i3-audit-answers.ts`: add the user's id to the working copy's key, so a different officer signing in without a page reload can't see the last one's answers.

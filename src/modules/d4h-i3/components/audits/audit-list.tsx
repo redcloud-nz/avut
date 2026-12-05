@@ -4,6 +4,7 @@
  */
 "use client";
 
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMemo } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -21,6 +22,7 @@ import { I3AuditCampaignLink } from "@/components/entity-links/i3-audit-campaign
 import { I3AuditLink } from "@/components/entity-links/i3-audit-link";
 import { I3BundleLink } from "@/components/entity-links/i3-bundle-link";
 import { TeamLink } from "@/components/entity-links/team-link";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -31,16 +33,64 @@ import { D4HI3Module_CreateAudit_Dialog } from "./create-audit-dialog";
 import { D4HI3Module_DraftAudits } from "./draft-audits";
 
 /**
- * The organization's audits, newest submit first, or only one team's with `teamId` (team scope),
- * which leaves out the Team column and fixes the New Audit dialog's team. The viewer's own drafts
- * sit above them. A top-level page of the module, so no trail.
+ * The Audits page: the viewer's own drafts and everyone's submitted audits, in the same two tabs as
+ * the other I3 forms. Someone who can't start an audit has no drafts, so they see only the submitted
+ * ones. With `teamId` (team scope), only that team's, and the New Audit dialog's team is fixed. A
+ * top-level page of the module, so no trail.
  */
 export function D4HI3Module_AuditList({ teamId }: { teamId?: TeamId }) {
+    const canCreate = useHasPermission({ i3Audit: ["create"] });
+
+    // In the URL so a reload, or coming back from an audit, keeps the tab. `replace` keeps tab
+    // switches out of the history.
+    const [tab, setTab] = useQueryState(
+        "tab",
+        parseAsStringLiteral(["drafts", "submitted"] as const)
+            .withDefault("drafts")
+            .withOptions({ history: "replace", clearOnDefault: true }),
+    );
+
+    return (
+        <Saratoga.Root>
+            <Saratoga.Header>
+                <Saratoga.Title>Audits</Saratoga.Title>
+                {canCreate && (
+                    <Saratoga.Actions>
+                        <D4HI3Module_CreateAudit_Dialog teamId={teamId} />
+                    </Saratoga.Actions>
+                )}
+            </Saratoga.Header>
+            {canCreate ? (
+                <Tabs
+                    value={tab}
+                    onValueChange={(value) =>
+                        void setTab(value === "submitted" ? "submitted" : "drafts")
+                    }
+                >
+                    <TabsList variant="line">
+                        <TabsTrigger value="drafts">Drafts</TabsTrigger>
+                        <TabsTrigger value="submitted">Submitted</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="drafts" className="space-y-2">
+                        <D4HI3Module_DraftAudits teamId={teamId} />
+                    </TabsContent>
+                    <TabsContent value="submitted">
+                        <SubmittedAudits teamId={teamId} />
+                    </TabsContent>
+                </Tabs>
+            ) : (
+                <SubmittedAudits teamId={teamId} />
+            )}
+        </Saratoga.Root>
+    );
+}
+
+/** Everyone's submitted audits, newest first. One team's list leaves out the Team column. */
+function SubmittedAudits({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
     const { formatDateTime } = usePreferences();
     // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
     const canViewTeam = useHasPermission({ team: ["view"] });
-    const canCreate = useHasPermission({ i3Audit: ["create"] });
 
     const { data: audits } = useSuspenseQuery(
         trpc.i3Audits.listAudits.queryOptions({ organizationId: organization.id, teamId }),
@@ -119,21 +169,10 @@ export function D4HI3Module_AuditList({ teamId }: { teamId?: TeamId }) {
     });
 
     return (
-        <Saratoga.Root>
-            <Saratoga.Header>
-                <Saratoga.Title>Audits</Saratoga.Title>
-                {canCreate && (
-                    <Saratoga.Actions>
-                        <D4HI3Module_CreateAudit_Dialog teamId={teamId} />
-                    </Saratoga.Actions>
-                )}
-            </Saratoga.Header>
-            {canCreate && <D4HI3Module_DraftAudits teamId={teamId} />}
-            <div>
-                <Kaga.TableToolbar table={table} />
-                <Kaga.Table table={table} />
-                <Kaga.TablePagination table={table} />
-            </div>
-        </Saratoga.Root>
+        <div>
+            <Kaga.TableToolbar table={table} />
+            <Kaga.Table table={table} />
+            <Kaga.TablePagination table={table} />
+        </div>
     );
 }
