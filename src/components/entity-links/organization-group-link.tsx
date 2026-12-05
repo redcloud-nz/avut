@@ -20,7 +20,6 @@ export function OrganizationGroupLink({ group }: OrganizationGroupLinkProps) {
         <EntityLink
             href={route("/system/admin/groups/[groupId]", { groupId: group.id })}
             title={group.name}
-            type="Organisation Group"
         />
     );
 }

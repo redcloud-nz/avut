@@ -27,7 +27,6 @@ export function SkillLink({ skill }: SkillLinkProps) {
                 { skill_id: skill.id },
             )}
             title={skill.name}
-            type="Skill"
         />
     );
 }

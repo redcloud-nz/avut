@@ -26,7 +26,6 @@ export function TeamMembershipLink({ teamMembership }: TeamMembershipLinkProps) 
                 person_id: teamMembership.personId,
             })}
             title={teamMembership.name}
-            type="Team Membership"
         />
     );
 }

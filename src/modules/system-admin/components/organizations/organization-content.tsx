@@ -164,7 +164,6 @@ export function SystemAdmin_Organization_Content({
                                                         user={{
                                                             id: UserId.schema.parse(member.userId),
                                                             name: member.name,
-                                                            email: member.email,
                                                         }}
                                                     />
                                                 </td>
