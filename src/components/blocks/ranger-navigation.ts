@@ -168,7 +168,8 @@ export function useRangerNavigation(listId: string, onExit: () => boolean) {
         bodyHandlers: {
             onFocus: handleFocus,
             onBlur: handleBlur,
-            onKeyDown: handleKeyDown,
+            // On the way down to the row's control: a menu's button would open on ↓ otherwise.
+            onKeyDownCapture: handleKeyDown,
             onClick: handleClick,
             onAuxClick: handleClick,
         },

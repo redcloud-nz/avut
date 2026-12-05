@@ -6,13 +6,12 @@ routes:
   - "/teams/[slug]/admin/team"
   - "/teams/[slug]/admin/members"
   - "/teams/[slug]/admin/users"
-  - "/teams/[slug]/admin/invitations"
 keyTerms: ["team", "d4h"]
 ---
 
 **Team Admin** looks after this team from its own space, without going
-through the organisation's **Admin**. Its page links to **Team**, **Members**,
-**Users** and **Invitations**, each shown only when you can use it.
+through the organisation's **Admin**. Its page links to **Team**, **Members**
+and **Users**, each shown only when you can use it.
 
 On **Team**, the **Team** card shows the team's name, slug and description. Change them with
 the card's pencil. You can change the **Slug** here,
@@ -29,15 +28,17 @@ list. There, **New Member** adds someone to the team, and the remove button on
 a row takes them off.
 
 **Users**, also under **Related**, counts the users who can use this space;
-open it for the list. **Grant Access** adds one, and the revoke button on a row
-takes their access away. Revoking your own access takes you out of the space.
+open it for the list. The revoke button on a row takes their access away.
+Revoking your own access takes you out of the space.
 
-**Invitations** brings someone new into the team. **Invite** takes an email
-address: someone not yet in the organisation is invited to join it as a member,
-and gets access to this team when they accept. Someone already in the
-organisation gets access straight away, with an email to say so. The list shows
-the team's invitations that haven't been answered yet; a row's menu (⋮) resends
-or revokes one. Resending an expired invitation sends a fresh one.
+**Add** gives someone access. Pick a user of the organisation who doesn't have
+it yet and choose **Grant Access**, or type an email address and choose
+**Send Invitation**: someone not yet in the organisation is invited to join it
+as a member, and gets access to this team when they accept. An address that's
+already in the organisation gets access straight away, with an email to say so.
+The **Invitations** tab lists the team's invitations that haven't been answered
+yet; a row's menu (⋮) resends or revokes one. Resending an expired invitation
+sends a fresh one.
 
 Archiving or deleting the team, and clearing its slug, stay in the
 organisation's **Admin → Teams**.

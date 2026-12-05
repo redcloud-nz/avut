@@ -114,7 +114,7 @@ function Organization_Dashboard_PendingInvitationsStat() {
             label="Pending Invitations"
             value={pendingCount}
             icon={UserPlusIcon}
-            href={route("/orgs/[slug]/admin/invitations", { slug })}
+            href={`${route("/orgs/[slug]/admin/users", { slug })}?tab=invitations`}
         />
     );
 }
