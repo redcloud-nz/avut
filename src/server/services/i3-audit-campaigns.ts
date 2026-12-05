@@ -5,9 +5,11 @@
 
 /**
  * Audit Campaigns: email the D4H members of one team their own I3 audit form, built from an
- * I3 bundle and pre-filled from D4H. See `docs/plans/2026-11-25-kit-check-send.md`, and
- * `docs/plans/2026-11-27-self-audit-campaigns.md` for campaigns pinned to one team, created as a
- * Draft and then sent.
+ * I3 bundle and pre-filled from D4H. See `docs/plans/2026-11-25-kit-check-send.md`,
+ * `docs/plans/2026-11-27-self-audit-campaigns.md` for campaigns pinned to one team, and
+ * `docs/plans/2026-12-05-i3-campaign-no-draft.md` ("the no-Draft plan"): a campaign is live from
+ * creation, and only its members are sent or not. Adding members emails no one; Send emails every
+ * member who hasn't been sent theirs, and can be used again after adding more.
  *
  * What a member is asked is snapshotted (decisions 6 and 6a): at create, the bundle's comparable
  * lines for the team's D4H team as `I3AuditTemplate`s, and per member, the items D4H records as
@@ -199,17 +201,22 @@ export type I3AuditCampaignSummary = {
     d4hTeamName: string;
     /** Null once the bundle is purged. */
     bundleName: string | null;
-    /** Who fills in its audits. An `Officer` campaign is never a Draft. */
+    /** Who fills in its audits. */
     auditor: I3Auditor;
-    /** Null while a Draft. An `Officer` campaign's is when it was created. */
-    sentAt: Date | null;
-    /** `Archived` or `Deleted` only once sent: a Draft is always `Active`. */
     status: RecordStatus;
-    /** Null while a Draft, or once the sender's account is purged. */
-    sentByName: string | null;
     createdAt: Date;
     updatedAt: Date;
     counts: I3AuditCampaignCounts;
+    /**
+     * Members Send would email: `toSendWhere` with an email (decision 9 of the no-Draft plan).
+     * Always 0 for an `Officer` campaign, which isn't sent.
+     */
+    toSend: number;
+    /**
+     * Members Send would try, D4H having had no email for them: `toSendWhere` without one. Always 0
+     * for an `Officer` campaign.
+     */
+    toSendNoEmail: number;
 };
 
 /** One member's request, as an audit campaign's page shows it. Never carries the token hash. */
@@ -227,12 +234,17 @@ export type I3AuditRequestSummary = {
     auditedBy: I3Auditor | null;
     submittedAt: Date | null;
     expiresAt: Date | null;
-    /** Set while the member is withdrawn from the sent campaign. */
+    /** Set while the member is withdrawn from the campaign. */
     withdrawnAt: Date | null;
     /** The instance's: `Submitted`, or `Draft` (never opened, being answered, or reopened). */
     formStatus: string;
     /** The officer holding the form; null while it's the member's, or no one's. */
     officer: UserRef | null;
+    /**
+     * Whether the form instance has been saved since it was created: `isUntouched`'s last check,
+     * so the page can say whether Remove deletes the member or withdraws them.
+     */
+    formSaved: boolean;
     status: I3AuditRequestStatus;
 };
 
@@ -249,18 +261,35 @@ const requestSelect = {
     withdrawnAt: true,
     audit: { select: { id: true, auditor: true, submittedAt: true } },
     formInstance: {
-        select: { formStatus: true, user: { select: { id: true, name: true } } },
+        select: {
+            formStatus: true,
+            createdAt: true,
+            updatedAt: true,
+            user: { select: { id: true, name: true } },
+        },
     },
 } as const;
 
 /** What `requestSelect` reads. */
 type RequestRecord = Omit<
     I3AuditRequestSummary,
-    "id" | "auditId" | "auditedBy" | "submittedAt" | "formStatus" | "officer" | "status"
+    | "id"
+    | "auditId"
+    | "auditedBy"
+    | "submittedAt"
+    | "formStatus"
+    | "officer"
+    | "formSaved"
+    | "status"
 > & {
     id: string;
     audit: { id: string; auditor: I3Auditor; submittedAt: Date } | null;
-    formInstance: { formStatus: string; user: { id: string; name: string } | null };
+    formInstance: {
+        formStatus: string;
+        createdAt: Date;
+        updatedAt: Date;
+        user: { id: string; name: string } | null;
+    };
 };
 
 function toRequestSummary({
@@ -268,7 +297,7 @@ function toRequestSummary({
     formInstance,
     ...request
 }: RequestRecord): I3AuditRequestSummary {
-    const { formStatus, user } = formInstance;
+    const { formStatus, user, createdAt, updatedAt } = formInstance;
     const officer = user && UserRef.schema.parse(user);
     const submittedAt = audit?.submittedAt ?? null;
     return {
@@ -279,6 +308,7 @@ function toRequestSummary({
         submittedAt,
         formStatus,
         officer,
+        formSaved: updatedAt.getTime() !== createdAt.getTime(),
         status: statusOf({ ...request, submittedAt, formStatus, officer }),
     };
 }
@@ -289,13 +319,11 @@ const campaignSelect = {
     name: true,
     d4hTeamName: true,
     auditor: true,
-    sentAt: true,
     status: true,
     createdAt: true,
     updatedAt: true,
     bundle: { select: { name: true } },
     team: { select: { id: true, name: true } },
-    sentBy: { select: { name: true } },
     requests: { select: requestSelect },
 } as const;
 
@@ -305,15 +333,14 @@ function toCampaignSummary(
         name: string;
         d4hTeamName: string;
         auditor: I3Auditor;
-        sentAt: Date | null;
         status: RecordStatus;
         createdAt: Date;
         updatedAt: Date;
         bundle: { name: string } | null;
         team: { id: string; name: string };
-        sentBy: { name: string } | null;
     },
     requests: readonly I3AuditRequestSummary[],
+    toSend: ToSendCounts,
 ): I3AuditCampaignSummary {
     return {
         id: I3AuditCampaignId.schema.parse(campaign.id),
@@ -322,13 +349,58 @@ function toCampaignSummary(
         d4hTeamName: campaign.d4hTeamName,
         bundleName: campaign.bundle?.name ?? null,
         auditor: campaign.auditor,
-        sentAt: campaign.sentAt,
         status: campaign.status,
-        sentByName: campaign.sentBy?.name ?? null,
         createdAt: campaign.createdAt,
         updatedAt: campaign.updatedAt,
         counts: countRequests(requests),
+        ...toSend,
     };
+}
+
+/**
+ * Who Send emails (decision 9 of the no-Draft plan): members not withdrawn, not held by an officer,
+ * with no submitted audit, and never sent theirs: `Unsent` or `NoEmail`, or `Failed` with no
+ * `sentAt` (a first send that failed, or the rest of a send an archive cut short). A re-added
+ * member is `Unsent` again. Deliberately not built from `statusOf`, which shows such a member as
+ * `Opened`. `sendCampaign` sends to it and the campaign summary counts it, so the two agree.
+ */
+export const toSendWhere = {
+    withdrawnAt: null,
+    formInstance: { userId: null },
+    audit: { is: null },
+    OR: [
+        { deliveryStatus: { in: ["Unsent", "NoEmail"] } },
+        { deliveryStatus: "Failed", sentAt: null },
+    ],
+} satisfies Prisma.I3AuditRequestWhereInput;
+
+type ToSendCounts = Pick<I3AuditCampaignSummary, "toSend" | "toSendNoEmail">;
+
+/**
+ * `toSend` and `toSendNoEmail` for each of the campaigns, by id: one read for them all. `Officer`
+ * campaigns aren't sent, so theirs are 0.
+ */
+async function countToSend(
+    ctx: OrgServiceContext,
+    campaignIds: readonly string[],
+): Promise<(campaignId: string) => ToSendCounts> {
+    const requests = await ctx.prisma.i3AuditRequest.findMany({
+        where: {
+            organizationId: ctx.organizationId,
+            campaignId: { in: [...campaignIds] },
+            campaign: { auditor: "Member" },
+            ...toSendWhere,
+        },
+        select: { campaignId: true, email: true },
+    });
+    const counts = new Map<string, ToSendCounts>();
+    for (const { campaignId, email } of requests) {
+        const count = counts.get(campaignId) ?? { toSend: 0, toSendNoEmail: 0 };
+        if (email === null) count.toSendNoEmail++;
+        else count.toSend++;
+        counts.set(campaignId, count);
+    }
+    return (campaignId) => counts.get(campaignId) ?? { toSend: 0, toSendNoEmail: 0 };
 }
 
 /**
@@ -345,8 +417,12 @@ export async function listCampaigns(
         orderBy: { createdAt: "desc" },
     });
 
+    const toSendOf = await countToSend(
+        ctx,
+        campaigns.map((campaign) => campaign.id),
+    );
     return campaigns.map(({ requests, ...campaign }) =>
-        toCampaignSummary(campaign, requests.map(toRequestSummary)),
+        toCampaignSummary(campaign, requests.map(toRequestSummary), toSendOf(campaign.id)),
     );
 }
 
@@ -369,7 +445,8 @@ export async function requireCampaignById(
     const requests = campaign.requests
         .map(toRequestSummary)
         .toSorted((a, b) => a.memberName.localeCompare(b.memberName));
-    return { ...toCampaignSummary(campaign, requests), requests };
+    const toSendOf = await countToSend(ctx, [campaign.id]);
+    return { ...toCampaignSummary(campaign, requests, toSendOf(campaign.id)), requests };
 }
 
 /** What a member was asked, and what they've answered. */
@@ -451,8 +528,8 @@ function requireMemberAudited(campaign: { name: string; auditor: I3Auditor }): v
  * members yet. Without a name, it's named after the bundle and the month, in the organization's
  * time zone. Logged as one entry.
  *
- * A `Member` campaign (the default) is a Draft until it's sent. An `Officer` one is live from
- * creation: `sentAt` and `sentById` are set here, and nothing in it is ever emailed (decision 1 of
+ * Every campaign is live from creation (decision 1 of the no-Draft plan): a `Member` campaign's
+ * members are emailed by Send, and nothing in an `Officer` one is ever emailed (decision 1 of
  * `docs/plans/2026-12-05-officer-audits.md`).
  *
  * @throws NotFoundError if the team or the bundle isn't in the organization, or the token doesn't
@@ -498,7 +575,6 @@ export async function createCampaign(
                 bundleId: bundle.id,
                 templates,
                 auditor,
-                ...(auditor === "Officer" && { sentAt: new Date(), sentById: ctx.userId }),
             },
         }),
         ctx.logEvent({
@@ -518,12 +594,12 @@ export async function createCampaign(
 // Update
 
 /**
- * Rename an Active campaign, Draft or live, logged as one entry. The name it already has writes
+ * Rename an Active campaign, logged as one entry. The name it already has writes
  * nothing.
  *
  * @throws NotFoundError if the campaign isn't in the organization.
  * @throws ValidationError if it isn't Active.
- * @throws ConflictError if it was discarded, archived or deleted since it was read.
+ * @throws ConflictError if it was archived or deleted since it was read.
  */
 export async function updateCampaign(
     ctx: OrgServiceContext,
@@ -633,27 +709,33 @@ async function loadSendContext(
 
 /**
  * Send one request's link: a fresh token, valid for `I3_AUDIT_TOKEN_DAYS`, replacing any earlier
- * one (decision 1). Shared by send, add and resend. A withdrawn request is skipped: nothing is
+ * one (decision 1). Shared by send and resend. A withdrawn request is skipped: nothing is
  * written or sent, and the outcome is `Withdrawn`. So is one whose campaign is no longer Active
  * (archived or deleted since it was read), with the outcome `Inactive`, and one whose form an officer
- * holds, with the outcome `WithOfficer`.
+ * holds, with the outcome `WithOfficer`. So is one whose delivery status or token is no longer
+ * `expected`, as the caller read it (or, for `sendCampaign`, claimed it): another send got there
+ * first, and the outcome is `SentMeanwhile`, so nobody is emailed twice. The token is compared too
+ * because a member `sendCampaign` has claimed reads `Pending`, which a resend also allows.
  *
  * The hash and expiry go on (`Pending`) just before the send, as in the nag runner, so the link
- * works even if the `Sent` write is lost: then it stays `Pending` and still counts as sent. On
+ * works even if the `Sent` write is lost, with the caller as the request's sender (decision 11 of
+ * the no-Draft plan), whom the member's form names: then it stays `Pending` and still counts as sent. On
  * success the request is `Sent` with a new `sentAt`; on failure it's `Failed` with no token. Either
  * way the outcome is logged with its write. Progress and answers are never touched (decision 13).
  */
 async function sendRequest(
     ctx: OrgServiceContext,
     request: SendableRequest,
+    expected: { deliveryStatus: I3AuditDeliveryStatus; tokenHash: string | null },
     send: I3AuditSendContext,
     deps: I3AuditSendDeps,
-): Promise<"Sent" | "Failed" | "Withdrawn" | "Inactive" | "WithOfficer"> {
+): Promise<"Sent" | "Failed" | "Withdrawn" | "Inactive" | "WithOfficer" | "SentMeanwhile"> {
     const link = deps.createLinkToken();
     const expiresAt = addDays(new Date(), I3_AUDIT_TOKEN_DAYS);
     // Only while not withdrawn (decision 6 of the campaigns plan), while the campaign is Active, and
     // while no officer holds the form: a member withdrawn or taken over, or a campaign archived or
-    // deleted, since the send read them gets no link, and no email.
+    // deleted, since the send read them gets no link, and no email. Nor does one another send moved
+    // on from `expected` meanwhile.
     const [, { count }] = await ctx.prisma.$transaction([
         // Locks the campaign's row, as `lockCampaign` does, so the guards below see an officer's
         // claim or an archive that's under way.
@@ -668,17 +750,29 @@ async function sendRequest(
                 withdrawnAt: null,
                 campaign: { status: "Active" },
                 formInstance: { userId: null },
+                deliveryStatus: expected.deliveryStatus,
+                tokenHash: expected.tokenHash,
             },
-            data: { tokenHash: link.hash, expiresAt, deliveryStatus: "Pending" },
+            data: {
+                tokenHash: link.hash,
+                expiresAt,
+                deliveryStatus: "Pending",
+                sentById: ctx.userId,
+            },
         }),
     ]);
     if (count === 0) {
         const current = await ctx.prisma.i3AuditRequest.findFirst({
             where: { id: request.id, organizationId: ctx.organizationId },
-            select: { withdrawnAt: true, campaign: { select: { status: true } } },
+            select: {
+                withdrawnAt: true,
+                campaign: { select: { status: true } },
+                formInstance: { select: { userId: true } },
+            },
         });
         if (!current || current.withdrawnAt !== null) return "Withdrawn";
-        return current.campaign.status === "Active" ? "WithOfficer" : "Inactive";
+        if (current.campaign.status !== "Active") return "Inactive";
+        return current.formInstance.userId !== null ? "WithOfficer" : "SentMeanwhile";
     }
 
     const result = await deps.sendEmail({
@@ -754,9 +848,9 @@ async function markFailed(
  * Send each request its link in turn, `SEND_SPACING_MS` apart; one failure marks that request
  * `Failed` and the rest carry on (decision 14). Once the campaign is seen to be no longer Active,
  * the loop stops: that request and the rest get no link, and are marked `Failed` so that, if the
- * campaign is restored, they read as unsent and Resend applies. They count as `inactive`. A member
- * an officer has taken over meanwhile counts as `withdrawn`: they get no link either. Pass a context
- * bound to the send's batch.
+ * campaign is restored, they read as unsent, and Send (or Resend) applies. They count as
+ * `inactive`. A member an officer has taken over, or one resent, meanwhile counts as `withdrawn`:
+ * this send emails them no link either. Pass a context bound to the send's batch.
  */
 async function sendRequests(
     ctx: OrgServiceContext,
@@ -769,7 +863,15 @@ async function sendRequests(
         // Spacing goes between sends, not before the first.
         if (index > 0) await deps.sleep(SEND_SPACING_MS);
         try {
-            const outcome = await sendRequest(ctx, request, send, deps);
+            // `sendCampaign` claimed each one `Pending`, with no token: one a resend has given a
+            // token since is left alone.
+            const outcome = await sendRequest(
+                ctx,
+                request,
+                { deliveryStatus: "Pending", tokenHash: null },
+                send,
+                deps,
+            );
             if (outcome === "Inactive") {
                 const unreached = requests.slice(index);
                 result.inactive = unreached.length;
@@ -784,7 +886,12 @@ async function sendRequests(
                 break;
             }
             if (outcome === "Sent") result.sent++;
-            else if (outcome === "Withdrawn" || outcome === "WithOfficer") result.withdrawn++;
+            else if (
+                outcome === "Withdrawn" ||
+                outcome === "WithOfficer" ||
+                outcome === "SentMeanwhile"
+            )
+                result.withdrawn++;
             else result.failed++;
         } catch {
             // A database error mustn't stop the loop: the rest would stay `Pending`, and they'd
@@ -808,24 +915,25 @@ export type I3AuditSendResult = {
 };
 
 /**
- * Send a Draft audit campaign: email each member their link (decision 10 of the campaigns
- * plan).
+ * Send an audit campaign: email every member who hasn't been sent theirs, `toSendWhere`
+ * (decisions 3, 8 and 9 of the no-Draft plan). Used again after adding more members, it emails
+ * only those.
  *
- * A Draft may sit for days, so each member's name and email are first refreshed from the
- * campaign's D4H team, read fresh from D4H as the caller's token sees it: `Unsent` and `NoEmail`
- * members alike, so one whose email was added in D4H since is sent theirs, and one D4H no longer
- * has an email for becomes `NoEmail`. One no longer in the team keeps what they were added with.
- * Then one transaction claims the campaign (sets `sentAt` and `sentById`, only while it's still a
- * Draft), moves each member to `Pending` (or `NoEmail`), and opens the `i3-audit-campaign-send`
- * batch that every entry joins. Only then are the links sent, one at a time. A send cut short
- * leaves the rest `Pending`, with no link, for `resendRequest`; one cut short by the campaign being
- * archived or deleted marks the rest `Failed` (`inactive`).
+ * Members may sit unsent for days, so each one's name and email are first refreshed from the
+ * campaign's D4H team, read fresh from D4H as the caller's token sees it: so one whose email was
+ * added in D4H since is sent theirs, and one D4H no longer has an email for becomes `NoEmail`. One
+ * no longer in the team keeps what they were added with. Then one transaction locks the campaign,
+ * reads who to send to under the lock, moves each to `Pending` (or `NoEmail`), and opens the
+ * `i3-audit-campaign-send` batch that every entry joins. A second send waits on the lock and finds
+ * nobody left, so nobody is emailed twice. Only then are the links sent, one at a time. A send cut
+ * short leaves the rest `Pending`, with no link, for `resendRequest`; one cut short by the campaign
+ * being archived or deleted marks the rest `Failed` (`inactive`), and a later send includes them.
  *
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
- * @throws ConflictError if the campaign has already been sent.
- * @throws ValidationError if it isn't Active, officers fill it in, it has no members, or D4H has an
- * email for none of them; nothing is claimed or written.
+ * @throws ValidationError if it isn't Active, officers fill it in, it has no members, every member
+ * has been sent theirs, or D4H has an email for none of those left; nothing is written.
+ * @throws ConflictError if it was archived or deleted since it was read.
  */
 export async function sendCampaign(
     ctx: OrgServiceContext,
@@ -835,11 +943,6 @@ export async function sendCampaign(
     }: { accessToken: D4HAccessToken_ServerOnly; campaignId: I3AuditCampaignId },
     deps: I3AuditSendDeps = defaultI3AuditSendDeps,
 ): Promise<I3AuditSendResult> {
-    /** The members a send refreshes and sends to: on a Draft, every one. */
-    const toSendWhere = {
-        deliveryStatus: { in: ["Unsent", "NoEmail"] },
-        withdrawnAt: null,
-    } satisfies Prisma.I3AuditRequestWhereInput;
     const campaign = await ctx.prisma.i3AuditCampaign.findFirst({
         where: { id: campaignId, organizationId: ctx.organizationId },
         select: {
@@ -848,20 +951,24 @@ export async function sendCampaign(
             d4hTeamId: true,
             d4hTeamName: true,
             auditor: true,
-            sentAt: true,
             status: true,
-            requests: { where: toSendWhere, select: { id: true } },
+            requests: { where: { withdrawnAt: null }, select: { id: true } },
         },
     });
     if (!campaign) throw new NotFoundError(`I3AuditCampaign(id=${campaignId}) not found.`);
-    const alreadySent = () =>
-        new ConflictError(`Audit Campaign ${campaign.name} has already been sent.`);
-    const noMembers = () =>
-        new ValidationError("Add members to the Audit Campaign before sending it.");
     requireActive(campaign);
     requireMemberAudited(campaign);
-    if (campaign.sentAt !== null) throw alreadySent();
-    if (campaign.requests.length === 0) throw noMembers();
+    /** Why there's nobody to send to: no members, or all of them sent theirs. */
+    const nobodyToSend = (members: number) =>
+        members === 0
+            ? new ValidationError("Add members to the Audit Campaign before sending it.")
+            : new ValidationError(
+                  `Everyone in Audit Campaign ${campaign.name} has been sent theirs.`,
+              );
+    const toSendCount = await ctx.prisma.i3AuditRequest.count({
+        where: { campaignId, ...toSendWhere },
+    });
+    if (toSendCount === 0) throw nobodyToSend(campaign.requests.length);
 
     await requireReachableD4HTeam(accessToken, campaign.d4hTeamId);
     // Read fresh: the links must go to the addresses D4H has now.
@@ -872,25 +979,19 @@ export async function sendCampaign(
 
     const { batchId, claimed } = await ctx.prisma.$transaction(
         async (tx) => {
-            const claim = await tx.i3AuditCampaign.updateMany({
-                where: {
-                    id: campaignId,
-                    organizationId: ctx.organizationId,
-                    sentAt: null,
-                    status: "Active",
-                },
-                data: { sentAt: new Date(), sentById: ctx.userId },
-            });
-            if (claim.count === 0) throw alreadySent();
+            await lockCampaign(ctx, tx, { id: campaignId, name: campaign.name });
 
-            // Read under the claim: a member added to the Draft after the first read is sent
-            // too, and one removed since isn't.
+            // Read under the lock (decision 8): a member added after the first read is sent too,
+            // one removed or taken over since isn't, and a send that ran meanwhile leaves nobody.
             const toSend = await tx.i3AuditRequest.findMany({
                 where: { campaignId, ...toSendWhere },
                 select: { id: true, d4hMemberId: true, memberName: true, email: true },
             });
-            // Thrown, so the claim rolls back and the campaign stays a Draft.
-            if (toSend.length === 0) throw noMembers();
+            if (toSend.length === 0) {
+                throw nobodyToSend(
+                    await tx.i3AuditRequest.count({ where: { campaignId, withdrawnAt: null } }),
+                );
+            }
             const refreshed = toSend.map((request) => {
                 const member = memberById.get(request.d4hMemberId);
                 const memberName = member ? member.name : request.memberName;
@@ -950,7 +1051,7 @@ export async function sendCampaign(
                     action: "Update",
                     objectType: "I3AuditCampaign",
                     objectId: campaignId,
-                    description: `Audit Campaign ${campaign.name} sent to ${campaign.d4hTeamName}`,
+                    description: `Audit Campaign ${campaign.name} sent to ${withEmail.length} member${withEmail.length === 1 ? "" : "s"}`,
                 },
                 tx,
             );
@@ -981,10 +1082,11 @@ export type I3AuditResendResult = {
 };
 
 /**
- * Send a request's link again: a new token with a fresh `I3_AUDIT_TOKEN_DAYS`, replacing the old
- * one, so the old link stops working (decision 1). Allowed for a sent request with an email,
- * `Pending` included, for a send that never finished; not for a Draft's `Unsent` member, who gets
- * theirs when the campaign is sent, nor a withdrawn one (decision 6 of the campaigns plan).
+ * Send one member their link: a new token with a fresh `I3_AUDIT_TOKEN_DAYS`, replacing any old
+ * one, so an old link stops working (decision 1). Allowed for any member with an email: one sent
+ * before (`Pending` included, for a send that never finished), and one never sent theirs
+ * (`Unsent`, decision 12 of the no-Draft plan), such as a member an officer held and gave up on.
+ * Not for a withdrawn one (decision 6 of the campaigns plan).
  *
  * Resend keeps the draft (decision 13): the form instance, its answers, any submitted audit and the
  * progress timestamps are left alone, so the member picks up where they left off. A failed resend
@@ -996,9 +1098,9 @@ export type I3AuditResendResult = {
  *
  * @throws NotFoundError if the request isn't in the organization.
  * @throws ValidationError if the campaign isn't Active or officers fill it in, or the request has no
- * email (`NoEmail`), isn't sent yet (`Unsent`), or is withdrawn.
- * @throws ConflictError if the campaign was archived or deleted, or an officer took the form, since
- * it was read.
+ * email (`NoEmail`) or is withdrawn.
+ * @throws ConflictError if the campaign was archived or deleted, an officer took the form, or another
+ * send moved its delivery status on, since it was read.
  */
 export async function resendRequest(
     ctx: OrgServiceContext,
@@ -1012,6 +1114,7 @@ export async function resendRequest(
             email: true,
             memberName: true,
             deliveryStatus: true,
+            tokenHash: true,
             withdrawnAt: true,
             formInstanceId: true,
             formInstance: { select: { userId: true } },
@@ -1032,11 +1135,6 @@ export async function resendRequest(
     if (request.withdrawnAt !== null) {
         throw new ValidationError(
             `${request.memberName} is withdrawn; re-add them to send them a link again.`,
-        );
-    }
-    if (request.deliveryStatus === "Unsent") {
-        throw new ValidationError(
-            `${request.memberName} gets their link when the Audit Campaign is sent.`,
         );
     }
     if (request.deliveryStatus === "NoEmail" || request.email === null) {
@@ -1066,6 +1164,7 @@ export async function resendRequest(
     const deliveryStatus = await sendRequest(
         withBatch(ctx, batch.id),
         { id: requestId, email: request.email, memberName: request.memberName },
+        { deliveryStatus: request.deliveryStatus, tokenHash: request.tokenHash },
         send,
         deps,
     );
@@ -1084,30 +1183,33 @@ export async function resendRequest(
             `An officer has taken over ${request.memberName}'s audit, so no link was sent.`,
         );
     }
+    if (deliveryStatus === "SentMeanwhile") {
+        throw new ConflictError(
+            `${request.memberName}'s audit was sent meanwhile, so no link was sent again.`,
+        );
+    }
     return { campaignId: I3AuditCampaignId.schema.parse(request.campaignId), deliveryStatus };
 }
 
 // Members: add, remove, withdraw
 
 /**
- * Lock the campaign row for this transaction, while it's still in the state it was read in
- * (`sentAt` unchanged: a Draft still a Draft) and still Active. A send claims the same row, so a
- * Draft's member change and its send can't interleave: a change made first is seen by the send,
- * and one made after is refused. Likewise an archive or delete.
+ * Lock the campaign row for this transaction, while it's still Active. A send locks the same row
+ * (decision 8 of the no-Draft plan), so a member change and a send can't interleave: a member added
+ * first is seen by the send, and one added after waits for it. An archive or delete that lands
+ * first refuses the change.
  *
- * @throws ConflictError if the campaign was sent (or discarded), archived or deleted since it was
- * read.
+ * @throws ConflictError if the campaign was archived or deleted since it was read.
  */
 export async function lockCampaign(
     ctx: OrgServiceContext,
     tx: Prisma.TransactionClient,
-    campaign: { id: I3AuditCampaignId; name: string; sentAt: Date | null },
+    campaign: { id: I3AuditCampaignId; name: string },
 ): Promise<void> {
     const { count } = await tx.i3AuditCampaign.updateMany({
         where: {
             id: campaign.id,
             organizationId: ctx.organizationId,
-            sentAt: campaign.sentAt,
             status: "Active",
         },
         data: { updatedAt: new Date() },
@@ -1212,41 +1314,36 @@ function checkAddable(
     return requestByMember;
 }
 
-/** How adding members went. */
+/** How adding members went. Adding emails no one (decision 2 of the no-Draft plan). */
 export type I3AuditAddResult = {
     campaignId: I3AuditCampaignId;
     /** New members and re-added ones. */
     added: number;
-    /** Emailed now: only on a sent `Member` campaign. */
-    sent: number;
-    failed: number;
-    /** Added with no email in D4H, so not emailed. Always 0 on an `Officer` campaign. */
+    /** Added with no email in D4H, so Send can't reach them yet. Always 0 on an `Officer` campaign. */
     noEmail: number;
-    /** Not emailed because the campaign was archived or deleted while they were being sent. */
-    inactive: number;
 };
 
 /**
- * Add members of the campaign's D4H team to it (decisions 7 and 10 of the campaigns plan). Members
- * and their held items come from the D4H team snapshotted at create, held items against the
+ * Add members of the campaign's D4H team to it (decision 7 of the campaigns plan). Members and
+ * their held items come from the D4H team snapshotted at create, held items against the
  * campaign's stored templates (`snapshotCampaignMembers`).
  *
  * - **A new member** gets a Draft `FormInstance` with the pre-filled answer and a request.
  * - **A withdrawn member** is re-added: the same request, `withdrawnAt` cleared and their name
- *   and email refreshed from D4H. Their held items, answers and progress are kept. In a `Member`
+ *   and email refreshed from D4H. Their held items and answers are kept, but they start over as
+ *   not sent (`sentAt` and `openedAt` cleared): withdrawing killed their link. In a `Member`
  *   campaign, a form an officer holds is handed back to them.
  *
- * On a Draft they're `Unsent` (no link yet) and nobody is emailed. On a sent campaign they're
- * `Pending` and emailed at once, one at a time as a send is. Either way a member D4H has no email
- * for is `NoEmail`. An `Officer` campaign emails no one: they're all `Unsent`, email or not. Every
- * entry joins one `i3-audit-add-members` batch.
+ * Nobody is emailed (decision 2 of the no-Draft plan): they're `Unsent` until the next Send, or
+ * `NoEmail` when D4H has no email for them. An `Officer` campaign emails no one: they're all
+ * `Unsent`, email or not. Every entry joins one `i3-audit-add-members` batch.
  *
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
  * @throws ValidationError if the campaign isn't Active, no member is given, one is already in the
  * campaign (and not withdrawn), one isn't in the D4H team, or the campaign would go over
  * `I3_AUDIT_RECIPIENTS_MAX` members (withdrawn ones not counted).
- * @throws ConflictError if the campaign was sent, archived or deleted since it was read.
+ * @throws ConflictError if the campaign was archived or deleted since it was read.
  */
 export async function addMembers(
     ctx: OrgServiceContext,
@@ -1259,18 +1356,15 @@ export async function addMembers(
         campaignId: I3AuditCampaignId;
         d4hMemberIds: readonly number[];
     },
-    deps: I3AuditSendDeps = defaultI3AuditSendDeps,
 ): Promise<I3AuditAddResult> {
     const campaign = await ctx.prisma.i3AuditCampaign.findFirst({
         where: { id: campaignId, organizationId: ctx.organizationId },
         select: {
             name: true,
-            bundle: { select: { name: true } },
             d4hTeamId: true,
             d4hTeamName: true,
             templates: true,
             auditor: true,
-            sentAt: true,
             status: true,
             requests: {
                 select: { id: true, d4hMemberId: true, memberName: true, withdrawnAt: true },
@@ -1307,7 +1401,6 @@ export async function addMembers(
         return snapshot;
     });
 
-    const isDraft = campaign.sentAt === null;
     const emailsMembers = campaign.auditor === "Member";
     /** Whether a member can't be emailed and should be: an `Officer` campaign emails no one. */
     const lacksEmail = (member: { email: string | null }) => emailsMembers && member.email === null;
@@ -1317,9 +1410,9 @@ export async function addMembers(
         role: "context",
     } as const;
 
-    const { batchId, toSend } = await ctx.prisma.$transaction(
+    await ctx.prisma.$transaction(
         async (tx) => {
-            await lockCampaign(ctx, tx, { id: campaignId, ...campaign });
+            await lockCampaign(ctx, tx, { id: campaignId, name: campaign.name });
             // Read again under the lock: an add that ran meanwhile may have added one of these
             // members, re-added one, or brought the campaign near its cap.
             const requestByMember = checkAddable(
@@ -1339,9 +1432,7 @@ export async function addMembers(
                 const prior = requestByMember.get(member.id);
                 const deliveryStatus: I3AuditDeliveryStatus = lacksEmail(member)
                     ? "NoEmail"
-                    : isDraft || !emailsMembers
-                      ? "Unsent"
-                      : "Pending";
+                    : "Unsent";
                 return {
                     member,
                     heldItems,
@@ -1354,7 +1445,7 @@ export async function addMembers(
             });
             const created = added.filter((entry) => !entry.reAdded);
 
-            // Re-added: the held items stay, since the saved answers refer to them.
+            // Re-added: the held items and answers stay, since the saved answers refer to the items.
             for (const { id, member, deliveryStatus } of added.filter((entry) => entry.reAdded)) {
                 await tx.i3AuditRequest.update({
                     where: { id, organizationId: ctx.organizationId },
@@ -1363,11 +1454,19 @@ export async function addMembers(
                         memberName: member.name,
                         email: member.email,
                         deliveryStatus,
+                        // Withdrawing killed their link, so they start over as not sent: Send
+                        // includes them (`toSendWhere`), and their ⋮ offers Send, not Resend.
+                        sentAt: null,
+                        sentBy: { disconnect: true },
+                        openedAt: null,
                         ...(emailsMembers && { formInstance: { update: { userId: null } } }),
                     },
                 });
             }
             if (created.length > 0) {
+                // One `now` for both: `isUntouched` reads "never saved" as `updatedAt` equal to
+                // `createdAt`, so it mustn't depend on Prisma stamping them alike.
+                const now = new Date();
                 await tx.formInstance.createMany({
                     data: created.map(({ formInstanceId, response }) => ({
                         id: formInstanceId,
@@ -1376,6 +1475,8 @@ export async function addMembers(
                         userId: null,
                         formData: response,
                         formStatus: "Draft",
+                        createdAt: now,
+                        updatedAt: now,
                     })),
                 });
                 await tx.i3AuditRequest.createMany({
@@ -1409,209 +1510,175 @@ export async function addMembers(
                     tx,
                 );
             }
-
-            const toSend = added.flatMap(({ id, member }): SendableRequest[] =>
-                emailsMembers && !isDraft && member.email !== null
-                    ? [{ id, email: member.email, memberName: member.name }]
-                    : [],
-            );
-            return { batchId: batch.id, toSend };
         },
         { timeout: MEMBER_WRITES_TIMEOUT_MS },
     );
 
     const noEmail = chosen.filter(({ member }) => lacksEmail(member)).length;
-    if (toSend.length === 0) {
-        return { campaignId, added: chosen.length, sent: 0, failed: 0, noEmail, inactive: 0 };
-    }
-    const send = await loadSendContext(ctx, campaign);
-    const { sent, failed, inactive } = await sendRequests(
-        withBatch(ctx, batchId),
-        toSend,
-        send,
-        deps,
+    return { campaignId, added: chosen.length, noEmail };
+}
+
+/** What `removeRequest` did: deleted the member's request, or withdrew them. */
+export type I3AuditRemoveOutcome = "Removed" | "Withdrawn";
+
+/** What `removeRequest` reads to choose between deleting and withdrawing. */
+const removalSelect = {
+    memberName: true,
+    withdrawnAt: true,
+    sentAt: true,
+    openedAt: true,
+    tokenHash: true,
+    formInstanceId: true,
+    audit: { select: { id: true } },
+    formInstance: { select: { userId: true, createdAt: true, updatedAt: true } },
+} as const satisfies Prisma.I3AuditRequestSelect;
+
+/**
+ * Whether a member was never emailed and has no answers (decision 10 of the no-Draft plan): never
+ * sent or opened, no `Pending` token that may have gone out, no audit, no officer holding the form,
+ * and the form never saved since it was created. A claim or a hand-back saves the form too, so such
+ * a member counts as having answers: the safe side.
+ */
+function isUntouched(
+    request: Prisma.I3AuditRequestGetPayload<{ select: typeof removalSelect }>,
+): boolean {
+    const { formInstance } = request;
+    return (
+        request.sentAt === null &&
+        request.openedAt === null &&
+        request.tokenHash === null &&
+        request.audit === null &&
+        formInstance.userId === null &&
+        formInstance.updatedAt.getTime() === formInstance.createdAt.getTime()
     );
-    return { campaignId, added: chosen.length, sent, failed, noEmail, inactive };
 }
 
 /**
- * Remove a member from a Draft: their request and its form instance are deleted (decision 10 of
- * the campaigns plan). Logged as one entry. Once sent, a member is withdrawn instead.
+ * Take a member off an Active campaign (decisions 5, 10 and 13 of the no-Draft plan). One who was
+ * never emailed and has no answers (`isUntouched`) has their request and form instance deleted,
+ * logged as a `Delete`. Anyone else is withdrawn (`withdrawIn`), logged as an `Update`.
+ *
+ * The delete runs under `lockCampaign`, which a send and a claim take too, and the conditions are
+ * checked again under it: a member sent or claimed since the first read is withdrawn instead.
  *
  * @throws NotFoundError if the request isn't in the organization.
- * @throws ValidationError if the campaign has been sent, or isn't Active.
- * @throws ConflictError if it was sent since it was read.
+ * @throws ValidationError if the campaign isn't Active, or the member is already withdrawn.
+ * @throws ConflictError if the campaign was archived or deleted, or the member removed, since it was
+ * read.
  */
 export async function removeRequest(
     ctx: OrgServiceContext,
     requestId: I3AuditRequestId,
-): Promise<{ campaignId: I3AuditCampaignId }> {
+): Promise<{ campaignId: I3AuditCampaignId; outcome: I3AuditRemoveOutcome }> {
     const request = await ctx.prisma.i3AuditRequest.findFirst({
         where: { id: requestId, organizationId: ctx.organizationId },
         select: {
+            ...removalSelect,
             campaignId: true,
-            memberName: true,
-            formInstanceId: true,
-            campaign: { select: { name: true, sentAt: true, status: true } },
+            campaign: { select: { name: true, status: true } },
         },
     });
     if (!request) throw new NotFoundError(`I3AuditRequest(id=${requestId}) not found.`);
     requireActive(request.campaign);
-    if (request.campaign.sentAt !== null) {
-        throw new ValidationError(
-            `Audit Campaign ${request.campaign.name} has been sent: withdraw ${request.memberName} instead.`,
-        );
-    }
-    const campaignId = I3AuditCampaignId.schema.parse(request.campaignId);
-
-    await ctx.prisma.$transaction(async (tx) => {
-        await lockCampaign(ctx, tx, { id: campaignId, ...request.campaign });
-        await tx.i3AuditRequest.delete({
-            where: { id: requestId, organizationId: ctx.organizationId },
-        });
-        await tx.formInstance.delete({ where: { id: request.formInstanceId } });
-        await ctx.logEvent(
-            {
-                action: "Delete",
-                objectType: "I3AuditRequest",
-                objectId: requestId,
-                description: `Audit for ${request.memberName} removed`,
-                refs: [{ objectType: "I3AuditCampaign", objectId: campaignId, role: "context" }],
-            },
-            tx,
-        );
-    });
-    return { campaignId };
-}
-
-/**
- * Withdraw a member from a sent campaign (decision 6 of the campaigns plan): their link is cleared
- * at once, so it stops working, and the request and any answers are kept. Logged as one entry.
- * Re-adding them (`addMembers`) is the only way back to a link.
- *
- * @throws NotFoundError if the request isn't in the organization.
- * @throws ValidationError if the campaign is a Draft (remove the member instead) or isn't Active,
- * or the member is already withdrawn.
- * @throws ConflictError if the campaign was archived or deleted since it was read.
- */
-export async function withdrawRequest(
-    ctx: OrgServiceContext,
-    requestId: I3AuditRequestId,
-): Promise<{ campaignId: I3AuditCampaignId }> {
-    const request = await ctx.prisma.i3AuditRequest.findFirst({
-        where: { id: requestId, organizationId: ctx.organizationId },
-        select: {
-            campaignId: true,
-            memberName: true,
-            withdrawnAt: true,
-            campaign: { select: { name: true, sentAt: true, status: true } },
-        },
-    });
-    if (!request) throw new NotFoundError(`I3AuditRequest(id=${requestId}) not found.`);
-    requireActive(request.campaign);
-    if (request.campaign.sentAt === null) {
-        throw new ValidationError(
-            `Audit Campaign ${request.campaign.name} is a Draft: remove ${request.memberName} instead.`,
-        );
-    }
     if (request.withdrawnAt !== null) {
         throw new ValidationError(`${request.memberName} is already withdrawn.`);
     }
     const campaignId = I3AuditCampaignId.schema.parse(request.campaignId);
+    const campaign = { id: campaignId, name: request.campaign.name };
 
-    await ctx.prisma.$transaction(async (tx) => {
-        // Only while not withdrawn, and the campaign still Active: a withdraw that ran meanwhile
-        // isn't logged twice, and an archive or delete that ran meanwhile refuses it.
-        const { count } = await tx.i3AuditRequest.updateMany({
-            where: {
-                id: requestId,
-                organizationId: ctx.organizationId,
-                withdrawnAt: null,
-                campaign: { status: "Active" },
-            },
-            data: { withdrawnAt: new Date(), tokenHash: null, expiresAt: null },
+    if (!isUntouched(request)) {
+        await ctx.prisma.$transaction((tx) => withdrawIn(ctx, tx, requestId, request, campaign));
+        return { campaignId, outcome: "Withdrawn" };
+    }
+
+    const outcome = await ctx.prisma.$transaction(async (tx): Promise<I3AuditRemoveOutcome> => {
+        await lockCampaign(ctx, tx, campaign);
+        // Again under the lock: a send or a claim that ran since the first read is seen.
+        const current = await tx.i3AuditRequest.findFirst({
+            where: { id: requestId, organizationId: ctx.organizationId },
+            select: removalSelect,
         });
-        if (count === 0) {
-            const current = await tx.i3AuditRequest.findFirst({
-                where: { id: requestId, organizationId: ctx.organizationId },
-                select: { withdrawnAt: true },
-            });
-            if (current?.withdrawnAt === null) {
-                throw new ConflictError(
-                    `Audit Campaign ${request.campaign.name} changed meanwhile. Refresh and try again.`,
-                );
-            }
-            throw new ValidationError(`${request.memberName} is already withdrawn.`);
+        if (!current) {
+            throw new ConflictError(
+                `Audit Campaign ${campaign.name} changed meanwhile. Refresh and try again.`,
+            );
         }
+        if (!isUntouched(current)) {
+            await withdrawIn(ctx, tx, requestId, current, campaign);
+            return "Withdrawn";
+        }
+        await tx.i3AuditRequest.delete({
+            where: { id: requestId, organizationId: ctx.organizationId },
+        });
+        await tx.formInstance.delete({ where: { id: current.formInstanceId } });
         await ctx.logEvent(
             {
-                action: "Update",
+                action: "Delete",
                 objectType: "I3AuditRequest",
                 objectId: requestId,
-                description: `Audit withdrawn from ${request.memberName}`,
+                description: `Audit for ${current.memberName} removed`,
                 refs: [{ objectType: "I3AuditCampaign", objectId: campaignId, role: "context" }],
             },
             tx,
         );
+        return "Removed";
     });
-    return { campaignId };
+    return { campaignId, outcome };
 }
 
-// Discard
-
 /**
- * Discard a Draft (decision 10 of the campaigns plan): it's deleted with its requests and their
- * form instances. Logged as one entry. A sent campaign can't be discarded.
+ * Withdraw a member, in `tx`: their link is cleared at once, so it stops working, and the request
+ * and any answers are kept (decision 6 of the campaigns plan). Logged as one entry. Re-adding them
+ * (`addMembers`) is the only way back to a link.
  *
- * @throws NotFoundError if the campaign isn't in the organization.
- * @throws ValidationError if it has been sent.
- * @throws ConflictError if it was sent since it was read.
+ * @throws ValidationError if the member is already withdrawn.
+ * @throws ConflictError if the campaign was archived or deleted since it was read.
  */
-export async function discardCampaign(
+async function withdrawIn(
     ctx: OrgServiceContext,
-    campaignId: I3AuditCampaignId,
-): Promise<{ campaignId: I3AuditCampaignId }> {
-    const campaign = await ctx.prisma.i3AuditCampaign.findFirst({
-        where: { id: campaignId, organizationId: ctx.organizationId },
-        select: { name: true, sentAt: true },
+    tx: Prisma.TransactionClient,
+    requestId: I3AuditRequestId,
+    request: { memberName: string },
+    campaign: { id: I3AuditCampaignId; name: string },
+): Promise<void> {
+    // Only while not withdrawn, and the campaign still Active: a withdraw that ran meanwhile
+    // isn't logged twice, and an archive or delete that ran meanwhile refuses it.
+    const { count } = await tx.i3AuditRequest.updateMany({
+        where: {
+            id: requestId,
+            organizationId: ctx.organizationId,
+            withdrawnAt: null,
+            campaign: { status: "Active" },
+        },
+        data: { withdrawnAt: new Date(), tokenHash: null, expiresAt: null },
     });
-    if (!campaign) throw new NotFoundError(`I3AuditCampaign(id=${campaignId}) not found.`);
-    if (campaign.sentAt !== null) {
-        throw new ValidationError(
-            `Audit Campaign ${campaign.name} has been sent, so it can't be discarded.`,
-        );
+    if (count === 0) {
+        const current = await tx.i3AuditRequest.findFirst({
+            where: { id: requestId, organizationId: ctx.organizationId },
+            select: { withdrawnAt: true },
+        });
+        if (current?.withdrawnAt === null) {
+            throw new ConflictError(
+                `Audit Campaign ${campaign.name} changed meanwhile. Refresh and try again.`,
+            );
+        }
+        throw new ValidationError(`${request.memberName} is already withdrawn.`);
     }
-
-    await ctx.prisma.$transaction(async (tx) => {
-        await lockCampaign(ctx, tx, { id: campaignId, ...campaign });
-        // Read under the lock: a member added after the first read goes too.
-        const requests = await tx.i3AuditRequest.findMany({
-            where: { campaignId },
-            select: { formInstanceId: true },
-        });
-        await tx.i3AuditRequest.deleteMany({ where: { campaignId } });
-        await tx.formInstance.deleteMany({
-            where: { id: { in: requests.map((request) => request.formInstanceId) } },
-        });
-        await tx.i3AuditCampaign.delete({
-            where: { id: campaignId, organizationId: ctx.organizationId },
-        });
-        await ctx.logEvent(
-            {
-                action: "Delete",
-                objectType: "I3AuditCampaign",
-                objectId: campaignId,
-                description: `Audit Campaign ${campaign.name} discarded`,
-            },
-            tx,
-        );
-    });
-    return { campaignId };
+    await ctx.logEvent(
+        {
+            action: "Update",
+            objectType: "I3AuditRequest",
+            objectId: requestId,
+            description: `Audit withdrawn from ${request.memberName}`,
+            refs: [{ objectType: "I3AuditCampaign", objectId: campaign.id, role: "context" }],
+        },
+        tx,
+    );
 }
 
 // Archive, restore, delete, recover
 
-/** A status change of a sent campaign: the statuses it's allowed from, and what it logs. */
+/** A status change of a campaign: the statuses it's allowed from, and what it logs. */
 type StatusChange = {
     from: readonly RecordStatus[];
     to: RecordStatus;
@@ -1641,13 +1708,13 @@ async function requireNoAudits(
 }
 
 /**
- * Move a sent campaign from one of `change.from` to `change.to`, logged as one entry (decisions 3
+ * Move a campaign from one of `change.from` to `change.to`, logged as one entry (decisions 3
  * and 8 of `docs/plans/2026-11-30-self-audit-archive.md`). Guarded on the status it was read in,
  * so a change that lands meanwhile writes no log entry. Touches no D4H.
  *
  * @throws NotFoundError if the campaign isn't in the organization.
- * @throws ValidationError if it's a Draft, its status isn't one of `change.from`, or it has an audit
- * and `change.requireNoAudits` is set.
+ * @throws ValidationError if its status isn't one of `change.from`, or it has an audit and
+ * `change.requireNoAudits` is set.
  * @throws ConflictError if its status changed since it was read.
  */
 async function changeStatus(
@@ -1657,14 +1724,9 @@ async function changeStatus(
 ): Promise<{ campaignId: I3AuditCampaignId }> {
     const campaign = await ctx.prisma.i3AuditCampaign.findFirst({
         where: { id: campaignId, organizationId: ctx.organizationId },
-        select: { name: true, sentAt: true, status: true },
+        select: { name: true, status: true },
     });
     if (!campaign) throw new NotFoundError(`I3AuditCampaign(id=${campaignId}) not found.`);
-    if (campaign.sentAt === null) {
-        throw new ValidationError(
-            `Audit Campaign ${campaign.name} is a Draft, so it can't be ${change.verb}.`,
-        );
-    }
     if (!change.from.includes(campaign.status)) {
         throw new ValidationError(
             `Audit Campaign ${campaign.name} is ${campaign.status}, so it can't be ${change.verb}.`,
@@ -1681,7 +1743,6 @@ async function changeStatus(
                 id: campaignId,
                 organizationId: ctx.organizationId,
                 status: campaign.status,
-                sentAt: { not: null },
             },
             data: { status: change.to },
         });
@@ -1704,10 +1765,10 @@ async function changeStatus(
 }
 
 /**
- * Archive a sent, Active campaign. It's read-only until restored.
+ * Archive an Active campaign. It's read-only until restored.
  *
  * @throws NotFoundError if the campaign isn't in the organization.
- * @throws ValidationError if it's a Draft, or isn't Active.
+ * @throws ValidationError if it isn't Active.
  * @throws ConflictError if its status changed since it was read.
  */
 export async function archiveCampaign(
@@ -1726,7 +1787,7 @@ export async function archiveCampaign(
  * Restore an Archived campaign to Active.
  *
  * @throws NotFoundError if the campaign isn't in the organization.
- * @throws ValidationError if it's a Draft, or isn't Archived (a Deleted one is recovered instead).
+ * @throws ValidationError if it isn't Archived (a Deleted one is recovered instead).
  * @throws ConflictError if its status changed since it was read.
  */
 export async function restoreCampaign(
@@ -1742,11 +1803,12 @@ export async function restoreCampaign(
 }
 
 /**
- * Delete a sent campaign, Active or Archived, to the Rubbish bin. Its requests are kept until it's
- * purged. One with a submitted audit can only be archived, and a Draft is discarded instead.
+ * Delete a campaign, Active or Archived, to the Rubbish bin, whether or not anyone was sent theirs
+ * (decision 15 of the no-Draft plan). Its requests are kept until it's purged. One with a submitted
+ * audit can only be archived.
  *
  * @throws NotFoundError if the campaign isn't in the organization.
- * @throws ValidationError if it's a Draft, already Deleted, or has a submitted audit.
+ * @throws ValidationError if it's already Deleted, or has a submitted audit.
  * @throws ConflictError if its status changed since it was read.
  */
 export async function deleteCampaign(

@@ -434,7 +434,6 @@ describe("trash: Audit Campaigns gate on i3Audit:delete", () => {
                     d4hTeamName: "Rescue Team",
                     templates: [],
                     status: "Deleted",
-                    sentAt: new Date("2026-11-01T00:00:00.000Z"),
                 },
             });
         }

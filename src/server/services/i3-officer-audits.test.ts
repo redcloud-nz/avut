@@ -216,12 +216,11 @@ describe("officer audits of a campaign's members", () => {
         });
     });
 
-    /** A member of their own sent campaign, with a live link, who has saved some answers. */
+    /** A member of their own campaign, sent a live link, who has saved some answers. */
     async function seedRequest({
-        sentAt = new Date(),
         openedAt = null,
         linkExpiresAt = addDays(new Date(), 14),
-    }: { sentAt?: Date | null; openedAt?: Date | null; linkExpiresAt?: Date } = {}) {
+    }: { openedAt?: Date | null; linkExpiresAt?: Date } = {}) {
         seeded++;
         const campaignId = I3AuditCampaignId.create();
         const requestId = I3AuditRequestId.create();
@@ -236,7 +235,6 @@ describe("officer audits of a campaign's members", () => {
                 d4hTeamName: "Rescue Team",
                 bundleId: S.bundle,
                 templates: [helmet],
-                sentAt,
             },
         });
         await db.formInstance.create({
@@ -339,7 +337,6 @@ describe("officer audits of a campaign's members", () => {
                 name: "Winter",
                 status: "Active",
                 auditor: "Member",
-                sentAt: expect.any(Date),
                 teamId: S.team,
                 d4hTeamName: "Rescue Team",
             },
@@ -394,14 +391,32 @@ describe("officer audits of a campaign's members", () => {
             ]);
         });
 
-        it("refuses a Draft's member, an inactive campaign's, and a withdrawn one", async () => {
-            const draft = await seedRequest({ sentAt: null });
+        it("takes the form of a member who was never sent theirs", async () => {
+            const { requestId } = await seedRequest();
+            await db.i3AuditRequest.update({
+                where: { id: requestId },
+                data: { deliveryStatus: "Unsent", tokenHash: null, expiresAt: null },
+            });
+
+            const form = await claimRequest(ana(), requestId);
+
+            expect(form).toMatchObject({
+                officer: { id: S.ana, name: "Ana Officer" },
+                answers: membersAnswers,
+                hasLiveLink: false,
+            });
+            expect(await logOf(requestId)).toEqual([
+                "Update I3AuditRequest: Audit for John Smith started",
+            ]);
+        });
+
+        it("refuses an inactive campaign's member, and a withdrawn one", async () => {
             const archived = await seedRequest();
             await archive(archived.campaignId);
             const withdrawn = await seedRequest();
             await withdraw(withdrawn.requestId);
 
-            for (const { requestId } of [draft, archived, withdrawn]) {
+            for (const { requestId } of [archived, withdrawn]) {
                 await expect(claimRequest(ana(), requestId)).rejects.toBeInstanceOf(
                     ValidationError,
                 );

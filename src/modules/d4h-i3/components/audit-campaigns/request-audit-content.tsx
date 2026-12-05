@@ -225,12 +225,6 @@ function closedReason({
             description: "Its audits can't be changed.",
         };
     }
-    if (campaign.sentAt === null) {
-        return {
-            title: "This campaign hasn't been sent yet",
-            description: "Its audits can be filled in once it has.",
-        };
-    }
     if (withdrawnAt) {
         return {
             title: `${memberName} has been withdrawn`,

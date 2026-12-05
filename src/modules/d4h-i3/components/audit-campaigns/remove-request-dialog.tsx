@@ -24,20 +24,48 @@ import { ObjectName } from "@/components/ui/typography";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import type { I3AuditRequestId } from "@/lib/schemas/i3-audit";
+import type { I3AuditId, I3AuditRequestId } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
+type RemoveRequest = {
+    id: I3AuditRequestId;
+    memberName: string;
+    sentAt: Date | null;
+    openedAt: Date | null;
+    /** Set and cleared with the link's token, so null means no `Pending` link may have gone out. */
+    expiresAt: Date | null;
+    auditId: I3AuditId | null;
+    officer: { name: string } | null;
+    formSaved: boolean;
+};
+
 /**
- * `?action=remove&requestId=…`: take a member off a Draft, deleting their request. Nobody has been
- * emailed yet. Host-driven: the campaign's page owns both params, resolves the request, and only
- * offers this on a Draft.
+ * Whether removing the member will delete their request rather than withdraw them: the server's
+ * `isUntouched` (decision 10 of the no-Draft plan), read from the page's summary. Only a
+ * prediction for the dialog's text: the server decides again under its lock, and the toast reports
+ * what it did.
+ */
+function willDelete(request: RemoveRequest): boolean {
+    return (
+        request.sentAt === null &&
+        request.openedAt === null &&
+        request.expiresAt === null &&
+        request.auditId === null &&
+        request.officer === null &&
+        !request.formSaved
+    );
+}
+
+/**
+ * `?action=remove&requestId=…`: take a member off the campaign. One who was never emailed and has
+ * no answers has their request deleted; anyone else is withdrawn, their link stops working, and
+ * their answers are kept. Host-driven: the campaign's page owns both params, resolves the request,
+ * and only offers this for a member who isn't withdrawn.
  */
 export function D4HI3Module_RemoveAuditRequest_Dialog({
     request,
     ...props
-}: ComponentProps<typeof AlertDialog> & {
-    request: { id: I3AuditRequestId; memberName: string };
-}) {
+}: ComponentProps<typeof AlertDialog> & { request: RemoveRequest }) {
     const logger = useLogger("I3", "RemoveAuditRequest");
     const organization = useOrganization();
     const returnFocus = useReturnFocus();
@@ -49,11 +77,18 @@ export function D4HI3Module_RemoveAuditRequest_Dialog({
                 logger.error("Failed to remove audit member", error);
                 toast.error(`Failed to remove member: ${error.message}`);
             },
-            onSuccess() {
+            onSuccess({ outcome }) {
                 toast.success(
-                    <>
-                        <ObjectName>{request.memberName}</ObjectName> removed.
-                    </>,
+                    outcome === "Removed" ? (
+                        <>
+                            <ObjectName>{request.memberName}</ObjectName> removed.
+                        </>
+                    ) : (
+                        <>
+                            <ObjectName>{request.memberName}</ObjectName> withdrawn. Their answers
+                            are kept.
+                        </>
+                    ),
                 );
                 props.onOpenChange?.(false);
             },
@@ -71,8 +106,10 @@ export function D4HI3Module_RemoveAuditRequest_Dialog({
                 <AlertDialogHeader>
                     <AlertDialogTitle>Remove member</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Take <ObjectName>{request.memberName}</ObjectName> off this Draft. They
-                        haven&rsquo;t been emailed, and you can add them again before sending.
+                        Take <ObjectName>{request.memberName}</ObjectName> off this campaign.{" "}
+                        {willDelete(request)
+                            ? "They haven't been emailed, so their request is deleted."
+                            : "Their link stops working and their answers are kept; you can add them again."}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

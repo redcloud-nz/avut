@@ -35,18 +35,21 @@ import { describeSendOutcome } from "./campaign-labels";
 type SendCampaign = {
     id: I3AuditCampaignId;
     name: string;
-    /** How many members a send tries: every member of the Draft, `NoEmail` ones included. */
+    /**
+     * How many members a send tries: everyone not yet sent theirs (`toSend + toSendNoEmail`,
+     * decision 9 of `docs/plans/2026-12-05-i3-campaign-no-draft.md`), `NoEmail` ones included.
+     */
     memberCount: number;
-    /** How many of them had no email in D4H when added (they're checked again at send). */
+    /** How many of them have no email in D4H (`toSendNoEmail`; checked again at send). */
     noEmailCount: number;
 };
 
 /**
- * `?action=send`: confirm sending a Draft, then report how many emails went. Each member gets their
- * own link; their name and email are read fresh from D4H first, so one added with no email is sent
- * theirs if D4H has one now. Host-driven:
- * the campaign's page owns the param and keeps this mounted through the send (the campaign stops
- * being a Draft as it succeeds).
+ * `?action=send`: confirm emailing every member who hasn't been sent theirs, then report how many
+ * emails went. Each member gets their own link; their name and email are read fresh from D4H first,
+ * so one with no email is sent theirs if D4H has one now. Send can be used again after adding more
+ * members. Host-driven: the campaign's page owns the param and keeps this mounted through the send
+ * (the send empties the count that shows its button).
  */
 export function D4HI3Module_SendAuditCampaign_Dialog({
     campaign,
@@ -98,7 +101,8 @@ export function D4HI3Module_SendAuditCampaign_Dialog({
 
     const noToken = mutation.isError && trpcErrorCode(mutation.error) === "PRECONDITION_FAILED";
     const { memberCount, noEmailCount } = campaign;
-    const members = `${memberCount} member${memberCount === 1 ? "" : "s"}`;
+    const withEmailCount = memberCount - noEmailCount;
+    const plural = (count: number) => `${count} member${count === 1 ? "" : "s"}`;
 
     return (
         <Dialog {...props}>
@@ -108,13 +112,18 @@ export function D4HI3Module_SendAuditCampaign_Dialog({
                     <DialogDescription>
                         {memberCount === 0 ? (
                             <>
-                                <ObjectName>{campaign.name}</ObjectName> has no members yet: add
-                                some before sending it.
+                                Everyone in <ObjectName>{campaign.name}</ObjectName> has been sent
+                                theirs.
+                            </>
+                        ) : withEmailCount > 0 ? (
+                            <>
+                                Email {plural(withEmailCount)} of{" "}
+                                <ObjectName>{campaign.name}</ObjectName> their own link.
                             </>
                         ) : (
                             <>
-                                Email {members} of <ObjectName>{campaign.name}</ObjectName> their
-                                own link.
+                                Check D4H again for the {plural(noEmailCount)} of{" "}
+                                <ObjectName>{campaign.name}</ObjectName> with no email.
                             </>
                         )}
                     </DialogDescription>
@@ -131,16 +140,12 @@ export function D4HI3Module_SendAuditCampaign_Dialog({
                             </p>
                             {noEmailCount > 0 && (
                                 <p>
-                                    {noEmailCount === memberCount
-                                        ? "None of them had an email in D4H when added. Add their emails in D4H first: if it still has none, the campaign can't be sent."
-                                        : `${noEmailCount} of them had no email in D4H when added; they're sent theirs if D4H has one now.`}
+                                    {withEmailCount === 0
+                                        ? "None of them has an email in D4H. Add their emails in D4H first: if it still has none, nobody is sent one."
+                                        : `${noEmailCount} ha${noEmailCount === 1 ? "s" : "ve"} no email in D4H; their emails are checked again.`}
                                 </p>
                             )}
-                            <p>
-                                Once it&rsquo;s sent the campaign is no longer a Draft: members you
-                                add later are emailed straight away, and members can be withdrawn
-                                but not removed.
-                            </p>
+                            <p>Members you add later aren&rsquo;t emailed until you send again.</p>
                         </DialogBody>
                         <DialogFooter>
                             <DialogCloseButton variant="outline">Cancel</DialogCloseButton>
@@ -149,7 +154,7 @@ export function D4HI3Module_SendAuditCampaign_Dialog({
                                 status={mutation.status}
                                 disabled={memberCount === 0}
                                 text={{
-                                    idle: `Send to ${memberCount}`,
+                                    idle: "Send",
                                     pending: "Sending",
                                     success: "Sent",
                                 }}

@@ -136,8 +136,6 @@ export type I3AuditRequestForm = {
         name: string;
         status: RecordStatus;
         auditor: I3Auditor;
-        /** Null while a Draft. */
-        sentAt: Date | null;
         teamId: TeamId;
         d4hTeamName: string;
     };
@@ -185,7 +183,6 @@ export async function getRequestForm(
                     name: true,
                     status: true,
                     auditor: true,
-                    sentAt: true,
                     teamId: true,
                     d4hTeamName: true,
                     templates: true,
@@ -231,14 +228,16 @@ export async function getRequestForm(
  * working (decision 2 of the plan). The answers so far are kept, whoever gave them, and so is
  * `openedAt`, which records the member opening their form. An officer's submitted audit is reopened
  * this way, and a form another officer holds is taken from them. Logged against the request, unless
- * the caller already holds the Draft: then nothing changes.
+ * the caller already holds the Draft: then nothing changes. Any member's form can be taken while the
+ * campaign is Active, whether or not they were sent theirs (decision 4 of
+ * `docs/plans/2026-12-05-i3-campaign-no-draft.md`).
  *
  * @param expectedHolderId The officer the caller was told has the form, or null for nobody. Leave it
  * out to take the form from whoever has it.
  * @returns the form, as `getRequestForm` does.
  * @throws NotFoundError if the request isn't in the organization.
- * @throws ValidationError if the campaign is a Draft or isn't Active, or the member is withdrawn or
- * has submitted their own audit.
+ * @throws ValidationError if the campaign isn't Active, or the member is withdrawn or has submitted
+ * their own audit.
  * @throws ConflictError if the campaign was archived or deleted since it was read, or an officer
  * other than `expectedHolderId` has the form.
  */
@@ -249,9 +248,6 @@ export async function claimRequest(
 ): Promise<I3AuditRequestForm> {
     const { campaign, memberName } = await getRequestForm(ctx, requestId);
     requireActive(campaign);
-    if (campaign.sentAt === null) {
-        throw new ValidationError(`Audit Campaign ${campaign.name} hasn't been sent yet.`);
-    }
 
     return ctx.prisma.$transaction(async (tx) => {
         // A submit locks the campaign too, so one that ran meanwhile is seen here.

@@ -253,9 +253,13 @@ describe("i3AuditCampaignsRouter", () => {
 
     const create = { organizationId: T.org, teamId: T.team, bundleId: T.bundle };
 
-    /** A Draft of the bundle for the Rescue team, with John (42) and Ana (43) added, `Unsent`. */
+    /**
+     * A campaign of the bundle for the Rescue team, never sent, with John (42) and Ana (43) added,
+     * `Unsent`. Their form instances were never saved: `updatedAt` is `createdAt`.
+     */
     async function draftWithMembers() {
         const { campaignId } = await editor().createCampaign(create);
+        const added = new Date(Date.now() - 60_000);
         for (const [d4hMemberId, memberName] of [
             [42, "John Smith"],
             [43, "Ana Lee"],
@@ -268,6 +272,8 @@ describe("i3AuditCampaignsRouter", () => {
                     organizationId: T.org,
                     formData: { held: {}, missing: {}, extras: [], comments: "" },
                     formStatus: "Draft",
+                    createdAt: added,
+                    updatedAt: added,
                 },
             });
             await db.i3AuditRequest.create({
@@ -304,7 +310,7 @@ describe("i3AuditCampaignsRouter", () => {
             { needs: I3AuditAction[]; call: (caller: Caller) => Promise<unknown> }
         > = {
             addMembers: {
-                needs: ["update", "send"],
+                needs: ["update"],
                 call: (c) => c.addMembers({ ...org, campaignId, d4hMemberIds: [42] }),
             },
             archiveCampaign: {
@@ -327,10 +333,6 @@ describe("i3AuditCampaignsRouter", () => {
             deleteCampaign: {
                 needs: ["delete"],
                 call: (c) => c.deleteCampaign({ ...org, campaignId }),
-            },
-            discardCampaign: {
-                needs: ["delete"],
-                call: (c) => c.discardCampaign({ ...org, campaignId }),
             },
             getCampaign: { needs: ["view"], call: (c) => c.getCampaign({ ...org, campaignId }) },
             getNeedsReport: {
@@ -378,10 +380,6 @@ describe("i3AuditCampaignsRouter", () => {
                 needs: ["update"],
                 call: (c) => c.updateCampaign({ ...org, campaignId, update: { name: "Renamed" } }),
             },
-            withdrawRequest: {
-                needs: ["update"],
-                call: (c) => c.withdrawRequest({ ...org, requestId }),
-            },
         };
 
         it("covers every procedure", () => {
@@ -393,7 +391,7 @@ describe("i3AuditCampaignsRouter", () => {
         it("lets an I3 editor read and write", async () => {
             await expect(editor().listBundles(org)).resolves.toHaveLength(1);
             const { campaignId } = await editor().createCampaign(create);
-            await expect(editor().discardCampaign({ ...org, campaignId })).resolves.toEqual({
+            await expect(editor().deleteCampaign({ ...org, campaignId })).resolves.toEqual({
                 campaignId,
             });
         });
@@ -537,8 +535,6 @@ describe("i3AuditCampaignsRouter", () => {
                     d4hTeamName: "Rescue Team",
                     bundleId: T.bundle,
                     templates: [template],
-                    sentAt,
-                    sentById: T.editor,
                     createdAt: sentAt,
                 },
             });
@@ -695,12 +691,13 @@ describe("i3AuditCampaignsRouter", () => {
                     d4hTeamName: "Rescue Team",
                     bundleName: "Responder",
                     auditor: "Member",
-                    sentAt,
                     status: "Active",
-                    sentByName: "Sam Admin",
                     createdAt: sentAt,
                     updatedAt: expect.any(Date),
                     counts,
+                    // Ana's send failed with no `sentAt`, so Send tries her again; Kim has no email.
+                    toSend: 1,
+                    toSendNoEmail: 1,
                 },
             ]);
         });
@@ -711,7 +708,7 @@ describe("i3AuditCampaignsRouter", () => {
                 campaignId: R.check,
             });
 
-            expect(check).toMatchObject({ id: R.check, sentByName: "Sam Admin", counts });
+            expect(check).toMatchObject({ id: R.check, counts });
             expect(check.requests.map((request) => [request.memberName, request.status])).toEqual([
                 ["Ana Lee", "Opened"],
                 ["Bo Hill", "Submitted"],
@@ -734,6 +731,7 @@ describe("i3AuditCampaignsRouter", () => {
                 withdrawnAt: null,
                 formStatus: "Draft",
                 officer: null,
+                formSaved: false,
                 status: "Editing",
             });
             expect(check.requests.find((request) => request.id === R.opened)?.auditId).toBeNull();
@@ -797,7 +795,7 @@ describe("i3AuditCampaignsRouter", () => {
     });
 
     describe("createCampaign", () => {
-        it("creates a Draft with no members, and lists it", async () => {
+        it("creates a campaign with no members, and lists it", async () => {
             const { campaignId } = await editor().createCampaign({
                 ...create,
                 name: "Winter check",
@@ -810,8 +808,6 @@ describe("i3AuditCampaignsRouter", () => {
                 team: { id: T.team, name: "Rescue" },
                 d4hTeamName: "Rescue Team",
                 bundleName: "Responder",
-                sentAt: null,
-                sentByName: null,
                 requests: [],
             });
             expect(sendEmail).not.toHaveBeenCalled();
@@ -822,8 +818,10 @@ describe("i3AuditCampaignsRouter", () => {
             const { campaignId } = await editor().createCampaign({ ...create, auditor: "Officer" });
 
             const campaign = await editor().getCampaign({ organizationId: T.org, campaignId });
-            expect(campaign).toMatchObject({ auditor: "Officer", sentByName: "Sam Admin" });
-            expect(campaign.sentAt).not.toBeNull();
+            expect(campaign).toMatchObject({
+                auditor: "Officer",
+                status: "Active",
+            });
             await expect(
                 editor().sendCampaign({ organizationId: T.org, campaignId }),
             ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -889,8 +887,6 @@ describe("i3AuditCampaignsRouter", () => {
             );
 
             const campaign = await editor().getCampaign({ organizationId: T.org, campaignId });
-            expect(campaign).toMatchObject({ sentByName: "Sam Admin" });
-            expect(campaign.sentAt).not.toBeNull();
             expect(
                 campaign.requests.map((request) => [request.memberName, request.status]),
             ).toEqual([
@@ -899,18 +895,19 @@ describe("i3AuditCampaignsRouter", () => {
             ]);
         });
 
-        it("is CONFLICT for a campaign already sent", async () => {
+        it("is BAD_REQUEST once nobody it can email is left", async () => {
             const campaignId = await draftWithMembers();
             await editor().sendCampaign({ organizationId: T.org, campaignId });
             vi.mocked(sendEmail).mockClear();
 
+            // Only Ana, with no email in D4H, is left.
             await expect(
                 editor().sendCampaign({ organizationId: T.org, campaignId }),
-            ).rejects.toMatchObject({ code: "CONFLICT" });
+            ).rejects.toMatchObject({ code: "BAD_REQUEST" });
             expect(sendEmail).not.toHaveBeenCalled();
         });
 
-        it("is BAD_REQUEST for a Draft with no members", async () => {
+        it("is BAD_REQUEST for a campaign with no members", async () => {
             const { campaignId } = await editor().createCampaign(create);
             await expect(
                 editor().sendCampaign({ organizationId: T.org, campaignId }),
@@ -989,7 +986,7 @@ describe("i3AuditCampaignsRouter", () => {
 
         it("is BAD_REQUEST for a withdrawn member", async () => {
             const { john } = await sentRequests();
-            await editor().withdrawRequest({ organizationId: T.org, requestId: john.id });
+            await editor().removeRequest({ organizationId: T.org, requestId: john.id });
 
             await expect(
                 editor().resendRequest({ organizationId: T.org, requestId: john.id }),
@@ -999,7 +996,7 @@ describe("i3AuditCampaignsRouter", () => {
     });
 
     describe("members", () => {
-        it("lists who can be added, and adds them to a Draft without mailing", async () => {
+        it("lists who can be added, and adds them without mailing, counting who Send would email", async () => {
             const { campaignId } = await editor().createCampaign(create);
 
             const addable = await editor().listAddableMembers({
@@ -1016,20 +1013,21 @@ describe("i3AuditCampaignsRouter", () => {
                 campaignId,
                 d4hMemberIds: [42, 43],
             });
-            expect(result).toEqual({
-                campaignId,
-                added: 2,
-                sent: 0,
-                failed: 0,
-                noEmail: 1,
-                inactive: 0,
-            });
+            expect(result).toEqual({ campaignId, added: 2, noEmail: 1 });
             expect(sendEmail).not.toHaveBeenCalled();
             const campaign = await editor().getCampaign({ organizationId: T.org, campaignId });
             expect(campaign.requests.map((r) => [r.memberName, r.status])).toEqual([
                 ["Ana Lee", "NoEmail"],
                 ["John Smith", "Unsent"],
             ]);
+            expect(campaign).toMatchObject({ toSend: 1, toSendNoEmail: 1 });
+
+            // D4H still has no email for Ana, so she's left for the next send.
+            await editor().sendCampaign({ organizationId: T.org, campaignId });
+            const listed = (await editor().listCampaigns({ organizationId: T.org })).find(
+                ({ id }) => id === campaignId,
+            );
+            expect(listed).toMatchObject({ id: campaignId, toSend: 0, toSendNoEmail: 1 });
         });
 
         it("is BAD_REQUEST to add a member already in the campaign", async () => {
@@ -1039,22 +1037,19 @@ describe("i3AuditCampaignsRouter", () => {
             ).rejects.toMatchObject({ code: "BAD_REQUEST" });
         });
 
-        it("removes a Draft's member, and withdraws a sent one", async () => {
+        it("removes a member never sent theirs, and withdraws a sent one", async () => {
             const campaignId = await draftWithMembers();
-            const draft = await editor().getCampaign({ organizationId: T.org, campaignId });
-            const [ana, john] = draft.requests;
+            const unsent = await editor().getCampaign({ organizationId: T.org, campaignId });
+            const [ana, john] = unsent.requests;
 
             expect(
                 await editor().removeRequest({ organizationId: T.org, requestId: ana!.id }),
-            ).toEqual({ campaignId });
-            await expect(
-                editor().withdrawRequest({ organizationId: T.org, requestId: john!.id }),
-            ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+            ).toEqual({ campaignId, outcome: "Removed" });
 
             await editor().sendCampaign({ organizationId: T.org, campaignId });
             expect(
-                await editor().withdrawRequest({ organizationId: T.org, requestId: john!.id }),
-            ).toEqual({ campaignId });
+                await editor().removeRequest({ organizationId: T.org, requestId: john!.id }),
+            ).toEqual({ campaignId, outcome: "Withdrawn" });
             await expect(
                 editor().removeRequest({ organizationId: T.org, requestId: john!.id }),
             ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -1067,20 +1062,14 @@ describe("i3AuditCampaignsRouter", () => {
             expect(sent.counts.Withdrawn).toBe(1);
         });
 
-        it("discards a Draft, but not a sent campaign", async () => {
-            const draftId = await draftWithMembers();
-            expect(
-                await editor().discardCampaign({ organizationId: T.org, campaignId: draftId }),
-            ).toEqual({ campaignId: draftId });
-            await expect(
-                editor().getCampaign({ organizationId: T.org, campaignId: draftId }),
-            ).rejects.toMatchObject({ code: "NOT_FOUND" });
-
-            const sentId = await draftWithMembers();
-            await editor().sendCampaign({ organizationId: T.org, campaignId: sentId });
-            await expect(
-                editor().discardCampaign({ organizationId: T.org, campaignId: sentId }),
-            ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        it("deletes a campaign never sent to the Rubbish bin", async () => {
+            const campaignId = await draftWithMembers();
+            expect(await editor().deleteCampaign({ organizationId: T.org, campaignId })).toEqual({
+                campaignId,
+            });
+            expect((await editor().getCampaign({ organizationId: T.org, campaignId })).status).toBe(
+                "Deleted",
+            );
         });
 
         it("archives, restores and deletes a sent campaign", async () => {
@@ -1179,7 +1168,6 @@ describe("i3AuditCampaignsRouter", () => {
                         d4hTeamId: TEAM_ID,
                         d4hTeamName: "Rescue Team",
                         templates: [template],
-                        sentAt: submittedAt,
                     },
                 });
             }

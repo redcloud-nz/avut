@@ -199,7 +199,6 @@ describe("audits", () => {
                         d4hTeamId: TEAM_ID,
                         d4hTeamName: "Rescue Team",
                         templates: [helmetTemplate, deletedTemplate],
-                        sentAt: submittedAt,
                     },
                 });
             }
@@ -595,7 +594,6 @@ describe("audits", () => {
                         ]),
                         template(A.torch, "Torch"),
                     ],
-                    sentAt: new Date("2026-11-20T09:00:00Z"),
                 },
             });
 

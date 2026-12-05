@@ -146,6 +146,7 @@ describe("audit by token", () => {
     const S = {
         org: OrganizationId.create(),
         sender: UserId.create(),
+        resender: UserId.create(),
         bundle: I3BundleId.create(),
         team: TeamId.create(),
         check: I3AuditCampaignId.create(),
@@ -178,6 +179,16 @@ describe("audit by token", () => {
                 updatedAt: new Date(),
             },
         });
+        await db.user.create({
+            data: {
+                id: S.resender,
+                name: "Rua Resender",
+                email: "rua.resender@example.com",
+                emailVerified: true,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+        });
         await db.team.create({
             data: { id: S.team, organizationId: S.org, name: "Rescue" },
         });
@@ -185,10 +196,10 @@ describe("audit by token", () => {
         await db.i3Bundle.create({
             data: { id: S.bundle, organizationId: S.org, name: "Responder", description: "" },
         });
-        for (const [id, sentById, bundleId] of [
-            [S.check, S.sender, S.bundle],
-            [S.orphanCheck, null, null],
-            [S.archivedCheck, S.sender, S.bundle],
+        for (const [id, bundleId] of [
+            [S.check, S.bundle],
+            [S.orphanCheck, null],
+            [S.archivedCheck, S.bundle],
         ] as const) {
             await db.i3AuditCampaign.create({
                 data: {
@@ -200,18 +211,21 @@ describe("audit by token", () => {
                     d4hTeamName: "Rescue Team",
                     bundleId,
                     templates,
-                    sentAt: new Date(),
-                    sentById,
                 },
             });
         }
     });
 
-    /** A fresh request, sent, with a live link unless told otherwise. */
+    /** A fresh request, sent by Ana, with a live link unless told otherwise. */
     async function seedRequest({
         campaignId = S.check,
         expiresAt = addDays(new Date(), 14),
-    }: { campaignId?: I3AuditCampaignId; expiresAt?: Date } = {}) {
+        sentById = S.sender,
+    }: {
+        campaignId?: I3AuditCampaignId;
+        expiresAt?: Date;
+        sentById?: UserId | null;
+    } = {}) {
         seeded++;
         const token = `token-${seeded}-${Math.random()}`;
         const id = I3AuditRequestId.create();
@@ -239,6 +253,7 @@ describe("audit by token", () => {
                 expiresAt,
                 deliveryStatus: "Sent",
                 sentAt: new Date(),
+                sentById,
                 formInstanceId,
             },
         });
@@ -367,8 +382,15 @@ describe("audit by token", () => {
         expect((await readRequest(id)).openedAt).toBeNull();
     });
 
+    it("names who sent this member their link, not who sent the campaign's first links", async () => {
+        const { token } = await seedRequest({ sentById: S.resender });
+        expect(await getI3AuditByToken(ctx, { slug: "acme", token })).toMatchObject({
+            subject: { requestedBy: "Rua Resender" },
+        });
+    });
+
     it("names the team equipment officer when the sender is gone", async () => {
-        const { token } = await seedRequest({ campaignId: S.orphanCheck });
+        const { token } = await seedRequest({ sentById: null });
         expect(await getI3AuditByToken(ctx, { slug: "acme", token })).toMatchObject({
             subject: { requestedBy: "the team equipment officer" },
         });

@@ -79,6 +79,7 @@ const requestSelect = {
     audit: { select: { id: true, answers: true, submittedAt: true } },
     organization: { select: { slug: true } },
     formInstance: { select: { formData: true, formStatus: true } },
+    sentBy: { select: { name: true } },
     campaign: {
         select: {
             name: true,
@@ -88,7 +89,6 @@ const requestSelect = {
             d4hTeamId: true,
             d4hTeamName: true,
             templates: true,
-            sentBy: { select: { name: true } },
         },
     },
 } as const;
@@ -178,7 +178,9 @@ export async function getI3AuditByToken(
             teamName: request.campaign.d4hTeamName,
             // Once the bundle is purged, the campaign's name stands in, as in the member's email.
             bundleName: request.campaign.bundle?.name ?? request.campaign.name,
-            requestedBy: request.campaign.sentBy?.name || UNKNOWN_SENDER,
+            // Whoever last sent this member their link (decision 11 of
+            // `docs/plans/2026-12-05-i3-campaign-no-draft.md`).
+            requestedBy: request.sentBy?.name || UNKNOWN_SENDER,
         },
         templates: templatesOf(request),
         heldItems: z.array(I3AuditHeldItem).parse(request.heldItems),
