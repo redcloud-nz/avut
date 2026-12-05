@@ -8,6 +8,7 @@
 import { Metadata } from "next";
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HNag_Rules_List } from "@/modules/d4h-nag/components/rules-list";
 import { isTeamModuleUsable } from "@/server/module-flags";
@@ -35,9 +36,11 @@ export default async function Team_D4HNag_Rules_Page(props: PageProps<"/teams/[s
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <D4HNag_Rules_List />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <D4HNag_Rules_List />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

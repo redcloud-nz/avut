@@ -124,7 +124,7 @@ as the worked example.
     status column. No `queryKey`: the types differ.
   - **Done when:** `npm run check`; the list renders without a D4H token.
 
-- [ ] **8. D4H Attendance Reminders: Rules** (`visual`)
+- [x] **8. D4H Attendance Reminders: Rules** (`visual`)
   - **Files:** `src/modules/d4h-nag/components/{rules-list,rule-content}.tsx`, the `d4h-nag` index and
     `rules/[rule_id]` pages in both scopes
   - **Do:** convert, in the server's order. Columns: When (searchable); Team (`TeamLink`, searchable,

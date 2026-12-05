@@ -15,6 +15,7 @@ import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 
 import { d4hNagEffects } from "@/client/d4h-nag-effects";
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SharedName } from "@/components/drilldown-transition";
 import { TeamLink } from "@/components/entity-links/team-link";
 import { ObjectIcons } from "@/components/icons";
 import { Protect } from "@/components/protect";
@@ -36,6 +37,7 @@ import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { ActionsCard, RecordCardMenu } from "@/components/ui/record-card-actions";
 import { D4HNagRuleStatusBadge } from "@/components/ui/status-badge";
 import { ObjectName } from "@/components/ui/typography";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
@@ -61,27 +63,23 @@ export function D4HNag_Rule_Content({ ruleId }: { ruleId: D4HNagRuleId }) {
         trpc.d4hNag.getRule.queryOptions({ organizationId: organization.id, ruleId }),
     );
 
-    const title = team ? rule.schedule : `${rule.team.name}: ${rule.schedule}`;
+    const listHref = scopedRoute(
+        { organization: "/orgs/[slug]/d4h-nag", team: "/teams/[slug]/d4h-nag" },
+        {},
+    );
+    useBackHotkey(listHref, "Rules");
+
     const paused = rule.pausedReason ? describePausedReason(rule.pausedReason) : null;
 
     return (
         <Saratoga.Root>
-            <Saratoga.Breadcrumbs
-                items={[
-                    {
-                        label: "Rules",
-                        href: scopedRoute(
-                            { organization: "/orgs/[slug]/d4h-nag", team: "/teams/[slug]/d4h-nag" },
-                            {},
-                        ),
-                    },
-                ]}
-            />
+            <Saratoga.Breadcrumbs drillUp items={[{ label: "Rules", href: listHref }]} />
             <Saratoga.Header>
                 <Saratoga.Title
                     badges={<D4HNagRuleStatusBadge enabled={rule.enabled} paused={!!paused} />}
                 >
-                    {title}
+                    {!team && `${rule.team.name}: `}
+                    <SharedName name={`d4h-nag-rule-name-${rule.id}`}>{rule.schedule}</SharedName>
                 </Saratoga.Title>
             </Saratoga.Header>
 
