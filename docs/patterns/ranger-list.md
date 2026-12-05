@@ -18,6 +18,8 @@ Design and the lists still to convert: #634.
 - **`tabs`** in place of a Status column. A tab's `noun` is how it reads in "No archived teams match …".
   A status that has no tab of its own goes in `rowLink`'s `badges`, beside the name, as in
   `packages-list.tsx` (`src/modules/skill-track/components/`).
+- **`pageSize`** for a list that keeps growing, which adds **Show more**, and **`filters`** for a control
+  beside the search box, as in `sessions-list.tsx` (`src/modules/skill-track/components/`).
 - **`search`** on each column the search box should look at. It returns the text the cell shows, so the
   match can be highlighted.
 - **`stacked`** on the columns worth keeping on a narrow page. They go under the first column. A control,

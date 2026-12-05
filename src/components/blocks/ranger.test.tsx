@@ -342,6 +342,30 @@ describe("Ranger.List keyboard", () => {
         expect(focused()).toBe("Bag");
     });
 
+    it("shows more rows on request, moving to the first new one", () => {
+        renderList({ rowLink, pageSize: 2 });
+        expect(names()).toEqual(["Axe", "Bag"]);
+        fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+        expect(names()).toEqual(["Axe", "Bag", "Cup", "Drill"]);
+        expect(focused()).toBe("Cup");
+        expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+
+        // Search looks past the first page.
+        cleanup();
+        renderList({ rowLink, pageSize: 2 });
+        fireEvent.change(searchBox(), { target: { value: "drill" } });
+        expect(names()).toEqual(["Drill"]);
+    });
+
+    it("shows enough rows to focus the link last followed", () => {
+        const { unmount } = renderList({ rowLink, pageSize: 2 });
+        fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+        fireEvent.click(screen.getByText("Cup"));
+        unmount();
+        renderList({ rowLink, pageSize: 2 });
+        expect(focused()).toBe("Cup");
+    });
+
     it("doesn't count a right-click as following a link", () => {
         const { unmount } = renderList({ rowLink });
         fireEvent(

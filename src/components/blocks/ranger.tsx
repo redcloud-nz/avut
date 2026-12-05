@@ -24,6 +24,7 @@ import {
     useState,
     ViewTransition,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { QueryKey, useQueryClient } from "@tanstack/react-query";
@@ -68,7 +69,7 @@ import { cn } from "@/lib/utils";
 
 import { useRangerColumnChoices } from "./ranger-columns";
 import { useSearchHighlight } from "./ranger-highlight";
-import { useRangerNavigation } from "./ranger-navigation";
+import { isLastFollowed, useRangerNavigation } from "./ranger-navigation";
 
 type RangerColumn<TRecord> = {
     id: string;
@@ -132,6 +133,10 @@ type RangerListProps<TRecord> = {
     defaultTab?: string;
     /** Shown when the list is empty without a search. Default "No <noun>". */
     emptyMessage?: string;
+    /** Controls beside the search box that narrow `records` (e.g. a select). The list does the filtering. */
+    filters?: ReactNode;
+    /** For a list that keeps growing: how many rows to start with, and to add with each "Show more". */
+    pageSize?: number;
 };
 
 /**
@@ -153,6 +158,8 @@ function RangerList<TRecord extends { id: string | number }>({
     tabs = [],
     defaultTab = tabs[0]?.value,
     emptyMessage,
+    filters,
+    pageSize = Infinity,
 }: RangerListProps<TRecord>) {
     const [tabParam, setTabParam] = useQueryState("tab");
     const findTab = (tabValue: string | null) => tabs.find(({ value }) => value === tabValue);
@@ -162,6 +169,14 @@ function RangerList<TRecord extends { id: string | number }>({
     const shownTabValue = useDeferredValue(tab?.value);
     const shownTab = tabs.find(({ value }) => value === shownTabValue) ?? tab;
     const onFirstTab = shownTab === tabs[0];
+
+    // Which way the lists slide. Set as the tab changes, before the list follows it, so the list
+    // that's leaving knows too.
+    const tabIndex = tab ? tabs.indexOf(tab) : 0;
+    const [slide, setSlide] = useState({ tabIndex, forward: true });
+    if (slide.tabIndex !== tabIndex) {
+        setSlide({ tabIndex, forward: tabIndex > slide.tabIndex });
+    }
 
     const [search, setSearch] = useState("");
     const needle = search.trim().toLowerCase();
@@ -183,13 +198,29 @@ function RangerList<TRecord extends { id: string | number }>({
     );
     const rows = shownTab ? matches.filter(shownTab.filter) : matches;
 
+    // "Show more" applies to one tab and search: changing either starts again from the first page.
+    const view = `${shownTab?.value ?? ""}:${needle}`;
+    const [more, setMore] = useState(() => {
+        // Coming back from a record further down, show enough rows to include it.
+        const index = rows.findIndex((row) => rowLink && isLastFollowed(id, rowLink(row).href));
+        return { view, pages: Math.floor(Math.max(index, 0) / pageSize) };
+    });
+    const morePages = more.view === view ? more.pages : 0;
+    const rowLimit = pageSize * (1 + morePages);
+
     function focusSearch() {
         searchRef.current?.focus();
         return searchRef.current !== null;
     }
 
-    const { bodyRef, bodyHandlers, focusFirst } = useRangerNavigation(id, focusSearch);
+    const { bodyRef, bodyHandlers, focusRow } = useRangerNavigation(id, focusSearch);
     useSearchHighlight(bodyRef, needle);
+
+    function showMore() {
+        // Render the new rows first, to move focus to them: the button may be gone.
+        flushSync(() => setMore({ view, pages: morePages + 1 }));
+        focusRow(rowLimit);
+    }
 
     function selectTab(value: string) {
         void setTabParam(value === defaultTab ? null : value);
@@ -206,7 +237,9 @@ function RangerList<TRecord extends { id: string | number }>({
                 <div
                     className={cn(
                         "grid grid-cols-1 items-center gap-2",
-                        tabs.length > 0 && "@xl:grid-cols-[1fr_auto]",
+                        // Filters take room from the tabs, so they go beside them later.
+                        tabs.length > 0 &&
+                            (filters ? "@3xl:grid-cols-[1fr_auto]" : "@xl:grid-cols-[1fr_auto]"),
                     )}
                 >
                     {tab && (
@@ -224,32 +257,40 @@ function RangerList<TRecord extends { id: string | number }>({
                             </TabsList>
                         </Tabs>
                     )}
-                    <ButtonGroup className={cn("w-full", tabs.length > 0 && "@xl:w-80")}>
-                        {searchColumns.length > 0 && (
-                            <RangerSearch
-                                ref={searchRef}
-                                noun={noun}
-                                value={search}
-                                onValueChange={setSearch}
-                                onClear={clearSearch}
-                                onEnterList={focusFirst}
+                    <div className="flex min-w-0 items-center gap-2">
+                        {filters}
+                        <ButtonGroup
+                            className={cn(
+                                "w-full min-w-0",
+                                tabs.length > 0 && (filters ? "@3xl:w-64" : "@xl:w-80"),
+                            )}
+                        >
+                            {searchColumns.length > 0 && (
+                                <RangerSearch
+                                    ref={searchRef}
+                                    noun={noun}
+                                    value={search}
+                                    onValueChange={setSearch}
+                                    onClear={clearSearch}
+                                    onEnterList={() => focusRow(0)}
+                                />
+                            )}
+                            <RangerColumnsMenu
+                                columns={columns.filter((column) => column.optional)}
+                                isShown={isShown}
+                                onShownChange={setColumnChoice}
                             />
-                        )}
-                        <RangerColumnsMenu
-                            columns={columns.filter((column) => column.optional)}
-                            isShown={isShown}
-                            onShownChange={setColumnChoice}
-                        />
-                    </ButtonGroup>
+                        </ButtonGroup>
+                    </div>
                 </div>
 
-                {/* The first tab's list leaves and returns on the left, the others' on the right. */}
+                {/* Going to a later tab, its list comes in from the right and the old one leaves on the left. */}
                 <ViewTransition
                     // The same key with no tabs as on the first one, so tabs that arrive after the
                     // list (they can depend on another query) don't remount it.
                     key={onFirstTab ? "" : shownTab?.value}
-                    enter={onFirstTab ? "tab-left" : "tab-right"}
-                    exit={onFirstTab ? "tab-left" : "tab-right"}
+                    enter={slide.forward ? "tab-right" : "tab-left"}
+                    exit={slide.forward ? "tab-left" : "tab-right"}
                     default="none"
                 >
                     <TablePanel>
@@ -272,7 +313,7 @@ function RangerList<TRecord extends { id: string | number }>({
                                 // Narrow, a cell can hold several links, so the focused one is underlined.
                                 className="[&_:focus-visible]:ring-0 [&_:focus-visible]:outline-none @max-xl:[&_a:focus-visible:not([data-row-link])]:underline"
                             >
-                                {rows.map((record) => (
+                                {rows.slice(0, rowLimit).map((record) => (
                                     <RangerRow
                                         key={record.id}
                                         record={record}
@@ -328,6 +369,13 @@ function RangerList<TRecord extends { id: string | number }>({
                         </Table>
                     </TablePanel>
                 </ViewTransition>
+                {rows.length > rowLimit && (
+                    <div className="flex justify-center">
+                        <Button variant="outline" onClick={showMore}>
+                            Show more
+                        </Button>
+                    </div>
+                )}
             </div>
         </div>
     );
