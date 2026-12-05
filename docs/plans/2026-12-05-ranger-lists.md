@@ -115,7 +115,7 @@ as the worked example.
     (searchable, stacked), Templates (the count). No `queryKey`: the types differ.
   - **Done when:** `npm run check`; nothing imports the deleted file.
 
-- [ ] **7. D4H I3: Templates** (`visual`)
+- [x] **7. D4H I3: Templates** (`visual`)
   - **Files:** `src/modules/d4h-i3/components/templates/{templates-list,template-content}.tsx`, the
     `d4h-i3/templates` list and `[template_id]` pages in both scopes
   - **Do:** convert. Columns: Name; Check (the `OtherRecords` badge, stacked, only while

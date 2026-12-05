@@ -7,6 +7,7 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SharedName } from "@/components/drilldown-transition";
 import { D4HEquipmentCategoryLink } from "@/components/entity-links/d4h-equipment-category-link";
 import { D4HEquipmentTypeLink } from "@/components/entity-links/d4h-equipment-type-link";
 import { Protect } from "@/components/protect";
@@ -14,6 +15,7 @@ import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { RecordStatusBadge } from "@/components/ui/status-badge";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useCurrentScope } from "@/hooks/use-current-scope";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
@@ -36,6 +38,16 @@ export function D4HI3Module_Template_Content({ templateId }: { templateId: I3Tem
     const { data: template } = useSuspenseQuery(
         trpc.i3.getTemplate.queryOptions({ organizationId: organization.id, templateId }),
     );
+
+    const listLabel = readOnly ? "Templates" : "I3 Templates";
+    const listHref = scopedRoute(
+        {
+            organization: "/orgs/[slug]/d4h-i3/templates",
+            team: "/teams/[slug]/d4h-i3/templates",
+        },
+        {},
+    );
+    useBackHotkey(listHref, listLabel);
 
     // Only the flag (while the organisation-only setting is on) and team scope's links (which drop a
     // record another D4H team owns) need these. Not suspending: a D4H failure leaves them out rather
@@ -65,20 +77,7 @@ export function D4HI3Module_Template_Content({ templateId }: { templateId: I3Tem
 
     return (
         <Saratoga.Root>
-            <Saratoga.Breadcrumbs
-                items={[
-                    {
-                        label: readOnly ? "Templates" : "I3 Templates",
-                        href: scopedRoute(
-                            {
-                                organization: "/orgs/[slug]/d4h-i3/templates",
-                                team: "/teams/[slug]/d4h-i3/templates",
-                            },
-                            {},
-                        ),
-                    },
-                ]}
-            />
+            <Saratoga.Breadcrumbs drillUp items={[{ label: listLabel, href: listHref }]} />
             <Saratoga.Header>
                 <Saratoga.Title
                     badges={
@@ -88,7 +87,9 @@ export function D4HI3Module_Template_Content({ templateId }: { templateId: I3Tem
                         </>
                     }
                 >
-                    {template.name}
+                    <SharedName name={`i3-template-name-${template.id}`}>
+                        {template.name}
+                    </SharedName>
                 </Saratoga.Title>
             </Saratoga.Header>
 
