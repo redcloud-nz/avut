@@ -75,8 +75,9 @@ export function D4HI3Module_OfficerAudit_Form({
     }
 
     return (
-        // The sticky bar reaches 1rem past each side, more than the page's padding on a phone.
-        <div className="mx-auto w-full max-w-2xl px-2 md:px-0">
+        // The sticky bar reaches 1rem past each side, more than the page's padding on a phone: it's
+        // clipped at the page's edge, so the form still lines up with the title.
+        <div className="-mx-2 overflow-x-clip px-2 md:-mx-4 md:px-4">
             <I3Audit_Form
                 voice="officer"
                 notice="Your answers save as you go."

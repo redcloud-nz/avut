@@ -37,7 +37,7 @@ export function D4HI3Module_DraftAudit_Content({
     const scopedRoute = useScopedRoute();
 
     return (
-        <Saratoga.Root>
+        <Saratoga.Root className="max-w-2xl">
             <Saratoga.Breadcrumbs
                 items={[
                     {

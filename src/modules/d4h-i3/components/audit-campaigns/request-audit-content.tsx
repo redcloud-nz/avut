@@ -60,7 +60,7 @@ export function D4HI3Module_AuditCampaign_RequestAudit_Content({
     });
 
     return (
-        <Saratoga.Root>
+        <Saratoga.Root className="max-w-2xl">
             <Saratoga.Breadcrumbs
                 items={[
                     {
