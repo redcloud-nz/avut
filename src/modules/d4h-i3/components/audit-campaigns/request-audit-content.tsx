@@ -304,7 +304,13 @@ function ClaimRequest_Card({
             <CardFooter>
                 <MutationButton
                     status={claim.status}
-                    onClick={() => claim.mutate({ organizationId: organization.id, requestId })}
+                    onClick={() =>
+                        claim.mutate({
+                            organizationId: organization.id,
+                            requestId,
+                            holderId: holder?.id ?? null,
+                        })
+                    }
                     text={{
                         idle: holder ? "Take over" : audit ? "Change answers" : "Start audit",
                         pending: "Opening",

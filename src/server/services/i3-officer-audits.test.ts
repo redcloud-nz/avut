@@ -494,6 +494,20 @@ describe("officer audits of a campaign's members", () => {
             await expect(submit(ana(), late)).rejects.toBeInstanceOf(ConflictError);
             expect((await readRequest(requestId)).formInstance.formData).toMatchObject(complete);
         });
+
+        it("only takes the form from the officer the caller was told has it", async () => {
+            const { requestId } = await seedRequest();
+            await claimRequest(ana(), requestId, null);
+            const before = await readRequest(requestId);
+
+            await expect(claimRequest(bo(), requestId, null)).rejects.toBeInstanceOf(ConflictError);
+            expect(await readRequest(requestId)).toEqual(before);
+
+            expect(await claimRequest(bo(), requestId, S.ana)).toMatchObject({
+                officer: { id: S.bo },
+            });
+            expect((await logOf(requestId)).at(-1)).toContain("taken over");
+        });
     });
 
     describe("submitRequestForm", () => {

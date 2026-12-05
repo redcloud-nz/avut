@@ -313,7 +313,7 @@ describe("i3AuditCampaignsRouter", () => {
             },
             claimRequest: {
                 needs: ["update"],
-                call: (c) => c.claimRequest({ ...org, requestId }),
+                call: (c) => c.claimRequest({ ...org, requestId, holderId: null }),
             },
             createCampaign: {
                 needs: ["create"],

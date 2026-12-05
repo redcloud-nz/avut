@@ -41,7 +41,7 @@ import {
 } from "@/lib/schemas/i3-audit";
 import { I3BundleRef, type I3BundleId } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
-import { UserRef } from "@/lib/schemas/user";
+import { UserRef, type UserId } from "@/lib/schemas/user";
 import type { RecordStatus } from "@/lib/validation";
 import { isPrismaRecordNotFound } from "@/server/prisma-errors";
 
@@ -233,15 +233,19 @@ export async function getRequestForm(
  * this way, and a form another officer holds is taken from them. Logged against the request, unless
  * the caller already holds the Draft: then nothing changes.
  *
+ * @param expectedHolderId The officer the caller was told has the form, or null for nobody. Leave it
+ * out to take the form from whoever has it.
  * @returns the form, as `getRequestForm` does.
  * @throws NotFoundError if the request isn't in the organization.
  * @throws ValidationError if the campaign is a Draft or isn't Active, or the member is withdrawn or
  * has submitted their own audit.
- * @throws ConflictError if the campaign was archived or deleted since it was read.
+ * @throws ConflictError if the campaign was archived or deleted since it was read, or an officer
+ * other than `expectedHolderId` has the form.
  */
 export async function claimRequest(
     ctx: OrgServiceContext,
     requestId: I3AuditRequestId,
+    expectedHolderId?: UserId | null,
 ): Promise<I3AuditRequestForm> {
     const { campaign, memberName } = await getRequestForm(ctx, requestId);
     requireActive(campaign);
@@ -258,14 +262,29 @@ export async function claimRequest(
                 `${memberName} has submitted their own audit, so it can't be taken over.`,
             );
         }
+        const holder = before.formStatus === "Draft" ? before.officer : null;
+        if (
+            holder &&
+            holder.id !== ctx.userId &&
+            expectedHolderId !== undefined &&
+            holder.id !== expectedHolderId
+        ) {
+            throw new ConflictError(`${holder.name} is filling in ${memberName}'s audit.`);
+        }
 
         const { count } = await tx.i3AuditRequest.updateMany({
             where: { id: requestId, organizationId: ctx.organizationId, withdrawnAt: null },
             data: { tokenHash: null, expiresAt: null },
         });
         if (count === 0) throw new ValidationError(`${memberName} has been withdrawn.`);
-        if (before.officer?.id === ctx.userId && before.formStatus === "Draft") return before;
+        if (holder?.id === ctx.userId) return before;
 
+        const change =
+            before.audit && !holder
+                ? "reopened"
+                : holder || before.hasLiveLink
+                  ? "taken over"
+                  : "started";
         await tx.formInstance.updateMany({
             where: { i3AuditRequest: { id: requestId } },
             data: { userId: ctx.userId, formStatus: "Draft" },
@@ -275,7 +294,7 @@ export async function claimRequest(
                 action: "Update",
                 objectType: "I3AuditRequest",
                 objectId: requestId,
-                description: `Audit for ${memberName} ${before.hasLiveLink ? "taken over" : "started"}`,
+                description: `Audit for ${memberName} ${change}`,
                 refs: [{ objectType: "I3AuditCampaign", objectId: campaign.id, role: "context" }],
             },
             tx,

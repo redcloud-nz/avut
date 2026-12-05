@@ -23,7 +23,7 @@ import {
 } from "@/lib/schemas/i3-audit";
 import { I3BundleId, I3BundleSummary } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
-import { UserRef } from "@/lib/schemas/user";
+import { UserId, UserRef } from "@/lib/schemas/user";
 import { recordStatusSchema } from "@/lib/validation";
 import { getConfiguredD4HAccessToken } from "@/server/d4h-access-token";
 import * as I3AuditCampaigns from "@/server/services/i3-audit-campaigns";
@@ -155,18 +155,24 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
     /**
      * Take a member's form to fill it in for them: it becomes the caller's Draft, with the answers
      * so far, and the member's emailed link stops working. Also how an officer reopens an audit an
-     * officer submitted.
+     * officer submitted. `holderId` is the officer the caller was told has the form, or null.
      *
      * @throws TRPCError(NOT_FOUND) if the request isn't in the organization.
      * @throws TRPCError(BAD_REQUEST) if the campaign is a Draft or isn't Active, or the member is
      * withdrawn or has submitted their own audit.
-     * @throws TRPCError(CONFLICT) if the campaign was archived or deleted meanwhile.
+     * @throws TRPCError(CONFLICT) if the campaign was archived or deleted meanwhile, or an officer
+     * other than `holderId` has the form.
      */
     claimRequest: organizationProcedure({ i3Audit: ["update"] })
-        .input(z.object({ requestId: I3AuditRequestId.schema }))
+        .input(
+            z.object({
+                requestId: I3AuditRequestId.schema,
+                holderId: UserId.schema.nullable(),
+            }),
+        )
         .output(I3AuditRequestForm)
-        .mutation(async ({ ctx, input: { requestId } }) => {
-            return I3OfficerAudits.claimRequest(ctx, requestId);
+        .mutation(async ({ ctx, input: { requestId, holderId } }) => {
+            return I3OfficerAudits.claimRequest(ctx, requestId, holderId);
         }),
 
     /**

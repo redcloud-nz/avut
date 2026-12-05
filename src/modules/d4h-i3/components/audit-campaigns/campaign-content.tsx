@@ -781,7 +781,9 @@ function RequestMenu({
                 ...trpc.i3AuditCampaigns.getRequestForm.queryOptions(input),
                 staleTime: 0,
             });
-            if (!form.officer && !form.audit && isShowing.current) await claim.mutateAsync(input);
+            if (!form.officer && !form.audit && isShowing.current) {
+                await claim.mutateAsync({ ...input, holderId: null });
+            }
         } catch {
             // The form's page says what's wrong, or offers the claim again.
         }
