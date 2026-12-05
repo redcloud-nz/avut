@@ -97,6 +97,7 @@ export function SkillTrack_Packages_List() {
                         id: "subscriptions",
                         header: "Subscriptions",
                         cell: (pkg) => pkg.subscriptionCount,
+                        width: 1.5,
                         tabs: ["available"],
                     },
                 ]}
