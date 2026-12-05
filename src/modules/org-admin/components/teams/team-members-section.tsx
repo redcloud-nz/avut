@@ -17,11 +17,10 @@ import { Button } from "@/components/ui/button";
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
 import { TeamData } from "@/lib/schemas/team";
-import { isActiveTeamMembership } from "@/lib/schemas/team-membership";
 import { trpc } from "@/trpc/client";
 
 /**
- * The team's active members, each opening the person's page (which shows the membership). Add
+ * The team's members, by Active and Archived membership, each opening the person's page (which shows the membership). Add
  * person's dialog is in the team's menu.
  */
 export function AdminModule_Team_Members_Section({ team }: { team: TeamData }) {
@@ -60,9 +59,24 @@ export function AdminModule_Team_Members_Section({ team }: { team: TeamData }) {
             <Ranger.List
                 id="team-members"
                 noun="members"
+                // Archiving or binning a person leaves their memberships alone: they're left out here.
                 records={memberships
-                    .filter(isActiveTeamMembership)
+                    .filter((membership) => membership.person.status === "Active")
                     .toSorted((a, b) => a.person.name.localeCompare(b.person.name))}
+                tabs={[
+                    {
+                        value: "active",
+                        label: "Active",
+                        noun: "active members",
+                        filter: (membership) => membership.status === "Active",
+                    },
+                    {
+                        value: "archived",
+                        label: "Archived",
+                        noun: "archived memberships",
+                        filter: (membership) => membership.status === "Archived",
+                    },
+                ]}
                 rowLink={(membership) => ({
                     href: route("/orgs/[slug]/admin/personnel/[person_id]", {
                         slug: organization.slug,

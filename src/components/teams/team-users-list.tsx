@@ -34,8 +34,7 @@ import { Teams_RevokeTeamAccess_Dialog } from "./revoke-team-access";
 
 /**
  * A team's Users page: the users granted access to the team (`TeamUser`), with **Grant Access**
- * and a revoke button on each row. Shared by org admin (`…/teams/[team_id]/users`) and team admin
- * (`/teams/[slug]/admin/users`). Owns the `?action=grant-access` and
+ * and a revoke button on each row, for team admin (`/teams/[slug]/admin/users`). Owns the `?action=grant-access` and
  * `?action=revoke-access&userId=…` params for its dialogs.
  */
 export function Teams_TeamUsers_List({

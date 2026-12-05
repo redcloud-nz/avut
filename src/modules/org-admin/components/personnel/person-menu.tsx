@@ -27,7 +27,10 @@ import { AdminModule_InvitePerson_Dialog } from "./invite-person";
 import { AdminModule_RecoverPerson_Dialog } from "./recover-person";
 import { AdminModule_RestorePerson_Dialog } from "./restore-person";
 
-/** Every `?action=` the person page's dialogs answer to. Edit's dialog owns `update` itself. */
+/**
+ * Every `?action=` the person page's own dialogs answer to. Edit's dialog owns `update` itself, each
+ * membership card its `remove-membership`, and Skill Track's slotted card its `create-check`.
+ */
 const personActions = parseAsStringLiteral([
     "update",
     "delete",
@@ -65,7 +68,8 @@ function useLinkedUser(person: PersonData) {
  * {@link AdminModule_Person_ActionsCard}). Edit is the card's pencil, History its "Updated"
  * footer, Add to team the Team Memberships card's Add, Unlink the Linked User card's ⋮.
  *
- * Mounts every dialog on the page, whichever card or button opens it.
+ * Mounts the page's dialogs, whichever card or button opens them, except those the comment on
+ * `personActions` names.
  */
 export function AdminModule_PersonMenu({ person }: { person: PersonData }) {
     const [action, setAction] = useQueryState("action", personActions);

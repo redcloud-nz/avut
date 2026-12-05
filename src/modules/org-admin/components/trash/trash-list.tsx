@@ -169,10 +169,11 @@ export function AdminModule_Trash_List() {
                     cell: (ctx) => {
                         const row = ctx.row.original;
                         const entity = TrashableEntities[row.type];
-                        // Only a team membership has a `personId`: it's shown on the person's page.
-                        const href = row.personId
-                            ? TrashableEntities.person.href(organization.slug, row.personId)
-                            : entity.href?.(organization.slug, row.id);
+                        // A team membership is shown on its person's page.
+                        const href =
+                            row.type === "teamMembership" && row.personId
+                                ? TrashableEntities.person.href(organization.slug, row.personId)
+                                : entity.href?.(organization.slug, row.id);
                         return href ? <Link href={href}>{row.name}</Link> : row.name;
                     },
                     enableSorting: true,

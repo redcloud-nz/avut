@@ -21,6 +21,7 @@ import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/u
 import { type MenuActionProps } from "@/components/ui/menu-action";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { RecordCardMenu } from "@/components/ui/record-card-actions";
+import { RecordStatusBadge } from "@/components/ui/status-badge";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { PersonRef } from "@/lib/schemas/person";
@@ -34,7 +35,9 @@ const membershipActions = {
     team: parseAsString,
 };
 
-/** The person's team memberships, each a record card. Add to team's dialog is in the person's menu. */
+/**
+ * The person's team memberships, each a record card. Each card mounts its own Remove from team
+ * dialog (`?action=remove-membership&team=…`), as only it knows the team. Add to team's dialog is in the person's menu. */
 export function AdminModule_Person_TeamMemberships_Section({ person }: { person: PersonRef }) {
     const organization = useOrganization();
     const headingId = useId();
@@ -131,6 +134,14 @@ function TeamMembershipCard({
                                 <TeamLink team={team} />
                             </DataItemValue>
                         </DataItem>
+                        {membership.status !== "Active" && (
+                            <DataItem>
+                                <DataItemTitle>Status</DataItemTitle>
+                                <DataItemValue>
+                                    <RecordStatusBadge status={membership.status} />
+                                </DataItemValue>
+                            </DataItem>
+                        )}
                         {d4h && (
                             <>
                                 <DataItem>

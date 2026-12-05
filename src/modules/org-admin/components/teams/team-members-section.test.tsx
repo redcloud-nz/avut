@@ -69,12 +69,14 @@ function renderSection(d4h: object | null) {
 describe("AdminModule_Team_Members_Section", () => {
     afterEach(cleanup);
 
-    it("lists only the active members by name, each linking to their person", () => {
+    it("lists the active memberships of active people by name, each linking to their person", () => {
         renderSection(null);
 
         const links = screen.getAllByRole("link");
         expect(links.map((link) => link.textContent)).toEqual(["Amy", "Ben"]);
         expect(links[0]?.getAttribute("href")).toMatch(/^\/orgs\/acme\/admin\/personnel\//);
+        // Cat's membership is archived (its tab), Dan himself is archived (nowhere).
+        expect(screen.getByRole("tab", { name: /Archived/ }).textContent).toContain("1");
     });
 
     it("shows the D4H columns only for a team linked to D4H", () => {
