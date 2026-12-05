@@ -4,14 +4,17 @@
  */
 "use client";
 
+import type { Route } from "next";
 import { useRef } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SharedName } from "@/components/drilldown-transition";
 import { Teams_D4HCard, Teams_D4HLink_ActionsCard } from "@/components/teams/d4h-link-card";
 import { Teams_Details_Card } from "@/components/teams/team-details-card";
 import { RecordStatusBadge } from "@/components/ui/status-badge";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
 import { TeamId } from "@/lib/schemas/team";
@@ -27,22 +30,30 @@ export function AdminModule_Team_Content({ teamId }: { teamId: TeamId }) {
         trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }),
     );
 
+    // Back to the tab this team is listed on.
+    const listRoute = route("/orgs/[slug]/admin/teams", { slug: organization.slug });
+    const listHref = (
+        team.status === "Archived" ? `${listRoute}?tab=archived` : listRoute
+    ) as Route;
+    useBackHotkey(listHref, "Teams");
+
     // The Team card's pencil: where the D4H dialogs return focus once their button is gone.
     const editButtonRef = useRef<HTMLButtonElement>(null);
 
     return (
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
+                drillUp
                 items={[
                     {
                         label: "Teams",
-                        href: route("/orgs/[slug]/admin/teams", { slug: organization.slug }),
+                        href: listHref,
                     },
                 ]}
             />
             <Saratoga.Header>
                 <Saratoga.Title badges={<RecordStatusBadge status={team.status} />}>
-                    {team.name}
+                    <SharedName name={`team-name-${team.id}`}>{team.name}</SharedName>
                 </Saratoga.Title>
             </Saratoga.Header>
 
