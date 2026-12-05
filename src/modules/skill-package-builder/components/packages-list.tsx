@@ -76,7 +76,7 @@ export function SkillPackageBuilder_Packages_List({
                             slug: organization.slug,
                             package_id: skillPackage.id,
                         }),
-                        sharedName: `skill-package-name-${skillPackage.id}`,
+                        sharedName: `skill-package-builder-package-name-${skillPackage.id}`,
                         queryKey: trpc.skillPackageBuilder.getPackage.queryKey({
                             organizationId: organization.id,
                             skillPackageId: skillPackage.id,

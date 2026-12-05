@@ -76,6 +76,8 @@ export function D4HNag_Rule_Content({ ruleId }: { ruleId: D4HNagRuleId }) {
             <Saratoga.Breadcrumbs drillUp items={[{ label: "Rules", href: listHref }]} />
             <Saratoga.Header>
                 <Saratoga.Title
+                    // Wrap on a narrow page: an ellipsis would replace the whole schedule.
+                    className="whitespace-normal"
                     badges={<D4HNagRuleStatusBadge enabled={rule.enabled} paused={!!paused} />}
                 >
                     {!team && `${rule.team.name}: `}

@@ -61,7 +61,7 @@ export function SkillPackageBuilder_Package_Content({
                         </>
                     }
                 >
-                    <SharedName name={`skill-package-name-${skillPackage.id}`}>
+                    <SharedName name={`skill-package-builder-package-name-${skillPackage.id}`}>
                         {skillPackage.name}
                     </SharedName>
                 </Saratoga.Title>
