@@ -12,6 +12,7 @@ import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 
 import { d4hAccessTokensEffects } from "@/client/d4h-access-tokens-effects";
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SharedName } from "@/components/drilldown-transition";
 import { Protect } from "@/components/protect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +27,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useOrganization } from "@/hooks/use-organization";
 import { getD4HServer } from "@/lib/d4h-servers";
 import { route } from "@/lib/routes";
@@ -50,6 +52,9 @@ export function AdminModule_D4HAccessToken_Content({ tokenId }: { tokenId: Provi
         }),
     );
 
+    const listHref = route("/orgs/[slug]/admin/d4h-access-tokens", { slug: organization.slug });
+    useBackHotkey(listHref, "D4H Access Tokens");
+
     const refreshMutation = useMutation(
         trpc.d4hAccessTokens.refreshToken.mutationOptions({
             meta: { effects: d4hAccessTokensEffects.refreshToken },
@@ -73,18 +78,14 @@ export function AdminModule_D4HAccessToken_Content({ tokenId }: { tokenId: Provi
     return (
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
-                items={[
-                    {
-                        label: "D4H Access Tokens",
-                        href: route("/orgs/[slug]/admin/d4h-access-tokens", {
-                            slug: organization.slug,
-                        }),
-                    },
-                ]}
+                drillUp
+                items={[{ label: "D4H Access Tokens", href: listHref }]}
             />
             <Saratoga.Header>
                 <Saratoga.Title badges={<D4HAccessTokenStatusBadge status={accessToken.status} />}>
-                    {accessToken.label || `Access Token: ${accessToken.id}`}
+                    <SharedName name={`d4h-access-token-name-${accessToken.id}`}>
+                        {accessToken.label || `Access Token: ${accessToken.id}`}
+                    </SharedName>
                 </Saratoga.Title>
             </Saratoga.Header>
             {/* Nothing for a secondary column: full width. */}

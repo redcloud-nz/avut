@@ -4,32 +4,22 @@
  */
 "use client";
 
-import { useMemo } from "react";
-
 import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-    getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
-    useReactTable,
-} from "@tanstack/react-table";
 
-import { Kaga } from "@/components/blocks/kaga";
+import { Ranger } from "@/components/blocks/ranger";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { D4HOwner } from "@/components/d4h/d4h-owner";
-import { D4HEquipmentBrandLink } from "@/components/entity-links/d4h-equipment-brand-link";
+import { useD4HCatalogueLinkScopes } from "@/components/entity-links/use-d4h-catalogue-link-scope";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
-import { D4HEquipmentBrand } from "@/lib/schemas/d4h/equipment-brand";
+import { scopedRoute } from "@/lib/scoped-routes";
 import { trpc } from "@/trpc/client";
-
-type BrandRow = D4HEquipmentBrand & { modelCount: number };
 
 /** Every D4H equipment brand in the scope's teams, with its model count. */
 export function D4HModule_Brands_List() {
     const organization = useOrganization();
     const teamId = useScopeD4HTeamId() ?? undefined;
+    const linkScopes = useD4HCatalogueLinkScopes();
 
     const { data: brands } = useSuspenseQuery(
         trpc.d4hApi.listEquipmentBrands.queryOptions({ organizationId: organization.id, teamId }),
@@ -38,66 +28,59 @@ export function D4HModule_Brands_List() {
         trpc.d4hApi.listEquipmentModels.queryOptions({ organizationId: organization.id, teamId }),
     );
 
-    const rows = useMemo<BrandRow[]>(() => {
-        const counts = new Map<number, number>();
-        for (const model of models) {
-            counts.set(model.brand.id, (counts.get(model.brand.id) ?? 0) + 1);
-        }
-        return brands.map((brand) => ({ ...brand, modelCount: counts.get(brand.id) ?? 0 }));
-    }, [brands, models]);
-
-    const columns = useMemo(
-        () =>
-            Kaga.defineColumns<BrandRow>((columnHelper) => [
-                columnHelper.accessor("title", {
-                    header: "Title",
-                    cell: (ctx) => <D4HEquipmentBrandLink brand={ctx.row.original} />,
-                    enableGlobalFilter: true,
-                    enableSorting: true,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("modelCount", {
-                    header: "Models",
-                    cell: (ctx) => ctx.getValue(),
-                    enableGlobalFilter: false,
-                    enableSorting: true,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("owner.title", {
-                    header: "Owner",
-                    cell: (ctx) => <D4HOwner owner={ctx.row.original.owner} />,
-                    enableGlobalFilter: false,
-                    enableSorting: true,
-                    enableColumnFilter: false,
-                }),
-            ]),
-        [],
-    );
-
-    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
-    const table = useReactTable({
-        data: rows,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        initialState: {
-            pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
-            sorting: [{ id: "title", desc: false }],
-        },
-    });
+    const modelCounts = new Map<number, number>();
+    for (const model of models) {
+        modelCounts.set(model.brand.id, (modelCounts.get(model.brand.id) ?? 0) + 1);
+    }
 
     return (
         <Saratoga.Root>
             <Saratoga.Header>
                 <Saratoga.Title>Equipment Brands</Saratoga.Title>
             </Saratoga.Header>
-            <div>
-                <Kaga.TableToolbar table={table} />
-                <Kaga.Table table={table} />
-                <Kaga.TablePagination table={table} />
-            </div>
+
+            <Ranger.List
+                id="d4h-brands"
+                noun="equipment brands"
+                records={brands.toSorted((a, b) => a.title.localeCompare(b.title))}
+                rowLink={(brand) => {
+                    const linkScope = linkScopes(brand.owner);
+                    if (!linkScope) return null;
+
+                    return {
+                        href: scopedRoute(
+                            linkScope,
+                            {
+                                organization: "/orgs/[slug]/d4h/brands/[brand_id]",
+                                team: "/teams/[slug]/d4h/brands/[brand_id]",
+                            },
+                            { brand_id: String(brand.id) },
+                        ),
+                        sharedName: `d4h-brand-title-${brand.id}`,
+                    };
+                }}
+                columns={[
+                    {
+                        id: "title",
+                        header: "Title",
+                        cell: (brand) => brand.title,
+                        search: (brand) => brand.title,
+                        width: 3,
+                    },
+                    {
+                        id: "models",
+                        header: "Models",
+                        cell: (brand) => modelCounts.get(brand.id) ?? 0,
+                    },
+                    {
+                        id: "owner",
+                        header: "Owner",
+                        cell: (brand) => <D4HOwner owner={brand.owner} />,
+                        stacked: true,
+                        width: 3,
+                    },
+                ]}
+            />
         </Saratoga.Root>
     );
 }

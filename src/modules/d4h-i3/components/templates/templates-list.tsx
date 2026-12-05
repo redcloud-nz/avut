@@ -7,20 +7,13 @@
 import { useMemo } from "react";
 
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import {
-    getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
-    useReactTable,
-} from "@tanstack/react-table";
 
-import { Kaga } from "@/components/blocks/kaga";
+import { Ranger } from "@/components/blocks/ranger";
 import { D4HEquipmentCategoryLink } from "@/components/entity-links/d4h-equipment-category-link";
 import { D4HEquipmentTypeLink } from "@/components/entity-links/d4h-equipment-type-link";
-import { I3TemplateLink } from "@/components/entity-links/i3-template-link";
 import { useCurrentScope } from "@/hooks/use-current-scope";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { usesOtherRecords, variantUsesOtherRecords } from "@/lib/i3-template-fit";
 import { useOrganisationOnlyId } from "@/modules/d4h-i3/lib/use-organisation-only-id";
 import { trpc } from "@/trpc/client";
@@ -29,14 +22,13 @@ import { D4HI3Module_OtherRecords_Badge } from "./other-records-flag";
 
 export function D4HI3Module_TemplateList() {
     const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
 
     const { data: templates } = useSuspenseQuery(
         trpc.i3.listTemplates.queryOptions({
             organizationId: organization.id,
         }),
     );
-
-    type RowData = (typeof templates)[number];
 
     // The flag only shows while the organisation-only setting is on, so the D4H lists are only
     // fetched then. Team scope also needs the category and type owners: the links drop a record
@@ -91,27 +83,47 @@ export function D4HI3Module_TemplateList() {
         return flagged;
     }, [templates, organisationOnlyId, categories, kinds, brands, models]);
 
-    const columns = useMemo(
-        () =>
-            Kaga.defineColumns<RowData>((col) => [
-                col.accessor("name", {
+    return (
+        <Ranger.List
+            id="i3-templates"
+            noun="templates"
+            records={templates.toSorted((a, b) => a.name.localeCompare(b.name))}
+            rowLink={(template) => ({
+                href: scopedRoute(
+                    {
+                        organization: "/orgs/[slug]/d4h-i3/templates/[template_id]",
+                        team: "/teams/[slug]/d4h-i3/templates/[template_id]",
+                    },
+                    { template_id: template.id },
+                ),
+                sharedName: `i3-template-name-${template.id}`,
+            })}
+            columns={[
+                {
+                    id: "name",
                     header: "Name",
-                    cell: (ctx) => (
-                        <span className="inline-flex flex-wrap items-center gap-2">
-                            <I3TemplateLink template={ctx.row.original} />
-                            {flaggedIds.has(ctx.row.original.id) && (
-                                <D4HI3Module_OtherRecords_Badge />
-                            )}
-                        </span>
-                    ),
-                    enableColumnFilter: false,
-                }),
-                col.accessor("d4h.categoryTitle", {
+                    cell: (template) => template.name,
+                    search: (template) => template.name,
+                    width: 2,
+                },
+                // Its own column, as the badge takes focus and so can't sit inside the row's link.
+                ...(organisationOnlyId != null
+                    ? [
+                          {
+                              id: "check",
+                              header: "Check",
+                              cell: (template: (typeof templates)[number]) =>
+                                  flaggedIds.has(template.id) && <D4HI3Module_OtherRecords_Badge />,
+                              stacked: true,
+                              width: 3,
+                          },
+                      ]
+                    : []),
+                {
+                    id: "category",
                     header: "D4H Category",
-                    cell: (ctx) => {
-                        const { d4h } = ctx.row.original;
-                        if (!d4h) return "—";
-                        return (
+                    cell: ({ d4h }) =>
+                        d4h ? (
                             <D4HEquipmentCategoryLink
                                 category={{
                                     id: d4h.categoryId,
@@ -119,18 +131,16 @@ export function D4HI3Module_TemplateList() {
                                     owner: categories?.find((c) => c.id === d4h.categoryId)?.owner,
                                 }}
                             />
-                        );
-                    },
-                    enableColumnFilter: false,
-                    enableSorting: false,
-                    enableGlobalFilter: false,
-                }),
-                col.accessor("d4h.kindTitle", {
+                        ) : (
+                            "—"
+                        ),
+                    width: 2,
+                },
+                {
+                    id: "type",
                     header: "D4H Type",
-                    cell: (ctx) => {
-                        const { d4h } = ctx.row.original;
-                        if (!d4h) return "—";
-                        return (
+                    cell: ({ d4h }) =>
+                        d4h ? (
                             <D4HEquipmentTypeLink
                                 type={{
                                     id: d4h.kindId,
@@ -138,63 +148,18 @@ export function D4HI3Module_TemplateList() {
                                     owner: kinds?.find((k) => k.id === d4h.kindId)?.owner,
                                 }}
                             />
-                        );
-                    },
-                    enableColumnFilter: false,
-                    enableSorting: false,
-                    enableGlobalFilter: false,
-                }),
-                col.accessor("variants", {
+                        ) : (
+                            "—"
+                        ),
+                    width: 2,
+                },
+                {
+                    id: "variants",
+                    width: 2,
                     header: "Variants",
-                    cell: (ctx) => ctx.getValue().length,
-                    enableColumnFilter: false,
-                    enableSorting: false,
-                    enableGlobalFilter: false,
-                    meta: {
-                        headerProps: {
-                            className: "text-center",
-                        },
-                        cellProps: {
-                            className: "text-center",
-                        },
-                    },
-                }),
-                // col.accessor("status", {
-                //     header: "Status",
-                //     cell: (ctx) => ctx.getValue(),
-                //     enableSorting: false,
-                //     enableGlobalFilter: false,
-                //     filterFn: Kaga.filterFns.oneOf,
-                //     meta: {
-                //         columnOptions: [
-                //             { label: "Active", value: "Active" },
-                //             { label: "Archived", value: "Archived" },
-                //         ],
-                //     },
-                // }),
-            ]),
-        [flaggedIds, categories, kinds],
-    );
-
-    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
-    const table = useReactTable({
-        data: templates,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        initialState: {
-            pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
-            sorting: [{ id: "name", desc: false }],
-        },
-    });
-
-    return (
-        <div>
-            <Kaga.TableToolbar table={table} />
-            <Kaga.Table table={table} />
-            <Kaga.TablePagination table={table} />
-        </div>
+                    cell: (template) => template.variants.length,
+                },
+            ]}
+        />
     );
 }

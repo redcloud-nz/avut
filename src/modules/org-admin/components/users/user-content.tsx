@@ -12,11 +12,13 @@ import { useRef } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SharedName } from "@/components/drilldown-transition";
 import { Protect } from "@/components/protect";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
@@ -42,6 +44,8 @@ export function AdminModule_User_Content({ userId }: { userId: UserId }) {
     const { data: members } = useSuspenseQuery(
         trpc.organizations.listMembers.queryOptions({ organizationId: organization.id }),
     );
+    const listHref = route("/orgs/[slug]/admin/users", { slug });
+    useBackHotkey(listHref, "Users");
     const member = members.find((m) => m.user.id === userId);
     if (!member)
         throw new Error(`User with ID ${userId} not found in organization ${organization.id}`);
@@ -56,11 +60,13 @@ export function AdminModule_User_Content({ userId }: { userId: UserId }) {
     return (
         <>
             <Saratoga.Root>
-                <Saratoga.Breadcrumbs
-                    items={[{ label: "Users", href: route("/orgs/[slug]/admin/users", { slug }) }]}
-                />
+                <Saratoga.Breadcrumbs drillUp items={[{ label: "Users", href: listHref }]} />
                 <Saratoga.Header>
-                    <Saratoga.Title>{member.user.name}</Saratoga.Title>
+                    <Saratoga.Title>
+                        <SharedName name={`user-name-${member.user.id}`}>
+                            {member.user.name}
+                        </SharedName>
+                    </Saratoga.Title>
                 </Saratoga.Header>
                 <Saratoga.Columns>
                     <Saratoga.Column slot="main">

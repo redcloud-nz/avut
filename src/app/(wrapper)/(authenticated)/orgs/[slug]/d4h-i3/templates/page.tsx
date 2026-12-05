@@ -7,6 +7,7 @@
 
 import { Saratoga } from "@/components/blocks/saratoga";
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { Protect } from "@/components/protect";
 import { D4HI3Module_CreateTemplate_Dialog } from "@/modules/d4h-i3/components/templates/create-template";
 import { D4HI3Module_TemplateList } from "@/modules/d4h-i3/components/templates/templates-list";
@@ -29,19 +30,21 @@ export default async function D4HI3Module_TemplateList_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>I3 Templates</Saratoga.Title>
-                        <Saratoga.Actions>
-                            <Protect permissions={{ i3Template: ["create"] }}>
-                                <D4HI3Module_CreateTemplate_Dialog />
-                            </Protect>
-                        </Saratoga.Actions>
-                    </Saratoga.Header>
-                    <D4HI3Module_TemplateList />
-                </Saratoga.Root>
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <Saratoga.Root>
+                        <Saratoga.Header>
+                            <Saratoga.Title>I3 Templates</Saratoga.Title>
+                            <Saratoga.Actions>
+                                <Protect permissions={{ i3Template: ["create"] }}>
+                                    <D4HI3Module_CreateTemplate_Dialog />
+                                </Protect>
+                            </Saratoga.Actions>
+                        </Saratoga.Header>
+                        <D4HI3Module_TemplateList />
+                    </Saratoga.Root>
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

@@ -7,6 +7,7 @@
 
 import { Saratoga } from "@/components/blocks/saratoga";
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { Protect } from "@/components/protect";
 import { D4HI3Module_BundleList } from "@/modules/d4h-i3/components/bundles/bundles-list";
 import { D4HI3Module_CreateBundle_Dialog } from "@/modules/d4h-i3/components/bundles/create-bundle";
@@ -29,19 +30,21 @@ export default async function D4HI3Module_BundleList_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>I3 Bundles</Saratoga.Title>
-                        <Saratoga.Actions>
-                            <Protect permissions={{ i3Bundle: ["create"] }}>
-                                <D4HI3Module_CreateBundle_Dialog />
-                            </Protect>
-                        </Saratoga.Actions>
-                    </Saratoga.Header>
-                    <D4HI3Module_BundleList />
-                </Saratoga.Root>
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <Saratoga.Root>
+                        <Saratoga.Header>
+                            <Saratoga.Title>I3 Bundles</Saratoga.Title>
+                            <Saratoga.Actions>
+                                <Protect permissions={{ i3Bundle: ["create"] }}>
+                                    <D4HI3Module_CreateBundle_Dialog />
+                                </Protect>
+                            </Saratoga.Actions>
+                        </Saratoga.Header>
+                        <D4HI3Module_BundleList />
+                    </Saratoga.Root>
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

@@ -5,20 +5,10 @@
 
 "use client";
 
-import Link from "next/link";
-import { useMemo } from "react";
-
 import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-    getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
-    useReactTable,
-} from "@tanstack/react-table";
 
 import Artie from "@/components/art/artie";
-import { Kaga } from "@/components/blocks/kaga";
+import { Ranger } from "@/components/blocks/ranger";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { Protect } from "@/components/protect";
 import { Show } from "@/components/show";
@@ -31,7 +21,6 @@ import {
 } from "@/components/ui/empty";
 import { route } from "@/lib/routes";
 import { OrganizationData } from "@/lib/schemas/organization";
-import { SkillPackage } from "@/lib/schemas/skill-package";
 import { trpc } from "@/trpc/client";
 
 import { SkillPackageBuilder_CreatePackage_Dialog } from "./create-package";
@@ -44,86 +33,11 @@ interface SkillPackageBuilder_Packages_ListProps {
 export function SkillPackageBuilder_Packages_List({
     organization,
 }: SkillPackageBuilder_Packages_ListProps) {
-    const { data: skillPackages } = useSuspenseQuery(
+    const { data: skillPackages, dataUpdatedAt } = useSuspenseQuery(
         trpc.skillPackageBuilder.listPackages.queryOptions({
             organizationId: organization.id,
         }),
     );
-
-    type RowData = SkillPackage;
-
-    const columns = useMemo(
-        () =>
-            Kaga.defineColumns<RowData>((columnHelper) => [
-                columnHelper.accessor("name", {
-                    header: "Name",
-                    cell: (ctx) => (
-                        <Link
-                            href={route(
-                                "/orgs/[slug]/skill-package-builder/packages/[package_id]",
-                                { slug: organization.slug, package_id: ctx.row.original.id },
-                            )}
-                        >
-                            {ctx.getValue()}
-                        </Link>
-                    ),
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("description", {
-                    header: "Description",
-                    cell: (ctx) => ctx.getValue(),
-                    enableSorting: false,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("status", {
-                    header: "Status",
-                    cell: (ctx) => ctx.getValue(),
-                    enableColumnFilter: true,
-                    enableSorting: false,
-                    enableGlobalFilter: false,
-                    filterFn: Kaga.filterFns.oneOf,
-                    meta: {
-                        columnOptions: [
-                            { label: "Active", value: "Active" },
-                            { label: "Archived", value: "Archived" },
-                        ],
-                    },
-                }),
-                columnHelper.accessor("published", {
-                    header: "Published",
-                    cell: (ctx) => (ctx.getValue() ? "Yes" : "No"),
-                    enableColumnFilter: true,
-                    enableSorting: false,
-                    enableGlobalFilter: false,
-                    filterFn: Kaga.filterFns.oneOf,
-                    meta: {
-                        columnOptions: [
-                            { label: "Yes", value: true },
-                            { label: "No", value: false },
-                        ],
-                    },
-                }),
-            ]),
-        [organization.slug],
-    );
-
-    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
-    const table = useReactTable({
-        data: skillPackages,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        initialState: {
-            columnFilters: [{ id: "status", value: ["Active"] }],
-            pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
-            sorting: [{ id: "name", desc: false }],
-        },
-    });
 
     return (
         <Saratoga.Root>
@@ -152,11 +66,59 @@ export function SkillPackageBuilder_Packages_List({
                     </Empty>
                 }
             >
-                <div>
-                    <Kaga.TableToolbar table={table} />
-                    <Kaga.Table table={table} />
-                    <Kaga.TablePagination table={table} />
-                </div>
+                <Ranger.List
+                    id="skill-packages"
+                    noun="skill packages"
+                    records={skillPackages.toSorted((a, b) => a.name.localeCompare(b.name))}
+                    recordsUpdatedAt={dataUpdatedAt}
+                    rowLink={(skillPackage) => ({
+                        href: route("/orgs/[slug]/skill-package-builder/packages/[package_id]", {
+                            slug: organization.slug,
+                            package_id: skillPackage.id,
+                        }),
+                        sharedName: `skill-package-builder-package-name-${skillPackage.id}`,
+                        queryKey: trpc.skillPackageBuilder.getPackage.queryKey({
+                            organizationId: organization.id,
+                            skillPackageId: skillPackage.id,
+                        }),
+                    })}
+                    tabs={[
+                        {
+                            value: "active",
+                            label: "Active",
+                            noun: "active skill packages",
+                            filter: (skillPackage) => skillPackage.status === "Active",
+                        },
+                        {
+                            value: "archived",
+                            label: "Archived",
+                            noun: "archived skill packages",
+                            filter: (skillPackage) => skillPackage.status === "Archived",
+                        },
+                    ]}
+                    columns={[
+                        {
+                            id: "name",
+                            header: "Name",
+                            cell: (skillPackage) => skillPackage.name,
+                            search: (skillPackage) => skillPackage.name,
+                            width: 2,
+                        },
+                        {
+                            id: "description",
+                            header: "Description",
+                            cell: (skillPackage) => skillPackage.description,
+                            search: (skillPackage) => skillPackage.description,
+                            stacked: true,
+                            width: 3,
+                        },
+                        {
+                            id: "published",
+                            header: "Published",
+                            cell: (skillPackage) => (skillPackage.published ? "Yes" : "No"),
+                        },
+                    ]}
+                />
             </Show>
         </Saratoga.Root>
     );

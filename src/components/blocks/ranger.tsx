@@ -124,10 +124,11 @@ type RangerListProps<TRecord> = {
     recordsUpdatedAt?: number;
     columns: RangerColumn<TRecord>[];
     /**
-     * The record a row opens. The whole row is clickable, and its first cell holds the link. Leave
-     * it out when a row has no one destination: cells can hold their own links either way.
+     * The record a row opens, or `null` for a row with no page. The whole row is clickable, and its
+     * first cell holds the link. Leave it out when no row has one main record: cells can hold their
+     * own links either way.
      */
-    rowLink?: (record: TRecord) => RangerRowLink;
+    rowLink?: (record: TRecord) => RangerRowLink | null;
     tabs?: RangerTab<TRecord>[];
     /** The `value` of the tab to open on. Default the first. */
     defaultTab?: string;
@@ -202,7 +203,10 @@ function RangerList<TRecord extends { id: string | number }>({
     const view = `${shownTab?.value ?? ""}:${needle}`;
     const [more, setMore] = useState(() => {
         // Coming back from a record further down, show enough rows to include it.
-        const index = rows.findIndex((row) => rowLink && isLastFollowed(id, rowLink(row).href));
+        const index = rows.findIndex((row) => {
+            const link = rowLink?.(row);
+            return link && isLastFollowed(id, link.href);
+        });
         return { view, pages: Math.floor(Math.max(index, 0) / pageSize) };
     });
     const morePages = more.view === view ? more.pages : 0;
@@ -424,7 +428,8 @@ function RangerRow<TRecord>({
     recordUpdatedAt: number | undefined;
     columns: RangerColumn<TRecord>[];
     isShown: (column: RangerColumn<TRecord>) => boolean;
-    link: RangerRowLink | undefined;
+    /** `null` when this row has no page, `undefined` when the list has no row links. */
+    link: RangerRowLink | null | undefined;
 }) {
     const queryClient = useQueryClient();
     const [firstColumn, ...otherColumns] = columns;
@@ -492,15 +497,15 @@ function RangerRow<TRecord>({
                         column.pinned
                             ? "w-32 pr-4 text-right @xl:text-left"
                             : "hidden @xl:table-cell",
-                        link && "text-muted-foreground",
+                        link !== undefined && "text-muted-foreground",
                     )}
                 >
                     {column.cell(record)}
                 </TableCell>
             ))}
-            {link && (
+            {link !== undefined && (
                 <TableCell className="w-9 pr-3 text-muted-foreground">
-                    <ChevronRightIcon aria-hidden className="size-4" />
+                    {link && <ChevronRightIcon aria-hidden className="size-4" />}
                 </TableCell>
             )}
         </TableRow>

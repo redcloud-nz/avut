@@ -12,6 +12,7 @@ import { connection } from "next/server";
 import { TRPCError } from "@trpc/server";
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HModule_Category_Content } from "@/modules/d4h/components/catalogue/category-content";
 import { getOrganizationSettings } from "@/server/cache/organization-settings";
@@ -85,9 +86,11 @@ export default async function Team_D4H_Category_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <D4HModule_Category_Content categoryId={categoryId} />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <D4HModule_Category_Content categoryId={categoryId} />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }
