@@ -15,18 +15,17 @@ import { route } from "@/lib/routes";
  */
 export function packageBreadcrumbs(
     slug: string,
-    skillPackage: { id: string; name: string } | null,
+    skillPackage: { id: string; name: string },
     section?: "Groups" | "Skills",
 ): SaratogaBreadcrumb[] {
+    const params = { slug, package_id: skillPackage.id };
     const items: SaratogaBreadcrumb[] = [
         { label: "Skill Packages", href: route("/orgs/[slug]/skill-package-builder", { slug }) },
+        {
+            label: skillPackage.name,
+            href: route("/orgs/[slug]/skill-package-builder/packages/[package_id]", params),
+        },
     ];
-    if (!skillPackage) return items;
-    const params = { slug, package_id: skillPackage.id };
-    items.push({
-        label: skillPackage.name,
-        href: route("/orgs/[slug]/skill-package-builder/packages/[package_id]", params),
-    });
     if (section) {
         items.push({
             label: section,
