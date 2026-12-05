@@ -63,6 +63,7 @@ model User {
   createdD4HNagOptOuts      D4HNagOptOut[]     @relation("d4h_nag_opt_out_to_created_by")
   teamUsers                 TeamUser[]         @relation("team_user_to_user")
   sentI3AuditCampaigns      I3AuditCampaign[]  @relation("i3_audit_campaign_to_sent_by")
+  sentI3AuditRequests       I3AuditRequest[]   @relation("i3_audit_request_to_sent_by")
   recordedI3Audits          I3Audit[]          @relation("i3_audit_to_recorded_by")
 
   @@unique([email])
@@ -1090,6 +1091,10 @@ model I3AuditRequest {
   expiresAt      DateTime?
   deliveryStatus I3AuditDeliveryStatus
   sentAt         DateTime?
+  /// Who sent the member's current link: the "Requested by" on their form. Null until a send, or
+  /// once the sender's account is purged.
+  sentById       String?
+  sentBy         User?                 @relation("i3_audit_request_to_sent_by", fields: [sentById], references: [id], onDelete: SetNull)
   openedAt       DateTime?
   /// Set when the member is withdrawn from a sent campaign: the link is cleared, the answers kept.
   /// Cleared again when they're re-added.

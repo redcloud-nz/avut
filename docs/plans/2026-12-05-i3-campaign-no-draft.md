@@ -53,7 +53,7 @@ Settled while planning:
 
 ### Review group A: data layer
 
-- [ ] **1. Add `I3AuditRequest.sentById`**
+- [x] **1. Add `I3AuditRequest.sentById`** feat(d4h-i3): record who sent each audit request (#661)
   - **Files:** `prisma/schema.prisma`, a new migration from `migrate dev` (never hand-written).
   - **Do:** decision 11. Add `sentById String?` and `sentBy User? @relation("i3_audit_request_to_sent_by", fields: [sentById], references: [id], onDelete: SetNull)`, with its back-relation on `User`. Run `npm run db:branch i3-campaign-no-draft` first (stop this worktree's dev server). Then, **with permission**, run `npm run prisma migrate dev --name i3_audit_request_sent_by` and `npx prisma generate`.
   - **Done when:** the migration applies on the branch DB, `npm run prisma migrate status` is clean, and `npm run check` passes.
