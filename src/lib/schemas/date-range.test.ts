@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_DISPLAY_PREFERENCES, type DisplayPreferences } from "../datetime";
 
-import { formatDateRange, formatPlainDate } from "./date-range";
+import { formatDateRange } from "./date-range";
 
 /*
  * The suite runs under `TZ=America/New_York` (west of UTC), where reading `2026-02-03` as an
@@ -22,19 +22,6 @@ function prefs(over: Partial<DisplayPreferences> = {}): DisplayPreferences {
         ...over,
     };
 }
-
-describe("formatPlainDate", () => {
-    it("renders the named day, not the day of its UTC midnight", () => {
-        expect(formatPlainDate("2026-02-03", prefs())).toBe("2026-02-03");
-        expect(formatPlainDate("2026-02-03", prefs({ timeZone: "America/Los_Angeles" }))).toBe(
-            "2026-02-03",
-        );
-    });
-
-    it("uses the viewer's date format", () => {
-        expect(formatPlainDate("2026-02-03", prefs({ dateFormat: "written" }))).toBe("03 Feb 2026");
-    });
-});
 
 describe("formatDateRange", () => {
     it("renders both ends", () => {

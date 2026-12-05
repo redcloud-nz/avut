@@ -81,8 +81,8 @@ export const writeUserSettingsSlice = store.writeSlice;
  * fires while this is `false`. A row-existence check rather than comparing the resolved value
  * against the default: the write path deletes a leaf's row when it's set back to its default
  * (see `writeUserSettings`), so a user whose real zone happens to match the schema default will
- * never accumulate a row here either — harmless, since auto-detection then re-proposes the same
- * value each load and the store's own existing-vs-next diff turns that into a no-op write.
+ * never accumulate a row here either. `TimeZoneAutoDetect` sends nothing for them, because the
+ * detected zone already matches their settings.
  */
 export async function hasExplicitUserTimeZone(
     prisma: Pick<PrismaClient, "userConfig">,
