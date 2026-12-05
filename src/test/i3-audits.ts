@@ -3,9 +3,14 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { D4HEquipmentListItem } from "@/lib/schemas/d4h/equipment-item";
-import { I3AuditId, type I3AuditResponseData } from "@/lib/schemas/i3-audit";
+import {
+    I3AuditId,
+    I3AuditSessionId,
+    type I3AuditResponseData,
+    type I3AuditSaveVersion,
+} from "@/lib/schemas/i3-audit";
 import type { I3AuditIssuedItem } from "@/server/services/i3-audit-snapshot";
 
 /** The D4H team `item`s belong to. */
@@ -40,6 +45,15 @@ export function item(
         holder: { id: holderId },
         ...overrides,
     };
+}
+
+/** What a just-opened officer's form sends with its first save: based on the form as it stands. */
+export async function firstSaveVersion(
+    db: PrismaClient,
+    form: Prisma.FormInstanceWhereInput,
+): Promise<I3AuditSaveVersion> {
+    const { updatedAt } = await db.formInstance.findFirstOrThrow({ where: form });
+    return { savedAt: updatedAt, save: { sessionId: I3AuditSessionId.create(), number: 1 } };
 }
 
 /** Seed the `I3Audit` a member's submit leaves for a request, from the request and its campaign. */

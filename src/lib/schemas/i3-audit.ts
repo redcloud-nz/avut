@@ -13,6 +13,9 @@ import type {
 import { nanoId16 } from "../id";
 import { zodNanoId16 } from "../validation";
 
+import { I3BundleId } from "./i3-bundle";
+import { TeamId } from "./team";
+
 // IDs
 
 export const I3AuditId = {
@@ -58,8 +61,8 @@ export const I3Auditor = z.enum(["Member", "Officer"]) satisfies z.ZodType<I3Aud
 export type I3Auditor = z.infer<typeof I3Auditor>;
 
 /**
- * How a request's last send went. `Unsent`: on a Draft, no link yet. `Pending`: claimed, send not
- * confirmed.
+ * How a request's last send went. `Unsent`: on a Draft, no link yet, or in an `Officer` campaign,
+ * which emails no one. `Pending`: claimed, send not confirmed.
  */
 export const I3AuditDeliveryStatus = z.enum([
     "Unsent",
@@ -74,12 +77,15 @@ export type I3AuditDeliveryStatus = z.infer<typeof I3AuditDeliveryStatus>;
 /**
  * A request's one status, merging its delivery and its progress, in precedence order: the first
  * that applies wins (`statusOf` in `src/server/services/i3-audit-campaigns.ts`). `Editing`:
- * submitted, then reopened. `Sent` includes `Pending`; `Unsent` is a Draft's member.
+ * submitted, then reopened. `WithOfficer`: an officer holds the form, never submitted. `Sent`
+ * includes `Pending`; `Unsent` is a Draft's member, or one no officer has started on in an
+ * `Officer` campaign.
  */
 export const I3AuditRequestStatus = z.enum([
     "Withdrawn",
     "Submitted",
     "Editing",
+    "WithOfficer",
     "Opened",
     "Failed",
     "NoEmail",
@@ -222,3 +228,59 @@ export const I3AuditResponseData = z.object({
 });
 
 export type I3AuditResponseData = z.infer<typeof I3AuditResponseData>;
+
+// Which answers an officer's form is based on
+
+/** One working copy of a form's answers, in a browser tab. Not a record, so not branded. */
+export const I3AuditSessionId = {
+    schema: zodNanoId16("I3AuditSessionId expected"),
+
+    create: (): string => nanoId16(),
+} as const;
+
+/**
+ * One save from an officer's form. A session numbers its saves in the order it sends them, and each
+ * has every edit the ones before it had.
+ */
+export const I3AuditSave = z.object({
+    sessionId: I3AuditSessionId.schema,
+    number: z.number().int().positive(),
+});
+
+export type I3AuditSave = z.infer<typeof I3AuditSave>;
+
+/** Which version of a form's answers these are. */
+export const I3AuditAnswersVersion = z.object({
+    /** When the server last wrote the form (`FormInstance.updatedAt`). */
+    savedAt: z.date(),
+    /** The save the answers came from. Null if they didn't come from an officer's form. */
+    save: I3AuditSave.nullable(),
+});
+
+export type I3AuditAnswersVersion = z.infer<typeof I3AuditAnswersVersion>;
+
+/**
+ * The version of answers an officer's form has sent: the save itself, and `savedAt` of the version
+ * the form started from. The server answers with its own `savedAt`.
+ */
+export const I3AuditSaveVersion = I3AuditAnswersVersion.extend({ save: I3AuditSave });
+
+export type I3AuditSaveVersion = z.infer<typeof I3AuditSaveVersion>;
+
+/**
+ * A standalone audit's `FormInstance.formData`: what the member is asked, snapshotted when the
+ * officer starts it, beside the answers. A save replaces only the answers.
+ */
+export const I3AuditDraftData = z.object({
+    teamId: TeamId.schema,
+    d4hTeamId: z.number().int(),
+    d4hTeamName: z.string(),
+    d4hMemberId: z.number().int(),
+    memberName: z.string(),
+    bundleId: I3BundleId.schema,
+    templates: z.array(I3AuditTemplate),
+    heldItems: z.array(I3AuditHeldItem),
+    answers: I3AuditResponseData,
+});
+
+export type I3AuditDraftData = z.infer<typeof I3AuditDraftData>;

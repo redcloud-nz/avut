@@ -20,7 +20,7 @@ const statement = {
     i3Audit: ["view", "create", "update", "delete", "send"],
     // Adding or removing a bundle's templates is `update`.
     i3Bundle: ["view", "create", "update", "delete"],
-    i3Item: ["view", "issue", "inspect", "return"],
+    i3Item: ["view", "issue", "return"],
     i3Template: ["view", "create", "update", "delete"],
     invitation: ["view", "create", "update", "cancel"],
     member: ["view", "create", "update", "delete", "owner"],
@@ -91,7 +91,7 @@ export const Roles = {
         d4hTask: ["view", "apply"],
         i3Audit: ["view", "create", "update", "delete", "send"],
         i3Bundle: ["view"],
-        i3Item: ["view", "issue", "inspect", "return"],
+        i3Item: ["view", "issue", "return"],
         i3Template: ["view"],
         // Paired with `person: ["view"]` — the user↔person link procedures require both.
         member: ["view"],
@@ -106,7 +106,7 @@ export const Roles = {
         d4hTask: ["view", "apply"],
         i3Audit: ["view", "create", "update", "delete", "send"],
         i3Bundle: ["view", "create", "update", "delete"],
-        i3Item: ["view", "issue", "inspect", "return"],
+        i3Item: ["view", "issue", "return"],
         i3Template: ["view", "create", "update", "delete"],
         member: ["view"],
         organization: ["view"],

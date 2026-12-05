@@ -25,7 +25,7 @@ import { ObjectName } from "@/components/ui/typography";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import type { I3AuditRequestId } from "@/lib/schemas/i3-audit";
+import type { I3Auditor, I3AuditRequestId } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
 /**
@@ -36,9 +36,11 @@ import { trpc } from "@/trpc/client";
  * confirm, so a plain `Dialog` (re-adding undoes it), with a destructive button since the link dies.
  */
 export function D4HI3Module_WithdrawAuditRequest_Dialog({
+    auditor,
     request,
     ...props
 }: ComponentProps<typeof Dialog> & {
+    auditor: I3Auditor;
     request: { id: I3AuditRequestId; memberName: string };
 }) {
     const logger = useLogger("I3", "WithdrawAuditRequest");
@@ -78,10 +80,17 @@ export function D4HI3Module_WithdrawAuditRequest_Dialog({
                     </DialogDescription>
                 </DialogHeader>
                 <DialogBody className="text-sm">
-                    <p>
-                        The link they were emailed stops working at once. Anything they&rsquo;ve
-                        answered is kept, and you can re-add them later with a fresh link.
-                    </p>
+                    {auditor === "Member" ? (
+                        <p>
+                            The link they were emailed stops working at once. Anything they&rsquo;ve
+                            answered is kept, and you can re-add them later with a fresh link.
+                        </p>
+                    ) : (
+                        <p>
+                            Their audit can&rsquo;t be filled in any more. Any answers so far are
+                            kept, and you can re-add them later.
+                        </p>
+                    )}
                 </DialogBody>
                 <DialogFooter>
                     <DialogCloseButton variant="outline">Cancel</DialogCloseButton>

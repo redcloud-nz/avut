@@ -5,6 +5,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { managedFormKeys } from "@/lib/forms";
 import type { Permissions } from "@/lib/permissions";
 import { D4HTaskId } from "@/lib/schemas/d4h-task";
 import { FormInstanceId, FormInstanceItemId } from "@/lib/schemas/form-instance";
@@ -213,6 +214,106 @@ describe("formsRouter: draft-only mutations", () => {
 
             expect(await db.formInstanceItem.findUnique({ where: { id: T.draftItem } })).toBeNull();
         });
+    });
+});
+
+describe.each(managedFormKeys)("formsRouter: the caller's own %s draft", (formKey) => {
+    const T = {
+        org: OrganizationId.create(),
+        user: UserId.create(),
+        draft: FormInstanceId.create(),
+        item: FormInstanceItemId.create(),
+    };
+
+    const db = createMockPrisma();
+
+    beforeAll(async () => {
+        await db.organization.create({
+            data: { id: T.org, name: T.org, slug: T.org, createdAt: new Date() },
+        });
+        await db.user.create({ data: { id: T.user, name: "Officer", email: "o@example.com" } });
+        await db.formInstance.create({
+            data: {
+                id: T.draft,
+                formKey,
+                organizationId: T.org,
+                userId: T.user,
+                formData: { original: true },
+                formStatus: "Draft",
+            },
+        });
+        await db.formInstanceItem.create({
+            data: {
+                id: T.item,
+                formInstanceId: T.draft,
+                collectionKey: "items",
+                formData: { original: true },
+            },
+        });
+    });
+
+    const caller = formsRouter.createCaller(
+        createAuthenticatedMockContext({ user: { id: T.user }, permissions: MEMBER, prisma: db }),
+    );
+
+    function readStored() {
+        return db.formInstance.findUniqueOrThrow({
+            where: { id: T.draft },
+            include: { items: true },
+        });
+    }
+
+    it.each([
+        {
+            procedure: "deleteFormInstance",
+            code: "NOT_FOUND",
+            call: () =>
+                caller.deleteFormInstance({
+                    organizationId: T.org,
+                    formInstanceId: T.draft,
+                    formKey,
+                }),
+        },
+        {
+            procedure: "deleteFormInstanceItem",
+            code: "NOT_FOUND",
+            call: () =>
+                caller.deleteFormInstanceItem({
+                    organizationId: T.org,
+                    formInstanceId: T.draft,
+                    formInstanceItemId: T.item,
+                }),
+        },
+        {
+            procedure: "saveFormInstanceData",
+            code: "CONFLICT",
+            call: () =>
+                caller.saveFormInstanceData({
+                    organizationId: T.org,
+                    formInstanceId: T.draft,
+                    formKey,
+                    formData: { updated: true },
+                }),
+        },
+        {
+            procedure: "saveFormInstanceItemData",
+            code: "NOT_FOUND",
+            call: () =>
+                caller.saveFormInstanceItemData({
+                    organizationId: T.org,
+                    formInstanceId: T.draft,
+                    formInstanceItemId: T.item,
+                    parentItemId: null,
+                    collectionKey: "items",
+                    formData: { updated: true },
+                }),
+        },
+    ])("$procedure throws $code, leaving it unchanged", async ({ code, call }) => {
+        const before = await readStored();
+
+        await expect(call()).rejects.toMatchObject({ code });
+
+        expect(await readStored()).toEqual(before);
     });
 });
 

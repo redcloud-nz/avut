@@ -30,7 +30,11 @@ import { ObjectName } from "@/components/ui/typography";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import { I3_AUDIT_RECIPIENTS_MAX, type I3AuditCampaignId } from "@/lib/schemas/i3-audit";
+import {
+    I3_AUDIT_RECIPIENTS_MAX,
+    type I3AuditCampaignId,
+    type I3Auditor,
+} from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
 import { D4HI3Module_AuditCampaign_D4HGate } from "./campaign-d4h-gate";
@@ -39,6 +43,7 @@ import { describeSendOutcome } from "./campaign-labels";
 type AddMembersCampaign = {
     id: I3AuditCampaignId;
     d4hTeamName: string;
+    auditor: I3Auditor;
     sentAt: Date | null;
     requests: readonly { withdrawnAt: Date | null }[];
 };
@@ -46,9 +51,10 @@ type AddMembersCampaign = {
 /**
  * `?action=add-members`: pick members of the campaign's D4H team to add, or withdrawn ones to
  * re-add. On a Draft every addable member starts ticked and nobody is emailed until the send; on a
- * sent campaign nobody starts ticked and those added are emailed at once. Host-driven: the
- * campaign's page owns the param. The list reads D4H with the caller's personal token, so without
- * one the dialog says where to add it.
+ * sent campaign nobody starts ticked and those added are emailed at once. An `Officer` campaign
+ * emails no one, and everyone starts ticked until it has members. Host-driven: the campaign's page
+ * owns the param. The list reads D4H with the caller's personal token, so without one the dialog
+ * says where to add it.
  */
 export function D4HI3Module_AddAuditMembers_Dialog({
     campaign,
@@ -90,7 +96,9 @@ function AddMembers_Body({
     const organization = useOrganization();
     const idPrefix = useId();
 
-    const isDraft = campaign.sentAt === null;
+    const emailsMembers = campaign.auditor === "Member";
+    const emailsNow = emailsMembers && campaign.sentAt !== null;
+    const startsTicked = emailsMembers ? !emailsNow : campaign.requests.length === 0;
 
     const { data: members } = useSuspenseQuery(
         trpc.i3AuditCampaigns.listAddableMembers.queryOptions({
@@ -107,7 +115,9 @@ function AddMembers_Body({
     const [selected, setSelected] = useState<ReadonlySet<number>>(
         () =>
             new Set(
-                isDraft ? sortedMembers.slice(0, room).map((member) => member.d4hMemberId) : [],
+                startsTicked
+                    ? sortedMembers.slice(0, room).map((member) => member.d4hMemberId)
+                    : [],
             ),
     );
     const overCap = selected.size > room;
@@ -132,7 +142,7 @@ function AddMembers_Body({
             },
             onSuccess({ added, sent, failed, noEmail, inactive }) {
                 const members = `${added} member${added === 1 ? "" : "s"}`;
-                if (isDraft) {
+                if (!emailsNow) {
                     toast.success(
                         noEmail > 0
                             ? `Added ${members}. ${noEmail} ha${noEmail === 1 ? "s" : "ve"} no email in D4H.`
@@ -178,7 +188,7 @@ function AddMembers_Body({
     return (
         <>
             <DialogBody className="flex flex-col gap-4">
-                {!isDraft && (
+                {emailsNow && (
                     <Alert variant="info">
                         <AlertDescription>
                             This campaign has been sent, so the members you add are emailed their
@@ -222,7 +232,7 @@ function AddMembers_Body({
                                     {member.withdrawnRequestId && (
                                         <Badge variant="outline">Re-add</Badge>
                                     )}
-                                    {member.email === null && (
+                                    {emailsMembers && member.email === null && (
                                         <Badge variant="warning-outline">No email</Badge>
                                     )}
                                 </FieldLabel>
@@ -247,7 +257,7 @@ function AddMembers_Body({
                     disabled={selected.size === 0 || overCap}
                     text={{
                         idle: selected.size > 0 ? `Add ${selected.size}` : "Add",
-                        pending: isDraft ? "Adding" : "Adding and sending",
+                        pending: emailsNow ? "Adding and sending" : "Adding",
                         success: "Added",
                     }}
                     onClick={handleAdd}

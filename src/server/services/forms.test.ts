@@ -6,6 +6,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ConflictError, NotFoundError } from "@/lib/errors";
+import { I3AuditForm, managedFormKeys } from "@/lib/forms";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { UserId } from "@/lib/schemas/user";
@@ -22,6 +23,7 @@ describe("Forms.saveInstance", () => {
         otherUser: UserId.create(),
         existing: FormInstanceId.create(),
         processed: FormInstanceId.create(),
+        audit: FormInstanceId.create(),
     };
 
     const db = createMockPrisma();
@@ -54,6 +56,16 @@ describe("Forms.saveInstance", () => {
                 userId: T.user,
                 formData: { a: 1 },
                 formStatus: "Processed",
+            },
+        });
+        await db.formInstance.create({
+            data: {
+                id: T.audit,
+                formKey: I3AuditForm.formKey,
+                organizationId: T.org,
+                userId: T.user,
+                formData: { a: 1 },
+                formStatus: "Draft",
             },
         });
     });
@@ -127,6 +139,36 @@ describe("Forms.saveInstance", () => {
             }),
         ).rejects.toThrow(ConflictError);
     });
+
+    it.each(managedFormKeys)(
+        "throws ConflictError for a new %s instance, creating nothing",
+        async (formKey) => {
+            const formInstanceId = FormInstanceId.create();
+
+            await expect(
+                Forms.saveInstance(ctx(), { formInstanceId, formKey, formData: { a: 9 } }),
+            ).rejects.toThrow(ConflictError);
+
+            expect(await db.formInstance.findUnique({ where: { id: formInstanceId } })).toBeNull();
+        },
+    );
+
+    it.each([I3AuditForm.formKey, "test-form"])(
+        "throws ConflictError for the caller's own audit draft saved as %s, leaving it untouched",
+        async (formKey) => {
+            const before = await db.formInstance.findUniqueOrThrow({ where: { id: T.audit } });
+
+            await expect(
+                Forms.saveInstance(ctx(), {
+                    formInstanceId: T.audit,
+                    formKey,
+                    formData: { a: 9 },
+                }),
+            ).rejects.toThrow(ConflictError);
+
+            expect(await db.formInstance.findUnique({ where: { id: T.audit } })).toEqual(before);
+        },
+    );
 
     it("throws ConflictError when the instance isn't a draft, leaving it untouched", async () => {
         const before = await db.formInstance.findUniqueOrThrow({ where: { id: T.processed } });

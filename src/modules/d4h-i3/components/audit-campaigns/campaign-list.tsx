@@ -88,7 +88,8 @@ export function D4HI3Module_AuditCampaignList({ teamId }: { teamId?: TeamId }) {
                     },
                 }),
                 col.accessor("sentAt", {
-                    header: "Sent",
+                    // A `Member` campaign starts when it's sent, an `Officer` one when it's created.
+                    header: "Started",
                     cell: (ctx) => {
                         const sentAt = ctx.getValue();
                         return sentAt ? (

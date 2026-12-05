@@ -448,6 +448,8 @@ describe("Trash service: a team's I3 audits", () => {
         team: TeamId.create(),
         otherTeam: TeamId.create(),
         standaloneAudit: I3AuditId.create(),
+        draft: FormInstanceId.create(),
+        otherTeamDraft: FormInstanceId.create(),
     };
     const at = new Date("2026-11-01T00:00:00.000Z");
 
@@ -506,6 +508,20 @@ describe("Trash service: a team's I3 audits", () => {
                 }
             }
         }
+        for (const [id, teamId] of [
+            [T.draft, T.team],
+            [T.otherTeamDraft, T.otherTeam],
+        ] as const) {
+            await db.formInstance.create({
+                data: {
+                    id,
+                    formKey: "d4h-i3-standalone-audit",
+                    organizationId: T.org,
+                    userId: null,
+                    formData: { teamId },
+                },
+            });
+        }
         await db.i3Audit.create({
             data: {
                 id: T.standaloneAudit,
@@ -525,7 +541,7 @@ describe("Trash service: a team's I3 audits", () => {
         });
     });
 
-    it("purging a team takes all its campaigns and audits, logging a Purge for each", async () => {
+    it("purging a team takes all its campaigns, audits and drafts, logging a Purge for each but a draft", async () => {
         const ctx = createOrganizationMockContext({
             organizationId: T.org,
             user: { id: T.user },
@@ -546,11 +562,16 @@ describe("Trash service: a team's I3 audits", () => {
             [T.team, ...campaigns.map((c) => c.id), ...audits.map((a) => a.id)].sort(),
         );
 
-        // The other team keeps its campaigns, requests, audits and form instances.
+        expect(await db.formInstance.findUnique({ where: { id: T.draft } })).toBeNull();
+
+        // The other team keeps its campaigns, requests, audits, draft and form instances.
+        expect(
+            await db.formInstance.findUnique({ where: { id: T.otherTeamDraft } }),
+        ).not.toBeNull();
         expect(await db.i3AuditCampaign.count()).toBe(4);
         expect(await db.i3AuditRequest.count()).toBe(4);
         expect(await db.i3Audit.count()).toBe(2);
-        expect(await db.formInstance.count()).toBe(4);
+        expect(await db.formInstance.count()).toBe(5);
     });
 
     it("deletes nothing if the team is recovered during its purge", async () => {

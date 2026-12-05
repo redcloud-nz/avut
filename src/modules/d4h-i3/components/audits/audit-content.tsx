@@ -4,6 +4,7 @@
  */
 "use client";
 
+import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/data-item";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
+import { RecordCardEditButton } from "@/components/ui/record-card-actions";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
@@ -54,6 +56,7 @@ export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
         d4hEquipment: ["update"],
         d4hTask: ["apply"],
     });
+    const mayUpdate = useHasPermission({ i3Audit: ["update"] });
     // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
     const canViewTeam = useHasPermission({ team: ["view"] });
 
@@ -61,26 +64,59 @@ export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
         trpc.i3Audits.getAudit.queryOptions({ organizationId: organization.id, auditId }),
     );
 
+    // An officer's audit can be claimed again while its campaign is Active and its member isn't
+    // withdrawn, which is also when its fixes can be applied. A standalone one never changes.
+    const changeHref =
+        audit.auditor === "Officer" &&
+        audit.campaign &&
+        audit.requestId &&
+        audit.canApply &&
+        mayUpdate
+            ? scopedRoute(
+                  {
+                      organization:
+                          "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/members/[request_id]",
+                      team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/members/[request_id]",
+                  },
+                  { campaign_id: audit.campaign.id, request_id: audit.requestId },
+              )
+            : null;
+
     return (
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
                 items={[
                     {
                         label: "Audits",
-                        href: scopedRoute(
+                        href: `${scopedRoute(
                             {
                                 organization: "/orgs/[slug]/d4h-i3/audits",
                                 team: "/teams/[slug]/d4h-i3/audits",
                             },
                             {},
-                        ),
+                        )}?tab=submitted`,
                     },
                 ]}
             />
             <Saratoga.Header>
                 <Saratoga.Title>{audit.memberName}</Saratoga.Title>
             </Saratoga.Header>
-            <RecordCard label="Audit" updatedAt={audit.updatedAt}>
+            <RecordCard
+                label="Audit"
+                updatedAt={audit.updatedAt}
+                action={
+                    changeHref && (
+                        <RecordCardEditButton
+                            label="Change answers"
+                            category="Audits"
+                            primary
+                            asChild
+                        >
+                            <Link href={changeHref} />
+                        </RecordCardEditButton>
+                    )
+                }
+            >
                 <CardContent>
                     <DataList>
                         <RecordCardId label="ID" id={audit.id} />
@@ -125,12 +161,13 @@ export function D4HI3Module_Audit_Content({ auditId }: { auditId: I3AuditId }) {
                     </DataList>
                 </CardContent>
             </RecordCard>
-            {audit.isMemberEditing && (
+            {audit.editing && (
                 <Alert variant="info">
                     <AlertTitle>Being changed</AlertTitle>
                     <AlertDescription>
-                        {audit.memberName} has reopened their answers to change them. These are the
-                        ones they last submitted.
+                        {audit.editing.by === "Member"
+                            ? `${audit.memberName} has reopened their answers to change them. These are the ones they last submitted.`
+                            : `${audit.editing.officerName ?? "An officer"} has reopened the answers to change them. These are the ones last submitted.`}
                     </AlertDescription>
                 </Alert>
             )}
