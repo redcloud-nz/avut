@@ -23,17 +23,21 @@ import { TeamId } from "@/lib/schemas/team";
 import { UserId } from "@/lib/schemas/user";
 import { hashLinkToken } from "@/server/link-token";
 import { createMockPrisma } from "@/test/create-prisma-mock";
+import { firstSaveVersion } from "@/test/i3-audits";
+import { createOrganizationMockContext } from "@/test/trpc-helpers";
 
+import { resendRequest } from "./i3-audit-campaigns";
 import {
-    assertKnownI3AuditVariants,
     getI3AuditByToken,
-    isI3AuditComplete,
     LINK_NOT_VALID,
     openI3AuditByToken,
     reopenI3AuditByToken,
     saveI3AuditDraftByToken,
     submitI3AuditByToken,
+    type I3AuditLink,
 } from "./i3-audit-public";
+import { assertKnownI3AuditVariants, isI3AuditComplete } from "./i3-audit-submit";
+import { claimRequest, submitRequestForm } from "./i3-officer-audits";
 
 const TEAM_ID = 7;
 
@@ -255,8 +259,8 @@ describe("audit by token", () => {
             orderBy: { sequence: "asc" },
         });
 
-    /** Submit with `meanwhile` landing between the link check and the write; returns its error. */
-    async function submitRacing(token: string, meanwhile: () => Promise<unknown>) {
+    /** Run `call` with `meanwhile` landing between its link check and its write; returns its error. */
+    async function racing(call: () => Promise<void>, meanwhile: () => Promise<unknown>) {
         const findFirst = db.i3AuditRequest.findFirst.bind(db.i3AuditRequest);
         const spy = vi.spyOn(db.i3AuditRequest, "findFirst").mockImplementationOnce((async (
             args: Parameters<typeof findFirst>[0],
@@ -266,13 +270,15 @@ describe("audit by token", () => {
             return found;
         }) as unknown as typeof findFirst);
         try {
-            return await submitI3AuditByToken(ctx, { slug: "acme", token }, complete).catch(
-                (caught: unknown) => caught,
-            );
+            return await call().catch((caught: unknown) => caught);
         } finally {
             spy.mockRestore();
         }
     }
+
+    /** Submit with `meanwhile` landing between the link check and the write; returns its error. */
+    const submitRacing = (token: string, meanwhile: () => Promise<unknown>) =>
+        racing(() => submitI3AuditByToken(ctx, { slug: "acme", token }, complete), meanwhile);
 
     describe("a token that finds no live request", () => {
         async function expectNotFound(token: string, slug = "acme") {
@@ -648,6 +654,61 @@ describe("audit by token", () => {
         expect(await db.logBatch.count()).toBe(batches);
     });
 
+    it.each([
+        ["submit", "Draft", (link: I3AuditLink) => submitI3AuditByToken(ctx, link, complete)],
+        ["save", "Draft", (link: I3AuditLink) => saveI3AuditDraftByToken(ctx, link, complete)],
+        ["reopen", "Submitted", (link: I3AuditLink) => reopenI3AuditByToken(ctx, link)],
+    ] as const)(
+        "refuses a %s as a dead link when an officer claims the form after the link check",
+        async (_, formStatus, call) => {
+            const { token, id, formInstanceId } = await seedRequest();
+            await db.formInstance.update({ where: { id: formInstanceId }, data: { formStatus } });
+            const batches = await db.logBatch.count();
+
+            const error = await racing(
+                () => call({ slug: "acme", token }),
+                async () => {
+                    // The form's status is left as it was, so only the claim can refuse the write.
+                    await db.formInstance.update({
+                        where: { id: formInstanceId },
+                        data: { userId: S.sender },
+                    });
+                    await db.i3AuditRequest.update({
+                        where: { id },
+                        data: { tokenHash: null, expiresAt: null },
+                    });
+                },
+            );
+
+            expect(error).toBeInstanceOf(NotFoundError);
+            expect((error as Error).message).toBe(LINK_NOT_VALID);
+            expect(await readRequest(id)).toMatchObject({
+                openedAt: null,
+                audit: null,
+                formInstance: { formStatus, formData: prefilled, userId: S.sender },
+            });
+            expect(await entriesFor(id)).toHaveLength(0);
+            expect(await db.logBatch.count()).toBe(batches);
+        },
+    );
+
+    it("refuses a submit as a dead link when the link is replaced after the link check", async () => {
+        const { token, id } = await seedRequest();
+
+        const error = await submitRacing(token, () =>
+            db.i3AuditRequest.update({
+                where: { id },
+                data: { tokenHash: hashLinkToken(`${token}-newer`) },
+            }),
+        );
+
+        expect(error).toBeInstanceOf(NotFoundError);
+        expect(await readRequest(id)).toMatchObject({
+            audit: null,
+            formInstance: { formStatus: "Draft", formData: prefilled },
+        });
+    });
+
     it("reopens keeping the audit, and a resubmit updates it", async () => {
         const { token, id } = await seedRequest();
         await submitI3AuditByToken(ctx, { slug: "acme", token }, complete);
@@ -689,6 +750,49 @@ describe("audit by token", () => {
             action: "Update",
             objectType: "I3Audit",
             objectId: first.audit!.id,
+        });
+    });
+
+    it("opens on an officer's submitted answers once handed back, and a resubmit makes the audit the member's", async () => {
+        const { id } = await seedRequest();
+        const officer = createOrganizationMockContext({
+            organizationId: S.org,
+            user: { id: S.sender, name: "Ana Admin", role: "admin" },
+            prisma: db,
+        });
+        await claimRequest(officer, id);
+        const { auditId } = await submitRequestForm(officer, {
+            requestId: id,
+            formData: complete,
+            version: await firstSaveVersion(db, { i3AuditRequest: { id } }),
+        });
+        expect((await readRequest(id)).audit).toMatchObject({
+            auditor: "Officer",
+            recordedById: S.sender,
+        });
+
+        const link = { slug: "acme", token: `handed-back-${id}` };
+        await resendRequest(officer, id, {
+            sendEmail: async () => ({ ok: true }),
+            sleep: async () => {},
+            createLinkToken: () => ({ token: link.token, hash: hashLinkToken(link.token) }),
+        });
+        expect(await getI3AuditByToken(ctx, link)).toMatchObject({
+            state: "ok",
+            formStatus: "Submitted",
+            formData: complete,
+            submittedData: complete,
+        });
+
+        await reopenI3AuditByToken(ctx, link);
+        const changed: I3AuditResponseData = { ...complete, comments: "My own answers" };
+        await submitI3AuditByToken(ctx, link, changed);
+
+        expect((await readRequest(id)).audit).toMatchObject({
+            id: auditId,
+            answers: changed,
+            auditor: "Member",
+            recordedById: null,
         });
     });
 });

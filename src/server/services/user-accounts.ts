@@ -20,6 +20,7 @@ import "server-only";
 
 import type { PrismaClient } from "@/generated/prisma/client";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { I3StandaloneAuditForm } from "@/lib/forms";
 import { Operations } from "@/lib/operations";
 import { hasOwnerRole } from "@/lib/permissions";
 import { USER_RETENTION_DAYS, type UserId } from "@/lib/schemas/user";
@@ -212,6 +213,10 @@ export async function purge(ctx: SystemServiceContext, userId: UserId): Promise<
     if (blocker) throw new ValidationError(blocker);
 
     await ctx.prisma.$transaction([
+        // No one else could see or discard their standalone audit drafts.
+        ctx.prisma.formInstance.deleteMany({
+            where: { userId, formKey: I3StandaloneAuditForm.formKey, formStatus: "Draft" },
+        }),
         ctx.prisma.formInstance.updateMany({ where: { userId }, data: { userId: null } }),
         ctx.prisma.session.deleteMany({ where: { userId } }),
         ctx.prisma.account.deleteMany({ where: { userId } }),

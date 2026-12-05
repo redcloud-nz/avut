@@ -8,6 +8,7 @@
 import { Metadata } from "next";
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { ProviderCredentialId } from "@/lib/schemas/provider-credential";
 import { AdminModule_D4HAccessToken_Content } from "@/modules/org-admin/components/d4h-access-tokens/access-token-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
@@ -45,9 +46,11 @@ export default async function AdminModule_D4HAccessToken_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <AdminModule_D4HAccessToken_Content tokenId={tokenId} />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <AdminModule_D4HAccessToken_Content tokenId={tokenId} />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

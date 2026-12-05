@@ -17,7 +17,6 @@ export function D4HI3_Sidebar_Menu() {
 
     return (
         <>
-            {/* Inspect stays out of the sidebar until its page is built (d4h-i3/inspect is a stub). */}
             <Protect permissions={{ i3Item: ["issue"] }}>
                 <NavSubItem
                     label="Issue"

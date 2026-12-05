@@ -9,8 +9,13 @@ import {
     type I3AuditHeldItem,
     type I3AuditProposal,
     type I3AuditProposalAnswer,
+    type I3AuditResponse,
     type I3AuditTemplate,
 } from "@/lib/i3-audit-types";
+import type { I3AuditAnswerData, I3AuditResponseData } from "@/lib/schemas/i3-audit";
+
+/** Who the form speaks to: the member about their own kit, or an officer about the member's. */
+export type I3AuditVoice = "member" | "officer";
 
 /** The variant id a member picks for a template with no variants: any one of it. */
 export const ANY_VARIANT = "any";
@@ -58,28 +63,31 @@ export function visibleFields(
     return fields;
 }
 
-/** The visible fields still to fill in, each with what to tell the member. */
+/** The visible fields still to fill in, each with what to tell whoever is filling in the form. */
 export function answerErrors(
     answer: I3AuditAnswer,
     template: I3AuditTemplate,
     held: I3AuditHeldItem | null,
+    voice: I3AuditVoice = "member",
 ): Partial<Record<I3AuditField, string>> {
+    const they = voice === "member" ? "you" : "they";
+    const their = voice === "member" ? "your" : "their";
     const visible = visibleFields(answer, template, held);
     const errors: Partial<Record<I3AuditField, string>> = {};
     if (answer.has === null) errors.has = "Please answer this one.";
     if (visible.has("serial") && answer.serial.trim() === "")
         errors.serial = "Please add the serial number.";
     if (visible.has("variantId") && answer.variantId === "")
-        errors.variantId = "Please pick which one you have.";
+        errors.variantId = `Please pick which one ${they} have.`;
     if (visible.has("replaceWith") && answer.replaceWith === null)
-        errors.replaceWith = "Same as you have, or a different one?";
+        errors.replaceWith = `Same as ${they} have, or a different one?`;
     if (visible.has("wantVariantId") && answer.wantVariantId === "")
         errors.wantVariantId =
             answer.has === "no"
-                ? "Please pick one, or say you don't need one."
+                ? `Please pick one, or say ${they} don't need one.`
                 : "Please pick one.";
     if (visible.has("size") && !template.sizeOptional && answer.size.trim() === "")
-        errors.size = "Please give your size.";
+        errors.size = `Please give ${their} size.`;
     return errors;
 }
 
@@ -121,4 +129,26 @@ export function wantsOne(answer: I3AuditAnswer): boolean {
     if (answer.has === "no")
         return answer.wantVariantId !== "" && answer.wantVariantId !== NOT_NEEDED;
     return false;
+}
+
+/**
+ * The form's response as the procedures take it. Only the demo offers "Using my own" and considered
+ * items, so `own` never comes up and `proposals` is dropped.
+ */
+export function toResponseData({
+    held,
+    missing,
+    extras,
+    comments,
+}: I3AuditResponse): I3AuditResponseData {
+    return { held: toAnswersData(held), missing: toAnswersData(missing), extras, comments };
+}
+
+function toAnswersData(answers: Record<string, I3AuditAnswer>): Record<string, I3AuditAnswerData> {
+    return Object.fromEntries(
+        Object.entries(answers).map(([key, { has, ...rest }]) => [
+            key,
+            { ...rest, has: has === "own" ? null : has },
+        ]),
+    );
 }

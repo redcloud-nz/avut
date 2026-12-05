@@ -19,6 +19,7 @@ import {
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { D4HOwner } from "@/components/d4h/d4h-owner";
+import { SharedName } from "@/components/drilldown-transition";
 import { D4HEquipmentModelLink } from "@/components/entity-links/d4h-equipment-model-link";
 import { CardContent } from "@/components/ui/card";
 import {
@@ -29,6 +30,7 @@ import {
     DataList,
 } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
@@ -57,6 +59,12 @@ export function D4HModule_Brand_Content({ brandId }: { brandId: number }) {
             teamId: scopeTeamId,
         }),
     );
+
+    const listHref = scopedRoute(
+        { organization: "/orgs/[slug]/d4h/brands", team: "/teams/[slug]/d4h/brands" },
+        {},
+    );
+    useBackHotkey(listHref, "Equipment Brands");
 
     const brand = brands.find((b) => b.id === brandId);
     if (!brand) notFound();
@@ -103,22 +111,11 @@ export function D4HModule_Brand_Content({ brandId }: { brandId: number }) {
 
     return (
         <Saratoga.Root>
-            <Saratoga.Breadcrumbs
-                items={[
-                    {
-                        label: "Equipment Brands",
-                        href: scopedRoute(
-                            {
-                                organization: "/orgs/[slug]/d4h/brands",
-                                team: "/teams/[slug]/d4h/brands",
-                            },
-                            {},
-                        ),
-                    },
-                ]}
-            />
+            <Saratoga.Breadcrumbs drillUp items={[{ label: "Equipment Brands", href: listHref }]} />
             <Saratoga.Header>
-                <Saratoga.Title>{brand.title}</Saratoga.Title>
+                <Saratoga.Title>
+                    <SharedName name={`d4h-brand-title-${brand.id}`}>{brand.title}</SharedName>
+                </Saratoga.Title>
                 <Saratoga.Actions>
                     <D4HModule_OpenRecordInD4H_Button
                         record="brand"

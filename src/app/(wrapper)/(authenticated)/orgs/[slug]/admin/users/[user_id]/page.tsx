@@ -6,6 +6,7 @@
  */
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { UserId } from "@/lib/schemas/user";
 import { AdminModule_User_Content } from "@/modules/org-admin/components/users/user-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
@@ -30,9 +31,11 @@ export default async function AdminModule_User_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <AdminModule_User_Content userId={userId} />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <AdminModule_User_Content userId={userId} />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

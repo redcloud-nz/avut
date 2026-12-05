@@ -4,17 +4,20 @@
  */
 "use client";
 
+import type { Route } from "next";
 import { Suspense } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SharedName } from "@/components/drilldown-transition";
 import { TeamLink } from "@/components/entity-links/team-link";
 import { Protect } from "@/components/protect";
 import { CardContent, CardLoadingFallback } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { SkillCheckSessionStatusBadge } from "@/components/ui/status-badge";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { route } from "@/lib/routes";
@@ -31,6 +34,9 @@ import { useFormatSessionWhen } from "@/modules/skill-track/lib/use-format-sessi
 import { useSessionAccess } from "@/modules/skill-track/lib/use-session-access";
 import { trpc } from "@/trpc/client";
 
+/** The sessions list's tab for each status. Drafts are on the default one. */
+const LIST_TAB = { Draft: "", Include: "?tab=approved", Exclude: "?tab=excluded" };
+
 export function SkillTrack_Session_Content({ sessionId }: { sessionId: SkillCheckSessionId }) {
     const organization = useOrganization();
     const scopedRoute = useScopedRoute();
@@ -45,28 +51,31 @@ export function SkillTrack_Session_Content({ sessionId }: { sessionId: SkillChec
     // Locked while approved, and in team scope for another team's (or an org) session.
     const { foreign, locked } = useSessionAccess(session);
 
+    // Back to the tab this session is listed on.
+    const listRoute = scopedRoute(
+        {
+            organization: "/orgs/[slug]/skill-track/sessions",
+            team: "/teams/[slug]/skill-track/sessions",
+        },
+        {},
+    );
+    const listHref = `${listRoute}${LIST_TAB[session.status]}` as Route;
+    useBackHotkey(listHref, "Skill Check Sessions");
+
     return (
         <>
             <Saratoga.Root>
                 <Saratoga.Breadcrumbs
-                    items={[
-                        {
-                            label: "Skill Check Sessions",
-                            href: scopedRoute(
-                                {
-                                    organization: "/orgs/[slug]/skill-track/sessions",
-                                    team: "/teams/[slug]/skill-track/sessions",
-                                },
-                                {},
-                            ),
-                        },
-                    ]}
+                    drillUp
+                    items={[{ label: "Skill Check Sessions", href: listHref }]}
                 />
                 <Saratoga.Header>
                     <Saratoga.Title
                         badges={<SkillCheckSessionStatusBadge status={session.status} />}
                     >
-                        {session.name || session.id}
+                        <SharedName name={`session-name-${session.id}`}>
+                            {session.name || session.id}
+                        </SharedName>
                     </Saratoga.Title>
                 </Saratoga.Header>
                 {foreign && (

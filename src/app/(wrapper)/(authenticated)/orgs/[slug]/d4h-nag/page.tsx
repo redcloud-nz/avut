@@ -6,6 +6,7 @@
  */
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HNag_Rules_List } from "@/modules/d4h-nag/components/rules-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
@@ -29,9 +30,11 @@ export default async function D4HNag_Rules_Page(props: PageProps<"/orgs/[slug]/d
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <D4HNag_Rules_List />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <D4HNag_Rules_List />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

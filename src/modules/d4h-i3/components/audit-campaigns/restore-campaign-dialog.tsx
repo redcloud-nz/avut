@@ -24,7 +24,7 @@ import { ObjectName } from "@/components/ui/typography";
 import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import type { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
+import type { I3AuditCampaignId, I3Auditor } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
 /**
@@ -37,7 +37,7 @@ export function D4HI3Module_RestoreAuditCampaign_Dialog({
     returnFocusRef,
     ...props
 }: ComponentProps<typeof Dialog> & {
-    campaign: { id: I3AuditCampaignId; name: string };
+    campaign: { id: I3AuditCampaignId; name: string; auditor: I3Auditor };
     /** The record card's ⋮, for focus to return to once the Restore item has gone. */
     returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
@@ -74,8 +74,10 @@ export function D4HI3Module_RestoreAuditCampaign_Dialog({
                 <DialogHeader>
                     <DialogTitle>Restore campaign</DialogTitle>
                     <DialogDescription>
-                        Restore <ObjectName>{campaign.name}</ObjectName> to Active. Its
-                        members&rsquo; links that haven&rsquo;t expired work again.
+                        Restore <ObjectName>{campaign.name}</ObjectName> to Active.{" "}
+                        {campaign.auditor === "Member"
+                            ? "Its members' links that haven't expired work again."
+                            : "Its audits can be filled in again."}
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>

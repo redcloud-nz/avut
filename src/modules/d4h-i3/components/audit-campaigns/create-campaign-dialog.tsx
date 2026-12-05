@@ -31,13 +31,17 @@ import {
 import { DialogBoundary } from "@/components/ui/dialog-boundary";
 import {
     Field,
+    FieldContent,
     FieldDescription,
     FieldError,
     FieldGroup,
     FieldLabel,
+    FieldLegend,
+    FieldSet,
     FieldTitle,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
     Select,
     SelectContent,
@@ -49,7 +53,7 @@ import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { defaultCampaignName } from "@/lib/i3-audit-campaign-name";
-import { I3_AUDIT_CAMPAIGN_NAME_MAX } from "@/lib/schemas/i3-audit";
+import { I3_AUDIT_CAMPAIGN_NAME_MAX, I3Auditor } from "@/lib/schemas/i3-audit";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
@@ -59,14 +63,21 @@ import { D4HI3Module_AuditCampaign_D4HGate } from "./campaign-d4h-gate";
 const formSchema = z.object({
     teamId: z.string({ error: "Pick a team." }).pipe(TeamId.schema),
     bundleId: z.string({ error: "Pick a bundle." }).pipe(I3BundleId.schema),
+    auditor: I3Auditor,
     name: z.string().trim().max(I3_AUDIT_CAMPAIGN_NAME_MAX),
 });
 
+const AUDITOR_DESCRIPTIONS: Record<I3Auditor, string> = {
+    Member: "Each member is emailed their own form when you send the campaign.",
+    Officer: "Equipment officers fill in each member's form in AVUT. Nobody is emailed.",
+};
+
 /**
- * `?action=create` — self-triggered: the "New Campaign" button lives here. Pick a team and a
- * bundle (and optionally a name) to make a Draft campaign, then go to it. Picking a team reads D4H
- * with the caller's personal D4H token, so without one the dialog says where to add it. With
- * `teamId` (team scope) the team is fixed: shown, not picked, and only if the token reaches it.
+ * `?action=create` — self-triggered: the "New Campaign" button lives here. Pick a team, a bundle
+ * and who does the audit (and optionally a name), then go to the new campaign: a Draft, or live at
+ * once when officers do the audit. Picking a team reads D4H with the caller's personal D4H token,
+ * so without one the dialog says where to add it. With `teamId` (team scope) the team is fixed:
+ * shown, not picked, and only if the token reaches it.
  */
 export function D4HI3Module_CreateAuditCampaign_Dialog({ teamId }: { teamId?: TeamId }) {
     const [action, setAction] = useQueryState("action", parseAsStringLiteral(["create"] as const));
@@ -88,8 +99,7 @@ export function D4HI3Module_CreateAuditCampaign_Dialog({ teamId }: { teamId?: Te
                 <DialogHeader>
                     <DialogTitle>New Audit Campaign</DialogTitle>
                     <DialogDescription>
-                        Start a Draft for one team. You add its members and send it from the
-                        campaign&rsquo;s page.
+                        Audit one team. You add its members from the campaign&rsquo;s page.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogBoundary>
@@ -125,6 +135,7 @@ function CreateCampaign_Body({ teamId }: { teamId?: TeamId }) {
         defaultValues: {
             teamId: teamId ? fixedTeam?.id : teams.length === 1 ? teams[0].id : undefined,
             bundleId: bundles.length === 1 ? bundles[0].id : undefined,
+            auditor: "Member",
             name: "",
         },
     });
@@ -159,12 +170,13 @@ function CreateCampaign_Body({ teamId }: { teamId?: TeamId }) {
     );
 
     const handleSubmit = form.handleSubmit(
-        ({ teamId, bundleId, name }) => {
-            logger.log(`Creating audit campaign`, { teamId, bundleId, name });
+        ({ teamId, bundleId, auditor, name }) => {
+            logger.log(`Creating audit campaign`, { teamId, bundleId, auditor, name });
             mutation.mutate({
                 organizationId: organization.id,
                 teamId,
                 bundleId,
+                auditor,
                 name: name || undefined,
             });
         },
@@ -270,6 +282,45 @@ function CreateCampaign_Body({ teamId }: { teamId?: TeamId }) {
                                     )}
                                     {fieldState.error && <FieldError errors={[fieldState.error]} />}
                                 </Field>
+                            )}
+                        />
+                        <Controller
+                            name="auditor"
+                            control={form.control}
+                            render={({ field }) => (
+                                <FieldSet>
+                                    <FieldLegend variant="label" id={`${formId}-auditor`}>
+                                        Who does the audit?
+                                    </FieldLegend>
+                                    <RadioGroup
+                                        value={field.value}
+                                        onValueChange={field.onChange}
+                                        aria-labelledby={`${formId}-auditor`}
+                                    >
+                                        {I3Auditor.options.map((auditor) => {
+                                            const fieldId = `${formId}-auditor-${auditor}`;
+                                            return (
+                                                <Field key={auditor} orientation="horizontal">
+                                                    <RadioGroupItem
+                                                        value={auditor}
+                                                        id={fieldId}
+                                                        aria-describedby={`${fieldId}-description`}
+                                                    />
+                                                    <FieldContent>
+                                                        <FieldLabel htmlFor={fieldId}>
+                                                            {auditor}
+                                                        </FieldLabel>
+                                                        <FieldDescription
+                                                            id={`${fieldId}-description`}
+                                                        >
+                                                            {AUDITOR_DESCRIPTIONS[auditor]}
+                                                        </FieldDescription>
+                                                    </FieldContent>
+                                                </Field>
+                                            );
+                                        })}
+                                    </RadioGroup>
+                                </FieldSet>
                             )}
                         />
                         <Controller

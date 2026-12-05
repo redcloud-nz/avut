@@ -12,6 +12,11 @@ const STOP_SELECTOR = "a[href], button, [tabindex]";
 /** The link last followed from each list, so coming back to the list focuses it. */
 const lastFollowed = new Map<string, string>();
 
+/** Whether `href` is the link last followed from the list, which focuses it when it opens again. */
+export function isLastFollowed(listId: string, href: string) {
+    return lastFollowed.get(listId)?.endsWith(href) ?? false;
+}
+
 /** Safari before 17.4 has no `checkVisibility`. */
 function isVisible(element: HTMLElement) {
     return element.checkVisibility?.() ?? element.getClientRects().length > 0;
@@ -83,8 +88,9 @@ export function useRangerNavigation(listId: string, onExit: () => boolean) {
             ?.focus();
     }, [listId]);
 
-    function focusFirst() {
-        const stop = bodyRef.current && entryStop(bodyRef.current, 0, 0);
+    /** Returns whether there was anything to focus. */
+    function focusRow(row: number) {
+        const stop = bodyRef.current && entryStop(bodyRef.current, row, 0);
         stop?.focus();
         return !!stop;
     }
@@ -158,7 +164,7 @@ export function useRangerNavigation(listId: string, onExit: () => boolean) {
 
     return {
         bodyRef,
-        focusFirst,
+        focusRow,
         bodyHandlers: {
             onFocus: handleFocus,
             onBlur: handleBlur,

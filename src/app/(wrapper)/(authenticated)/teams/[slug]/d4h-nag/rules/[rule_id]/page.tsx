@@ -10,6 +10,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HNagRuleId } from "@/lib/schemas/d4h-nag";
 import { D4HNag_Rule_Content } from "@/modules/d4h-nag/components/rule-content";
@@ -70,9 +71,11 @@ export default async function Team_D4HNag_Rule_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <D4HNag_Rule_Content ruleId={ruleId} />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <D4HNag_Rule_Content ruleId={ruleId} />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

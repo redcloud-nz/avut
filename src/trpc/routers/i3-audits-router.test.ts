@@ -14,6 +14,7 @@ import {
     I3AuditCampaignId,
     I3AuditId,
     I3AuditRequestId,
+    I3AuditSessionId,
     type I3AuditHeldItem,
     type I3AuditResponseData,
     type I3AuditTemplate,
@@ -26,7 +27,7 @@ import { UserId } from "@/lib/schemas/user";
 import { getConfiguredD4HAccessToken } from "@/server/d4h-access-token";
 import { fetchD4HWhoami } from "@/server/d4h-api/client";
 import { createMockPrisma } from "@/test/create-prisma-mock";
-import { item, seedI3Audit, TEAM_ID } from "@/test/i3-audits";
+import { firstSaveVersion, item, seedI3Audit, TEAM_ID } from "@/test/i3-audits";
 import { createAuthenticatedMockContext } from "@/test/trpc-helpers";
 
 import { i3AuditsRouter } from "./i3-audits-router";
@@ -306,18 +307,53 @@ describe("i3AuditsRouter", () => {
     });
 
     describe("access", () => {
-        /** Every procedure, called for a made-up audit and campaign. */
+        const formInstanceId = FormInstanceId.create();
+        const version = {
+            savedAt: new Date(),
+            save: { sessionId: I3AuditSessionId.create(), number: 1 },
+        };
+        /** Every procedure, called for a made-up audit, campaign, draft or team. */
         const procedures = (caller: Caller) => ({
             ...callsFor(caller, I3AuditId.create(), I3AuditCampaignId.create()),
+            discardDraft: () => caller.discardDraft({ organizationId: T.org, formInstanceId }),
+            getDraft: () => caller.getDraft({ organizationId: T.org, formInstanceId }),
             listAudits: () => caller.listAudits({ organizationId: T.org }),
+            listDrafts: () => caller.listDrafts({ organizationId: T.org }),
+            saveDraft: () =>
+                caller.saveDraft({
+                    organizationId: T.org,
+                    formInstanceId,
+                    formData: answers,
+                    version,
+                }),
+            startDraft: () =>
+                caller.startDraft({
+                    organizationId: T.org,
+                    teamId: TeamId.create(),
+                    bundleId: T.bundle,
+                    d4hMemberId: 42,
+                }),
+            submitDraft: () =>
+                caller.submitDraft({
+                    organizationId: T.org,
+                    formInstanceId,
+                    formData: answers,
+                    version,
+                }),
         });
         /** The `i3Audit` actions decision 3 of the plan maps each procedure to. */
         const needs: Record<keyof ReturnType<typeof procedures>, I3AuditAction[]> = {
             applyFixes: ["update"],
+            discardDraft: ["create"],
             getAudit: ["view"],
+            getDraft: ["create"],
             listAuditDifferences: ["view"],
             listAudits: ["view"],
             listCampaignDifferences: ["view"],
+            listDrafts: ["create"],
+            saveDraft: ["create"],
+            startDraft: ["create"],
+            submitDraft: ["create"],
         };
         /** What `applyFixes` needs besides `i3Audit`: it writes D4H equipment and queues tasks. */
         const d4h: Permissions = { d4hEquipment: ["update"], d4hTask: ["apply"] };
@@ -405,6 +441,52 @@ describe("i3AuditsRouter", () => {
         await expect(getAudit()).resolves.toMatchObject({ id: john });
     });
 
+    it("gets, lists and saves a standalone audit draft", async () => {
+        const formInstanceId = FormInstanceId.create();
+        await db.formInstance.create({
+            data: {
+                id: formInstanceId,
+                formKey: "d4h-i3-standalone-audit",
+                organizationId: T.org,
+                userId: T.editor,
+                formData: {
+                    teamId: T.team,
+                    d4hTeamId: TEAM_ID,
+                    d4hTeamName: "Rescue Team",
+                    d4hMemberId: 42,
+                    memberName: "John Smith",
+                    bundleId: T.bundle,
+                    templates: [template],
+                    heldItems: [heldHelmet],
+                    answers: { held: {}, missing: {}, extras: [], comments: "" },
+                },
+            },
+        });
+        const summary = {
+            id: formInstanceId,
+            memberName: "John Smith",
+            team: { id: T.team, name: "Rescue" },
+            bundle: { id: T.bundle, name: "Responder" },
+            createdAt: expect.any(Date),
+        };
+        const draft = { organizationId: T.org, formInstanceId };
+
+        const version = await firstSaveVersion(db, { id: formInstanceId });
+        const saved = await editor().saveDraft({ ...draft, formData: answers, version });
+
+        expect(await editor().listDrafts({ organizationId: T.org })).toEqual([summary]);
+        expect(await editor().getDraft(draft)).toEqual({
+            ...summary,
+            d4hTeamName: "Rescue Team",
+            templates: [template],
+            heldItems: [heldHelmet],
+            answers,
+            version: saved,
+        });
+        await editor().discardDraft(draft);
+        await expect(editor().getDraft(draft)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
     describe("listAudits", () => {
         it("lists the org's audits, newest submit first, a withdrawn member's included", async () => {
             const audits = await editor().listAudits({ organizationId: T.org });
@@ -433,7 +515,8 @@ describe("i3AuditsRouter", () => {
                     heldItems: [heldHelmet],
                     answers,
                     canApply: true,
-                    isMemberEditing: true,
+                    requestId: expect.any(String),
+                    editing: { by: "Member", officerName: null },
                 },
             );
         });
@@ -441,7 +524,7 @@ describe("i3AuditsRouter", () => {
         it("can't have its fixes applied once its member is withdrawn", async () => {
             expect(await editor().getAudit({ organizationId: T.org, auditId: ana })).toMatchObject({
                 canApply: false,
-                isMemberEditing: false,
+                editing: null,
             });
         });
     });

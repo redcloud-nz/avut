@@ -29,6 +29,7 @@ import { useReturnFocus } from "@/hooks/use-return-focus";
 import {
     I3_AUDIT_TOKEN_DAYS,
     type I3AuditCampaignId,
+    type I3Auditor,
     type I3AuditRequestId,
 } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
@@ -43,20 +44,25 @@ type ReaddRequest = {
 
 /**
  * `?action=re-add&requestId=…`: bring a withdrawn member back into a sent campaign. Their name and
- * email are read fresh from D4H, their answers so far are kept, and they're emailed a fresh link.
+ * email are read fresh from D4H, their answers so far are kept, and they're emailed a fresh link
+ * (an `Officer` campaign emails no one).
  * Re-adds through `addMembers` with that one member, which needs the caller's personal D4H token;
  * without one the dialog says where to add it. Host-driven: the campaign's page owns both params,
  * resolves the request, and keeps this mounted through the re-add (the member stops being
  * withdrawn as it succeeds).
  */
 export function D4HI3Module_ReaddAuditRequest_Dialog({
-    campaignId,
+    campaign,
     request,
     ...props
-}: ComponentProps<typeof Dialog> & { campaignId: I3AuditCampaignId; request: ReaddRequest }) {
+}: ComponentProps<typeof Dialog> & {
+    campaign: { id: I3AuditCampaignId; auditor: I3Auditor };
+    request: ReaddRequest;
+}) {
     const logger = useLogger("I3", "ReaddAuditRequest");
     const organization = useOrganization();
     const returnFocus = useReturnFocus();
+    const emailsMembers = campaign.auditor === "Member";
 
     const mutation = useMutation(
         trpc.i3AuditCampaigns.addMembers.mutationOptions({
@@ -70,7 +76,9 @@ export function D4HI3Module_ReaddAuditRequest_Dialog({
             },
             onSuccess({ sent, noEmail, inactive }) {
                 const name = <ObjectName>{request.memberName}</ObjectName>;
-                if (sent > 0) {
+                if (!emailsMembers) {
+                    toast.success(<>{name} re-added.</>);
+                } else if (sent > 0) {
                     toast.success(<>{name} re-added and emailed a new link.</>);
                 } else if (inactive > 0) {
                     toast.warning(
@@ -110,7 +118,7 @@ export function D4HI3Module_ReaddAuditRequest_Dialog({
                     <DialogTitle>Re-add member</DialogTitle>
                     <DialogDescription>
                         Bring <ObjectName>{request.memberName}</ObjectName> back into this campaign
-                        and email them a fresh link.
+                        {emailsMembers && " and email them a fresh link"}.
                     </DialogDescription>
                 </DialogHeader>
                 {noToken ? (
@@ -118,11 +126,18 @@ export function D4HI3Module_ReaddAuditRequest_Dialog({
                 ) : (
                     <>
                         <DialogBody className="text-sm">
-                            <p>
-                                Their name and email are read fresh from D4H first. Anything
-                                they&rsquo;d answered before they were withdrawn is kept, and the
-                                new link lasts {I3_AUDIT_TOKEN_DAYS} days.
-                            </p>
+                            {emailsMembers ? (
+                                <p>
+                                    Their name and email are read fresh from D4H first. Anything
+                                    they&rsquo;d answered before they were withdrawn is kept, and
+                                    the new link lasts {I3_AUDIT_TOKEN_DAYS} days.
+                                </p>
+                            ) : (
+                                <p>
+                                    Their name is read fresh from D4H first. Any answers from before
+                                    they were withdrawn are kept.
+                                </p>
+                            )}
                         </DialogBody>
                         <DialogFooter>
                             <DialogCloseButton variant="outline">Cancel</DialogCloseButton>
@@ -133,7 +148,7 @@ export function D4HI3Module_ReaddAuditRequest_Dialog({
                                 onClick={() =>
                                     mutation.mutate({
                                         organizationId: organization.id,
-                                        campaignId,
+                                        campaignId: campaign.id,
                                         d4hMemberIds: [request.d4hMemberId],
                                     })
                                 }

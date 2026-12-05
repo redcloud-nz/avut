@@ -9,6 +9,7 @@ import { Metadata } from "next";
 
 import { Saratoga } from "@/components/blocks/saratoga";
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HI3Module_TemplateList } from "@/modules/d4h-i3/components/templates/templates-list";
 import { isTeamModuleUsable } from "@/server/module-flags";
@@ -34,14 +35,16 @@ export default async function Team_D4HI3_Templates_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>Templates</Saratoga.Title>
-                    </Saratoga.Header>
-                    <D4HI3Module_TemplateList />
-                </Saratoga.Root>
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <Saratoga.Root>
+                        <Saratoga.Header>
+                            <Saratoga.Title>Templates</Saratoga.Title>
+                        </Saratoga.Header>
+                        <D4HI3Module_TemplateList />
+                    </Saratoga.Root>
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

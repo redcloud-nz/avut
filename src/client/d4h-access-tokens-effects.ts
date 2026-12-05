@@ -49,6 +49,11 @@ export const d4hAccessTokensEffects = createEffects<"d4hAccessTokens">()({
     ],
     refreshToken: (vars) => [
         invalidate(
+            trpc.d4hAccessTokens.listOrganizationAccessTokens.queryFilter({
+                organizationId: vars.organizationId,
+            }),
+        ),
+        invalidate(
             trpc.d4hAccessTokens.getOrganizationAccessToken.queryFilter({
                 organizationId: vars.organizationId,
                 tokenId: vars.tokenId,

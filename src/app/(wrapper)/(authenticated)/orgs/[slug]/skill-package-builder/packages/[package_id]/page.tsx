@@ -8,6 +8,7 @@
 import { Metadata } from "next";
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillPackageId } from "@/lib/schemas/skill-package";
 import { SkillPackageBuilder_Package_Content } from "@/modules/skill-package-builder/components/package-content";
@@ -61,9 +62,11 @@ export default async function SkillPackageBuilder_Package_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <SkillPackageBuilder_Package_Content skillPackageId={skillPackageId} />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <SkillPackageBuilder_Package_Content skillPackageId={skillPackageId} />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

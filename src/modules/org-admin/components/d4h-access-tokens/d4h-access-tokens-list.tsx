@@ -4,18 +4,9 @@
  */
 "use client";
 
-import Link from "next/link";
-import { useMemo } from "react";
-
 import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-    getCoreRowModel,
-    getFilteredRowModel,
-    getSortedRowModel,
-    useReactTable,
-} from "@tanstack/react-table";
 
-import { Kaga } from "@/components/blocks/kaga";
+import { Ranger } from "@/components/blocks/ranger";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { Protect } from "@/components/protect";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -37,71 +28,11 @@ export function AdminModule_D4HAccessTokensList({
 }: AdminModule_D4HAccessTokensListProps) {
     const { formatDateTime } = usePreferences();
 
-    const { data: d4hAccessTokens } = useSuspenseQuery(
+    const { data: d4hAccessTokens, dataUpdatedAt } = useSuspenseQuery(
         trpc.d4hAccessTokens.listOrganizationAccessTokens.queryOptions({
             organizationId: organization.id,
         }),
     );
-
-    const columns = useMemo(
-        () =>
-            Kaga.defineColumns<D4HAccessToken>((columnHelper) => [
-                columnHelper.accessor("id", {
-                    header: "ID",
-                    cell: (ctx) => (
-                        <Link
-                            href={route("/orgs/[slug]/admin/d4h-access-tokens/[token_id]", {
-                                slug: organization.slug,
-                                token_id: ctx.getValue(),
-                            })}
-                        >
-                            {ctx.getValue()}
-                        </Link>
-                    ),
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("label", {
-                    header: "Label",
-                    cell: (ctx) => ctx.getValue(),
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("access", {
-                    header: "Access",
-                    cell: (ctx) => ProviderCredentialAccess.labels[ctx.row.original.access],
-                    enableSorting: true,
-                    enableGlobalFilter: false,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("serverCode", {
-                    header: "Server",
-                    cell: (ctx) => getD4HServer(ctx.getValue())?.name,
-                    enableSorting: true,
-                    enableGlobalFilter: false,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("createdAt", {
-                    header: "Created At",
-                    cell: (ctx) => formatDateTime(ctx.getValue()),
-                    enableSorting: true,
-                    enableGlobalFilter: false,
-                    enableColumnFilter: false,
-                }),
-            ]),
-        [organization.slug, formatDateTime],
-    );
-
-    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
-    const table = useReactTable({
-        data: d4hAccessTokens,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-    });
 
     return (
         <Saratoga.Root>
@@ -113,10 +44,66 @@ export function AdminModule_D4HAccessTokensList({
                     </Protect>
                 </Saratoga.Actions>
             </Saratoga.Header>
-            <div>
-                <Kaga.TableToolbar table={table} />
-                <Kaga.Table table={table} />
-            </div>
+
+            <Ranger.List
+                id="d4h-access-tokens"
+                noun="D4H access tokens"
+                records={d4hAccessTokens.toSorted((a, b) =>
+                    tokenTitle(a).localeCompare(tokenTitle(b)),
+                )}
+                recordsUpdatedAt={dataUpdatedAt}
+                rowLink={(token) => ({
+                    href: route("/orgs/[slug]/admin/d4h-access-tokens/[token_id]", {
+                        slug: organization.slug,
+                        token_id: token.id,
+                    }),
+                    sharedName: `d4h-access-token-name-${token.id}`,
+                    queryKey: trpc.d4hAccessTokens.getOrganizationAccessToken.queryKey({
+                        organizationId: organization.id,
+                        tokenId: token.id,
+                    }),
+                })}
+                columns={[
+                    {
+                        id: "label",
+                        header: "Label",
+                        cell: tokenTitle,
+                        search: tokenTitle,
+                        width: 2,
+                    },
+                    {
+                        id: "id",
+                        header: "ID",
+                        cell: (token) => <span className="font-mono">{token.id}</span>,
+                        search: (token) => token.id,
+                        optional: "hidden",
+                        width: 2,
+                    },
+                    {
+                        id: "access",
+                        header: "Access",
+                        cell: (token) => ProviderCredentialAccess.labels[token.access],
+                        stacked: true,
+                    },
+                    {
+                        id: "server",
+                        header: "Server",
+                        cell: (token) => getD4HServer(token.serverCode)?.name,
+                    },
+                    {
+                        id: "createdAt",
+                        header: "Created At",
+                        cell: (token) => formatDateTime(token.createdAt),
+                        optional: "shown",
+                        width: 2,
+                    },
+                ]}
+            />
         </Saratoga.Root>
     );
+}
+
+/** Reads the same as the title of the token's page, which the name glides into. */
+function tokenTitle(token: D4HAccessToken) {
+    return token.label || `Access Token: ${token.id}`;
 }

@@ -13,13 +13,16 @@ import type { ScopeRef } from "@/lib/modules";
 type CatalogueOwner = { resourceType: "Team" | "Organisation"; id: number };
 
 /**
- * The scope a D4H catalogue link (category, type, brand, model) points into. Normally the current
- * one. `null` means there's no page to link to: in team scope, a record owned by another D4H team
- * isn't in the linked team's catalogue, and the org's pages aren't open to every team user. A record
- * with no known owner stays in the current scope (almost every catalogue record is
- * organisation-owned, and those a team context returns).
+ * Works out the scope a D4H catalogue link (category, type, brand, model) points into, from the
+ * record's owner, for a list with a link per row. Normally it's the current one. `null` means
+ * there's no page to link to: in team scope, a record owned by another D4H team isn't in the linked
+ * team's catalogue, and the org's pages aren't open to every team user. A record with no known owner
+ * stays in the current scope (almost every catalogue record is organisation-owned, and those a team
+ * context returns).
  */
-export function useD4HCatalogueLinkScope(owner: CatalogueOwner | undefined): ScopeRef | null {
+export function useD4HCatalogueLinkScopes(): (
+    owner: CatalogueOwner | undefined,
+) => ScopeRef | null {
     const current = useCurrentScope();
     const scopeTeamId = useScopeD4HTeamId();
 
@@ -27,8 +30,17 @@ export function useD4HCatalogueLinkScope(owner: CatalogueOwner | undefined): Sco
         throw new Error("D4H catalogue links must be used inside an organization or team scope");
     }
 
-    const ownedByAnotherTeam =
-        current.scope === "team" && owner?.resourceType === "Team" && owner.id !== scopeTeamId;
+    const { scope, slug } = current;
 
-    return ownedByAnotherTeam ? null : { scope: current.scope, slug: current.slug };
+    return (owner) => {
+        const ownedByAnotherTeam =
+            scope === "team" && owner?.resourceType === "Team" && owner.id !== scopeTeamId;
+
+        return ownedByAnotherTeam ? null : { scope, slug };
+    };
+}
+
+/** The scope one D4H catalogue link points into: see `useD4HCatalogueLinkScopes`. */
+export function useD4HCatalogueLinkScope(owner: CatalogueOwner | undefined): ScopeRef | null {
+    return useD4HCatalogueLinkScopes()(owner);
 }

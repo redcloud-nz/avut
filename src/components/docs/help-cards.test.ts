@@ -37,7 +37,6 @@ const OPT_OUT_ROUTES = [
     "/orgs/[slug]/admin/d4h-access-tokens/[token_id]/whoami",
     "/orgs/[slug]/admin/scripts",
     // I3 pages outside the issue/return/bundles/audits cards.
-    "/orgs/[slug]/d4h-i3/inspect",
     "/orgs/[slug]/d4h-i3/templates",
     "/orgs/[slug]/d4h-i3/templates/[template_id]",
     "/teams/[slug]/d4h-i3",

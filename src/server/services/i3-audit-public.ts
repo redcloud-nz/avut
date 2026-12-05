@@ -21,21 +21,16 @@ import "server-only";
 
 import * as z from "zod";
 
-import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { NOT_NEEDED, OTHER_VARIANT, type I3AuditSubject } from "@/lib/i3-audit-types";
-import { answerErrors, ANY_VARIANT, EMPTY_ANSWER } from "@/lib/i3-audit-validate";
-import {
-    I3AuditHeldItem,
-    I3AuditId,
-    I3AuditResponseData,
-    I3AuditTemplate,
-} from "@/lib/schemas/i3-audit";
+import { ConflictError, NotFoundError } from "@/lib/errors";
+import { type I3AuditSubject } from "@/lib/i3-audit-types";
+import { I3AuditHeldItem, I3AuditResponseData, I3AuditTemplate } from "@/lib/schemas/i3-audit";
 import { LogBatchId } from "@/lib/schemas/log-entry";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { hashLinkToken } from "@/server/link-token";
 import { createLogBatch } from "@/server/log-entry";
 import { isPrismaRecordNotFound } from "@/server/prisma-errors";
 
+import { checkI3AuditResponse, i3AuditSubmitWrites } from "./i3-audit-submit";
 import { unattendedOrgContext, type OrgServiceContext } from "./service-context";
 
 type PublicContext = Pick<OrgServiceContext, "prisma">;
@@ -127,105 +122,21 @@ async function requireRequestByToken(ctx: PublicContext, link: I3AuditLink): Pro
     return request;
 }
 
+/**
+ * Refuse a write because the form has been sent in. The link is checked again first: an officer
+ * taking the form over, a withdraw, an archive or a resend ends the link, and the member is told
+ * that instead.
+ * @throws NotFoundError(LINK_NOT_VALID) if the link no longer names a live request.
+ * @throws ConflictError otherwise.
+ */
+async function refuseAlreadySentIn(ctx: PublicContext, link: I3AuditLink): Promise<never> {
+    await requireRequestByToken(ctx, link);
+    throw new ConflictError("This self-audit has already been sent in.");
+}
+
 /** The campaign's templates. */
 function templatesOf(request: TokenRequest): I3AuditTemplate[] {
     return z.array(I3AuditTemplate).parse(request.campaign.templates);
-}
-
-/**
- * Whether an answer covers everything the form asks, by the form's own rules
- * (`src/lib/i3-audit-validate.ts`): each held item, and each template the member holds none of.
- */
-export function isI3AuditComplete(
-    response: I3AuditResponseData,
-    templates: readonly I3AuditTemplate[],
-    heldItems: readonly I3AuditHeldItem[],
-): boolean {
-    const templateById = new Map(templates.map((template) => [template.id, template]));
-    const heldTemplateIds = new Set(heldItems.map((item) => item.templateId));
-    const answered = (errors: object) => Object.keys(errors).length === 0;
-
-    const heldDone = heldItems.every((item) => {
-        const template = templateById.get(item.templateId);
-        return (
-            !template ||
-            answered(answerErrors(response.held[item.id] ?? EMPTY_ANSWER, template, item))
-        );
-    });
-    const missingDone = templates
-        .filter((template) => !heldTemplateIds.has(template.id))
-        .every((template) =>
-            answered(answerErrors(response.missing[template.id] ?? EMPTY_ANSWER, template, null)),
-        );
-    return heldDone && missingDone;
-}
-
-/**
- * An answer cut down to what the member was asked: held answers for their own held items, missing
- * answers for the templates they hold none of, and extra rows that name an item. Every answer kept
- * is kept as given, "Not sure" included.
- */
-export function pruneI3AuditResponse(
-    response: I3AuditResponseData,
-    templates: readonly I3AuditTemplate[],
-    heldItems: readonly I3AuditHeldItem[],
-): I3AuditResponseData {
-    const heldIds = new Set(heldItems.map((item) => item.id));
-    const heldTemplateIds = new Set(heldItems.map((item) => item.templateId));
-    const missingIds = new Set(
-        templates
-            .map((template) => template.id)
-            .filter((templateId) => !heldTemplateIds.has(templateId)),
-    );
-    return {
-        held: Object.fromEntries(Object.entries(response.held).filter(([id]) => heldIds.has(id))),
-        missing: Object.fromEntries(
-            Object.entries(response.missing).filter(([id]) => missingIds.has(id)),
-        ),
-        extras: response.extras.filter((extra) => extra.item.trim() !== ""),
-        comments: response.comments,
-    };
-}
-
-/** The variant ids an answer may hold besides the template's own: none, and the form's choices. */
-const VARIANT_SENTINELS: ReadonlySet<string> = new Set([
-    "",
-    OTHER_VARIANT,
-    ANY_VARIANT,
-    NOT_NEEDED,
-]);
-
-/**
- * Refuse an answer whose `variantId` or `wantVariantId` is neither one of its template's offered
- * variants nor one of the form's own choices (none, Other, Any, Not needed). Answers for items the
- * member wasn't asked about are skipped: prune first.
- * @throws ValidationError naming the first unknown variant id.
- */
-export function assertKnownI3AuditVariants(
-    response: I3AuditResponseData,
-    templates: readonly I3AuditTemplate[],
-    heldItems: readonly I3AuditHeldItem[],
-): void {
-    const templateById = new Map(templates.map((template) => [template.id, template]));
-    const heldById = new Map(heldItems.map((item) => [item.id, item]));
-    const answers = [
-        ...Object.entries(response.held).map(
-            ([id, answer]) => [heldById.get(id)?.templateId, answer] as const,
-        ),
-        ...Object.entries(response.missing),
-    ];
-    for (const [templateId, answer] of answers) {
-        const template = templateId === undefined ? undefined : templateById.get(templateId);
-        if (!template) continue;
-        const offered = new Set(template.variants.map((variant) => variant.id));
-        for (const variantId of [answer.variantId, answer.wantVariantId]) {
-            if (!VARIANT_SENTINELS.has(variantId) && !offered.has(variantId)) {
-                throw new ValidationError(
-                    `"${variantId}" isn't one of the choices for ${template.name}.`,
-                );
-            }
-        }
-    }
 }
 
 /**
@@ -300,10 +211,11 @@ export async function openI3AuditByToken(ctx: PublicContext, link: I3AuditLink):
 }
 
 /**
- * Autosave the member's working copy. Writes only while the form is a Draft, so a save landing
- * after a submit is refused (decision 9). Also stamps `openedAt`, in case the page's open call was
- * lost. Not logged.
- * @throws NotFoundError(LINK_NOT_VALID) if the link names no live request.
+ * Autosave the member's working copy. Writes only while the form is a Draft no officer holds, so a
+ * save landing after a submit (decision 9) or an officer's claim is refused. Also stamps
+ * `openedAt`, in case the page's open call was lost. Not logged.
+ * @throws NotFoundError(LINK_NOT_VALID) if the link names no live request, or stops being valid
+ * before the write.
  * @throws ConflictError if the form has been submitted.
  */
 export async function saveI3AuditDraftByToken(
@@ -314,22 +226,17 @@ export async function saveI3AuditDraftByToken(
     const request = await requireRequestByToken(ctx, link);
 
     const { count } = await ctx.prisma.formInstance.updateMany({
-        where: { id: request.formInstanceId, formStatus: "Draft" },
+        where: { id: request.formInstanceId, formStatus: "Draft", userId: null },
         data: { formData, updatedAt: new Date() },
     });
-    if (count === 0) {
-        throw new ConflictError("This self-audit has already been sent in.");
-    }
+    if (count === 0) await refuseAlreadySentIn(ctx, link);
     await stampOpened(ctx, request);
 }
 
 /**
- * Submit the member's answers: the working copy becomes the request's `I3Audit`, created by the
- * first submit and updated by a later one, and the form leaves Draft. One transaction, logged
- * against the audit. It's guarded on the form being a Draft, the member not withdrawn, the campaign
- * Active, and the audit (or its absence) being as read, so a submit, withdraw or archive that lands
- * after the link check refuses it and nothing is written (decision 9). What's stored is pruned to
- * what the member was asked (`pruneI3AuditResponse`).
+ * Submit the member's answers (`i3AuditSubmitWrites`), logged against the audit. Guarded on no
+ * officer holding the form and the link still being the request's, so a claim, resend, withdraw or
+ * archive that lands after the link check refuses it and nothing is written.
  * @throws NotFoundError(LINK_NOT_VALID) if the link names no live request, or stops being valid
  * before the write.
  * @throws ConflictError if the form has already been submitted.
@@ -345,72 +252,33 @@ export async function submitI3AuditByToken(
 
     // Before completeness: a repeat submit is a conflict, whatever it carries.
     if (request.formInstance.formStatus !== "Draft") {
-        throw new ConflictError("This self-audit has already been sent in.");
+        return refuseAlreadySentIn(ctx, link);
     }
     const templates = templatesOf(request);
     const heldItems = z.array(I3AuditHeldItem).parse(request.heldItems);
-    const formData = pruneI3AuditResponse(submitted, templates, heldItems);
-    assertKnownI3AuditVariants(formData, templates, heldItems);
-    if (!isI3AuditComplete(formData, templates, heldItems)) {
-        throw new ValidationError("Some questions haven't been answered yet.");
-    }
+    const answers = checkI3AuditResponse(submitted, templates, heldItems);
 
     const { openBatch, logCtx } = memberLogContext(ctx, request);
-    const now = new Date();
-    const { campaign } = request;
-    const auditId = request.audit?.id ?? I3AuditId.create();
-    const submission = {
-        memberName: request.memberName,
+    const { auditId, writes } = i3AuditSubmitWrites(ctx, {
+        request,
+        templates,
         heldItems,
-        answers: formData,
-        auditor: "Member",
-        recordedById: null,
-        submittedAt: now,
-    } as const;
+        answers,
+        submittedBy: { auditor: "Member", recordedById: null },
+        guards: {
+            formInstance: { userId: null },
+            request: { tokenHash: hashLinkToken(link.token) },
+        },
+    });
     await ctx.prisma
         .$transaction([
             openBatch,
-            // Locks the campaign's row, as `lockCampaign` in `i3-audit-campaigns.ts` does: a delete
-            // waits for this submit and sees its audit, or this waits for the delete and is refused.
-            ctx.prisma.i3AuditCampaign.update({
-                where: { id: request.campaignId, status: "Active" },
-                data: { updatedAt: now },
-            }),
-            ctx.prisma.formInstance.update({
-                where: { id: request.formInstanceId, formStatus: "Draft" },
-                data: { formData, formStatus: "Submitted" },
-            }),
-            ctx.prisma.i3AuditRequest.update({
-                where: {
-                    id: request.id,
-                    withdrawnAt: null,
-                    audit: { is: request.audit ? { id: auditId } : null },
-                },
-                data: { openedAt: request.openedAt ?? now },
-            }),
-            ctx.prisma.i3Audit.upsert({
-                where: { requestId: request.id },
-                create: {
-                    ...submission,
-                    id: auditId,
-                    organizationId: request.organizationId,
-                    teamId: campaign.teamId,
-                    d4hTeamId: campaign.d4hTeamId,
-                    d4hTeamName: campaign.d4hTeamName,
-                    campaignId: request.campaignId,
-                    requestId: request.id,
-                    d4hMemberId: request.d4hMemberId,
-                    bundleId: campaign.bundleId,
-                    templates,
-                    formInstanceId: request.formInstanceId,
-                },
-                update: submission,
-            }),
+            ...writes,
             logCtx.logEvent({
                 action: request.audit ? "Update" : "Create",
                 objectType: "I3Audit",
                 objectId: auditId,
-                description: `Audit submitted by ${request.memberName} (${campaign.d4hTeamName})`,
+                description: `Audit submitted by ${request.memberName} (${request.campaign.d4hTeamName})`,
                 refs: [
                     { objectType: "I3AuditRequest", objectId: request.id, role: "context" },
                     {
@@ -422,12 +290,9 @@ export async function submitI3AuditByToken(
             }),
         ])
         .catch(async (error: unknown) => {
-            // A withdraw, an archive, a delete or another submit landed between the checks above
-            // and this write. All but the last leave the link dead, so it's refused as one.
-            if (isPrismaRecordNotFound(error)) {
-                await requireRequestByToken(ctx, link);
-                throw new ConflictError("This self-audit has already been sent in.");
-            }
+            // A claim, a resend, a withdraw, an archive, a delete or another submit landed between
+            // the checks above and this write. All but the last leave the link dead.
+            if (isPrismaRecordNotFound(error)) return refuseAlreadySentIn(ctx, link);
             throw error;
         });
 }
@@ -436,7 +301,8 @@ export async function submitI3AuditByToken(
  * Let the member change their submitted answers: the form goes back to Draft (decision 10).
  * The request's `I3Audit` is left alone, so the last submitted answers stand until they submit
  * again. A no-op if the form is already a Draft. Logged against the request.
- * @throws NotFoundError(LINK_NOT_VALID) if the link names no live request.
+ * @throws NotFoundError(LINK_NOT_VALID) if the link names no live request, or an officer takes the
+ * form over before the write.
  */
 export async function reopenI3AuditByToken(ctx: PublicContext, link: I3AuditLink): Promise<void> {
     const request = await requireRequestByToken(ctx, link);
@@ -447,7 +313,7 @@ export async function reopenI3AuditByToken(ctx: PublicContext, link: I3AuditLink
         .$transaction([
             openBatch,
             ctx.prisma.formInstance.update({
-                where: { id: request.formInstanceId, formStatus: "Submitted" },
+                where: { id: request.formInstanceId, formStatus: "Submitted", userId: null },
                 data: { formStatus: "Draft" },
             }),
             logCtx.logEvent({
@@ -464,9 +330,10 @@ export async function reopenI3AuditByToken(ctx: PublicContext, link: I3AuditLink
                 ],
             }),
         ])
-        .catch((error: unknown) => {
-            // Another tab reopened it first: what was asked for already holds.
-            if (isPrismaRecordNotFound(error)) return;
-            throw error;
+        .catch(async (error: unknown) => {
+            if (!isPrismaRecordNotFound(error)) throw error;
+            // An officer took the form over, which ended the link. Otherwise another tab reopened
+            // it first: what was asked for already holds.
+            await requireRequestByToken(ctx, link);
         });
 }

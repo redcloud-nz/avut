@@ -35,6 +35,7 @@ import {
     I3AuditCampaignId,
     I3AuditHeldItem,
     I3AuditId,
+    I3AuditRequestId,
     I3AuditResponseData,
     I3AuditTemplate,
     type I3Auditor,
@@ -151,8 +152,13 @@ export type I3AuditDetail = I3AuditSummary & {
     answers: I3AuditResponseData;
     /** Whether its fixes can be applied: `applyFixes` refuses it otherwise. */
     canApply: boolean;
-    /** Whether the member has reopened their form, and can still submit it again. */
-    isMemberEditing: boolean;
+    /** The campaign request it answers; null for a standalone audit. */
+    requestId: I3AuditRequestId | null;
+    /**
+     * Who has reopened its form and can still submit it again: the member, or the officer holding
+     * it, who is named. Null when no one has.
+     */
+    editing: { by: I3Auditor; officerName: string | null } | null;
 };
 
 const summarySelect = {
@@ -220,8 +226,10 @@ export async function requireAuditById(
             templates: true,
             heldItems: true,
             answers: true,
-            request: { select: { withdrawnAt: true, tokenHash: true, expiresAt: true } },
-            formInstance: { select: { formStatus: true } },
+            request: {
+                select: { id: true, withdrawnAt: true, tokenHash: true, expiresAt: true },
+            },
+            formInstance: { select: { formStatus: true, user: { select: { name: true } } } },
         },
     });
     if (!audit) throw new NotFoundError(`I3Audit(id=${auditId}) not found.`);
@@ -237,16 +245,39 @@ export async function requireAuditById(
         heldItems: z.array(I3AuditHeldItem).parse(audit.heldItems),
         answers: I3AuditResponseData.parse(audit.answers),
         canApply: applyRefusal(audit) === null,
-        // Only while their link is live, as `findRequestByToken` in `i3-audit-public.ts` has it.
-        isMemberEditing:
-            audit.request !== null &&
-            audit.request.tokenHash !== null &&
-            audit.request.expiresAt !== null &&
-            audit.request.expiresAt > new Date() &&
-            audit.request.withdrawnAt === null &&
-            audit.campaign?.status === "Active" &&
-            audit.formInstance.formStatus === "Draft",
+        requestId: audit.request && I3AuditRequestId.schema.parse(audit.request.id),
+        editing: editingOf(audit),
     };
+}
+
+/** Whether a request's emailed link is live, its campaign and any withdraw aside. */
+export function hasLiveLink(request: {
+    tokenHash: string | null;
+    expiresAt: Date | null;
+}): boolean {
+    return (
+        request.tokenHash !== null && request.expiresAt !== null && request.expiresAt > new Date()
+    );
+}
+
+/** Who is changing an audit's answers (`I3AuditDetail.editing`). */
+function editingOf(audit: {
+    campaign: { status: RecordStatus } | null;
+    request: { withdrawnAt: Date | null; tokenHash: string | null; expiresAt: Date | null } | null;
+    formInstance: { formStatus: string; user: { name: string } | null };
+}): I3AuditDetail["editing"] {
+    const { campaign, request, formInstance } = audit;
+    if (
+        request === null ||
+        request.withdrawnAt !== null ||
+        campaign?.status !== "Active" ||
+        formInstance.formStatus !== "Draft"
+    ) {
+        return null;
+    }
+    if (formInstance.user) return { by: "Officer", officerName: formInstance.user.name };
+    // Only while their link is live, as `findRequestByToken` in `i3-audit-public.ts` has it.
+    return hasLiveLink(request) ? { by: "Member", officerName: null } : null;
 }
 
 /**
