@@ -17,7 +17,9 @@ Design: #634.
   page.
 - **`rowAction`** for a control at the end of a row, like a ⋮ menu or a revoke button. It takes the
   chevron's place, so it suits a row with no page best, as on the Invitations tab of `users-list.tsx`
-  (`src/modules/org-admin/components/users/`).
+  (`src/modules/org-admin/components/users/`). The list takes the arrow keys before a row's controls
+  do (so ↓ moves past a menu's button rather than opening it), so a control in a row can't use them
+  itself: no inline inputs or selects.
 - **No `rowLink`** when rows have no main record. Any links are ordinary entity links in the cells, as in
   `issued-type-content.tsx` (`src/modules/d4h-i3/components/issued-types/`).
 - **`tabs`** in place of a Status column, or for two kinds of record on one page (Users and

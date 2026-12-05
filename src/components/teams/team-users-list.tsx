@@ -243,7 +243,9 @@ export function Teams_TeamUsers_List({
             <Teams_GrantTeamAccess_Dialog
                 team={team}
                 returnFocusRef={grantButtonRef}
-                open={action === "grant-access" && team.status === "Active"}
+                open={
+                    addButton === undefined && action === "grant-access" && team.status === "Active"
+                }
                 onOpenChange={(open) =>
                     setAction(open ? "grant-access" : null, {
                         history: open ? "push" : "replace",
