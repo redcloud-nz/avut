@@ -11,6 +11,7 @@ import Link from "next/link";
 import { ComponentProps, Fragment, ReactNode } from "react";
 import { tv, VariantProps } from "tailwind-variants";
 
+import { DRILL_UP } from "@/components/drilldown-transition";
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -69,7 +70,11 @@ function SaratogaBreadcrumbs({
                         {idx > 0 && <BreadcrumbSeparator />}
                         <BreadcrumbItem className="min-w-0">
                             <BreadcrumbLink asChild>
-                                <Link href={item.href} className="truncate">
+                                <Link
+                                    href={item.href}
+                                    className="truncate"
+                                    transitionTypes={DRILL_UP}
+                                >
                                     {item.label}
                                 </Link>
                             </BreadcrumbLink>

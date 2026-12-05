@@ -4,24 +4,13 @@
  */
 "use client";
 
-import { useMemo } from "react";
-
 import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-    getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
-    useReactTable,
-} from "@tanstack/react-table";
 
-import { Kaga } from "@/components/blocks/kaga";
+import { Ranger } from "@/components/blocks/ranger";
 import { Saratoga } from "@/components/blocks/saratoga";
-import { TablePseudoQuery } from "@/components/blocks/table-pseudo-query";
-import { TeamLink } from "@/components/entity-links/team-link";
 import { Protect } from "@/components/protect";
 import { useOrganization } from "@/hooks/use-organization";
-import { TeamData } from "@/lib/schemas/team";
+import { route } from "@/lib/routes";
 import { trpc } from "@/trpc/client";
 
 import { AdminModule_CreateTeam_Dialog } from "./create-team";
@@ -32,77 +21,11 @@ import { AdminModule_CreateTeam_Dialog } from "./create-team";
 export function AdminModule_Teams_List() {
     const organization = useOrganization();
 
-    const { data: teams } = useSuspenseQuery(
+    const { data: teams, dataUpdatedAt } = useSuspenseQuery(
         trpc.teams.listTeams.queryOptions({
             organizationId: organization.id,
         }),
     );
-
-    type RowData = TeamData;
-
-    const columns = useMemo(
-        () =>
-            Kaga.defineColumns<RowData>((columnHelper) => [
-                columnHelper.accessor("name", {
-                    header: "Name",
-                    cell: (ctx) => <TeamLink team={ctx.row.original} />,
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("slug", {
-                    header: "Slug",
-                    cell: (ctx) =>
-                        ctx.getValue() ? (
-                            <span className="font-mono">{ctx.getValue()}</span>
-                        ) : (
-                            <span className="text-muted-foreground">None</span>
-                        ),
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("description", {
-                    header: "Description",
-                    cell: (ctx) => ctx.getValue(),
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("status", {
-                    header: "Status",
-                    cell: (ctx) => ctx.getValue(),
-                    enableColumnFilter: true,
-                    enableSorting: false,
-                    enableGlobalFilter: false,
-                    filterFn: Kaga.filterFns.oneOf,
-                    meta: {
-                        columnOptions: [
-                            { label: "Active", value: "Active" },
-                            { label: "Archived", value: "Archived" },
-                        ],
-                    },
-                }),
-            ]),
-        [],
-    );
-
-    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
-    const table = useReactTable({
-        data: teams,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        globalFilterFn: "includesString",
-        initialState: {
-            columnFilters: [{ id: "status", value: ["Active"] }],
-            columnVisibility: { slug: false },
-            sorting: [{ id: "name", desc: false }],
-            pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
-        },
-    });
 
     return (
         <Saratoga.Root>
@@ -114,14 +37,63 @@ export function AdminModule_Teams_List() {
                     </Protect>
                 </Saratoga.Actions>
             </Saratoga.Header>
-            <div>
-                <Kaga.TableToolbar
-                    table={table}
-                    query={<TablePseudoQuery table={table} config={{ table: "Teams" }} />}
-                />
-                <Kaga.Table table={table} />
-                <Kaga.TablePagination table={table} />
-            </div>
+
+            <Ranger.List
+                id="teams"
+                noun="teams"
+                records={teams.toSorted((a, b) => a.name.localeCompare(b.name))}
+                recordsUpdatedAt={dataUpdatedAt}
+                rowLink={(team) => ({
+                    href: route("/orgs/[slug]/admin/teams/[team_id]", {
+                        slug: organization.slug,
+                        team_id: team.id,
+                    }),
+                    sharedName: `team-name-${team.id}`,
+                    queryKey: trpc.teams.getTeam.queryKey({
+                        organizationId: organization.id,
+                        teamId: team.id,
+                    }),
+                })}
+                tabs={[
+                    {
+                        value: "active",
+                        label: "Active",
+                        noun: "active teams",
+                        filter: (team) => team.status === "Active",
+                    },
+                    {
+                        value: "archived",
+                        label: "Archived",
+                        noun: "archived teams",
+                        filter: (team) => team.status === "Archived",
+                    },
+                ]}
+                columns={[
+                    {
+                        id: "name",
+                        header: "Name",
+                        cell: (team) => team.name,
+                        search: (team) => team.name,
+                        width: 2,
+                    },
+                    {
+                        id: "slug",
+                        header: "Slug",
+                        cell: (team) =>
+                            team.slug ? <span className="font-mono">{team.slug}</span> : "None",
+                        search: (team) => team.slug,
+                        optional: "hidden",
+                    },
+                    {
+                        id: "description",
+                        header: "Description",
+                        cell: (team) => team.description,
+                        search: (team) => team.description,
+                        stacked: true,
+                        width: 3,
+                    },
+                ]}
+            />
         </Saratoga.Root>
     );
 }
