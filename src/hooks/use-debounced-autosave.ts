@@ -17,19 +17,27 @@ import type { MutationStatus } from "@tanstack/react-query";
  * change. Call `cancel()` before submitting, to drop a pending (not yet sent) save. A save
  * already in flight can still land; the caller's submit has to cope with that. `flush()` sends a
  * pending save now, e.g. when the page is being hidden or closed.
+ *
+ * A save still pending when the component unmounts is dropped, unless `flushOnUnmount` is set: then
+ * it's sent. With `cacheComponents`, that includes Next hiding the page on an in-app navigation.
  */
 export function useDebouncedAutosave<TData>({
     save,
     status,
     reset,
     wait = 2000,
+    flushOnUnmount = false,
 }: {
     save: (data: TData) => void;
     status: MutationStatus;
     reset: () => void;
     wait?: number;
+    flushOnUnmount?: boolean;
 }) {
-    const debouncer = useDebouncer(save, { wait });
+    const debouncer = useDebouncer(save, {
+        wait,
+        onUnmount: (debouncer) => (flushOnUnmount ? debouncer.flush() : debouncer.cancel()),
+    });
 
     function handleChange(data: TData) {
         // Reset the mutation state

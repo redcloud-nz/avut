@@ -11,8 +11,10 @@ import { Roles, type Permissions, type Role } from "@/lib/permissions";
 import type { D4HEquipmentListItem } from "@/lib/schemas/d4h/equipment-item";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
+    I3_AUDIT_CAMPAIGN_NAME_MAX,
     I3AuditCampaignId,
     I3AuditRequestId,
+    I3AuditSessionId,
     type I3AuditHeldItem,
     type I3AuditId,
     type I3AuditRequestStatus,
@@ -289,6 +291,12 @@ describe("i3AuditCampaignsRouter", () => {
         const org = { organizationId: T.org };
         const campaignId = I3AuditCampaignId.create();
         const requestId = I3AuditRequestId.create();
+        const formData: I3AuditResponseData = { held: {}, missing: {}, extras: [], comments: "" };
+
+        const version = {
+            savedAt: new Date(),
+            save: { sessionId: I3AuditSessionId.create(), number: 1 },
+        };
 
         /** Every procedure, with the `i3Audit` actions decision 3 of the plan maps it to. */
         const procedures: Record<
@@ -302,6 +310,10 @@ describe("i3AuditCampaignsRouter", () => {
             archiveCampaign: {
                 needs: ["update"],
                 call: (c) => c.archiveCampaign({ ...org, campaignId }),
+            },
+            claimRequest: {
+                needs: ["update"],
+                call: (c) => c.claimRequest({ ...org, requestId, holderId: null }),
             },
             createCampaign: {
                 needs: ["create"],
@@ -333,6 +345,10 @@ describe("i3AuditCampaignsRouter", () => {
                 needs: ["view"],
                 call: (c) => c.getRequestAnswers({ ...org, requestId }),
             },
+            getRequestForm: {
+                needs: ["update"],
+                call: (c) => c.getRequestForm({ ...org, requestId }),
+            },
             listAddableMembers: {
                 needs: ["view"],
                 call: (c) => c.listAddableMembers({ ...org, campaignId }),
@@ -349,7 +365,19 @@ describe("i3AuditCampaignsRouter", () => {
                 needs: ["update"],
                 call: (c) => c.restoreCampaign({ ...org, campaignId }),
             },
+            saveRequestForm: {
+                needs: ["update"],
+                call: (c) => c.saveRequestForm({ ...org, requestId, formData, version }),
+            },
             sendCampaign: { needs: ["send"], call: (c) => c.sendCampaign({ ...org, campaignId }) },
+            submitRequestForm: {
+                needs: ["update"],
+                call: (c) => c.submitRequestForm({ ...org, requestId, formData, version }),
+            },
+            updateCampaign: {
+                needs: ["update"],
+                call: (c) => c.updateCampaign({ ...org, campaignId, update: { name: "Renamed" } }),
+            },
             withdrawRequest: {
                 needs: ["update"],
                 call: (c) => c.withdrawRequest({ ...org, requestId }),
@@ -648,6 +676,7 @@ describe("i3AuditCampaignsRouter", () => {
             Withdrawn: 0,
             Submitted: 1,
             Editing: 1,
+            WithOfficer: 0,
             Opened: 1,
             Failed: 0,
             NoEmail: 1,
@@ -665,6 +694,7 @@ describe("i3AuditCampaignsRouter", () => {
                     team: { id: T.team, name: "Rescue" },
                     d4hTeamName: "Rescue Team",
                     bundleName: "Responder",
+                    auditor: "Member",
                     sentAt,
                     status: "Active",
                     sentByName: "Sam Admin",
@@ -698,10 +728,12 @@ describe("i3AuditCampaignsRouter", () => {
                 sentAt,
                 openedAt,
                 auditId: auditIds.get(R.editing),
+                auditedBy: "Member",
                 submittedAt,
                 expiresAt,
                 withdrawnAt: null,
                 formStatus: "Draft",
+                officer: null,
                 status: "Editing",
             });
             expect(check.requests.find((request) => request.id === R.opened)?.auditId).toBeNull();
@@ -738,6 +770,13 @@ describe("i3AuditCampaignsRouter", () => {
                 editor().getCampaign({ organizationId: T.org, campaignId: R.otherCheck }),
             ).rejects.toMatchObject({ code: "NOT_FOUND" });
             await expect(
+                editor().updateCampaign({
+                    organizationId: T.org,
+                    campaignId: R.otherCheck,
+                    update: { name: "Renamed" },
+                }),
+            ).rejects.toMatchObject({ code: "NOT_FOUND" });
+            await expect(
                 editor().getRequestAnswers({ organizationId: T.org, requestId: R.otherRequest }),
             ).rejects.toMatchObject({ code: "NOT_FOUND" });
         });
@@ -747,6 +786,7 @@ describe("i3AuditCampaignsRouter", () => {
                 await editor().listCampaigns({ organizationId: T.org }),
                 await editor().getCampaign({ organizationId: T.org, campaignId: R.check }),
                 await editor().getRequestAnswers({ organizationId: T.org, requestId: R.editing }),
+                await editor().getRequestForm({ organizationId: T.org, requestId: R.editing }),
             ];
             for (const output of outputs) {
                 const json = JSON.stringify(output);
@@ -777,6 +817,19 @@ describe("i3AuditCampaignsRouter", () => {
             expect(sendEmail).not.toHaveBeenCalled();
         });
 
+        it("creates one officers fill in live, and refuses to send it", async () => {
+            vi.mocked(sendEmail).mockClear();
+            const { campaignId } = await editor().createCampaign({ ...create, auditor: "Officer" });
+
+            const campaign = await editor().getCampaign({ organizationId: T.org, campaignId });
+            expect(campaign).toMatchObject({ auditor: "Officer", sentByName: "Sam Admin" });
+            expect(campaign.sentAt).not.toBeNull();
+            await expect(
+                editor().sendCampaign({ organizationId: T.org, campaignId }),
+            ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+            expect(sendEmail).not.toHaveBeenCalled();
+        });
+
         it("is BAD_REQUEST for a team with no D4H link, or a Deleted bundle", async () => {
             await expect(
                 editor().createCampaign({ ...create, teamId: T.unlinkedTeam }),
@@ -802,6 +855,24 @@ describe("i3AuditCampaignsRouter", () => {
             await expect(editor().createCampaign(create)).rejects.toMatchObject({
                 code: "PRECONDITION_FAILED",
             });
+        });
+    });
+
+    describe("updateCampaign", () => {
+        it("renames a campaign, trimming the name, and refuses an empty or too long one", async () => {
+            const { campaignId } = await editor().createCampaign(create);
+            const campaign = { organizationId: T.org, campaignId };
+
+            for (const name of ["", "  ", "x".repeat(I3_AUDIT_CAMPAIGN_NAME_MAX + 1)]) {
+                await expect(
+                    editor().updateCampaign({ ...campaign, update: { name } }),
+                ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+            }
+            expect(
+                await editor().updateCampaign({ ...campaign, update: { name: " Renamed " } }),
+            ).toEqual({ campaignId });
+
+            expect((await editor().getCampaign(campaign)).name).toBe("Renamed");
         });
     });
 

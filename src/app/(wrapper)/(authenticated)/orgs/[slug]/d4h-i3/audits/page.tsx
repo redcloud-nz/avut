@@ -24,6 +24,7 @@ export default async function D4HI3Module_AuditList_Page(
     const organization = await getOrganizationBySlug(slug);
 
     prefetch(trpc.i3Audits.listAudits.queryOptions({ organizationId: organization.id }));
+    prefetch(trpc.i3Audits.listDrafts.queryOptions({ organizationId: organization.id }));
 
     return (
         <HydrateClient>

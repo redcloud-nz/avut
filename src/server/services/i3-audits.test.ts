@@ -971,7 +971,8 @@ describe("audits", () => {
                     bundle: source === "Audit" ? null : { id: A.bundle, name: "Responder" },
                     campaign: null,
                     canApply: true,
-                    isMemberEditing: false,
+                    requestId: null,
+                    editing: null,
                 });
                 expect(await apply([K.lost], deps)).toMatchObject({
                     auditId: johnAudit,
@@ -1010,7 +1011,7 @@ describe("audits", () => {
             const deps = makeDeps();
             expect(await requireAuditById(ctx(), auditId)).toMatchObject({
                 canApply: false,
-                isMemberEditing: false,
+                editing: null,
             });
             await expect(apply([K.lost], deps, auditId)).rejects.toThrow(ValidationError);
             expect(deps.fetchWhoami).not.toHaveBeenCalled();
@@ -1045,25 +1046,42 @@ describe("audits", () => {
             },
         );
 
-        it("is being changed only while its reopened form's link is live", async () => {
+        it("is being changed by the member only while its reopened form's link is live, or by an officer holding it", async () => {
             const live = { tokenHash: "john-hash", expiresAt: addDays(new Date(), 14) };
-            const isMemberEditing = async (link: { tokenHash: string | null; expiresAt: Date }) => {
+            const dead = { ...live, tokenHash: null };
+            const officer = UserId.create();
+            const editing = async (link: { tokenHash: string | null; expiresAt: Date }) => {
                 await db.i3AuditRequest.update({ where: { id: A.john }, data: link });
-                return (await requireAuditById(ctx(), johnAudit)).isMemberEditing;
+                return (await requireAuditById(ctx(), johnAudit)).editing;
             };
             await db.formInstance.update({
                 where: { id: A.johnForm },
                 data: { formStatus: "Draft" },
             });
             try {
-                expect(await isMemberEditing(live)).toBe(true);
-                expect(await isMemberEditing({ ...live, tokenHash: null })).toBe(false);
-                expect(await isMemberEditing({ ...live, expiresAt: new Date(0) })).toBe(false);
+                expect(await editing(live)).toEqual({ by: "Member", officerName: null });
+                expect(await editing(dead)).toBeNull();
+                expect(await editing({ ...live, expiresAt: new Date(0) })).toBeNull();
+
+                await db.user.create({
+                    data: { id: officer, name: "Bo Officer", email: "bo@example.com" },
+                });
+                await db.formInstance.update({
+                    where: { id: A.johnForm },
+                    data: { userId: officer },
+                });
+                expect(await editing(dead)).toEqual({ by: "Officer", officerName: "Bo Officer" });
+                // They still hold it once they've submitted, but it isn't being changed.
+                await db.formInstance.update({
+                    where: { id: A.johnForm },
+                    data: { formStatus: "Submitted" },
+                });
+                expect(await editing(dead)).toBeNull();
             } finally {
                 await db.i3AuditRequest.update({ where: { id: A.john }, data: live });
                 await db.formInstance.update({
                     where: { id: A.johnForm },
-                    data: { formStatus: "Submitted" },
+                    data: { formStatus: "Submitted", userId: null },
                 });
             }
         });

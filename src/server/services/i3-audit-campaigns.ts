@@ -22,6 +22,7 @@ import * as z from "zod";
 import { baseUrl } from "@/emails/base-url";
 import I3AuditRequestEmail, { i3AuditRequestSubject } from "@/emails/i3-audit-request";
 import type { Prisma } from "@/generated/prisma/client";
+import { diffObject } from "@/lib/diff";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { I3AuditForm } from "@/lib/forms";
 import { defaultCampaignName } from "@/lib/i3-audit-campaign-name";
@@ -38,9 +39,11 @@ import {
     I3AuditResponseData,
     I3AuditTemplate,
     type I3AuditDeliveryStatus,
+    type I3Auditor,
 } from "@/lib/schemas/i3-audit";
 import type { I3BundleId, I3BundleSummary } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
+import { UserRef } from "@/lib/schemas/user";
 import type { RecordStatus } from "@/lib/validation";
 import { toD4HCredentialRef } from "@/server/d4h-access-token";
 import {
@@ -109,6 +112,31 @@ export async function listTeams(
     );
 }
 
+/**
+ * A team that can be audited, with the D4H team it's linked to. Whether the caller's token reaches
+ * that D4H team isn't checked.
+ *
+ * @throws NotFoundError if the team isn't in the organization.
+ * @throws ValidationError if it isn't Active or has no D4H link.
+ */
+export async function requireLinkedTeam(
+    ctx: OrgServiceContext,
+    teamId: TeamId,
+): Promise<I3AuditTeamOption> {
+    const team = await ctx.prisma.team.findFirst({
+        where: { id: teamId, organizationId: ctx.organizationId },
+        select: {
+            name: true,
+            status: true,
+            d4h: { select: { d4hTeamId: true, d4hTeamName: true } },
+        },
+    });
+    if (!team) throw new NotFoundError(`Team(id=${teamId}) not found.`);
+    if (team.status !== "Active") throw new ValidationError(`${team.name} isn't active.`);
+    if (!team.d4h) throw new ValidationError(`${team.name} isn't linked to a D4H team.`);
+    return { id: teamId, name: team.name, ...team.d4h };
+}
+
 /** The organization's Active bundles, by name. */
 export async function listBundles(ctx: OrgServiceContext): Promise<I3BundleSummary[]> {
     const bundles = await I3Bundles.list(ctx);
@@ -119,19 +147,23 @@ export async function listBundles(ctx: OrgServiceContext): Promise<I3BundleSumma
 
 /**
  * A request's one status (decision 11 of the campaigns plan), by precedence: Withdrawn >
- * Submitted > Editing > Opened > Failed > No email > Sent (`Pending` included) > Not sent.
- * `Editing` is submitted, then reopened.
+ * Submitted > Editing > With officer > Opened > Failed > No email > Sent (`Pending` included) >
+ * Not sent. `Editing` is submitted, then reopened; `WithOfficer` is held by an officer and never
+ * submitted.
  */
 export function statusOf(request: {
     deliveryStatus: I3AuditDeliveryStatus;
     openedAt: Date | null;
     submittedAt: Date | null;
     formStatus: string;
+    /** The officer holding the form, if any. */
+    officer: { id: string } | null;
     withdrawnAt?: Date | null;
 }): I3AuditRequestStatus {
     if (request.withdrawnAt) return "Withdrawn";
     if (request.formStatus === "Submitted") return "Submitted";
     if (request.submittedAt !== null) return "Editing";
+    if (request.officer !== null) return "WithOfficer";
     if (request.openedAt !== null) return "Opened";
     switch (request.deliveryStatus) {
         case "Failed":
@@ -167,7 +199,9 @@ export type I3AuditCampaignSummary = {
     d4hTeamName: string;
     /** Null once the bundle is purged. */
     bundleName: string | null;
-    /** Null while a Draft. */
+    /** Who fills in its audits. An `Officer` campaign is never a Draft. */
+    auditor: I3Auditor;
+    /** Null while a Draft. An `Officer` campaign's is when it was created. */
     sentAt: Date | null;
     /** `Archived` or `Deleted` only once sent: a Draft is always `Active`. */
     status: RecordStatus;
@@ -189,12 +223,16 @@ export type I3AuditRequestSummary = {
     openedAt: Date | null;
     /** The member's audit; null until they submit. */
     auditId: I3AuditId | null;
+    /** Who filled in that audit; null until it's submitted. */
+    auditedBy: I3Auditor | null;
     submittedAt: Date | null;
     expiresAt: Date | null;
     /** Set while the member is withdrawn from the sent campaign. */
     withdrawnAt: Date | null;
     /** The instance's: `Submitted`, or `Draft` (never opened, being answered, or reopened). */
     formStatus: string;
+    /** The officer holding the form; null while it's the member's, or no one's. */
+    officer: UserRef | null;
     status: I3AuditRequestStatus;
 };
 
@@ -209,18 +247,20 @@ const requestSelect = {
     openedAt: true,
     expiresAt: true,
     withdrawnAt: true,
-    audit: { select: { id: true, submittedAt: true } },
-    formInstance: { select: { formStatus: true } },
+    audit: { select: { id: true, auditor: true, submittedAt: true } },
+    formInstance: {
+        select: { formStatus: true, user: { select: { id: true, name: true } } },
+    },
 } as const;
 
 /** What `requestSelect` reads. */
 type RequestRecord = Omit<
     I3AuditRequestSummary,
-    "id" | "auditId" | "submittedAt" | "formStatus" | "status"
+    "id" | "auditId" | "auditedBy" | "submittedAt" | "formStatus" | "officer" | "status"
 > & {
     id: string;
-    audit: { id: string; submittedAt: Date } | null;
-    formInstance: { formStatus: string };
+    audit: { id: string; auditor: I3Auditor; submittedAt: Date } | null;
+    formInstance: { formStatus: string; user: { id: string; name: string } | null };
 };
 
 function toRequestSummary({
@@ -228,15 +268,18 @@ function toRequestSummary({
     formInstance,
     ...request
 }: RequestRecord): I3AuditRequestSummary {
-    const { formStatus } = formInstance;
+    const { formStatus, user } = formInstance;
+    const officer = user && UserRef.schema.parse(user);
     const submittedAt = audit?.submittedAt ?? null;
     return {
         ...request,
         id: I3AuditRequestId.schema.parse(request.id),
         auditId: audit && I3AuditId.schema.parse(audit.id),
+        auditedBy: audit?.auditor ?? null,
         submittedAt,
         formStatus,
-        status: statusOf({ ...request, submittedAt, formStatus }),
+        officer,
+        status: statusOf({ ...request, submittedAt, formStatus, officer }),
     };
 }
 
@@ -245,6 +288,7 @@ const campaignSelect = {
     id: true,
     name: true,
     d4hTeamName: true,
+    auditor: true,
     sentAt: true,
     status: true,
     createdAt: true,
@@ -260,6 +304,7 @@ function toCampaignSummary(
         id: string;
         name: string;
         d4hTeamName: string;
+        auditor: I3Auditor;
         sentAt: Date | null;
         status: RecordStatus;
         createdAt: Date;
@@ -276,6 +321,7 @@ function toCampaignSummary(
         team: { id: TeamId.schema.parse(campaign.team.id), name: campaign.team.name },
         d4hTeamName: campaign.d4hTeamName,
         bundleName: campaign.bundle?.name ?? null,
+        auditor: campaign.auditor,
         sentAt: campaign.sentAt,
         status: campaign.status,
         sentByName: campaign.sentBy?.name ?? null,
@@ -375,7 +421,7 @@ export async function getRequestAnswers(
  *
  * @throws ValidationError if the campaign isn't Active.
  */
-function requireActive(campaign: { name: string; status: RecordStatus }): void {
+export function requireActive(campaign: { name: string; status: RecordStatus }): void {
     if (campaign.status !== "Active") {
         throw new ValidationError(
             `Audit Campaign ${campaign.name} is ${campaign.status}, so it can't be changed.`,
@@ -383,13 +429,31 @@ function requireActive(campaign: { name: string; status: RecordStatus }): void {
     }
 }
 
+/**
+ * Refuse to email the members of an `Officer` campaign: officers fill in its audits, so it has no
+ * links (decision 1 of `docs/plans/2026-12-05-officer-audits.md`).
+ *
+ * @throws ValidationError if officers fill in the campaign.
+ */
+function requireMemberAudited(campaign: { name: string; auditor: I3Auditor }): void {
+    if (campaign.auditor === "Officer") {
+        throw new ValidationError(
+            `Officers fill in Audit Campaign ${campaign.name}, so it isn't sent to its members.`,
+        );
+    }
+}
+
 // Create
 
 /**
- * Create a Draft audit campaign of the bundle, pinned to the team: the team's D4H link and the
- * bundle's templates for that D4H team are snapshotted (decision 5 of the campaigns plan), and it
- * has no members yet. Without a name, it's named after the bundle and the month, in the
- * organization's time zone. Logged as one entry.
+ * Create an audit campaign of the bundle, pinned to the team: the team's D4H link and the bundle's
+ * templates for that D4H team are snapshotted (decision 5 of the campaigns plan), and it has no
+ * members yet. Without a name, it's named after the bundle and the month, in the organization's
+ * time zone. Logged as one entry.
+ *
+ * A `Member` campaign (the default) is a Draft until it's sent. An `Officer` one is live from
+ * creation: `sentAt` and `sentById` are set here, and nothing in it is ever emailed (decision 1 of
+ * `docs/plans/2026-12-05-officer-audits.md`).
  *
  * @throws NotFoundError if the team or the bundle isn't in the organization, or the token doesn't
  * reach the team's D4H team.
@@ -402,26 +466,17 @@ export async function createCampaign(
         teamId,
         bundleId,
         name,
+        auditor = "Member",
     }: {
         accessToken: D4HAccessToken_ServerOnly;
         teamId: TeamId;
         bundleId: I3BundleId;
         name?: string;
+        auditor?: I3Auditor;
     },
 ): Promise<{ campaignId: I3AuditCampaignId }> {
-    const team = await ctx.prisma.team.findFirst({
-        where: { id: teamId, organizationId: ctx.organizationId },
-        select: {
-            id: true,
-            name: true,
-            status: true,
-            d4h: { select: { d4hTeamId: true, d4hTeamName: true } },
-        },
-    });
-    if (!team) throw new NotFoundError(`Team(id=${teamId}) not found.`);
-    if (team.status !== "Active") throw new ValidationError(`${team.name} isn't active.`);
-    if (!team.d4h) throw new ValidationError(`${team.name} isn't linked to a D4H team.`);
-    const { d4hTeamId, d4hTeamName } = team.d4h;
+    const team = await requireLinkedTeam(ctx, teamId);
+    const { d4hTeamId, d4hTeamName } = team;
 
     const [{ bundle, templates }, settings] = await Promise.all([
         snapshotTemplates(ctx, { accessToken, bundleId, d4hTeamId }),
@@ -442,6 +497,8 @@ export async function createCampaign(
                 d4hTeamName,
                 bundleId: bundle.id,
                 templates,
+                auditor,
+                ...(auditor === "Officer" && { sentAt: new Date(), sentById: ctx.userId }),
             },
         }),
         ctx.logEvent({
@@ -455,6 +512,49 @@ export async function createCampaign(
             ],
         }),
     ]);
+    return { campaignId };
+}
+
+// Update
+
+/**
+ * Rename an Active campaign, Draft or live, logged as one entry. The name it already has writes
+ * nothing.
+ *
+ * @throws NotFoundError if the campaign isn't in the organization.
+ * @throws ValidationError if it isn't Active.
+ * @throws ConflictError if it was discarded, archived or deleted since it was read.
+ */
+export async function updateCampaign(
+    ctx: OrgServiceContext,
+    campaignId: I3AuditCampaignId,
+    update: { name: string },
+): Promise<{ campaignId: I3AuditCampaignId }> {
+    const campaign = await ctx.prisma.i3AuditCampaign.findFirst({
+        where: { id: campaignId, organizationId: ctx.organizationId },
+        select: { name: true, status: true },
+    });
+    if (!campaign) throw new NotFoundError(`I3AuditCampaign(id=${campaignId}) not found.`);
+    requireActive(campaign);
+
+    const changes = diffObject({ name: campaign.name }, { name: update.name });
+    if (changes.length === 0) return { campaignId };
+
+    await ctx.prisma.$transaction(async (tx) => {
+        const { count } = await tx.i3AuditCampaign.updateMany({
+            where: { id: campaignId, organizationId: ctx.organizationId, status: "Active" },
+            data: { name: update.name },
+        });
+        if (count === 0) {
+            throw new ConflictError(
+                `Audit Campaign ${campaign.name} changed meanwhile. Refresh and try again.`,
+            );
+        }
+        await ctx.logEvent(
+            { action: "Update", objectType: "I3AuditCampaign", objectId: campaignId, changes },
+            tx,
+        );
+    });
     return { campaignId };
 }
 
@@ -535,7 +635,8 @@ async function loadSendContext(
  * Send one request's link: a fresh token, valid for `I3_AUDIT_TOKEN_DAYS`, replacing any earlier
  * one (decision 1). Shared by send, add and resend. A withdrawn request is skipped: nothing is
  * written or sent, and the outcome is `Withdrawn`. So is one whose campaign is no longer Active
- * (archived or deleted since it was read), with the outcome `Inactive`.
+ * (archived or deleted since it was read), with the outcome `Inactive`, and one whose form an officer
+ * holds, with the outcome `WithOfficer`.
  *
  * The hash and expiry go on (`Pending`) just before the send, as in the nag runner, so the link
  * works even if the `Sent` write is lost: then it stays `Pending` and still counts as sent. On
@@ -547,29 +648,37 @@ async function sendRequest(
     request: SendableRequest,
     send: I3AuditSendContext,
     deps: I3AuditSendDeps,
-): Promise<"Sent" | "Failed" | "Withdrawn" | "Inactive"> {
+): Promise<"Sent" | "Failed" | "Withdrawn" | "Inactive" | "WithOfficer"> {
     const link = deps.createLinkToken();
     const expiresAt = addDays(new Date(), I3_AUDIT_TOKEN_DAYS);
-    // Only while not withdrawn (decision 6 of the campaigns plan), and while the campaign is
-    // Active: a member withdrawn, or a campaign archived or deleted, since the send read them gets
-    // no link, and no email.
-    const { count } = await ctx.prisma.i3AuditRequest.updateMany({
-        where: {
-            id: request.id,
-            organizationId: ctx.organizationId,
-            withdrawnAt: null,
-            campaign: { status: "Active" },
-        },
-        data: { tokenHash: link.hash, expiresAt, deliveryStatus: "Pending" },
-    });
+    // Only while not withdrawn (decision 6 of the campaigns plan), while the campaign is Active, and
+    // while no officer holds the form: a member withdrawn or taken over, or a campaign archived or
+    // deleted, since the send read them gets no link, and no email.
+    const [, { count }] = await ctx.prisma.$transaction([
+        // Locks the campaign's row, as `lockCampaign` does, so the guards below see an officer's
+        // claim or an archive that's under way.
+        ctx.prisma.i3AuditCampaign.updateMany({
+            where: { organizationId: ctx.organizationId, requests: { some: { id: request.id } } },
+            data: { updatedAt: new Date() },
+        }),
+        ctx.prisma.i3AuditRequest.updateMany({
+            where: {
+                id: request.id,
+                organizationId: ctx.organizationId,
+                withdrawnAt: null,
+                campaign: { status: "Active" },
+                formInstance: { userId: null },
+            },
+            data: { tokenHash: link.hash, expiresAt, deliveryStatus: "Pending" },
+        }),
+    ]);
     if (count === 0) {
         const current = await ctx.prisma.i3AuditRequest.findFirst({
             where: { id: request.id, organizationId: ctx.organizationId },
             select: { withdrawnAt: true, campaign: { select: { status: true } } },
         });
-        return current && current.withdrawnAt === null && current.campaign.status !== "Active"
-            ? "Inactive"
-            : "Withdrawn";
+        if (!current || current.withdrawnAt !== null) return "Withdrawn";
+        return current.campaign.status === "Active" ? "WithOfficer" : "Inactive";
     }
 
     const result = await deps.sendEmail({
@@ -645,8 +754,9 @@ async function markFailed(
  * Send each request its link in turn, `SEND_SPACING_MS` apart; one failure marks that request
  * `Failed` and the rest carry on (decision 14). Once the campaign is seen to be no longer Active,
  * the loop stops: that request and the rest get no link, and are marked `Failed` so that, if the
- * campaign is restored, they read as unsent and Resend applies. They count as `inactive`. Pass a
- * context bound to the send's batch.
+ * campaign is restored, they read as unsent and Resend applies. They count as `inactive`. A member
+ * an officer has taken over meanwhile counts as `withdrawn`: they get no link either. Pass a context
+ * bound to the send's batch.
  */
 async function sendRequests(
     ctx: OrgServiceContext,
@@ -674,7 +784,7 @@ async function sendRequests(
                 break;
             }
             if (outcome === "Sent") result.sent++;
-            else if (outcome === "Withdrawn") result.withdrawn++;
+            else if (outcome === "Withdrawn" || outcome === "WithOfficer") result.withdrawn++;
             else result.failed++;
         } catch {
             // A database error mustn't stop the loop: the rest would stay `Pending`, and they'd
@@ -714,8 +824,8 @@ export type I3AuditSendResult = {
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
  * @throws ConflictError if the campaign has already been sent.
- * @throws ValidationError if it isn't Active, has no members, or D4H has an email for none of
- * them; nothing is claimed or written.
+ * @throws ValidationError if it isn't Active, officers fill it in, it has no members, or D4H has an
+ * email for none of them; nothing is claimed or written.
  */
 export async function sendCampaign(
     ctx: OrgServiceContext,
@@ -737,6 +847,7 @@ export async function sendCampaign(
             bundle: { select: { name: true } },
             d4hTeamId: true,
             d4hTeamName: true,
+            auditor: true,
             sentAt: true,
             status: true,
             requests: { where: toSendWhere, select: { id: true } },
@@ -748,6 +859,7 @@ export async function sendCampaign(
     const noMembers = () =>
         new ValidationError("Add members to the Audit Campaign before sending it.");
     requireActive(campaign);
+    requireMemberAudited(campaign);
     if (campaign.sentAt !== null) throw alreadySent();
     if (campaign.requests.length === 0) throw noMembers();
 
@@ -879,10 +991,14 @@ export type I3AuditResendResult = {
  * only marks the request `Failed` and clears its token. The outcome is logged under its own
  * `i3-audit-campaign-send` batch (decision 11).
  *
+ * A form an officer holds is handed back to the member first, with the answers as they stand
+ * (decision 4 of `docs/plans/2026-12-05-officer-audits.md`), even if the resend then fails.
+ *
  * @throws NotFoundError if the request isn't in the organization.
- * @throws ValidationError if the campaign isn't Active, or the request has no email (`NoEmail`),
- * isn't sent yet (`Unsent`), or is withdrawn.
- * @throws ConflictError if the campaign was archived or deleted since it was read.
+ * @throws ValidationError if the campaign isn't Active or officers fill it in, or the request has no
+ * email (`NoEmail`), isn't sent yet (`Unsent`), or is withdrawn.
+ * @throws ConflictError if the campaign was archived or deleted, or an officer took the form, since
+ * it was read.
  */
 export async function resendRequest(
     ctx: OrgServiceContext,
@@ -897,10 +1013,13 @@ export async function resendRequest(
             memberName: true,
             deliveryStatus: true,
             withdrawnAt: true,
+            formInstanceId: true,
+            formInstance: { select: { userId: true } },
             campaign: {
                 select: {
                     name: true,
                     status: true,
+                    auditor: true,
                     d4hTeamName: true,
                     bundle: { select: { name: true } },
                 },
@@ -909,6 +1028,7 @@ export async function resendRequest(
     });
     if (!request) throw new NotFoundError(`I3AuditRequest(id=${requestId}) not found.`);
     requireActive(request.campaign);
+    requireMemberAudited(request.campaign);
     if (request.withdrawnAt !== null) {
         throw new ValidationError(
             `${request.memberName} is withdrawn; re-add them to send them a link again.`,
@@ -930,20 +1050,38 @@ export async function resendRequest(
         ctx.prisma,
     );
     const send = await loadSendContext(ctx, request.campaign);
+    const officerId = request.formInstance.userId;
+    if (officerId !== null) {
+        // Only from the officer seen above: one who claimed the form since keeps it, and the send is
+        // refused below.
+        await ctx.prisma.formInstance.updateMany({
+            where: {
+                id: request.formInstanceId,
+                userId: officerId,
+                i3AuditRequest: { withdrawnAt: null, campaign: { status: "Active" } },
+            },
+            data: { userId: null },
+        });
+    }
     const deliveryStatus = await sendRequest(
         withBatch(ctx, batch.id),
         { id: requestId, email: request.email, memberName: request.memberName },
         send,
         deps,
     );
-    // Withdrawn, or the campaign archived or deleted, between the read and the send: nothing was
-    // written or sent.
+    // Withdrawn, taken by an officer, or the campaign archived or deleted, between the read and the
+    // send: no link was written or sent.
     if (deliveryStatus === "Withdrawn") {
         throw new ValidationError(`${request.memberName} has been withdrawn.`);
     }
     if (deliveryStatus === "Inactive") {
         throw new ConflictError(
             `Audit Campaign ${request.campaign.name} was archived or deleted meanwhile, so no link was sent.`,
+        );
+    }
+    if (deliveryStatus === "WithOfficer") {
+        throw new ConflictError(
+            `An officer has taken over ${request.memberName}'s audit, so no link was sent.`,
         );
     }
     return { campaignId: I3AuditCampaignId.schema.parse(request.campaignId), deliveryStatus };
@@ -960,7 +1098,7 @@ export async function resendRequest(
  * @throws ConflictError if the campaign was sent (or discarded), archived or deleted since it was
  * read.
  */
-async function lockCampaign(
+export async function lockCampaign(
     ctx: OrgServiceContext,
     tx: Prisma.TransactionClient,
     campaign: { id: I3AuditCampaignId; name: string; sentAt: Date | null },
@@ -1079,10 +1217,10 @@ export type I3AuditAddResult = {
     campaignId: I3AuditCampaignId;
     /** New members and re-added ones. */
     added: number;
-    /** Emailed now: only on a sent campaign. */
+    /** Emailed now: only on a sent `Member` campaign. */
     sent: number;
     failed: number;
-    /** Added with no email in D4H, so not emailed. */
+    /** Added with no email in D4H, so not emailed. Always 0 on an `Officer` campaign. */
     noEmail: number;
     /** Not emailed because the campaign was archived or deleted while they were being sent. */
     inactive: number;
@@ -1095,11 +1233,13 @@ export type I3AuditAddResult = {
  *
  * - **A new member** gets a Draft `FormInstance` with the pre-filled answer and a request.
  * - **A withdrawn member** is re-added: the same request, `withdrawnAt` cleared and their name
- *   and email refreshed from D4H. Their held items, answers and progress are kept.
+ *   and email refreshed from D4H. Their held items, answers and progress are kept. In a `Member`
+ *   campaign, a form an officer holds is handed back to them.
  *
  * On a Draft they're `Unsent` (no link yet) and nobody is emailed. On a sent campaign they're
  * `Pending` and emailed at once, one at a time as a send is. Either way a member D4H has no email
- * for is `NoEmail`. Every entry joins one `i3-audit-add-members` batch.
+ * for is `NoEmail`. An `Officer` campaign emails no one: they're all `Unsent`, email or not. Every
+ * entry joins one `i3-audit-add-members` batch.
  *
  * @throws NotFoundError if the campaign isn't in the organization, or the token doesn't reach its
  * D4H team.
@@ -1129,6 +1269,7 @@ export async function addMembers(
             d4hTeamId: true,
             d4hTeamName: true,
             templates: true,
+            auditor: true,
             sentAt: true,
             status: true,
             requests: {
@@ -1167,6 +1308,9 @@ export async function addMembers(
     });
 
     const isDraft = campaign.sentAt === null;
+    const emailsMembers = campaign.auditor === "Member";
+    /** Whether a member can't be emailed and should be: an `Officer` campaign emails no one. */
+    const lacksEmail = (member: { email: string | null }) => emailsMembers && member.email === null;
     const campaignRef = {
         objectType: "I3AuditCampaign",
         objectId: campaignId,
@@ -1193,8 +1337,11 @@ export async function addMembers(
 
             const added = chosen.map(({ member, heldItems, response }) => {
                 const prior = requestByMember.get(member.id);
-                const deliveryStatus: I3AuditDeliveryStatus =
-                    member.email === null ? "NoEmail" : isDraft ? "Unsent" : "Pending";
+                const deliveryStatus: I3AuditDeliveryStatus = lacksEmail(member)
+                    ? "NoEmail"
+                    : isDraft || !emailsMembers
+                      ? "Unsent"
+                      : "Pending";
                 return {
                     member,
                     heldItems,
@@ -1216,6 +1363,7 @@ export async function addMembers(
                         memberName: member.name,
                         email: member.email,
                         deliveryStatus,
+                        ...(emailsMembers && { formInstance: { update: { userId: null } } }),
                     },
                 });
             }
@@ -1247,7 +1395,7 @@ export async function addMembers(
                 });
             }
             for (const { id, member, reAdded } of added) {
-                const noEmail = member.email === null ? ": no email in D4H" : "";
+                const noEmail = lacksEmail(member) ? ": no email in D4H" : "";
                 await batchCtx.logEvent(
                     {
                         action: reAdded ? "Update" : "Create",
@@ -1263,7 +1411,7 @@ export async function addMembers(
             }
 
             const toSend = added.flatMap(({ id, member }): SendableRequest[] =>
-                !isDraft && member.email !== null
+                emailsMembers && !isDraft && member.email !== null
                     ? [{ id, email: member.email, memberName: member.name }]
                     : [],
             );
@@ -1272,7 +1420,7 @@ export async function addMembers(
         { timeout: MEMBER_WRITES_TIMEOUT_MS },
     );
 
-    const noEmail = chosen.filter(({ member }) => member.email === null).length;
+    const noEmail = chosen.filter(({ member }) => lacksEmail(member)).length;
     if (toSend.length === 0) {
         return { campaignId, added: chosen.length, sent: 0, failed: 0, noEmail, inactive: 0 };
     }

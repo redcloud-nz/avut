@@ -26,7 +26,7 @@ import { useLogger } from "@/hooks/use-logger";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
-import type { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
+import type { I3AuditCampaignId, I3Auditor } from "@/lib/schemas/i3-audit";
 import { trpc } from "@/trpc/client";
 
 /**
@@ -40,7 +40,7 @@ export function D4HI3Module_DeleteAuditCampaign_Dialog({
     returnFocusRef,
     ...props
 }: ComponentProps<typeof AlertDialog> & {
-    campaign: { id: I3AuditCampaignId; name: string };
+    campaign: { id: I3AuditCampaignId; name: string; auditor: I3Auditor };
     /** The record card's ⋮, for focus to return to on Cancel once the Delete item has gone. */
     returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
@@ -87,9 +87,10 @@ export function D4HI3Module_DeleteAuditCampaign_Dialog({
                 <AlertDialogHeader>
                     <AlertDialogTitle>Delete campaign</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Move <ObjectName>{campaign.name}</ObjectName> to the Rubbish bin. Its links
-                        stop working at once. Its members and answers are kept, and it can be
-                        recovered from the Rubbish bin until it&rsquo;s purged.
+                        Move <ObjectName>{campaign.name}</ObjectName> to the Rubbish bin.{" "}
+                        {campaign.auditor === "Member" && "Its links stop working at once. "}
+                        Its members and answers are kept, and it can be recovered from the Rubbish
+                        bin until it&rsquo;s purged.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

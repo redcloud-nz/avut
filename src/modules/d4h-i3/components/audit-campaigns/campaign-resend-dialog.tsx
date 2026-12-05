@@ -32,12 +32,16 @@ type ResendRequest = {
     id: I3AuditRequestId;
     memberName: string;
     email: string | null;
+    formStatus: string;
+    /** The officer who took over the form, if any; still set once they've submitted it. */
+    officer: { name: string } | null;
 };
 
 /**
  * `?action=resend&requestId=…`: email a member a new link. Their old link stops working; their
- * answers so far are kept. Host-driven: the audit campaign's page owns both params, resolves the
- * request, and doesn't render this for a member with no email.
+ * answers so far are kept. A form an officer has taken over goes back to the member. Host-driven:
+ * the audit campaign's page owns both params, resolves the request, and doesn't render this for a
+ * member with no email.
  */
 export function D4HI3Module_ResendAudit_Dialog({
     request,
@@ -46,6 +50,7 @@ export function D4HI3Module_ResendAudit_Dialog({
     const logger = useLogger("I3", "ResendAuditRequest");
     const organization = useOrganization();
     const returnFocus = useReturnFocus();
+    const { officer } = request;
 
     const mutation = useMutation(
         trpc.i3AuditCampaigns.resendRequest.mutationOptions({
@@ -90,10 +95,21 @@ export function D4HI3Module_ResendAudit_Dialog({
                     </DialogDescription>
                 </DialogHeader>
                 <DialogBody className="text-sm">
-                    <p>
-                        The link they already have stops working, and the new one lasts{" "}
-                        {I3_AUDIT_TOKEN_DAYS} days. Anything they&rsquo;ve answered so far is kept.
-                    </p>
+                    {officer ? (
+                        <p>
+                            {request.formStatus === "Draft"
+                                ? `${officer.name} is filling this audit in. Resending takes it back from them, so they can't save or submit it any more.`
+                                : `${officer.name} submitted this audit. Resending takes it back from them, so ${request.memberName} can change the answers.`}{" "}
+                            The answers so far are kept, and the new link lasts{" "}
+                            {I3_AUDIT_TOKEN_DAYS} days.
+                        </p>
+                    ) : (
+                        <p>
+                            The link they already have stops working, and the new one lasts{" "}
+                            {I3_AUDIT_TOKEN_DAYS} days. Anything they&rsquo;ve answered so far is
+                            kept.
+                        </p>
+                    )}
                 </DialogBody>
                 <DialogFooter>
                     <DialogCloseButton variant="outline">Cancel</DialogCloseButton>

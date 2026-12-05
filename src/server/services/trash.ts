@@ -19,6 +19,7 @@ import "server-only";
 
 import type { PrismaClient } from "@/generated/prisma/client";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { I3StandaloneAuditForm } from "@/lib/forms";
 import { Operations } from "@/lib/operations";
 import { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
@@ -203,6 +204,15 @@ const handlers: Record<TrashableEntityId, TrashHandler> = {
                 // By audit too: a standalone one's form instance has no request.
                 ctx.prisma.formInstance.deleteMany({
                     where: { id: { in: audits.map((a) => a.formInstanceId) } },
+                }),
+                // Its standalone drafts, which only their snapshot ties to the team. Whatever their
+                // status, so one submitted since the read above fails this delete too.
+                ctx.prisma.formInstance.deleteMany({
+                    where: {
+                        organizationId: ctx.organizationId,
+                        formKey: I3StandaloneAuditForm.formKey,
+                        formData: { path: ["teamId"], equals: id },
+                    },
                 }),
                 // Takes the campaigns' requests with them (`onDelete: Cascade`).
                 ctx.prisma.formInstance.deleteMany({

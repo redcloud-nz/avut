@@ -5,36 +5,34 @@
 
 "use client";
 
-import Link from "next/link";
-import { useMemo } from "react";
+import { useState } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-    getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
-    useReactTable,
-} from "@tanstack/react-table";
 
-import { Kaga } from "@/components/blocks/kaga";
+import { Ranger } from "@/components/blocks/ranger";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { Protect } from "@/components/protect";
-import { Show } from "@/components/show";
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
-import { PersonRef } from "@/lib/schemas/person";
-import { SKILL_CHECK_STATUS_LABELS } from "@/lib/schemas/skill-check";
-import { SkillCheckSession } from "@/lib/schemas/skill-check-session";
 import { TeamId, TeamRef } from "@/lib/schemas/team";
 import { useFormatSessionWhen } from "@/modules/skill-track/lib/use-format-session-when";
 import { useSkillTrackScope } from "@/modules/skill-track/lib/use-skill-track-scope";
-import { trpc } from "@/trpc/client";
+import { trpc, type RouterOutput } from "@/trpc/client";
 
 import { SkillTrack_CreateSession_Dialog } from "./create-session";
 import { NO_SESSION_TEAM } from "./session-when-picker";
+
+type Session = RouterOutput["skillCheckSessions"]["listSessions"][number];
+
+const ALL_TEAMS = "__all__";
 
 /**
  * The organisation's skill check sessions. With `teamId` (team scope), only that team's sessions.
@@ -46,121 +44,26 @@ export default function SkillTrack_Sessions_List({ teamId }: { teamId?: TeamId }
     const formatSessionWhen = useFormatSessionWhen();
     const inTeamScope = useSkillTrackScope().scope === "team";
 
-    const { data: sessions } = useSuspenseQuery(
+    const { data: sessions, dataUpdatedAt } = useSuspenseQuery(
         trpc.skillCheckSessions.listSessions.queryOptions({
             organizationId: organization.id,
             teamId,
         }),
     );
 
-    type RowData = SkillCheckSession & { assessors: PersonRef[]; team: TeamRef | null };
+    const [chosenTeam, setChosenTeam] = useState<string>(ALL_TEAMS);
+    // The choice outlives a visit to a session, where the team's last session can be moved or deleted.
+    const teamFilter =
+        chosenTeam === NO_SESSION_TEAM || sessions.some(({ team }) => team?.id === chosenTeam)
+            ? chosenTeam
+            : ALL_TEAMS;
 
-    const teamOptions = useMemo(() => {
-        const teams = new Map<TeamRef["id"], string>();
-        for (const session of sessions) {
-            if (session.team) teams.set(session.team.id, session.team.name);
-        }
-        const options: { label: string; value: TeamRef["id"] | typeof NO_SESSION_TEAM }[] = [
-            ...[...teams]
-                .map(([value, label]) => ({ label, value }))
-                .sort((a, b) => a.label.localeCompare(b.label)),
-            { label: "No team", value: NO_SESSION_TEAM },
-        ];
-        return options;
-    }, [sessions]);
-
-    const columns = useMemo(
-        () =>
-            Kaga.defineColumns<RowData>((columnHelper) => [
-                columnHelper.accessor("name", {
-                    header: "Name",
-                    cell: (ctx) => (
-                        <Link
-                            href={scopedRoute(
-                                {
-                                    organization: "/orgs/[slug]/skill-track/sessions/[session_id]",
-                                    team: "/teams/[slug]/skill-track/sessions/[session_id]",
-                                },
-                                { session_id: ctx.row.original.id },
-                            )}
-                        >
-                            {ctx.getValue() || ctx.row.original.id}
-                        </Link>
-                    ),
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                }),
-                // Team scope lists only its own team's sessions, so there's no Team to show.
-                ...(inTeamScope
-                    ? []
-                    : [
-                          columnHelper.accessor((row) => row.team?.id ?? NO_SESSION_TEAM, {
-                              id: "team",
-                              header: "Team",
-                              cell: (ctx) => ctx.row.original.team?.name ?? "—",
-                              enableSorting: false,
-                              enableGlobalFilter: false,
-                              enableColumnFilter: true,
-                              filterFn: Kaga.filterFns.oneOf,
-                              meta: { columnOptions: teamOptions },
-                          }),
-                      ]),
-                columnHelper.accessor("startsAt", {
-                    header: "When",
-                    cell: (ctx) => formatSessionWhen(ctx.getValue(), ctx.row.original.endsAt),
-                    enableSorting: true,
-                    enableGlobalFilter: false,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor((row) => row.assessors.map((a) => a.name).join(", "), {
-                    id: "assessor",
-                    header: "Assessor",
-                    cell: (ctx) => ctx.getValue() || "—",
-                    enableSorting: false,
-                    enableGlobalFilter: false,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("updatedAt", {
-                    header: "Updated",
-                    cell: (ctx) => formatDate(ctx.getValue()),
-                    enableSorting: true,
-                    enableGlobalFilter: false,
-                    enableColumnFilter: false,
-                }),
-                columnHelper.accessor("status", {
-                    header: "Status",
-                    cell: (ctx) => SKILL_CHECK_STATUS_LABELS[ctx.getValue()] ?? ctx.getValue(),
-                    enableColumnFilter: true,
-                    enableSorting: false,
-                    enableGlobalFilter: false,
-                    filterFn: Kaga.filterFns.oneOf,
-                    meta: {
-                        columnOptions: [
-                            { label: "Draft", value: "Draft" },
-                            { label: "Approved", value: "Include" },
-                            { label: "Excluded", value: "Exclude" },
-                        ],
-                    },
-                }),
-            ]),
-        [scopedRoute, formatDate, formatSessionWhen, teamOptions, inTeamScope],
-    );
-
-    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
-    const table = useReactTable({
-        data: sessions,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        initialState: {
-            columnFilters: [{ id: "status", value: ["Draft", "Include", "Exclude"] }],
-            pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
-            sorting: [{ id: "updatedAt", desc: true }],
-        },
-    });
+    const records = sessions
+        .filter(
+            (session) =>
+                teamFilter === ALL_TEAMS || (session.team?.id ?? NO_SESSION_TEAM) === teamFilter,
+        )
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
     return (
         <Saratoga.Root>
@@ -172,23 +75,139 @@ export default function SkillTrack_Sessions_List({ teamId }: { teamId?: TeamId }
                     </Protect>
                 </Saratoga.Actions>
             </Saratoga.Header>
-            <Show
-                when={sessions.length > 0}
-                fallback={
-                    <Empty>
-                        <EmptyHeader>No sessions found</EmptyHeader>
-                        <EmptyDescription>
-                            No skill check sessions have been created yet.
-                        </EmptyDescription>
-                    </Empty>
+
+            <Ranger.List
+                id="skill-track-sessions"
+                noun="sessions"
+                records={records}
+                recordsUpdatedAt={dataUpdatedAt}
+                pageSize={50}
+                emptyMessage={
+                    sessions.length === 0
+                        ? "No skill check sessions have been created yet."
+                        : undefined
                 }
-            >
-                <div>
-                    <Kaga.TableToolbar table={table} />
-                    <Kaga.Table table={table} />
-                    <Kaga.TablePagination table={table} />
-                </div>
-            </Show>
+                filters={
+                    // Team scope lists only its own team's sessions.
+                    !inTeamScope && (
+                        <TeamFilter
+                            sessions={sessions}
+                            value={teamFilter}
+                            onValueChange={setChosenTeam}
+                        />
+                    )
+                }
+                rowLink={(session) => ({
+                    href: scopedRoute(
+                        {
+                            organization: "/orgs/[slug]/skill-track/sessions/[session_id]",
+                            team: "/teams/[slug]/skill-track/sessions/[session_id]",
+                        },
+                        { session_id: session.id },
+                    ),
+                    sharedName: `session-name-${session.id}`,
+                    queryKey: trpc.skillCheckSessions.getSession.queryKey({
+                        organizationId: organization.id,
+                        skillCheckSessionId: session.id,
+                    }),
+                })}
+                tabs={[
+                    {
+                        value: "draft",
+                        label: "Draft",
+                        noun: "draft sessions",
+                        filter: (session) => session.status === "Draft",
+                    },
+                    {
+                        value: "approved",
+                        label: "Approved",
+                        noun: "approved sessions",
+                        filter: (session) => session.status === "Include",
+                    },
+                    {
+                        value: "excluded",
+                        label: "Excluded",
+                        noun: "excluded sessions",
+                        filter: (session) => session.status === "Exclude",
+                    },
+                ]}
+                columns={[
+                    {
+                        id: "name",
+                        header: "Name",
+                        cell: (session) => session.name || session.id,
+                        search: (session) => session.name || session.id,
+                        width: 2,
+                    },
+                    {
+                        id: "when",
+                        header: "When",
+                        cell: (session) => formatSessionWhen(session.startsAt, session.endsAt),
+                        stacked: true,
+                        width: 2,
+                    },
+                    ...(inTeamScope
+                        ? []
+                        : [
+                              {
+                                  id: "team",
+                                  header: "Team",
+                                  cell: (session: Session) => session.team?.name,
+                                  stacked: true,
+                                  width: 2,
+                              },
+                          ]),
+                    {
+                        id: "assessor",
+                        header: "Assessor",
+                        cell: (session) =>
+                            session.assessors.map((assessor) => assessor.name).join(", "),
+                        optional: "hidden",
+                        width: 2,
+                    },
+                    {
+                        id: "updated",
+                        header: "Updated",
+                        cell: (session) => formatDate(session.updatedAt),
+                        optional: "hidden",
+                    },
+                ]}
+            />
         </Saratoga.Root>
+    );
+}
+
+/** Narrows the list to one team's sessions, or the ones with no team. */
+function TeamFilter({
+    sessions,
+    value,
+    onValueChange,
+}: {
+    sessions: Session[];
+    value: string;
+    onValueChange: (value: string) => void;
+}) {
+    const teams = new Map<TeamRef["id"], string>();
+    for (const { team } of sessions) {
+        if (team) teams.set(team.id, team.name);
+    }
+
+    return (
+        <Select value={value} onValueChange={onValueChange}>
+            <SelectTrigger aria-label="Team" className="w-36 shrink-0 bg-background">
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value={ALL_TEAMS}>All teams</SelectItem>
+                {[...teams]
+                    .sort(([, a], [, b]) => a.localeCompare(b))
+                    .map(([id, name]) => (
+                        <SelectItem key={id} value={id}>
+                            {name}
+                        </SelectItem>
+                    ))}
+                <SelectItem value={NO_SESSION_TEAM}>No team</SelectItem>
+            </SelectContent>
+        </Select>
     );
 }

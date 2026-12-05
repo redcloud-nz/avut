@@ -4,7 +4,7 @@
 opening it. Every row is on one page, in an order the list sets. Use `Kaga` when people need to sort,
 filter by column or page through the table.
 
-Design: #634. The Skill Track and Invitations lists are still to convert: #635–#638.
+Design: #634. The Invitations list is still to convert: #637.
 
 ## The list
 
@@ -18,9 +18,14 @@ Design: #634. The Skill Track and Invitations lists are still to convert: #635�
 - **No `rowLink`** when rows have no main record. Any links are ordinary entity links in the cells, as in
   `issued-type-content.tsx` (`src/modules/d4h-i3/components/issued-types/`).
 - **`tabs`** in place of a Status column. A tab's `noun` is how it reads in "No archived teams match …".
+  A status that has no tab of its own goes in `rowLink`'s `badges`, beside the name, as in
+  `packages-list.tsx` (`src/modules/skill-track/components/`).
+- **`pageSize`** for a list that keeps growing, which adds **Show more**, and **`filters`** for a control
+  beside the search box, as in `sessions-list.tsx` (`src/modules/skill-track/components/`).
 - **`search`** on each column the search box should look at. It returns the text the cell shows, so the
   match can be highlighted.
-- **`stacked`** on the columns worth keeping on a narrow page. They go under the first column.
+- **`stacked`** on the columns worth keeping on a narrow page. They go under the first column. A control,
+  like a switch, is **`pinned`** instead and stays at the end of the row (`assessors-list.tsx`).
 
 ## The record's page
 
