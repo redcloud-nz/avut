@@ -6,6 +6,7 @@
  */
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import SkillTrack_Sessions_List from "@/modules/skill-track/components/sessions-list";
 import { requireTeam } from "@/server/team-access";
@@ -31,9 +32,11 @@ export default async function Team_SkillTrack_Sessions_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <SkillTrack_Sessions_List teamId={team.id} />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <SkillTrack_Sessions_List teamId={team.id} />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

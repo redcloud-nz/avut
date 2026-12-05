@@ -24,6 +24,7 @@ import {
     useState,
     ViewTransition,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { QueryKey, useQueryClient } from "@tanstack/react-query";
@@ -68,7 +69,7 @@ import { cn } from "@/lib/utils";
 
 import { useRangerColumnChoices } from "./ranger-columns";
 import { useSearchHighlight } from "./ranger-highlight";
-import { useRangerNavigation } from "./ranger-navigation";
+import { isLastFollowed, useRangerNavigation } from "./ranger-navigation";
 
 type RangerColumn<TRecord> = {
     id: string;
@@ -80,17 +81,23 @@ type RangerColumn<TRecord> = {
     optional?: "shown" | "hidden";
     /** On a narrow page, show this column under the first one. The other columns are hidden there. */
     stacked?: boolean;
+    /** On a narrow page, keep this column at the end of the row. For a control, like a switch. */
+    pinned?: boolean;
     /** Share of the table's width relative to the other columns. Default 1. */
     width?: number;
+    /** The tabs (their `value`s) that have this column. Default all of them. */
+    tabs?: string[];
 };
 
 type RangerTab<TRecord> = {
-    /** The value in the URL (`?tab=`). The first tab is the default, and leaves the URL clean. */
+    /** The value in the URL (`?tab=`). The default tab leaves the URL clean. */
     value: string;
     label: string;
     /** What the tab lists, as it reads in "No … match" (e.g. "archived teams"). */
     noun: string;
     filter: (record: TRecord) => boolean;
+    /** Shown when the tab is empty without a search. Default "No <noun>". */
+    emptyMessage?: string;
 };
 
 type RangerRowLink = {
@@ -102,6 +109,8 @@ type RangerRowLink = {
      * record is put in the cache under it, so the page renders at once.
      */
     queryKey?: QueryKey;
+    /** Badges beside the name, outside the link (e.g. "Withdrawn"). */
+    badges?: ReactNode;
 };
 
 type RangerListProps<TRecord> = {
@@ -120,8 +129,14 @@ type RangerListProps<TRecord> = {
      */
     rowLink?: (record: TRecord) => RangerRowLink;
     tabs?: RangerTab<TRecord>[];
+    /** The `value` of the tab to open on. Default the first. */
+    defaultTab?: string;
     /** Shown when the list is empty without a search. Default "No <noun>". */
     emptyMessage?: string;
+    /** Controls beside the search box that narrow `records` (e.g. a select). The list does the filtering. */
+    filters?: ReactNode;
+    /** For a list that keeps growing: how many rows to start with, and to add with each "Show more". */
+    pageSize?: number;
 };
 
 /**
@@ -131,29 +146,44 @@ type RangerListProps<TRecord> = {
  *
  * Arrow keys move between links in both directions (see `useRangerNavigation`). When the page is
  * narrow (a container query at 36rem, as the sidebar takes width from the page), each row collapses
- * to its first column over the `stacked` ones.
+ * to its first column over the `stacked` ones, with any `pinned` ones at the end.
  */
 function RangerList<TRecord extends { id: string | number }>({
     id,
     noun,
     records,
     recordsUpdatedAt,
-    columns,
+    columns: allColumns,
     rowLink,
     tabs = [],
+    defaultTab = tabs[0]?.value,
     emptyMessage,
+    filters,
+    pageSize = Infinity,
 }: RangerListProps<TRecord>) {
     const [tabParam, setTabParam] = useQueryState("tab");
-    const tab = tabs.find(({ value }) => value === tabParam) ?? tabs[0];
+    const findTab = (tabValue: string | null) => tabs.find(({ value }) => value === tabValue);
+    const tab = findTab(tabParam) ?? findTab(defaultTab ?? null) ?? tabs[0];
     // The list and the underline follow the tab a moment later, as a deferred update: that's what
     // makes React animate them (a plain state change doesn't trigger a ViewTransition).
     const shownTabValue = useDeferredValue(tab?.value);
     const shownTab = tabs.find(({ value }) => value === shownTabValue) ?? tab;
     const onFirstTab = shownTab === tabs[0];
 
+    // Which way the lists slide. Set as the tab changes, before the list follows it, so the list
+    // that's leaving knows too.
+    const tabIndex = tab ? tabs.indexOf(tab) : 0;
+    const [slide, setSlide] = useState({ tabIndex, forward: true });
+    if (slide.tabIndex !== tabIndex) {
+        setSlide({ tabIndex, forward: tabIndex > slide.tabIndex });
+    }
+
     const [search, setSearch] = useState("");
     const needle = search.trim().toLowerCase();
     const searchRef = useRef<HTMLInputElement>(null);
+    const columns = allColumns.filter(
+        (column) => !column.tabs || !shownTab || column.tabs.includes(shownTab.value),
+    );
     const searchColumns = columns.filter((column) => column.search);
 
     const [columnChoices, setColumnChoice] = useRangerColumnChoices(id);
@@ -168,16 +198,32 @@ function RangerList<TRecord extends { id: string | number }>({
     );
     const rows = shownTab ? matches.filter(shownTab.filter) : matches;
 
+    // "Show more" applies to one tab and search: changing either starts again from the first page.
+    const view = `${shownTab?.value ?? ""}:${needle}`;
+    const [more, setMore] = useState(() => {
+        // Coming back from a record further down, show enough rows to include it.
+        const index = rows.findIndex((row) => rowLink && isLastFollowed(id, rowLink(row).href));
+        return { view, pages: Math.floor(Math.max(index, 0) / pageSize) };
+    });
+    const morePages = more.view === view ? more.pages : 0;
+    const rowLimit = pageSize * (1 + morePages);
+
     function focusSearch() {
         searchRef.current?.focus();
         return searchRef.current !== null;
     }
 
-    const { bodyRef, bodyHandlers, focusFirst } = useRangerNavigation(id, focusSearch);
+    const { bodyRef, bodyHandlers, focusRow } = useRangerNavigation(id, focusSearch);
     useSearchHighlight(bodyRef, needle);
 
+    function showMore() {
+        // Render the new rows first, to move focus to them: the button may be gone.
+        flushSync(() => setMore({ view, pages: morePages + 1 }));
+        focusRow(rowLimit);
+    }
+
     function selectTab(value: string) {
-        void setTabParam(value === tabs[0]?.value ? null : value);
+        void setTabParam(value === defaultTab ? null : value);
     }
 
     function clearSearch() {
@@ -191,7 +237,9 @@ function RangerList<TRecord extends { id: string | number }>({
                 <div
                     className={cn(
                         "grid grid-cols-1 items-center gap-2",
-                        tabs.length > 0 && "@xl:grid-cols-[1fr_auto]",
+                        // Filters take room from the tabs, so they go beside them later.
+                        tabs.length > 0 &&
+                            (filters ? "@3xl:grid-cols-[1fr_auto]" : "@xl:grid-cols-[1fr_auto]"),
                     )}
                 >
                     {tab && (
@@ -209,32 +257,40 @@ function RangerList<TRecord extends { id: string | number }>({
                             </TabsList>
                         </Tabs>
                     )}
-                    <ButtonGroup className={cn("w-full", tabs.length > 0 && "@xl:w-80")}>
-                        {searchColumns.length > 0 && (
-                            <RangerSearch
-                                ref={searchRef}
-                                noun={noun}
-                                value={search}
-                                onValueChange={setSearch}
-                                onClear={clearSearch}
-                                onEnterList={focusFirst}
+                    <div className="flex min-w-0 items-center gap-2">
+                        {filters}
+                        <ButtonGroup
+                            className={cn(
+                                "w-full min-w-0",
+                                tabs.length > 0 && (filters ? "@3xl:w-64" : "@xl:w-80"),
+                            )}
+                        >
+                            {searchColumns.length > 0 && (
+                                <RangerSearch
+                                    ref={searchRef}
+                                    noun={noun}
+                                    value={search}
+                                    onValueChange={setSearch}
+                                    onClear={clearSearch}
+                                    onEnterList={() => focusRow(0)}
+                                />
+                            )}
+                            <RangerColumnsMenu
+                                columns={columns.filter((column) => column.optional)}
+                                isShown={isShown}
+                                onShownChange={setColumnChoice}
                             />
-                        )}
-                        <RangerColumnsMenu
-                            columns={columns.filter((column) => column.optional)}
-                            isShown={isShown}
-                            onShownChange={setColumnChoice}
-                        />
-                    </ButtonGroup>
+                        </ButtonGroup>
+                    </div>
                 </div>
 
-                {/* The first tab's list leaves and returns on the left, the others' on the right. */}
+                {/* Going to a later tab, its list comes in from the right and the old one leaves on the left. */}
                 <ViewTransition
                     // The same key with no tabs as on the first one, so tabs that arrive after the
                     // list (they can depend on another query) don't remount it.
                     key={onFirstTab ? "" : shownTab?.value}
-                    enter={onFirstTab ? "tab-left" : "tab-right"}
-                    exit={onFirstTab ? "tab-left" : "tab-right"}
+                    enter={slide.forward ? "tab-right" : "tab-left"}
+                    exit={slide.forward ? "tab-left" : "tab-right"}
                     default="none"
                 >
                     <TablePanel>
@@ -257,7 +313,7 @@ function RangerList<TRecord extends { id: string | number }>({
                                 // Narrow, a cell can hold several links, so the focused one is underlined.
                                 className="[&_:focus-visible]:ring-0 [&_:focus-visible]:outline-none @max-xl:[&_a:focus-visible:not([data-row-link])]:underline"
                             >
-                                {rows.map((record) => (
+                                {rows.slice(0, rowLimit).map((record) => (
                                     <RangerRow
                                         key={record.id}
                                         record={record}
@@ -299,7 +355,9 @@ function RangerList<TRecord extends { id: string | number }>({
                                             ) : (
                                                 <Empty>
                                                     <EmptyDescription>
-                                                        {(records.length === 0 && emptyMessage) ||
+                                                        {shownTab?.emptyMessage ||
+                                                            (records.length === 0 &&
+                                                                emptyMessage) ||
                                                             `No ${shownTab?.noun ?? noun}`}
                                                     </EmptyDescription>
                                                 </Empty>
@@ -311,6 +369,13 @@ function RangerList<TRecord extends { id: string | number }>({
                         </Table>
                     </TablePanel>
                 </ViewTransition>
+                {rows.length > rowLimit && (
+                    <div className="flex justify-center">
+                        <Button variant="outline" onClick={showMore}>
+                            Show more
+                        </Button>
+                    </div>
+                )}
             </div>
         </div>
     );
@@ -383,24 +448,27 @@ function RangerRow<TRecord>({
             )}
         >
             <TableCell className={cn(CELL_CLASS, "py-2.5 @xl:py-2")}>
-                <div className="truncate" data-search={firstColumn?.search && ""}>
-                    {link ? (
-                        <Link
-                            data-row-link
-                            href={link.href}
-                            transitionTypes={DRILL_DOWN}
-                            onNavigate={handleNavigate}
-                            className="font-medium hover:underline"
-                        >
-                            {link.sharedName ? (
-                                <SharedName name={link.sharedName}>{first}</SharedName>
-                            ) : (
-                                first
-                            )}
-                        </Link>
-                    ) : (
-                        first
-                    )}
+                <div className="flex items-center gap-2">
+                    <div className="truncate" data-search={firstColumn?.search && ""}>
+                        {link ? (
+                            <Link
+                                data-row-link
+                                href={link.href}
+                                transitionTypes={DRILL_DOWN}
+                                onNavigate={handleNavigate}
+                                className="font-medium hover:underline"
+                            >
+                                {link.sharedName ? (
+                                    <SharedName name={link.sharedName}>{first}</SharedName>
+                                ) : (
+                                    first
+                                )}
+                            </Link>
+                        ) : (
+                            first
+                        )}
+                    </div>
+                    {link?.badges}
                 </div>
                 {otherColumns
                     .filter((column) => column.stacked)
@@ -420,7 +488,10 @@ function RangerRow<TRecord>({
                     data-search={column.search && ""}
                     className={cn(
                         CELL_CLASS,
-                        "hidden truncate @xl:table-cell",
+                        "truncate",
+                        column.pinned
+                            ? "w-32 pr-4 text-right @xl:text-left"
+                            : "hidden @xl:table-cell",
                         link && "text-muted-foreground",
                     )}
                 >

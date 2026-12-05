@@ -5,12 +5,14 @@
 "use client";
 
 import { BookPlusIcon } from "lucide-react";
+import type { Route } from "next";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useRef } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SharedName } from "@/components/drilldown-transition";
 import { SkillGroupLink } from "@/components/entity-links/skill-group-link";
 import { ObjectIcons } from "@/components/icons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -28,6 +30,7 @@ import { type MenuActionProps } from "@/components/ui/menu-action";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { ActionsCard, RecordCardMenu } from "@/components/ui/record-card-actions";
 import { SkillPackageAvailabilityBadge } from "@/components/ui/status-badge";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
@@ -50,6 +53,19 @@ export function SkillTrack_Package_Content({ skillPackageId }: { skillPackageId:
             skillPackageId,
         }),
     );
+
+    // Back to the tab this package is listed on.
+    const listRoute = scopedRoute(
+        {
+            organization: "/orgs/[slug]/skill-track/packages",
+            team: "/teams/[slug]/skill-track/packages",
+        },
+        {},
+    );
+    const listHref = (
+        skillPackage.subscription ? listRoute : `${listRoute}?tab=available`
+    ) as Route;
+    useBackHotkey(listHref, "Packages");
 
     // Only a subscriber can see a withdrawn (unpublished, archived or deleted) package: it can
     // leave it, but not subscribe again.
@@ -87,25 +103,14 @@ export function SkillTrack_Package_Content({ skillPackageId }: { skillPackageId:
     return (
         <>
             <Saratoga.Root>
-                <Saratoga.Breadcrumbs
-                    items={[
-                        {
-                            label: "Packages",
-                            href: scopedRoute(
-                                {
-                                    organization: "/orgs/[slug]/skill-track/packages",
-                                    team: "/teams/[slug]/skill-track/packages",
-                                },
-                                {},
-                            ),
-                        },
-                    ]}
-                />
+                <Saratoga.Breadcrumbs drillUp items={[{ label: "Packages", href: listHref }]} />
                 <Saratoga.Header>
                     <Saratoga.Title
                         badges={<SkillPackageAvailabilityBadge skillPackage={skillPackage} />}
                     >
-                        {skillPackage.name}
+                        <SharedName name={`skill-package-name-${skillPackage.id}`}>
+                            {skillPackage.name}
+                        </SharedName>
                     </Saratoga.Title>
                 </Saratoga.Header>
                 {withdrawn && (

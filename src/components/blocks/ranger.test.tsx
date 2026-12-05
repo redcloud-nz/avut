@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
+import { Switch } from "@/components/ui/switch";
+
 import { Ranger } from "./ranger";
 
 // Next's App Router brings its own React, which has ViewTransition. The installed one doesn't.
@@ -167,6 +169,37 @@ describe("Ranger.List search and tabs", () => {
         expect(await screen.findByText("Drill")).toBeTruthy();
     });
 
+    it("opens on the default tab, with the columns and empty message of each tab", async () => {
+        const onUrlUpdate = vi.fn();
+        renderList(
+            {
+                records: ITEMS.filter((item) => item.status === "Archived"),
+                rowLink,
+                defaultTab: "archived",
+                tabs: TABS!.map((tab) => ({ ...tab, emptyMessage: `Nothing ${tab.value}.` })),
+                columns: [
+                    { id: "name", header: "Name", cell: (item) => item.name },
+                    {
+                        id: "owner",
+                        header: "Owner",
+                        cell: (item) => item.owner,
+                        tabs: ["archived"],
+                    },
+                ],
+            },
+            onUrlUpdate,
+        );
+        expect(names()).toEqual(["Drill"]);
+        expect(screen.getByRole("columnheader", { name: "Owner" })).toBeTruthy();
+
+        fireEvent.mouseDown(screen.getByRole("tab", { name: /Active/ }), { button: 0 });
+        expect(await screen.findByText("Nothing active.")).toBeTruthy();
+        expect(screen.queryByRole("columnheader", { name: "Owner" })).toBeNull();
+        await vi.waitFor(() =>
+            expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe("?tab=active"),
+        );
+    });
+
     it("says when there are no records", () => {
         renderList({ records: [], emptyMessage: "Nothing issued." });
         expect(screen.getByText("Nothing issued.")).toBeTruthy();
@@ -256,6 +289,27 @@ describe("Ranger.List keyboard", () => {
         expect(focused()).toBe("Ann");
     });
 
+    it("moves between switches, past a row without one", () => {
+        renderList({
+            columns: [
+                { id: "name", header: "Name", cell: (item) => item.name },
+                {
+                    id: "on",
+                    header: "On",
+                    pinned: true,
+                    cell: (item) =>
+                        item.id === "b" ? "Locked" : <Switch aria-label={item.name} />,
+                },
+            ],
+        });
+        const axe = screen.getByRole("switch", { name: "Axe" });
+        axe.focus();
+        fireEvent.click(axe);
+        expect(axe.getAttribute("aria-checked")).toBe("true");
+        press("ArrowDown");
+        expect(document.activeElement).toBe(screen.getByRole("switch", { name: "Cup" }));
+    });
+
     it("is one tab stop, back at the first link after focus leaves", () => {
         renderList({ columns: linkColumns });
         const tabStops = () =>
@@ -286,6 +340,30 @@ describe("Ranger.List keyboard", () => {
         searchBox().focus();
         press("ArrowDown");
         expect(focused()).toBe("Bag");
+    });
+
+    it("shows more rows on request, moving to the first new one", () => {
+        renderList({ rowLink, pageSize: 2 });
+        expect(names()).toEqual(["Axe", "Bag"]);
+        fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+        expect(names()).toEqual(["Axe", "Bag", "Cup", "Drill"]);
+        expect(focused()).toBe("Cup");
+        expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+
+        // Search looks past the first page.
+        cleanup();
+        renderList({ rowLink, pageSize: 2 });
+        fireEvent.change(searchBox(), { target: { value: "drill" } });
+        expect(names()).toEqual(["Drill"]);
+    });
+
+    it("shows enough rows to focus the link last followed", () => {
+        const { unmount } = renderList({ rowLink, pageSize: 2 });
+        fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+        fireEvent.click(screen.getByText("Cup"));
+        unmount();
+        renderList({ rowLink, pageSize: 2 });
+        expect(focused()).toBe("Cup");
     });
 
     it("doesn't count a right-click as following a link", () => {
