@@ -160,9 +160,9 @@ issue (#565).
 
 ## Parked
 
-- The person page's Team Memberships card lists teams that are in the Rubbish bin: `listTeamMemberships`
+- #658: the person page's Team Memberships card lists teams that are in the Rubbish bin: `listTeamMemberships`
   doesn't filter on the team's status (`src/modules/org-admin/components/personnel/team-memberships.tsx`).
-- Changing a team's memberships doesn't refresh `listTeamMemberships` read with only `organizationId`
+- #659: changing a team's memberships doesn't refresh `listTeamMemberships` read with only `organizationId`
   (the filters in `src/client/teams-effects.ts` add `teamId` or `personId`), so Skill Track's change
   personnel dialog (`change-session-personnel.tsx`) can be up to 10 minutes out of date.
 
