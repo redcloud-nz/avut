@@ -10,12 +10,8 @@ import { toast } from "sonner";
 
 import { useMutation, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 
-import { isOwnVersion, keepLatestAnswers } from "@/client/i3-audit-answers";
-import {
-    i3AuditCampaignsEffects,
-    refetchRequestForm,
-    saveRequestFormMutation,
-} from "@/client/i3-audit-campaigns-effects";
+import { showChangedElsewhere, workingCopyQuery } from "@/client/i3-audit-answers";
+import { i3AuditCampaignsEffects, refetchRequestForm } from "@/client/i3-audit-campaigns-effects";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { MutationButton } from "@/components/ui/button";
 import {
@@ -32,9 +28,9 @@ import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { useVisitKey } from "@/hooks/use-visit-key";
 import type { I3AuditRequestId } from "@/lib/schemas/i3-audit";
-import { trpc, type RouterOutput } from "@/trpc/client";
+import { trpc, type RouterInput, type RouterOutput } from "@/trpc/client";
 
-import { D4HI3Module_OfficerAudit_Form, toastAnswersReplaced } from "../audits/officer-audit-form";
+import { D4HI3Module_OfficerAudit_Form } from "../audits/officer-audit-form";
 
 type RequestForm = RouterOutput["i3AuditCampaigns"]["getRequestForm"];
 
@@ -56,12 +52,10 @@ export function D4HI3Module_AuditCampaign_RequestAudit_Content({
             organizationId: organization.id,
             requestId,
         }),
-        // Kept while the form isn't showing. If it were dropped, Back could restore the answers from the
-        // page's first load, and the next save would overwrite everything entered since.
-        gcTime: Infinity,
-        // The officer may have changed it on another device.
+        // The officer may have changed it on another device, Back can restore the page's first load,
+        // and a reload can read the form before the save sent on leaving lands.
+        refetchOnMount: "always",
         refetchOnWindowFocus: "always",
-        structuralSharing: keepLatestAnswers,
     });
 
     return (
@@ -112,26 +106,31 @@ function RequestAudit({ requestId, form }: { requestId: I3AuditRequestId; form: 
         !!user &&
         latest.officer?.id === user.id;
 
-    /** After a CONFLICT, once the form has been refetched. Not if it's no longer theirs. */
-    function showChangedElsewhere(client: QueryClient): boolean {
-        const latest = client.getQueryData(
-            trpc.i3AuditCampaigns.getRequestForm.queryKey({
-                organizationId: organization.id,
-                requestId,
-            }),
-        );
-        if (!latest || !holdsDraft(latest) || isOwnVersion(latest.version)) return false;
-        toastAnswersReplaced();
-        return true;
+    /**
+     * After a save or submit was refused: show the latest answers, or the card that says who has the
+     * form now.
+     *
+     * @returns whether the officer still has it, and it was changed somewhere else.
+     */
+    async function handleRefused(
+        client: QueryClient,
+        variables: RouterInput["i3AuditCampaigns"]["saveRequestForm"],
+    ): Promise<boolean> {
+        const latest = await refetchRequestForm(client, variables);
+        if (!latest) return false;
+        if (!holdsDraft(latest)) {
+            client.setQueryData(workingCopyQuery(requestId).queryKey, null);
+            return false;
+        }
+        return showChangedElsewhere(client, requestId, variables.version, latest.version);
     }
 
     const save = useMutation(
-        saveRequestFormMutation({
-            onError(error, _variables, _result, { client }) {
-                // Refused: the form has been refetched. It has the latest answers, or the card says
-                // who has it now.
-                if (error.data?.code === "CONFLICT") showChangedElsewhere(client);
+        trpc.i3AuditCampaigns.saveRequestForm.mutationOptions({
+            meta: { effects: i3AuditCampaignsEffects.saveRequestForm },
+            async onError(error, variables, _result, { client }) {
                 if (error.data?.code === "CONFLICT" || error.data?.code === "NOT_FOUND") {
+                    await handleRefused(client, variables);
                     logger.warn("Audit save refused", error.message);
                     return;
                 }
@@ -144,9 +143,8 @@ function RequestAudit({ requestId, form }: { requestId: I3AuditRequestId; form: 
         trpc.i3AuditCampaigns.submitRequestForm.mutationOptions({
             meta: { effects: i3AuditCampaignsEffects.submitRequestForm, navigates: true },
             async onError(error, variables, _result, { client }) {
-                if (error.data?.code === "CONFLICT") {
-                    await refetchRequestForm(client, variables);
-                    if (showChangedElsewhere(client)) return;
+                if (error.data?.code === "CONFLICT" && (await handleRefused(client, variables))) {
+                    return;
                 }
                 logger.error("Failed to submit the audit", error.message);
                 toast.error(`Failed to submit the audit: ${error.message}`);
@@ -171,6 +169,7 @@ function RequestAudit({ requestId, form }: { requestId: I3AuditRequestId; form: 
 
     return (
         <D4HI3Module_OfficerAudit_Form
+            formId={requestId}
             subject={{
                 memberName: form.memberName,
                 teamName: form.campaign.d4hTeamName,

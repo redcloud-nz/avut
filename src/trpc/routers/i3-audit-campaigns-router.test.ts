@@ -292,11 +292,12 @@ describe("i3AuditCampaignsRouter", () => {
         const requestId = I3AuditRequestId.create();
         const formData: I3AuditResponseData = { held: {}, missing: {}, extras: [], comments: "" };
 
-        /** Every procedure, with the `i3Audit` actions decision 3 of the plan maps it to. */
         const version = {
             savedAt: new Date(),
             save: { sessionId: I3AuditSessionId.create(), number: 1 },
         };
+
+        /** Every procedure, with the `i3Audit` actions decision 3 of the plan maps it to. */
         const procedures: Record<
             string,
             { needs: I3AuditAction[]; call: (caller: Caller) => Promise<unknown> }

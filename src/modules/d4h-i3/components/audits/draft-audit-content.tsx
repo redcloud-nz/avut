@@ -11,8 +11,8 @@ import { toast } from "sonner";
 
 import { useMutation, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 
-import { isOwnVersion, keepLatestAnswers } from "@/client/i3-audit-answers";
-import { i3AuditsEffects, refetchDraft, saveDraftMutation } from "@/client/i3-audits-effects";
+import { showChangedElsewhere } from "@/client/i3-audit-answers";
+import { i3AuditsEffects, refetchDraft } from "@/client/i3-audits-effects";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { trpcErrorCode } from "@/components/errors/describe-error";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,9 +21,9 @@ import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { useVisitKey } from "@/hooks/use-visit-key";
 import type { FormInstanceId } from "@/lib/schemas/form-instance";
-import { trpc, type RouterOutput } from "@/trpc/client";
+import { trpc, type RouterInput, type RouterOutput } from "@/trpc/client";
 
-import { D4HI3Module_OfficerAudit_Form, toastAnswersReplaced } from "./officer-audit-form";
+import { D4HI3Module_OfficerAudit_Form } from "./officer-audit-form";
 
 /**
  * One of the caller's standalone audits, as they fill it in. A draft submitted or discarded since
@@ -79,16 +79,14 @@ function DraftAudit({ formInstanceId }: { formInstanceId: FormInstanceId }) {
 
     const { data: draft, error } = useSuspenseQuery({
         ...trpc.i3Audits.getDraft.queryOptions({ organizationId: organization.id, formInstanceId }),
-        // Kept while the form isn't showing. If it were dropped, Back could restore the answers from the
-        // page's first load, and the next save would overwrite everything entered since.
-        gcTime: Infinity,
-        // The officer may have changed it on another device.
+        // The officer may have changed it on another device, Back can restore the page's first load,
+        // and a reload can read the form before the save sent on leaving lands.
+        refetchOnMount: "always",
         refetchOnWindowFocus: "always",
-        structuralSharing: keepLatestAnswers,
     });
 
-    // Kept, because neither sign lasts: a failed refetch leaves the old draft in `data`, and a later
-    // save clears the error as it writes to the cache. A draft that's gone never comes back.
+    // Kept, because a failed refetch leaves the old draft in `data`, and the form can find out first. A
+    // draft that's gone never comes back.
     const [gone, setGone] = useState(false);
     if (!gone && trpcErrorCode(error) === "NOT_FOUND") setGone(true);
 
@@ -117,29 +115,38 @@ function DraftAudit_Form({
     const router = useRouter();
     const scopedRoute = useScopedRoute();
 
-    /** After a CONFLICT, once the draft has been refetched. */
-    function showChangedElsewhere(client: QueryClient): boolean {
-        const latest = client.getQueryData(
-            trpc.i3Audits.getDraft.queryKey({
-                organizationId: organization.id,
-                formInstanceId: draft.id,
-            }),
+    /**
+     * After a save or submit was refused: show the latest answers.
+     *
+     * @returns whether the draft was changed somewhere else.
+     */
+    async function handleRefused(
+        client: QueryClient,
+        variables: RouterInput["i3Audits"]["saveDraft"],
+    ): Promise<boolean> {
+        const latest = await refetchDraft(client, variables);
+        return (
+            !!latest && showChangedElsewhere(client, draft.id, variables.version, latest.version)
         );
-        if (!latest || isOwnVersion(latest.version)) return false;
-        toastAnswersReplaced();
-        return true;
     }
 
     const save = useMutation(
-        saveDraftMutation({
-            onError(error, _variables, _result, { client }) {
-                if (error.data?.code === "CONFLICT" && showChangedElsewhere(client)) {
+        trpc.i3Audits.saveDraft.mutationOptions({
+            meta: { effects: i3AuditsEffects.saveDraft },
+            async onError(error, variables, _result, { client }) {
+                if (error.data?.code === "CONFLICT" && (await handleRefused(client, variables))) {
                     logger.warn("Draft audit save refused", error.message);
                     return;
                 }
                 if (error.data?.code === "NOT_FOUND") {
                     logger.warn("Draft audit save refused", error.message);
                     onGone();
+                    void refetchDraft(client, variables);
+                    void client.invalidateQueries(
+                        trpc.i3Audits.listDrafts.queryFilter({
+                            organizationId: variables.organizationId,
+                        }),
+                    );
                     return;
                 }
                 logger.error("Failed to save the draft audit", error.message);
@@ -151,9 +158,8 @@ function DraftAudit_Form({
         trpc.i3Audits.submitDraft.mutationOptions({
             meta: { effects: i3AuditsEffects.submitDraft, navigates: true },
             async onError(error, variables, _result, { client }) {
-                if (error.data?.code === "CONFLICT") {
-                    await refetchDraft(client, variables);
-                    if (showChangedElsewhere(client)) return;
+                if (error.data?.code === "CONFLICT" && (await handleRefused(client, variables))) {
+                    return;
                 }
                 logger.error("Failed to submit the audit", error.message);
                 toast.error(`Failed to submit the audit: ${error.message}`);
@@ -169,6 +175,7 @@ function DraftAudit_Form({
 
     return (
         <D4HI3Module_OfficerAudit_Form
+            formId={draft.id}
             subject={{
                 memberName: draft.memberName,
                 teamName: draft.d4hTeamName,

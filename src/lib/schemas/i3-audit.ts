@@ -231,14 +231,17 @@ export type I3AuditResponseData = z.infer<typeof I3AuditResponseData>;
 
 // Which answers an officer's form is based on
 
-/** One load of the app in a browser tab. Not a record, so not branded. */
+/** One working copy of a form's answers, in a browser tab. Not a record, so not branded. */
 export const I3AuditSessionId = {
     schema: zodNanoId16("I3AuditSessionId expected"),
 
     create: (): string => nanoId16(),
 } as const;
 
-/** One save from an officer's form. A session numbers its saves in the order it sends them. */
+/**
+ * One save from an officer's form. A session numbers its saves in the order it sends them, and each
+ * has every edit the ones before it had.
+ */
 export const I3AuditSave = z.object({
     sessionId: I3AuditSessionId.schema,
     number: z.number().int().positive(),
@@ -258,7 +261,7 @@ export type I3AuditAnswersVersion = z.infer<typeof I3AuditAnswersVersion>;
 
 /**
  * The version of answers an officer's form has sent: the save itself, and `savedAt` of the version
- * the form started from, until the server answers with its own.
+ * the form started from. The server answers with its own `savedAt`.
  */
 export const I3AuditSaveVersion = I3AuditAnswersVersion.extend({ save: I3AuditSave });
 

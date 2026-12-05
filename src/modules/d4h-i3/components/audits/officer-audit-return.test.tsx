@@ -8,11 +8,22 @@ import { toast as sonner } from "sonner";
 import superjson from "superjson";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { dehydrate, HydrationBoundary, QueryClientProvider } from "@tanstack/react-query";
+import {
+    dehydrate,
+    HydrationBoundary,
+    QueryClientProvider,
+    type DehydratedState,
+} from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { FormInstanceId } from "@/lib/schemas/form-instance";
-import { I3AuditCampaignId, I3AuditRequestId, I3AuditSessionId } from "@/lib/schemas/i3-audit";
+import {
+    I3AuditCampaignId,
+    I3AuditRequestId,
+    I3AuditSessionId,
+    type I3AuditResponseData,
+    type I3AuditSaveVersion,
+} from "@/lib/schemas/i3-audit";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { TeamId } from "@/lib/schemas/team";
@@ -78,6 +89,30 @@ const draft: RouterOutput["i3Audits"]["getDraft"] = {
 
 const comments = () => screen.getByLabelText("Other comments");
 const edit = (value: string) => fireEvent.change(comments(), { target: { value } });
+const submit = () => fireEvent.click(screen.getByRole("button", { name: "Submit audit" }));
+
+type Write = { formData: I3AuditResponseData; version: I3AuditSaveVersion };
+
+/** The saves and submits sent so far. */
+const writes = () =>
+    vi
+        .mocked(fetch)
+        .mock.calls.filter(([, init]) => init?.method === "POST")
+        .map(([, init]) => superjson.deserialize<Write>(JSON.parse(String(init?.body))[0]));
+
+const answered = (data: unknown) =>
+    Response.json([{ result: { data: superjson.serialize(data) } }]);
+const failed = (code: "CONFLICT" | "INTERNAL_SERVER_ERROR", message: string) =>
+    Response.json([
+        {
+            error: superjson.serialize({
+                message,
+                code: code === "CONFLICT" ? -32009 : -32603,
+                data: { code, httpStatus: code === "CONFLICT" ? 409 : 500 },
+            }),
+        },
+    ]);
+const refused = () => failed("CONFLICT", "This audit was changed somewhere else.");
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -140,7 +175,7 @@ describe("returning to an officer's audit form with Back", () => {
     });
 });
 
-describe.each([
+const kinds = [
     {
         kind: "a campaign member's audit",
         key: requestFormKey,
@@ -155,15 +190,20 @@ describe.each([
         query: "i3Audits.getDraft",
         content: <D4HI3Module_DraftAudit_Content formInstanceId={formInstanceId} />,
     },
-])("$kind changed on another device while it's open", ({ key, data, query, content }) => {
-    const newer = {
-        ...data,
-        answers: { ...data.answers, comments: "from the other device" },
-        version: {
-            savedAt: new Date("2026-12-01T10:00:00Z"),
-            save: { sessionId: I3AuditSessionId.create(), number: 1 },
-        },
-    };
+];
+
+/** What another device saved. */
+const changed = {
+    answers: { ...form.answers, comments: "from the other device" },
+    version: {
+        savedAt: new Date("2026-12-01T10:00:00Z"),
+        save: { sessionId: I3AuditSessionId.create(), number: 1 },
+    },
+};
+
+describe.each(kinds)("$kind changed on another device while it's open", (kind) => {
+    const { key, data, query, content } = kind;
+    const newer = { ...data, ...changed };
 
     function open() {
         const client = makeQueryClient();
@@ -193,29 +233,19 @@ describe.each([
         await receive(newer);
         expect(comments()).toHaveValue("typed here");
         await act(() => vi.advanceTimersByTimeAsync(3000));
-        expect(fetch).toHaveBeenCalledOnce();
+        expect(writes()).toHaveLength(1);
         await receive({ ...newer, version: { ...newer.version, savedAt: new Date() } });
         expect(comments()).toHaveValue("typed here");
     });
 
     it.each([
         ["save", () => {}],
-        ["submit", () => fireEvent.click(screen.getByRole("button", { name: "Submit audit" }))],
+        ["submit", submit],
     ])("shows the newer answers, and says so, once a %s is refused", async (_, send) => {
         const toastError = vi.spyOn(sonner, "error");
         const toast = vi.spyOn(sonner, "info");
         vi.mocked(fetch).mockImplementation(async (url) =>
-            Response.json([
-                String(url).includes(query)
-                    ? { result: { data: superjson.serialize(newer) } }
-                    : {
-                          error: superjson.serialize({
-                              message: "This audit was changed somewhere else.",
-                              code: -32009,
-                              data: { code: "CONFLICT", httpStatus: 409 },
-                          }),
-                      },
-            ]),
+            String(url).includes(query) ? answered(newer) : refused(),
         );
         open();
         edit("typed here");
@@ -230,6 +260,116 @@ describe.each([
         expect(toastError).not.toHaveBeenCalled();
         // The refused edits aren't sent again.
         await act(() => vi.advanceTimersByTimeAsync(10_000));
-        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(writes()).toHaveLength(1);
+    });
+
+    it("keeps refused edits until the newer answers have been read", async () => {
+        const toast = vi.spyOn(sonner, "info");
+        let current: unknown = data;
+        vi.mocked(fetch).mockImplementation(async (url) =>
+            String(url).includes(query) ? answered(current) : refused(),
+        );
+        const receive = open();
+        edit("typed here");
+        await act(() => vi.advanceTimersByTimeAsync(3000));
+        expect(writes()).toHaveLength(1);
+        await receive(newer);
+        expect(comments()).toHaveValue("typed here");
+        expect(toast).not.toHaveBeenCalled();
+
+        current = newer;
+        edit("typed here too");
+        await act(() => vi.advanceTimersByTimeAsync(3000));
+        expect(comments()).toHaveValue("from the other device");
+        expect(toast).toHaveBeenCalledOnce();
+    });
+});
+
+describe.each(kinds)("$kind left with answers the server doesn't have", (kind) => {
+    const { key, data, query, content } = kind;
+
+    /** Opens the form. Returns a function that leaves it and comes back by a link. */
+    function open() {
+        const client = makeQueryClient();
+        /** Every visit by a link hydrates the server's answers, as a newer read. */
+        const visit = () => {
+            const server = makeQueryClient();
+            server.setQueryData<unknown>(key, data);
+            const payload: DehydratedState = dehydrate(server);
+            return render(
+                <QueryClientProvider client={client}>
+                    <HydrationBoundary state={payload}>{content}</HydrationBoundary>
+                </QueryClientProvider>,
+            );
+        };
+        let current = visit();
+        return async () => {
+            current.unmount();
+            await act(() => vi.advanceTimersByTimeAsync(1000));
+            current = visit();
+            await act(() => vi.advanceTimersByTimeAsync(0));
+        };
+    }
+
+    /** The server takes every write but the first, which waits for the returned function's response. */
+    function holdFirstWrite() {
+        let current: unknown = data;
+        const first = Promise.withResolvers<Response>();
+        vi.mocked(fetch).mockImplementation(async (url) => {
+            if (String(url).includes(query)) return answered(current);
+            const sent = writes();
+            if (sent.length === 1) return first.promise;
+            const { formData: answers, version } = sent[sent.length - 1];
+            const saved = { ...version, savedAt: new Date() };
+            current = { ...data, answers, version: saved };
+            return answered(saved);
+        });
+        return async (response: Response) => {
+            first.resolve(response);
+            await act(() => vi.advanceTimersByTimeAsync(3000));
+        };
+    }
+    const lastSaved = () => writes().at(-1)?.formData.comments;
+
+    it("keeps the answers of a submit that fails after the officer is back", async () => {
+        const answerSubmit = holdFirstWrite();
+        const leaveAndReturn = open();
+        edit("submitted");
+        submit();
+        await leaveAndReturn();
+        expect(comments()).toHaveValue("submitted");
+
+        await answerSubmit(failed("INTERNAL_SERVER_ERROR", "Down"));
+        expect(comments()).toHaveValue("submitted");
+        expect(lastSaved()).toBe("submitted");
+    });
+
+    it("keeps the answers of a submit overtaken by a save after the officer is back", async () => {
+        const toast = vi.spyOn(sonner, "info");
+        const answerSubmit = holdFirstWrite();
+        const leaveAndReturn = open();
+        edit("submitted");
+        submit();
+        await leaveAndReturn();
+        edit(`${(comments() as HTMLTextAreaElement).value}, and more`);
+        await act(() => vi.advanceTimersByTimeAsync(3000));
+
+        await answerSubmit(refused());
+        expect(comments()).toHaveValue("submitted, and more");
+        expect(lastSaved()).toBe("submitted, and more");
+        expect(toast).not.toHaveBeenCalled();
+    });
+
+    it("keeps the answers of a failed save when a return reads older ones", async () => {
+        vi.mocked(fetch).mockImplementation(async (url) =>
+            String(url).includes(query) ? answered(data) : failed("INTERNAL_SERVER_ERROR", "Down"),
+        );
+        const leaveAndReturn = open();
+        edit("typed here");
+        await act(() => vi.advanceTimersByTimeAsync(3000));
+        // The first return hydrates the older answers once the form is up, so the second finds them.
+        await leaveAndReturn();
+        await leaveAndReturn();
+        expect(comments()).toHaveValue("typed here");
     });
 });

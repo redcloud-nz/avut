@@ -3,12 +3,18 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
-/**
- * Versions of the answers in an officer's I3 audit form, so one that's out of date can't overwrite
- * newer answers. `basedOnCurrent` in `src/server/services/i3-officer-audits.ts` is the server's side.
- */
+"use client";
 
-import { replaceEqualDeep } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { toast } from "sonner";
+
+import {
+    queryOptions,
+    skipToken,
+    useQuery,
+    useQueryClient,
+    type QueryClient,
+} from "@tanstack/react-query";
 
 import {
     I3AuditSessionId,
@@ -17,40 +23,125 @@ import {
     type I3AuditSaveVersion,
 } from "@/lib/schemas/i3-audit";
 
-type VersionedForm = { answers: I3AuditResponseData; version: I3AuditAnswersVersion };
+/**
+ * An officer's working copy of a form's answers. Every edit, save and submit goes through it,
+ * however often the officer leaves the form and comes back, so each save has everything the ones
+ * before it had. The server relies on that (`basedOnCurrent` in
+ * `src/server/services/i3-officer-audits.ts`).
+ */
+type WorkingCopy = {
+    sessionId: string;
+    /** When the answers it started from were saved. */
+    startedFrom: Date;
+    answers: I3AuditResponseData;
+    /** Whether the server might not have `answers`. */
+    unsaved: boolean;
+    /** How many saves and submits have been sent. */
+    sentCount: number;
+};
 
-// Made on first use, so never during a server render.
-let sessionId: string | undefined;
-let saveCount = 0;
+/**
+ * Holds a form's working copy until the app is reloaded. Nothing fetches it, so unlike the form's
+ * own query, no refetch or hydration can put older answers in it. Null once it's been dropped.
+ */
+export const workingCopyQuery = (formId: string) =>
+    queryOptions<WorkingCopy | null>({
+        queryKey: ["i3-audit-working-copy", formId],
+        queryFn: skipToken,
+        gcTime: Infinity,
+    });
 
-/** The version to send with a save or submit of a form that started from the one saved at `savedAt`. */
-export function nextSaveVersion(savedAt: Date): I3AuditSaveVersion {
-    sessionId ??= I3AuditSessionId.create();
-    return { savedAt, save: { sessionId, number: ++saveCount } };
+/** Whether a version is newer than what a session started from, and not the session's own. */
+function isFromElsewhere(
+    { save, savedAt }: I3AuditAnswersVersion,
+    { sessionId, startedFrom }: Pick<WorkingCopy, "sessionId" | "startedFrom">,
+): boolean {
+    return save?.sessionId !== sessionId && savedAt > startedFrom;
 }
 
-/** Whether the answers came from a save this session sent. */
-export function isOwnVersion({ save }: I3AuditAnswersVersion): boolean {
-    return save !== null && save.sessionId === sessionId;
-}
-
-/** Whether `a` has edits `b` doesn't. This session's own count from when they're sent. */
-function isLater(a: I3AuditAnswersVersion, b: I3AuditAnswersVersion): boolean {
-    if (a.save && a.save.sessionId === b.save?.sessionId) return a.save.number > b.save.number;
-    return a.savedAt > b.savedAt || (+a.savedAt === +b.savedAt && isOwnVersion(a));
+/** The copy, unless the server's version should replace it. */
+function currentCopy(copy: WorkingCopy | null | undefined, version: I3AuditAnswersVersion) {
+    return copy && (copy.unsaved || !isFromElsewhere(version, copy)) ? copy : null;
 }
 
 /**
- * `structuralSharing` for a query that returns an officer's form: new data never replaces the cached
- * answers with older ones, such as what the server had before a save still on its way.
+ * The working copy of an officer's form. It starts from the answers read from the server, and
+ * starts again when those are newer ones from somewhere else and nothing is unsaved.
  */
-export function keepLatestAnswers(cached: unknown, incoming: unknown): unknown {
-    const old = cached as VersionedForm | undefined;
-    const next = incoming as VersionedForm;
-    return replaceEqualDeep(
-        old,
-        old && isLater(old.version, next.version)
-            ? { ...next, answers: old.answers, version: old.version }
-            : next,
+export function useWorkingCopy(
+    formId: string,
+    { answers, version }: { answers: I3AuditResponseData; version: I3AuditAnswersVersion },
+) {
+    const client = useQueryClient();
+    const { queryKey } = workingCopyQuery(formId);
+    const { data: stored } = useQuery(workingCopyQuery(formId));
+    const copy = currentCopy(stored, version);
+
+    useEffect(() => {
+        client.setQueryData(
+            workingCopyQuery(formId).queryKey,
+            (latest) =>
+                currentCopy(latest, version) ?? {
+                    sessionId: I3AuditSessionId.create(),
+                    startedFrom: version.savedAt,
+                    answers,
+                    unsaved: false,
+                    sentCount: 0,
+                },
+        );
+        // `stored`: one that's dropped is started again.
+    }, [client, formId, answers, version, stored]);
+
+    return {
+        answers: copy?.answers ?? answers,
+        startedFrom: copy?.startedFrom ?? version.savedAt,
+        unsaved: copy?.unsaved ?? false,
+
+        edit(edited: I3AuditResponseData) {
+            client.setQueryData(
+                queryKey,
+                (latest) => latest && { ...latest, answers: edited, unsaved: true },
+            );
+        },
+
+        /** Sends the latest answers, if they're unsaved. They stay unsaved if `write` rejects. */
+        async send(
+            write: (answers: I3AuditResponseData, version: I3AuditSaveVersion) => Promise<unknown>,
+        ) {
+            const sent = client.getQueryData(queryKey);
+            if (!sent?.unsaved) return;
+            const { sessionId, startedFrom } = sent;
+            const number = sent.sentCount + 1;
+            client.setQueryData(queryKey, { ...sent, sentCount: number });
+
+            await write(sent.answers, { savedAt: startedFrom, save: { sessionId, number } });
+            client.setQueryData(queryKey, (latest) =>
+                latest?.sessionId === sessionId && latest.answers === sent.answers
+                    ? { ...latest, unsaved: false }
+                    : latest,
+            );
+        },
+    };
+}
+
+/**
+ * After a save or submit was refused and the form read again: if another session has changed it,
+ * drop the working copy that was sent, so the form shows the latest answers, and say so.
+ *
+ * @returns whether it had been changed.
+ */
+export function showChangedElsewhere(
+    client: QueryClient,
+    formId: string,
+    sent: I3AuditSaveVersion,
+    latest: I3AuditAnswersVersion,
+): boolean {
+    const { sessionId } = sent.save;
+    if (!isFromElsewhere(latest, { sessionId, startedFrom: sent.savedAt })) return false;
+    client.setQueryData(workingCopyQuery(formId).queryKey, (copy) =>
+        copy?.sessionId === sessionId ? null : copy,
     );
+    const message = "This audit was changed somewhere else. Showing the latest answers.";
+    toast.info(message, { id: message });
+    return true;
 }

@@ -44,6 +44,12 @@ export const i3AuditsEffects = createEffects<"i3Audits">()({
         invalidate(trpc.d4hApi.listEquipmentItemContents.queryFilter({ organizationId })),
     ],
     discardDraft: ({ organizationId, formInstanceId }) => draftGone(organizationId, formInstanceId),
+    // The form being filled in doesn't read its answers back (`useWorkingCopy`).
+    saveDraft: ({ organizationId, formInstanceId }) => [
+        invalidate(trpc.i3Audits.getDraft.queryFilter({ organizationId, formInstanceId }), {
+            refetch: false,
+        }),
+    ],
     // The new draft joins the list, unless it was already there.
     startDraft: ({ organizationId }) => [
         invalidate(trpc.i3Audits.listDrafts.queryFilter({ organizationId })),
@@ -57,54 +63,16 @@ export const i3AuditsEffects = createEffects<"i3Audits">()({
 
 /**
  * After a save or submit was refused because the draft has changed: read it as it is now, even if
- * the officer has left its page. Resolves once it's in the cache.
+ * the officer has left its page. Resolves with what's cached then, which is the old draft if the
+ * read failed.
  */
-export function refetchDraft(
+export async function refetchDraft(
     client: QueryClient,
     { organizationId, formInstanceId }: RouterInput["i3Audits"]["getDraft"],
 ) {
-    return client.invalidateQueries({
+    await client.invalidateQueries({
         ...trpc.i3Audits.getDraft.queryFilter({ organizationId, formInstanceId }),
         refetchType: "all",
     });
-}
-
-/**
- * Saves the answers of one of the officer's standalone drafts. As with `saveRequestFormMutation`
- * (`i3-audit-campaigns-effects.ts`), they go into the cached draft as the save is sent, so leaving
- * the form and coming back never seeds it from older answers. A save refused because the draft has
- * changed refetches it; one refused because it's gone, the list too. Then the caller's `onError` runs.
- */
-export function saveDraftMutation({
-    onError,
-}: Pick<
-    NonNullable<Parameters<typeof trpc.i3Audits.saveDraft.mutationOptions>[0]>,
-    "onError"
-> = {}) {
-    return trpc.i3Audits.saveDraft.mutationOptions({
-        async onMutate({ organizationId, formInstanceId, formData, version }, { client }) {
-            const queryKey = trpc.i3Audits.getDraft.queryKey({ organizationId, formInstanceId });
-            // So a refetch already on its way doesn't overwrite these answers with older ones.
-            await client.cancelQueries({ queryKey });
-            client.setQueryData(queryKey, (old) => old && { ...old, answers: formData, version });
-        },
-        // The same answers, with the version the server gave them.
-        onSuccess(version, { organizationId, formInstanceId, formData }, _result, { client }) {
-            const queryKey = trpc.i3Audits.getDraft.queryKey({ organizationId, formInstanceId });
-            client.setQueryData(queryKey, (old) => old && { ...old, answers: formData, version });
-        },
-        async onError(error, variables, result, context) {
-            const { organizationId, formInstanceId } = variables;
-            if (error.data?.code === "CONFLICT") await refetchDraft(context.client, variables);
-            if (error.data?.code === "NOT_FOUND") {
-                void context.client.invalidateQueries(
-                    trpc.i3Audits.getDraft.queryFilter({ organizationId, formInstanceId }),
-                );
-                void context.client.invalidateQueries(
-                    trpc.i3Audits.listDrafts.queryFilter({ organizationId }),
-                );
-            }
-            return onError?.(error, variables, result, context);
-        },
-    });
+    return client.getQueryData(trpc.i3Audits.getDraft.queryKey({ organizationId, formInstanceId }));
 }
