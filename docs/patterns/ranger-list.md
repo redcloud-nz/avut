@@ -4,7 +4,7 @@
 opening it. Every row is on one page, in an order the list sets. Use `Kaga` when people need to sort,
 filter by column or page through the table.
 
-Design: #634. The Invitations list is still to convert: #637.
+Design: #634.
 
 ## The list
 
@@ -15,9 +15,13 @@ Design: #634. The Invitations list is still to convert: #637.
   The whole row is clickable and the first column holds the link, so that column's `cell` returns plain
   text, not an entity link. The other cells hold ordinary entity links. Return `null` for a row with no
   page.
+- **`rowAction`** for a control at the end of a row, like a ⋮ menu or a revoke button. It takes the
+  chevron's place, so it suits a row with no page best, as on the Invitations tab of `users-list.tsx`
+  (`src/modules/org-admin/components/users/`).
 - **No `rowLink`** when rows have no main record. Any links are ordinary entity links in the cells, as in
   `issued-type-content.tsx` (`src/modules/d4h-i3/components/issued-types/`).
-- **`tabs`** in place of a Status column. A tab's `noun` is how it reads in "No archived teams match …".
+- **`tabs`** in place of a Status column, or for two kinds of record on one page (Users and
+  Invitations). Give each column the `tabs` it belongs to; search looks at each tab's own columns. A tab's `noun` is how it reads in "No archived teams match …".
   A status that has no tab of its own goes in `rowLink`'s `badges`, beside the name, as in
   `packages-list.tsx` (`src/modules/skill-track/components/`).
 - **`pageSize`** for a list that keeps growing, which adds **Show more**, and **`filters`** for a control

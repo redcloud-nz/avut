@@ -169,6 +169,28 @@ describe("Ranger.List search and tabs", () => {
         expect(await screen.findByText("Drill")).toBeTruthy();
     });
 
+    it("searches each tab's own columns", () => {
+        renderList({
+            rowLink,
+            tabs: TABS,
+            columns: [
+                { id: "name", header: "Name", cell: (item) => item.name, search: (i) => i.name },
+                {
+                    id: "owner",
+                    header: "Owner",
+                    cell: (item) => item.owner,
+                    search: (item) => item.owner,
+                    tabs: ["archived"],
+                },
+            ],
+        });
+        // Dan owns the Drill, and Owner is only on the Archived tab.
+        fireEvent.change(searchBox(), { target: { value: "dan" } });
+        expect(screen.getByText(/No active items match/)).toBeTruthy();
+        expect(screen.getByText("Search looks at Name.")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Show 1 in Archived" })).toBeTruthy();
+    });
+
     it("opens on the default tab, with the columns and empty message of each tab", async () => {
         const onUrlUpdate = vi.fn();
         renderList(
@@ -234,6 +256,35 @@ describe("Ranger.List rows", () => {
         });
         fireEvent.click(screen.getByRole("button", { name: "Edit Bag" }));
         expect(navigated).not.toHaveBeenCalled();
+    });
+
+    it("ends a row with its action in place of the chevron", () => {
+        renderList({
+            rowLink: (item) => (item.id === "b" ? null : rowLink(item)),
+            rowAction: (item) => item.id === "b" && <button>Menu for {item.name}</button>,
+        });
+        const bag = screen.getByText("Bag").closest("tr")!;
+        expect(within(bag.cells[bag.cells.length - 1]!).getByRole("button").textContent).toBe(
+            "Menu for Bag",
+        );
+        const axe = screen.getByText("Axe").closest("tr")!;
+        expect(axe.cells).toHaveLength(bag.cells.length);
+        expect(within(axe).queryByRole("button")).toBeNull();
+    });
+
+    it("moves past a menu's button on ↓, though the button opens on it", () => {
+        renderList({
+            rowLink,
+            rowAction: (item) => (
+                // As Radix's menu trigger does.
+                <button onKeyDown={(ev) => ev.key === "ArrowDown" && ev.preventDefault()}>
+                    Menu for {item.name}
+                </button>
+            ),
+        });
+        screen.getByRole("button", { name: "Menu for Axe" }).focus();
+        press("ArrowDown");
+        expect(focused()).toBe("Menu for Bag");
     });
 
     it("opens a new tab on cmd-click and middle-click", () => {

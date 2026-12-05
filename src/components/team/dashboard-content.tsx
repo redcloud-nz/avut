@@ -190,7 +190,7 @@ function PendingInvitationsStat() {
             label="Pending Invitations"
             value={invitations.length}
             icon={UserPlusIcon}
-            href={route("/teams/[slug]/admin/invitations", { slug })}
+            href={`${route("/teams/[slug]/admin/users", { slug })}?tab=invitations`}
         />
     );
 }

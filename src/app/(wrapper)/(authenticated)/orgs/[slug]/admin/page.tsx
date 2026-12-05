@@ -47,21 +47,6 @@ export default async function AdminIndex_Page(props: PageProps<`/orgs/[slug]/adm
                                 </Link>
                             </Item>
                         </Protect>
-                        <Protect permissions={{ invitation: ["view"] }}>
-                            <Item variant="outline" asChild>
-                                <Link href={route("/orgs/[slug]/admin/invitations", { slug })}>
-                                    <ItemContent>
-                                        <ItemTitle>Invitations</ItemTitle>
-                                        <ItemDescription>
-                                            Manage your organisation&apos;s invitations.
-                                        </ItemDescription>
-                                    </ItemContent>
-                                    <ItemActions>
-                                        <ChevronRightIcon className="size-4" />
-                                    </ItemActions>
-                                </Link>
-                            </Item>
-                        </Protect>
                         <Item variant="outline" asChild>
                             <Link href={route("/orgs/[slug]/admin/organization", { slug })}>
                                 <ItemContent>
@@ -129,7 +114,7 @@ export default async function AdminIndex_Page(props: PageProps<`/orgs/[slug]/adm
                                     <ItemContent>
                                         <ItemTitle>Users</ItemTitle>
                                         <ItemDescription>
-                                            Manage your organisation&apos;s users.
+                                            Manage your organisation&apos;s users and invitations.
                                         </ItemDescription>
                                     </ItemContent>
                                     <ItemActions>

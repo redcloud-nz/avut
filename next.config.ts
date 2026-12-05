@@ -117,6 +117,17 @@ const nextConfig: NextConfig = {
                 destination: "/orgs/:slug/admin/organization-settings",
                 permanent: true,
             },
+            // Invitations became a tab on Users (#637).
+            {
+                source: "/orgs/:slug/admin/invitations",
+                destination: "/orgs/:slug/admin/users?tab=invitations",
+                permanent: true,
+            },
+            {
+                source: "/teams/:slug/admin/invitations",
+                destination: "/teams/:slug/admin/users?tab=invitations",
+                permanent: true,
+            },
             // Skill Track's Catalogue was renamed Packages (#420).
             {
                 source: "/orgs/:slug/skill-track/catalogue/:path*",
