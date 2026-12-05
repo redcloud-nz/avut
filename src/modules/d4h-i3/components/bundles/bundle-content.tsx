@@ -9,6 +9,7 @@ import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SharedName } from "@/components/drilldown-transition";
 import { ObjectIcons } from "@/components/icons";
 import { Protect } from "@/components/protect";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -17,6 +18,7 @@ import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { RecordStatusBadge } from "@/components/ui/status-badge";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useCurrentScope } from "@/hooks/use-current-scope";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
@@ -43,6 +45,16 @@ export function D4HI3Module_Bundle_Content({ bundleId }: { bundleId: I3BundleId 
         trpc.i3Bundles.getBundle.queryOptions({ organizationId: organization.id, bundleId }),
     );
 
+    const listLabel = readOnly ? "Bundles" : "I3 Bundles";
+    const listHref = scopedRoute(
+        {
+            organization: "/orgs/[slug]/d4h-i3/bundles",
+            team: "/teams/[slug]/d4h-i3/bundles",
+        },
+        {},
+    );
+    useBackHotkey(listHref, listLabel);
+
     // The menu hosts the recover dialog; the banner's button is a second trigger for it.
     const [, setAction] = useQueryState("action", parseAsStringLiteral(["recover"] as const));
 
@@ -50,23 +62,10 @@ export function D4HI3Module_Bundle_Content({ bundleId }: { bundleId: I3BundleId 
 
     return (
         <Saratoga.Root>
-            <Saratoga.Breadcrumbs
-                items={[
-                    {
-                        label: readOnly ? "Bundles" : "I3 Bundles",
-                        href: scopedRoute(
-                            {
-                                organization: "/orgs/[slug]/d4h-i3/bundles",
-                                team: "/teams/[slug]/d4h-i3/bundles",
-                            },
-                            {},
-                        ),
-                    },
-                ]}
-            />
+            <Saratoga.Breadcrumbs drillUp items={[{ label: listLabel, href: listHref }]} />
             <Saratoga.Header>
                 <Saratoga.Title badges={<RecordStatusBadge status={bundle.status} />}>
-                    {bundle.name}
+                    <SharedName name={`i3-bundle-name-${bundle.id}`}>{bundle.name}</SharedName>
                 </Saratoga.Title>
             </Saratoga.Header>
 

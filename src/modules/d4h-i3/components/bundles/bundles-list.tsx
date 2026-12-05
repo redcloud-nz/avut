@@ -4,24 +4,20 @@
  */
 "use client";
 
-import { useMemo } from "react";
-
 import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-    getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
-    useReactTable,
-} from "@tanstack/react-table";
 
-import { Kaga } from "@/components/blocks/kaga";
-import { I3BundleLink } from "@/components/entity-links/i3-bundle-link";
+import { Ranger } from "@/components/blocks/ranger";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { trpc } from "@/trpc/client";
 
+/**
+ * The organization's bundles, each opening its page in the current scope: the org's, or the team's
+ * read-only one, which links on to the comparison with the team's linked D4H team.
+ */
 export function D4HI3Module_BundleList() {
     const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
 
     const { data: bundles } = useSuspenseQuery(
         trpc.i3Bundles.listBundles.queryOptions({
@@ -29,55 +25,43 @@ export function D4HI3Module_BundleList() {
         }),
     );
 
-    type RowData = (typeof bundles)[number];
-
-    const columns = useMemo(
-        () =>
-            Kaga.defineColumns<RowData>((col) => [
-                col.accessor("name", {
-                    header: "Name",
-                    cell: (ctx) => <I3BundleLink bundle={ctx.row.original} />,
-                    enableColumnFilter: false,
-                }),
-                col.accessor("description", {
-                    header: "Description",
-                    cell: (ctx) => ctx.getValue() || "—",
-                    enableColumnFilter: false,
-                    enableSorting: false,
-                }),
-                col.accessor("templateCount", {
-                    header: "Templates",
-                    cell: (ctx) => ctx.getValue(),
-                    enableColumnFilter: false,
-                    enableGlobalFilter: false,
-                    meta: {
-                        headerProps: { className: "text-center" },
-                        cellProps: { className: "text-center" },
-                    },
-                }),
-            ]),
-        [],
-    );
-
-    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
-    const table = useReactTable({
-        data: bundles,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        initialState: {
-            pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
-            sorting: [{ id: "name", desc: false }],
-        },
-    });
-
     return (
-        <div>
-            <Kaga.TableToolbar table={table} />
-            <Kaga.Table table={table} />
-            <Kaga.TablePagination table={table} />
-        </div>
+        <Ranger.List
+            id="i3-bundles"
+            noun="bundles"
+            records={bundles.toSorted((a, b) => a.name.localeCompare(b.name))}
+            rowLink={(bundle) => ({
+                href: scopedRoute(
+                    {
+                        organization: "/orgs/[slug]/d4h-i3/bundles/[bundle_id]",
+                        team: "/teams/[slug]/d4h-i3/bundles/[bundle_id]",
+                    },
+                    { bundle_id: bundle.id },
+                ),
+                sharedName: `i3-bundle-name-${bundle.id}`,
+            })}
+            columns={[
+                {
+                    id: "name",
+                    header: "Name",
+                    cell: (bundle) => bundle.name,
+                    search: (bundle) => bundle.name,
+                    width: 2,
+                },
+                {
+                    id: "description",
+                    header: "Description",
+                    cell: (bundle) => bundle.description || "—",
+                    search: (bundle) => bundle.description,
+                    stacked: true,
+                    width: 3,
+                },
+                {
+                    id: "templates",
+                    header: "Templates",
+                    cell: (bundle) => bundle.templateCount,
+                },
+            ]}
+        />
     );
 }

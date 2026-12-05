@@ -108,7 +108,7 @@ as the worked example.
     stacked). No `queryKey`: the record pages read the list's own query.
   - **Done when:** `npm run check`; both lists work in org scope.
 
-- [ ] **6. D4H I3: Bundles** (`visual`, `mechanical`)
+- [x] **6. D4H I3: Bundles** (`visual`, `mechanical`)
   - **Files:** `src/modules/d4h-i3/components/bundles/{bundles-list,bundle-content}.tsx`, delete
     `team-bundles-list.tsx`, the `d4h-i3/bundles` list and `[bundle_id]` pages in both scopes
   - **Do:** convert, using one list for both scopes with `useScopedRoute`. Columns: Name, Description
