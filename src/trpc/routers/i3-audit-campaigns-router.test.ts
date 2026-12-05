@@ -735,6 +735,7 @@ describe("i3AuditCampaignsRouter", () => {
                 withdrawnAt: null,
                 formStatus: "Draft",
                 officer: null,
+                formSaved: false,
                 status: "Editing",
             });
             expect(check.requests.find((request) => request.id === R.opened)?.auditId).toBeNull();

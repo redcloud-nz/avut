@@ -241,6 +241,11 @@ export type I3AuditRequestSummary = {
     formStatus: string;
     /** The officer holding the form; null while it's the member's, or no one's. */
     officer: UserRef | null;
+    /**
+     * Whether the form instance has been saved since it was created: `isUntouched`'s last check,
+     * so the page can say whether Remove deletes the member or withdraws them.
+     */
+    formSaved: boolean;
     status: I3AuditRequestStatus;
 };
 
@@ -257,18 +262,35 @@ const requestSelect = {
     withdrawnAt: true,
     audit: { select: { id: true, auditor: true, submittedAt: true } },
     formInstance: {
-        select: { formStatus: true, user: { select: { id: true, name: true } } },
+        select: {
+            formStatus: true,
+            createdAt: true,
+            updatedAt: true,
+            user: { select: { id: true, name: true } },
+        },
     },
 } as const;
 
 /** What `requestSelect` reads. */
 type RequestRecord = Omit<
     I3AuditRequestSummary,
-    "id" | "auditId" | "auditedBy" | "submittedAt" | "formStatus" | "officer" | "status"
+    | "id"
+    | "auditId"
+    | "auditedBy"
+    | "submittedAt"
+    | "formStatus"
+    | "officer"
+    | "formSaved"
+    | "status"
 > & {
     id: string;
     audit: { id: string; auditor: I3Auditor; submittedAt: Date } | null;
-    formInstance: { formStatus: string; user: { id: string; name: string } | null };
+    formInstance: {
+        formStatus: string;
+        createdAt: Date;
+        updatedAt: Date;
+        user: { id: string; name: string } | null;
+    };
 };
 
 function toRequestSummary({
@@ -276,7 +298,7 @@ function toRequestSummary({
     formInstance,
     ...request
 }: RequestRecord): I3AuditRequestSummary {
-    const { formStatus, user } = formInstance;
+    const { formStatus, user, createdAt, updatedAt } = formInstance;
     const officer = user && UserRef.schema.parse(user);
     const submittedAt = audit?.submittedAt ?? null;
     return {
@@ -287,6 +309,7 @@ function toRequestSummary({
         submittedAt,
         formStatus,
         officer,
+        formSaved: updatedAt.getTime() !== createdAt.getTime(),
         status: statusOf({ ...request, submittedAt, formStatus, officer }),
     };
 }

@@ -44,14 +44,14 @@ const OFFICER_STATUSES: readonly I3AuditRequestStatus[] = [
 ];
 
 /**
- * The statuses a campaign's members can have, in `STATUS_ORDER`. In a `Member` campaign, only a
- * Draft's are `Unsent`, and only a sent one's can be taken over.
+ * The statuses a campaign's members can have, in `STATUS_ORDER`. A `Member` campaign's members can
+ * have any of them, `Unsent` and `WithOfficer` together.
  */
-export function campaignStatuses(auditor: I3Auditor, isDraft: boolean): I3AuditRequestStatus[] {
+export function campaignStatuses(auditor: I3Auditor): I3AuditRequestStatus[] {
     if (auditor === "Officer") {
         return STATUS_ORDER.filter((status) => OFFICER_STATUSES.includes(status));
     }
-    return STATUS_ORDER.filter((status) => status !== (isDraft ? "WithOfficer" : "Unsent"));
+    return [...STATUS_ORDER];
 }
 
 /** The badge each status renders as. */

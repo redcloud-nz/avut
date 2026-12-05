@@ -65,6 +65,7 @@ const I3AuditRequestSummary = z.object({
     withdrawnAt: z.date().nullable(),
     formStatus: z.string(),
     officer: UserRef.schema.nullable(),
+    formSaved: z.boolean(),
     status: I3AuditRequestStatus,
 });
 

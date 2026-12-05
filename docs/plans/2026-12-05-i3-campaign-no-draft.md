@@ -111,7 +111,7 @@ _Review group A ends._
 
 ### Review group B: UI (`visual`)
 
-- [ ] **5. Campaign page** `visual`
+- [x] **5. Campaign page** `visual` feat(d4h-i3): campaign page without Draft, one Remove, per-member Send (#661)
   - **Files:** `src/modules/d4h-i3/components/audit-campaigns/campaign-content.tsx`, `campaign-labels.ts`, `remove-request-dialog.tsx`, `campaign-resend-dialog.tsx`, `request-audit-content.tsx`, `src/modules/d4h-i3/components/audits/officer-audit-return.test.tsx` if it needs it.
   - **Do:** follow `docs/patterns/detail-page-actions.md` and `docs/patterns/mutation-dialog.md`.
     - No Draft badge, no Sent row on the record card, and no Discard.

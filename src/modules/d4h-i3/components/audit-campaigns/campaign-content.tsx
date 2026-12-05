@@ -91,19 +91,16 @@ function isRequestAction(action: RequestAction | PageAction): action is RequestA
 }
 
 /**
- * A request whose link can be resent: it was sent (or tried), and isn't withdrawn. Read from the
- * delivery status rather than the merged one, which shows progress (Opened, Submitted) over it.
+ * A member who can be emailed their link on their own (decision 12 of the no-Draft plan): anyone
+ * not withdrawn whom D4H has an email for. The ⋮ calls it Send until they've been sent theirs, and
+ * Resend after. Read from the delivery status rather than the merged one, which shows progress
+ * (Opened, Submitted) over it.
  */
-function isResendable(request: {
+function isSendable(request: {
     deliveryStatus: I3AuditDeliveryStatus;
     withdrawnAt: Date | null;
 }): boolean {
-    return (
-        (request.deliveryStatus === "Pending" ||
-            request.deliveryStatus === "Sent" ||
-            request.deliveryStatus === "Failed") &&
-        request.withdrawnAt === null
-    );
+    return request.deliveryStatus !== "NoEmail" && request.withdrawnAt === null;
 }
 
 /** A member whose form an officer can fill in: not withdrawn, nor submitted by the member. */
@@ -148,11 +145,12 @@ function lastActivityOf(request: {
 /**
  * An audit campaign's page: the campaign's record, its members by status, and the members
  * table, which the status strip filters. Hosts the page's dialogs, `?action=add-members` and, on a
- * Draft, `?action=send`; the record card's pencil one, `?action=update`, and its ⋮ ones,
- * `archive` on a sent Active campaign, `restore` on an Archived one and `delete` on any campaign
- * until it has an audit; and the per-request ones, `?action=…&requestId=…`: `view-answers` and, as
- * the member's state allows, `resend`, `remove` (not withdrawn) and `re-add` (withdrawn). An officer fills in a member's form from their row. An `Officer`
- * campaign is never a Draft, and nothing is sent in it.
+ * `Member` campaign with someone left to email, `?action=send`; the record card's pencil one,
+ * `?action=update`, and its ⋮ ones, `archive` on an Active campaign, `restore` on an Archived one
+ * and `delete` on any campaign until it has an audit; and the per-request ones,
+ * `?action=…&requestId=…`: `view-answers` and, as the member's state allows, `resend` (Send or
+ * Resend, for a member with an email), `remove` (not withdrawn) and `re-add` (withdrawn). An
+ * officer fills in a member's form from their row. Nothing is sent in an `Officer` campaign.
  *
  * Only an Active campaign can be changed: on an Archived or Deleted one the write actions are
  * hidden, a notice says why, and a param for one of them is cleared. Each action is also hidden
@@ -202,27 +200,29 @@ export function D4HI3Module_AuditCampaign_Content({
     }
 
     const { auditor } = campaign;
-    const isDraft = campaign.sentAt === null;
-    const statuses = useMemo(() => campaignStatuses(auditor, isDraft), [auditor, isDraft]);
+    const statuses = useMemo(() => campaignStatuses(auditor), [auditor]);
     // Archived and Deleted campaigns are read-only: the server refuses their writes.
     const isActive = campaign.status === "Active";
-    const canArchive = !isDraft && campaign.status === "Active" && mayUpdate;
-    const canRestore = !isDraft && campaign.status === "Archived" && mayUpdate;
+    const canArchive = isActive && mayUpdate;
+    const canRestore = campaign.status === "Archived" && mayUpdate;
     // Submitted audits are kept, and their campaign with them: it can only be archived.
     const hasAudit = campaign.requests.some((request) => request.auditId !== null);
     const canDelete = campaign.status !== "Deleted" && !hasAudit && mayDelete;
     const canAddMembers = isActive && mayUpdate;
-    const canSend = isDraft && isActive && maySend;
+    // Send emails every member who hasn't been sent theirs (`toSendWhere`, decision 9 of the
+    // no-Draft plan); `NoEmail` ones are checked against D4H again, so they count too.
+    const sendCount = campaign.toSend + campaign.toSendNoEmail;
+    const canSend = auditor === "Member" && isActive && maySend && sendCount > 0;
     const canUpdate = isActive && mayUpdate;
     // The per-request actions, before the member's own state (which `RequestMenu` checks).
     const requestActions: RequestActionFlags = useMemo(
         () => ({
-            audit: isActive && !isDraft && mayUpdate,
+            audit: isActive && mayUpdate,
             resend: isActive && auditor === "Member" && maySend,
             remove: isActive && mayUpdate,
             readd: isActive && mayUpdate,
         }),
-        [auditor, isActive, isDraft, maySend, mayUpdate],
+        [auditor, isActive, maySend, mayUpdate],
     );
 
     // The record card's ⋮, hidden-not-disabled: only what the campaign's state allows now.
@@ -253,9 +253,6 @@ export function D4HI3Module_AuditCampaign_Content({
             destructive: true,
         });
     }
-    // A send tries every member of a Draft: `NoEmail` ones are checked against D4H again.
-    const sendCount = campaign.counts.Unsent + campaign.counts.NoEmail;
-    const hasSecondary = canSend || !isDraft;
 
     // A param whose dialog can't open (a stale link, a back navigation, or the action's own
     // success) is cleared, so it can't open the dialog later when the state comes round again.
@@ -263,7 +260,7 @@ export function D4HI3Module_AuditCampaign_Content({
         (action === "add-members" && !canAddMembers) ||
         (action === "send" && !canSend) ||
         (action === "update" && !canUpdate) ||
-        (action === "resend" && !requestActions.resend) ||
+        (action === "resend" && !(requestActions.resend && target && isSendable(target))) ||
         (action === "remove" && !(requestActions.remove && target && isRemovable(target))) ||
         (action === "re-add" && !(requestActions.readd && target && isReaddable(target))) ||
         (action === "archive" && !canArchive) ||
@@ -369,7 +366,8 @@ export function D4HI3Module_AuditCampaign_Content({
     const statusColumn = table.getColumn("status");
     const statusFilter = (statusColumn?.getFilterValue() ?? []) as I3AuditRequestStatus[];
 
-    // A send takes the Not sent status away: a table still filtered to it alone would just be empty.
+    // A filter on a status this campaign's members can't have (one kept from a campaign of the
+    // other kind) would just empty the table.
     const strandedFilter = statusFilter.some((status) => !statuses.includes(status));
     useEffect(() => {
         if (strandedFilter) {
@@ -397,11 +395,9 @@ export function D4HI3Module_AuditCampaign_Content({
                 ]}
             />
             <Saratoga.Header>
-                <Saratoga.Title badges={isDraft && <Badge variant="outline">Draft</Badge>}>
-                    {campaign.name}
-                </Saratoga.Title>
+                <Saratoga.Title>{campaign.name}</Saratoga.Title>
             </Saratoga.Header>
-            <Saratoga.Columns className={hasSecondary ? undefined : "lg:grid-cols-1"}>
+            <Saratoga.Columns>
                 <Saratoga.Column slot="main">
                     <RecordCard
                         label="Audit Campaign"
@@ -459,89 +455,55 @@ export function D4HI3Module_AuditCampaign_Content({
                                     <DataItemTitle>Status</DataItemTitle>
                                     <DataItemValue>{campaign.status}</DataItemValue>
                                 </DataItem>
-                                <DataItem>
-                                    <DataItemTitle>
-                                        {auditor === "Officer" ? "Started" : "Sent"}
-                                    </DataItemTitle>
-                                    <DataItemValue>
-                                        {campaign.sentAt ? (
-                                            <>
-                                                <time
-                                                    dateTime={campaign.sentAt.toISOString()}
-                                                    className="block"
-                                                >
-                                                    {formatDateTime(campaign.sentAt)}
-                                                </time>
-                                                {campaign.sentByName && (
-                                                    <span className="text-muted-foreground">
-                                                        by {campaign.sentByName}
-                                                    </span>
-                                                )}
-                                            </>
-                                        ) : (
-                                            "Draft"
-                                        )}
-                                    </DataItemValue>
-                                </DataItem>
                             </DataList>
                         </CardContent>
                     </RecordCard>
                 </Saratoga.Column>
-                {hasSecondary && (
-                    <Saratoga.Column slot="secondary">
-                        {isDraft ? (
-                            <ActionsCard title="Send">
-                                {/* In the card's body, so a Draft with no members still has one. */}
-                                <p className="text-sm text-muted-foreground">
-                                    {sendCount > 0
-                                        ? "Each member gets an email with their own link."
-                                        : "Add members first, then send each of them their own link."}
-                                </p>
-                                {sendCount > 0 ? (
-                                    <Button
-                                        onClick={() => handlePageActionOpenChange("send", true)}
-                                    >
-                                        <ObjectIcons.Invite /> Send to {sendCount}
-                                    </Button>
-                                ) : null}
-                            </ActionsCard>
-                        ) : (
-                            <ActionsCard
-                                title="Results"
-                                description="What members need, and where their answers differ from D4H."
+                <Saratoga.Column slot="secondary">
+                    {canSend && (
+                        <ActionsCard
+                            title="Send"
+                            description="Email each member who hasn't been sent theirs their own link."
+                        >
+                            <Button onClick={() => handlePageActionOpenChange("send", true)}>
+                                <ObjectIcons.Invite /> Send to {sendCount}
+                            </Button>
+                        </ActionsCard>
+                    )}
+                    <ActionsCard
+                        title="Results"
+                        description="What members need, and where their answers differ from D4H."
+                    >
+                        <Button asChild variant="outline">
+                            <Link
+                                href={scopedRoute(
+                                    {
+                                        organization:
+                                            "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
+                                        team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
+                                    },
+                                    { campaign_id: campaign.id },
+                                )}
                             >
-                                <Button asChild variant="outline">
-                                    <Link
-                                        href={scopedRoute(
-                                            {
-                                                organization:
-                                                    "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
-                                                team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs",
-                                            },
-                                            { campaign_id: campaign.id },
-                                        )}
-                                    >
-                                        <ClipboardListIcon /> Needs Report
-                                    </Link>
-                                </Button>
-                                <Button asChild variant="outline">
-                                    <Link
-                                        href={scopedRoute(
-                                            {
-                                                organization:
-                                                    "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
-                                                team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
-                                            },
-                                            { campaign_id: campaign.id },
-                                        )}
-                                    >
-                                        <GitCompareIcon /> Differences from D4H
-                                    </Link>
-                                </Button>
-                            </ActionsCard>
-                        )}
-                    </Saratoga.Column>
-                )}
+                                <ClipboardListIcon /> Needs Report
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline">
+                            <Link
+                                href={scopedRoute(
+                                    {
+                                        organization:
+                                            "/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
+                                        team: "/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/differences",
+                                    },
+                                    { campaign_id: campaign.id },
+                                )}
+                            >
+                                <GitCompareIcon /> Differences from D4H
+                            </Link>
+                        </Button>
+                    </ActionsCard>
+                </Saratoga.Column>
             </Saratoga.Columns>
             {campaign.status === "Archived" && (
                 <Alert variant="info">
@@ -594,13 +556,13 @@ export function D4HI3Module_AuditCampaign_Content({
                 open={action === "add-members" && canAddMembers}
                 onOpenChange={(open) => handlePageActionOpenChange("add-members", open)}
             />
-            {/* Mounted on a sent campaign too, so it outlives the send that ends the Draft. */}
+            {/* Mounted with nobody left to send to too, so it outlives the send that empties it. */}
             <D4HI3Module_SendAuditCampaign_Dialog
                 campaign={{
                     id: campaign.id,
                     name: campaign.name,
                     memberCount: sendCount,
-                    noEmailCount: campaign.counts.NoEmail,
+                    noEmailCount: campaign.toSendNoEmail,
                 }}
                 returnFocusRef={menuTriggerRef}
                 open={action === "send" && canSend}
@@ -635,7 +597,7 @@ export function D4HI3Module_AuditCampaign_Content({
                     onOpenChange={(open) => (open ? undefined : closeRequestAction())}
                 />
             )}
-            {target && isResendable(target) && (
+            {target && isSendable(target) && (
                 <D4HI3Module_ResendAudit_Dialog
                     request={target}
                     open={action === "resend" && requestActions.resend}
@@ -683,6 +645,7 @@ function RequestMenu({
         memberName: string;
         status: I3AuditRequestStatus;
         deliveryStatus: I3AuditDeliveryStatus;
+        sentAt: Date | null;
         withdrawnAt: Date | null;
         auditedBy: I3Auditor | null;
     };
@@ -774,9 +737,9 @@ function RequestMenu({
                                 </Link>
                             </DropdownMenuItem>
                         ))}
-                    {allowed.resend && isResendable(request) && (
+                    {allowed.resend && isSendable(request) && (
                         <DropdownMenuItem onClick={() => onAction("resend")}>
-                            Resend
+                            {request.sentAt === null ? "Send" : "Resend"}
                         </DropdownMenuItem>
                     )}
                     {allowed.readd && isReaddable(request) && (
