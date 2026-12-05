@@ -82,15 +82,19 @@ type RangerColumn<TRecord> = {
     stacked?: boolean;
     /** Share of the table's width relative to the other columns. Default 1. */
     width?: number;
+    /** The tabs (their `value`s) that have this column. Default all of them. */
+    tabs?: string[];
 };
 
 type RangerTab<TRecord> = {
-    /** The value in the URL (`?tab=`). The first tab is the default, and leaves the URL clean. */
+    /** The value in the URL (`?tab=`). The default tab leaves the URL clean. */
     value: string;
     label: string;
     /** What the tab lists, as it reads in "No … match" (e.g. "archived teams"). */
     noun: string;
     filter: (record: TRecord) => boolean;
+    /** Shown when the tab is empty without a search. Default "No <noun>". */
+    emptyMessage?: string;
 };
 
 type RangerRowLink = {
@@ -102,6 +106,8 @@ type RangerRowLink = {
      * record is put in the cache under it, so the page renders at once.
      */
     queryKey?: QueryKey;
+    /** Badges beside the name, outside the link (e.g. "Withdrawn"). */
+    badges?: ReactNode;
 };
 
 type RangerListProps<TRecord> = {
@@ -120,6 +126,8 @@ type RangerListProps<TRecord> = {
      */
     rowLink?: (record: TRecord) => RangerRowLink;
     tabs?: RangerTab<TRecord>[];
+    /** The `value` of the tab to open on. Default the first. */
+    defaultTab?: string;
     /** Shown when the list is empty without a search. Default "No <noun>". */
     emptyMessage?: string;
 };
@@ -138,13 +146,15 @@ function RangerList<TRecord extends { id: string | number }>({
     noun,
     records,
     recordsUpdatedAt,
-    columns,
+    columns: allColumns,
     rowLink,
     tabs = [],
+    defaultTab = tabs[0]?.value,
     emptyMessage,
 }: RangerListProps<TRecord>) {
     const [tabParam, setTabParam] = useQueryState("tab");
-    const tab = tabs.find(({ value }) => value === tabParam) ?? tabs[0];
+    const findTab = (tabValue: string | null) => tabs.find(({ value }) => value === tabValue);
+    const tab = findTab(tabParam) ?? findTab(defaultTab ?? null) ?? tabs[0];
     // The list and the underline follow the tab a moment later, as a deferred update: that's what
     // makes React animate them (a plain state change doesn't trigger a ViewTransition).
     const shownTabValue = useDeferredValue(tab?.value);
@@ -154,6 +164,9 @@ function RangerList<TRecord extends { id: string | number }>({
     const [search, setSearch] = useState("");
     const needle = search.trim().toLowerCase();
     const searchRef = useRef<HTMLInputElement>(null);
+    const columns = allColumns.filter(
+        (column) => !column.tabs || !shownTab || column.tabs.includes(shownTab.value),
+    );
     const searchColumns = columns.filter((column) => column.search);
 
     const [columnChoices, setColumnChoice] = useRangerColumnChoices(id);
@@ -177,7 +190,7 @@ function RangerList<TRecord extends { id: string | number }>({
     useSearchHighlight(bodyRef, needle);
 
     function selectTab(value: string) {
-        void setTabParam(value === tabs[0]?.value ? null : value);
+        void setTabParam(value === defaultTab ? null : value);
     }
 
     function clearSearch() {
@@ -299,7 +312,9 @@ function RangerList<TRecord extends { id: string | number }>({
                                             ) : (
                                                 <Empty>
                                                     <EmptyDescription>
-                                                        {(records.length === 0 && emptyMessage) ||
+                                                        {shownTab?.emptyMessage ||
+                                                            (records.length === 0 &&
+                                                                emptyMessage) ||
                                                             `No ${shownTab?.noun ?? noun}`}
                                                     </EmptyDescription>
                                                 </Empty>
@@ -383,24 +398,27 @@ function RangerRow<TRecord>({
             )}
         >
             <TableCell className={cn(CELL_CLASS, "py-2.5 @xl:py-2")}>
-                <div className="truncate" data-search={firstColumn?.search && ""}>
-                    {link ? (
-                        <Link
-                            data-row-link
-                            href={link.href}
-                            transitionTypes={DRILL_DOWN}
-                            onNavigate={handleNavigate}
-                            className="font-medium hover:underline"
-                        >
-                            {link.sharedName ? (
-                                <SharedName name={link.sharedName}>{first}</SharedName>
-                            ) : (
-                                first
-                            )}
-                        </Link>
-                    ) : (
-                        first
-                    )}
+                <div className="flex items-center gap-2">
+                    <div className="truncate" data-search={firstColumn?.search && ""}>
+                        {link ? (
+                            <Link
+                                data-row-link
+                                href={link.href}
+                                transitionTypes={DRILL_DOWN}
+                                onNavigate={handleNavigate}
+                                className="font-medium hover:underline"
+                            >
+                                {link.sharedName ? (
+                                    <SharedName name={link.sharedName}>{first}</SharedName>
+                                ) : (
+                                    first
+                                )}
+                            </Link>
+                        ) : (
+                            first
+                        )}
+                    </div>
+                    {link?.badges}
                 </div>
                 {otherColumns
                     .filter((column) => column.stacked)

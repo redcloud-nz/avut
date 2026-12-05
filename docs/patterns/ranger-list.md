@@ -16,6 +16,8 @@ Design and the lists still to convert: #634.
 - **No `rowLink`** when several columns link somewhere. Their cells hold ordinary entity links, as in
   `issued-type-content.tsx` (`src/modules/d4h-i3/components/issued-types/`).
 - **`tabs`** in place of a Status column. A tab's `noun` is how it reads in "No archived teams match …".
+  A status that has no tab of its own goes in `rowLink`'s `badges`, beside the name, as in
+  `packages-list.tsx` (`src/modules/skill-track/components/`).
 - **`search`** on each column the search box should look at. It returns the text the cell shows, so the
   match can be highlighted.
 - **`stacked`** on the columns worth keeping on a narrow page. They go under the first column.

@@ -167,6 +167,37 @@ describe("Ranger.List search and tabs", () => {
         expect(await screen.findByText("Drill")).toBeTruthy();
     });
 
+    it("opens on the default tab, with the columns and empty message of each tab", async () => {
+        const onUrlUpdate = vi.fn();
+        renderList(
+            {
+                records: ITEMS.filter((item) => item.status === "Archived"),
+                rowLink,
+                defaultTab: "archived",
+                tabs: TABS!.map((tab) => ({ ...tab, emptyMessage: `Nothing ${tab.value}.` })),
+                columns: [
+                    { id: "name", header: "Name", cell: (item) => item.name },
+                    {
+                        id: "owner",
+                        header: "Owner",
+                        cell: (item) => item.owner,
+                        tabs: ["archived"],
+                    },
+                ],
+            },
+            onUrlUpdate,
+        );
+        expect(names()).toEqual(["Drill"]);
+        expect(screen.getByRole("columnheader", { name: "Owner" })).toBeTruthy();
+
+        fireEvent.mouseDown(screen.getByRole("tab", { name: /Active/ }), { button: 0 });
+        expect(await screen.findByText("Nothing active.")).toBeTruthy();
+        expect(screen.queryByRole("columnheader", { name: "Owner" })).toBeNull();
+        await vi.waitFor(() =>
+            expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe("?tab=active"),
+        );
+    });
+
     it("says when there are no records", () => {
         renderList({ records: [], emptyMessage: "Nothing issued." });
         expect(screen.getByText("Nothing issued.")).toBeTruthy();
