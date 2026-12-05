@@ -5,12 +5,13 @@
 "use client";
 
 import type { Route } from "next";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
 import { SharedName } from "@/components/drilldown-transition";
+import { Protect } from "@/components/protect";
 import { Teams_D4HCard, Teams_D4HLink_ActionsCard } from "@/components/teams/d4h-link-card";
 import { Teams_Details_Card } from "@/components/teams/team-details-card";
 import { RecordStatusBadge } from "@/components/ui/status-badge";
@@ -20,10 +21,18 @@ import { route } from "@/lib/routes";
 import { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
-import { AdminModule_TeamLinks_Card } from "./team-links";
+import { AdminModule_Team_Members_Section } from "./team-members-section";
 import { AdminModule_Team_Menu } from "./team-menu";
+import { AdminModule_Team_Users_Section } from "./team-users-section";
 
-export function AdminModule_Team_Content({ teamId }: { teamId: TeamId }) {
+export function AdminModule_Team_Content({
+    teamId,
+    actionCards,
+}: {
+    teamId: TeamId;
+    /** Other modules' action cards for this team, below the page's own. */
+    actionCards?: ReactNode;
+}) {
     const organization = useOrganization();
 
     const { data: team } = useSuspenseQuery(
@@ -74,9 +83,14 @@ export function AdminModule_Team_Content({ teamId }: { teamId: TeamId }) {
 
                 <Saratoga.Column slot="secondary">
                     <Teams_D4HLink_ActionsCard team={team} />
-                    <AdminModule_TeamLinks_Card team={team} />
+                    {actionCards}
                 </Saratoga.Column>
             </Saratoga.Columns>
+
+            <AdminModule_Team_Members_Section team={team} />
+            <Protect permissions={{ member: ["view"] }}>
+                <AdminModule_Team_Users_Section team={team} />
+            </Protect>
         </Saratoga.Root>
     );
 }

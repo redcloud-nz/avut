@@ -5,38 +5,41 @@
  */
 "use client";
 
-import { ChevronRightIcon } from "lucide-react";
-import Link from "next/link";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { useId } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
+import { TeamLink } from "@/components/entity-links/team-link";
 import { ObjectIcons } from "@/components/icons";
 import { Protect } from "@/components/protect";
+import { D4HMemberStatusBadge } from "@/components/teams/d4h-member-status-badge";
+import { Teams_RemoveTeamMember_Dialog } from "@/components/teams/remove-team-member";
 import { Button } from "@/components/ui/button";
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemGroup,
-    ItemTitle,
-} from "@/components/ui/item";
+import { CardContent } from "@/components/ui/card";
+import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
+import { type MenuActionProps } from "@/components/ui/menu-action";
+import { RecordCard, RecordCardId } from "@/components/ui/record-card";
+import { RecordCardMenu } from "@/components/ui/record-card-actions";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
-import { formatD4HMemberStatus } from "@/lib/schemas/d4h/member";
 import { PersonRef } from "@/lib/schemas/person";
+import { TeamRef } from "@/lib/schemas/team";
+import { TeamMembershipData } from "@/lib/schemas/team-membership";
 import { trpc } from "@/trpc/client";
 
-export function AdminModule_Person_TeamMemberships_Card({ person }: { person: PersonRef }) {
+const membershipActions = {
+    action: parseAsStringLiteral(["add-membership", "remove-membership"] as const),
+    /** The team to remove the person from, with `action=remove-membership`. */
+    team: parseAsString,
+};
+
+/** The person's team memberships, each a record card. Add to team's dialog is in the person's menu. */
+export function AdminModule_Person_TeamMemberships_Section({ person }: { person: PersonRef }) {
     const organization = useOrganization();
     const headingId = useId();
 
-    const [, setAction] = useQueryState(
-        "action",
-        parseAsStringLiteral(["add-membership"] as const),
-    );
+    const [, setParams] = useQueryStates(membershipActions);
 
     const { data: teamMemberships } = useSuspenseQuery(
         trpc.teams.listTeamMemberships.queryOptions({
@@ -45,7 +48,7 @@ export function AdminModule_Person_TeamMemberships_Card({ person }: { person: Pe
         }),
     );
 
-    const memberships = [...teamMemberships].sort((a, b) => a.team.name.localeCompare(b.team.name));
+    const memberships = teamMemberships.toSorted((a, b) => a.team.name.localeCompare(b.team.name));
 
     return (
         <section aria-labelledby={headingId} className="space-y-2">
@@ -56,51 +59,115 @@ export function AdminModule_Person_TeamMemberships_Card({ person }: { person: Pe
                 <Protect permissions={{ team: ["update"] }}>
                     <Button
                         variant="outline"
-                        aria-label="Add to team"
-                        onClick={() => setAction("add-membership", { history: "push" })}
+                        onClick={() =>
+                            void setParams({ action: "add-membership" }, { history: "push" })
+                        }
                     >
-                        <ObjectIcons.Create /> <span className="sr-only md:not-sr-only">Add</span>
+                        <ObjectIcons.Create /> Add to team
                     </Button>
                 </Protect>
             </div>
             {memberships.length === 0 ? (
                 <p className="text-muted-foreground pl-1 text-sm">Not a member of any team.</p>
             ) : (
-                <ItemGroup className="gap-2">
+                <div className="space-y-4">
                     {memberships.map((membership) => (
-                        <Item key={membership.teamId} variant="outline" role="listitem" asChild>
-                            <Link
-                                href={route(
-                                    "/orgs/[slug]/admin/teams/[team_id]/members/[person_id]",
-                                    {
-                                        slug: organization.slug,
-                                        team_id: membership.teamId,
-                                        person_id: person.id,
-                                    },
-                                )}
-                            >
-                                <ItemContent>
-                                    <ItemTitle>{membership.team.name}</ItemTitle>
-                                    {membership.d4h && (
-                                        <ItemDescription>
-                                            {formatD4HMemberStatus(membership.d4h.d4hStatus)}
-                                            {membership.d4h.d4hPosition
-                                                ? ` · ${membership.d4h.d4hPosition}`
-                                                : ""}
-                                        </ItemDescription>
-                                    )}
-                                </ItemContent>
-                                <ItemActions>
-                                    <ChevronRightIcon
-                                        aria-hidden
-                                        className="text-muted-foreground size-4"
-                                    />
-                                </ItemActions>
-                            </Link>
-                        </Item>
+                        <TeamMembershipCard
+                            key={membership.id}
+                            membership={membership}
+                            person={person}
+                        />
                     ))}
-                </ItemGroup>
+                </div>
             )}
         </section>
+    );
+}
+
+function TeamMembershipCard({
+    membership,
+    person,
+}: {
+    membership: TeamMembershipData & { team: TeamRef };
+    person: PersonRef;
+}) {
+    const organization = useOrganization();
+    const { team, d4h } = membership;
+
+    const [params, setParams] = useQueryStates(membershipActions);
+    const canDelete = useHasPermission({ team: ["delete"] });
+
+    const actions: MenuActionProps[] = [];
+    if (canDelete) {
+        actions.push({
+            verb: "delete",
+            label: "Remove from team",
+            icon: <ObjectIcons.Delete />,
+            onSelect: () =>
+                void setParams({ action: "remove-membership", team: team.id }, { history: "push" }),
+            destructive: true,
+        });
+    }
+
+    return (
+        <>
+            <RecordCard
+                label="Membership"
+                updatedAt={membership.updatedAt}
+                action={
+                    <RecordCardMenu
+                        actions={actions}
+                        category="Team membership"
+                        label={`${team.name} membership actions`}
+                    />
+                }
+            >
+                <CardContent>
+                    <DataList>
+                        <RecordCardId label="Membership ID" id={membership.id} />
+                        <DataItem>
+                            <DataItemTitle>Team</DataItemTitle>
+                            <DataItemValue>
+                                <TeamLink team={team} />
+                            </DataItemValue>
+                        </DataItem>
+                        {d4h && (
+                            <>
+                                <DataItem>
+                                    <DataItemTitle>D4H Member ID</DataItemTitle>
+                                    <DataItemValue>{d4h.d4hMemberId}</DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>D4H Status</DataItemTitle>
+                                    <DataItemValue>
+                                        <D4HMemberStatusBadge status={d4h.d4hStatus} />
+                                    </DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>D4H Position</DataItemTitle>
+                                    <DataItemValue>{d4h.d4hPosition || "—"}</DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>D4H Ref</DataItemTitle>
+                                    <DataItemValue>{d4h.d4hRef || "—"}</DataItemValue>
+                                </DataItem>
+                            </>
+                        )}
+                    </DataList>
+                </CardContent>
+            </RecordCard>
+
+            <Teams_RemoveTeamMember_Dialog
+                organizationId={organization.id}
+                team={team}
+                person={person}
+                open={params.action === "remove-membership" && params.team === team.id}
+                onOpenChange={(open) =>
+                    void setParams(open ? { action: "remove-membership", team: team.id } : null, {
+                        history: open ? "push" : "replace",
+                    })
+                }
+            />
+        </>
     );
 }

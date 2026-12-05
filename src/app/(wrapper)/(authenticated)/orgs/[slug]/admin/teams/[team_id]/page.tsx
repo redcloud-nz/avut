@@ -13,6 +13,7 @@ import { TITLE_SEPARATOR } from "@/lib/constants";
 import { hasAnyRoleWithPermissions } from "@/lib/permissions";
 import { TeamId } from "@/lib/schemas/team";
 import { AdminModule_Team_Content } from "@/modules/org-admin/components/teams/team-content";
+import { SkillTrack_Team_ActionsCard } from "@/modules/skill-track/components/team-actions-card";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { requireOrganization } from "@/server/organization-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
@@ -45,7 +46,7 @@ export default async function AdminModule_Team_Page(props: Props) {
     prefetch(
         trpc.teams.listTeamMemberships.queryOptions({ organizationId: organization.id, teamId }),
     );
-    // The Related section's Users tile shows only behind `member: ["view"]`. Without it the
+    // The Users section shows only behind `member: ["view"]`. Without it the
     // prefetch would fail FORBIDDEN on every visit, for a query nothing on the page reads.
     if (hasAnyRoleWithPermissions(roles, { member: ["view"] })) {
         prefetch(
@@ -57,7 +58,10 @@ export default async function AdminModule_Team_Page(props: Props) {
         <HydrateClient>
             <DrilldownTransition>
                 <Std.ScrollContainer>
-                    <AdminModule_Team_Content teamId={teamId} />
+                    <AdminModule_Team_Content
+                        teamId={teamId}
+                        actionCards={<SkillTrack_Team_ActionsCard teamId={teamId} />}
+                    />
                 </Std.ScrollContainer>
             </DrilldownTransition>
         </HydrateClient>

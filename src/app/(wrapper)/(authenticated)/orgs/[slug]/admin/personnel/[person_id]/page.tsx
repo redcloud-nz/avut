@@ -12,6 +12,7 @@ import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { PersonId } from "@/lib/schemas/person";
 import { AdminModule_Person_Content } from "@/modules/org-admin/components/personnel/person-content";
+import { SkillTrack_Person_ActionsCard } from "@/modules/skill-track/components/person-actions-card";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -46,7 +47,10 @@ export default async function AdminModule_Person_Page(props: Props) {
         <HydrateClient>
             <DrilldownTransition>
                 <Std.ScrollContainer>
-                    <AdminModule_Person_Content personId={personId} />
+                    <AdminModule_Person_Content
+                        personId={personId}
+                        actionCards={<SkillTrack_Person_ActionsCard personId={personId} />}
+                    />
                 </Std.ScrollContainer>
             </DrilldownTransition>
         </HydrateClient>

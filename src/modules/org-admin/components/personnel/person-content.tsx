@@ -5,7 +5,7 @@
 "use client";
 
 import type { Route } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
@@ -24,10 +24,17 @@ import { AdminModule_Person_LinkedUser_Card } from "@/modules/org-admin/componen
 import { trpc } from "@/trpc/client";
 
 import { AdminModule_Person_ActionsCard, AdminModule_PersonMenu } from "./person-menu";
-import { AdminModule_Person_TeamMemberships_Card } from "./team-memberships";
+import { AdminModule_Person_TeamMemberships_Section } from "./team-memberships";
 import { AdminModule_UpdatePerson_Dialog } from "./update-person";
 
-export function AdminModule_Person_Content({ personId }: { personId: PersonId }) {
+export function AdminModule_Person_Content({
+    personId,
+    actionCards,
+}: {
+    personId: PersonId;
+    /** Other modules' action cards for this person, below the page's own. */
+    actionCards?: ReactNode;
+}) {
     const organization = useOrganization();
 
     const { data: person } = useSuspenseQuery(
@@ -96,12 +103,13 @@ export function AdminModule_Person_Content({ personId }: { personId: PersonId })
                             <AdminModule_Person_LinkedUser_Card personId={person.id} />
                         </Suspense>
                     </Protect>
+                    <Suspense fallback={<CardLoadingFallback />}>
+                        <AdminModule_Person_TeamMemberships_Section person={person} />
+                    </Suspense>
                 </Saratoga.Column>
                 <Saratoga.Column slot="secondary">
                     <AdminModule_Person_ActionsCard person={person} />
-                    <Suspense fallback={<CardLoadingFallback />}>
-                        <AdminModule_Person_TeamMemberships_Card person={person} />
-                    </Suspense>
+                    {actionCards}
                 </Saratoga.Column>
             </Saratoga.Columns>
         </Saratoga.Root>

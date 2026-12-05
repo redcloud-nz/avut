@@ -23,7 +23,7 @@ import { MutationButton } from "@/components/ui/button";
 import { ObjectName } from "@/components/ui/typography";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { PersonRef } from "@/lib/schemas/person";
-import { TeamData } from "@/lib/schemas/team";
+import { TeamRef } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
 export function Teams_RemoveTeamMember_Dialog({
@@ -34,7 +34,7 @@ export function Teams_RemoveTeamMember_Dialog({
     ...props
 }: {
     organizationId: OrganizationId;
-    team: TeamData;
+    team: TeamRef;
     person: PersonRef | null;
     /** Called after a successful removal, before the dialog closes — e.g. to navigate away. */
     onRemoved?: () => void;

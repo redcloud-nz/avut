@@ -112,20 +112,33 @@ export function SkillTrack_CreateCheck_Dialog() {
                     <span className="sr-only sm:not-sr-only">Add Check</span>
                 </Button>
             </DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Add Skill Check</DialogTitle>
-                    <DialogDescription>
-                        Record a single skill check outside of a session, such as an informal
-                        observation or a historical result. It counts in reports straight away. You
-                        are recorded as the assessor.
-                    </DialogDescription>
-                </DialogHeader>
-                <DialogBoundary>
-                    <CreateCheck_Body onDone={() => handleOpenChange(false)} />
-                </DialogBoundary>
-            </DialogContent>
+            <SkillTrack_CreateCheck_DialogContent onDone={() => handleOpenChange(false)} />
         </Dialog>
+    );
+}
+
+/** The Add Skill Check dialog's content, locked to `assesseeId` when it's given. */
+export function SkillTrack_CreateCheck_DialogContent({
+    assesseeId,
+    onDone,
+}: {
+    assesseeId?: PersonId;
+    onDone: () => void;
+}) {
+    return (
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Add Skill Check</DialogTitle>
+                <DialogDescription>
+                    Record a single skill check outside of a session, such as an informal
+                    observation or a historical result. It counts in reports straight away. You are
+                    recorded as the assessor.
+                </DialogDescription>
+            </DialogHeader>
+            <DialogBoundary>
+                <CreateCheck_Body assesseeId={assesseeId} onDone={onDone} />
+            </DialogBoundary>
+        </DialogContent>
     );
 }
 
@@ -136,9 +149,19 @@ type Assessee = { id: PersonId; name: string };
  * The query for the assessees in scope. Org scope: anyone in the organisation's personnel. Team
  * scope: the team's people with an `Active` membership whose person isn't `Deleted`, the rule a
  * team session's assessees follow (`sessionTeamAssesseeIds`); the Checks page prefetches the
- * memberships.
+ * memberships. With `assesseeId`, only that person.
  */
-function assesseeQueryOptions(organizationId: OrganizationId, teamId: TeamId | null) {
+function assesseeQueryOptions(
+    organizationId: OrganizationId,
+    teamId: TeamId | null,
+    assesseeId?: PersonId,
+) {
+    if (assesseeId) {
+        return trpc.personnel.getPerson.queryOptions(
+            { organizationId, personId: assesseeId },
+            { select: (person): Assessee[] => [person] },
+        );
+    }
     return teamId
         ? trpc.teams.listTeamMemberships.queryOptions(
               { organizationId, teamId },
@@ -160,13 +183,14 @@ function assesseeQueryOptions(organizationId: OrganizationId, teamId: TeamId | n
 }
 
 /** Picks the assessee query for the scope, then renders the form with it. */
-function CreateCheck_Body({ onDone }: { onDone: () => void }) {
+function CreateCheck_Body({ assesseeId, onDone }: { assesseeId?: PersonId; onDone: () => void }) {
     const organization = useOrganization();
     const skillTrackScope = useSkillTrackScope();
     const teamId = skillTrackScope.scope === "team" ? skillTrackScope.team.id : null;
     return (
         <CreateCheck_Form
-            assesseeQuery={assesseeQueryOptions(organization.id, teamId)}
+            assesseeQuery={assesseeQueryOptions(organization.id, teamId, assesseeId)}
+            assesseeId={assesseeId}
             onDone={onDone}
         />
     );
@@ -174,9 +198,11 @@ function CreateCheck_Body({ onDone }: { onDone: () => void }) {
 
 function CreateCheck_Form({
     assesseeQuery,
+    assesseeId,
     onDone,
 }: {
     assesseeQuery: ReturnType<typeof assesseeQueryOptions>;
+    assesseeId?: PersonId;
     onDone: () => void;
 }) {
     const organization = useOrganization();
@@ -208,7 +234,7 @@ function CreateCheck_Form({
     const form = useForm({
         resolver: zodResolver(CreateCheckSchema),
         defaultValues: {
-            assesseeId: undefined,
+            assesseeId,
             skillId: undefined,
             result: undefined,
             checkedAt: undefined,
@@ -285,6 +311,7 @@ function CreateCheck_Form({
                                                 field.onChange((value as PersonId) || undefined)
                                             }
                                             options={personnelOptions}
+                                            disabled={assesseeId !== undefined}
                                             placeholder="Select a person"
                                             searchPlaceholder="Search personnel..."
                                             emptyMessage="No personnel found."

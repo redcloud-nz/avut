@@ -62,7 +62,8 @@ interface TrashableEntityDef {
     /**
      * Link to the entity's own detail page, or `null` if it isn't addressable by a single id —
      * `SkillGroup`/`Skill`'s detail page is keyed by (packageId, id), not a single id, so the
-     * Rubbish bin renders their name as plain text instead of calling this.
+     * Rubbish bin renders their name as plain text instead of calling this. A `TeamMembership` has
+     * no page of its own: the Rubbish bin links to its person.
      */
     href: ((slug: string, id: string) => Route) | null;
 }
@@ -88,11 +89,7 @@ export const TrashableEntities = {
         label: "Team Membership",
         objectType: "TeamMembership",
         permission: "team",
-        href: (slug, id) =>
-            route("/orgs/[slug]/admin/team-memberships/[team_membership_id]", {
-                slug,
-                team_membership_id: id,
-            }),
+        href: null,
     },
     i3Template: {
         id: "i3Template",
