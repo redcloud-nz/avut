@@ -157,3 +157,9 @@ The audits help card (task 6) changes, and the campaign list, campaign page and 
 - Any change to `Officer` campaigns beyond losing their stored "sent" stamp.
 
 ## Parked
+
+## Review notes
+
+- **`addMembers` timestamps (task 3):** set `createdAt` and `updatedAt` explicitly to one `now` in `addMembers`' `formInstance.createMany`, with a comment pointing at `isUntouched`. Add a test that adds a member through `addMembers`, then removes them and gets `outcome: "Removed"`. Decision 10's "never saved" check then no longer depends on Prisma giving both timestamps one shared `now`.
+- **Double send (task 2):** `resendRequest` and a `sendCampaign` can both email the same `Unsent` member. Pass the delivery status `resendRequest` read into `sendRequest`, and guard its `Pending` `updateMany` on it. If the write matches 0 rows, throw `ConflictError`: "sent meanwhile".
+- **`toSend` on `Officer` campaigns (task 2):** `countToSend` counts members of `Officer` campaigns too. Filter it to `auditor: "Member"`, or say in the `toSend` JSDoc that it only means something for `Member` campaigns.
