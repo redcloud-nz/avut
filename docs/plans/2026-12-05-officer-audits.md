@@ -92,6 +92,16 @@ Settled while planning:
   - **Do:** add the four new routes to the card and drop them, and `inspect`, from the opt-outs. Cover officer campaigns, filling in for a member and New Audit within the 250-word limit, trimming what's there. Run `npx next typegen` and `npx content-collections build`.
   - **Done when:** `npm run check` passes; `git grep inspect -- src` shows nothing left of the stub.
 
+- [ ] **11. Out-of-date forms** `visual` fix(d4h-i3): refuse a save from an out-of-date officer audit form
+  - **Files:** `src/server/services/i3-officer-audits.ts` (+ `.test.ts`), both audit routers (+ tests), `src/client/i3-audit-campaigns-effects.ts`, `src/client/i3-audits-effects.ts`, `officer-audit-form.tsx`, `request-audit-content.tsx`, `draft-audit-content.tsx` and `officer-audit-return.test.tsx` in `src/modules/d4h-i3/components/`.
+  - **Do:** an officer with the same form open on two devices (or tabs) can overwrite their own answers, because the server checks who holds the form and not which version they have. Both campaign forms and standalone drafts have this.
+    - `getRequestForm`, `claimRequest` and `getDraft` return the form's version (`FormInstance.updatedAt`, unless something else writes it). Saving and submitting send the version the answers are based on, and the guarded write requires it to match. A stale one is a `ConflictError`, with nothing written. A save returns the new version. No migration.
+    - **A form must never refuse its own saves.** Autosaves can overlap, a flush on leaving or page hide can go out while a save is in flight, a submit can follow a save, and a save can land with its response lost. Work out how each stays in order before writing code. If a version alone can't do it, choose the simplest scheme that can, and say why in the report.
+    - The cache's answers and version are always written together, so a form never starts from one save's answers with another's version.
+    - After a refusal, refetch, show the newer answers in the form, and toast "This audit was changed somewhere else. Showing the latest answers." If another officer has taken the form, the card shows as now.
+    - When a refetch (a return to the window, say) brings a newer version and nothing is unsaved, the form shows the newer answers without being asked.
+  - **Done when:** `npm run check` passes; tests cover a stale save and a stale submit refused with nothing written, for both kinds of form; overlapping saves from one form all accepted; and a newer version reaching an open form with nothing unsaved, but not replacing unsaved edits.
+
 **Checking it:** the admin test account only reaches a team with no D4H link, so the self-check covers org scope, and the user looks at team scope and anything that reads D4H.
 
 ## Docs impact
@@ -107,7 +117,7 @@ Officer audits (officer campaigns, filling in for a member, standalone audits): 
 
 ## Parked
 
-- The same officer with one audit form open on two devices can overwrite their own answers: the server checks who holds the form, not which version they have. Send the last-known `updatedAt` with each save and refuse a stale one.
+None yet. (The two-device problem became task 11.)
 
 ## Review notes
 
