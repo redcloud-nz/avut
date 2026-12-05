@@ -281,8 +281,7 @@ export function D4HI3Module_AuditCampaign_Content({
     }
     // A send tries every member of a Draft: `NoEmail` ones are checked against D4H again.
     const sendCount = campaign.counts.Unsent + campaign.counts.NoEmail;
-    const showSend = canSend && sendCount > 0;
-    const hasSecondary = showSend || !isDraft;
+    const hasSecondary = canSend || !isDraft;
 
     // A param whose dialog can't open (a stale link, a back navigation, or the action's own
     // success) is cleared, so it can't open the dialog later when the state comes round again.
@@ -395,18 +394,17 @@ export function D4HI3Module_AuditCampaign_Content({
         },
     });
 
-    // A tile is active when the Status filter holds its status alone.
     const statusColumn = table.getColumn("status");
-    const statusFilter = statusColumn?.getFilterValue();
-    const activeStatus =
-        Array.isArray(statusFilter) && statusFilter.length === 1
-            ? (statusFilter[0] as I3AuditRequestStatus)
-            : null;
+    const statusFilter = (statusColumn?.getFilterValue() ?? []) as I3AuditRequestStatus[];
 
-    // A send takes the Not sent tile away: a table still filtered to it would just be empty.
-    const strandedFilter = activeStatus !== null && !statuses.includes(activeStatus);
+    // A send takes the Not sent status away: a table still filtered to it alone would just be empty.
+    const strandedFilter = statusFilter.some((status) => !statuses.includes(status));
     useEffect(() => {
-        if (strandedFilter) statusColumn?.setFilterValue(undefined);
+        if (strandedFilter) {
+            statusColumn?.setFilterValue(
+                statusFilter.filter((status) => statuses.includes(status)),
+            );
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the filter becomes stranded
     }, [strandedFilter]);
 
@@ -427,7 +425,9 @@ export function D4HI3Module_AuditCampaign_Content({
                 ]}
             />
             <Saratoga.Header>
-                <Saratoga.Title>{campaign.name}</Saratoga.Title>
+                <Saratoga.Title badges={isDraft && <Badge variant="outline">Draft</Badge>}>
+                    {campaign.name}
+                </Saratoga.Title>
             </Saratoga.Header>
             <Saratoga.Columns className={hasSecondary ? undefined : "lg:grid-cols-1"}>
                 <Saratoga.Column slot="main">
@@ -517,13 +517,27 @@ export function D4HI3Module_AuditCampaign_Content({
                 </Saratoga.Column>
                 {hasSecondary && (
                     <Saratoga.Column slot="secondary">
-                        <ActionsCard>
-                            {showSend ? (
-                                <Button onClick={() => handlePageActionOpenChange("send", true)}>
-                                    <ObjectIcons.Invite /> Send to {sendCount}
-                                </Button>
-                            ) : null}
-                            {isDraft ? null : (
+                        {isDraft ? (
+                            <ActionsCard title="Send">
+                                {/* In the card's body, so a Draft with no members still has one. */}
+                                <p className="text-sm text-muted-foreground">
+                                    {sendCount > 0
+                                        ? "Each member gets an email with their own link."
+                                        : "Add members first, then send each of them their own link."}
+                                </p>
+                                {sendCount > 0 ? (
+                                    <Button
+                                        onClick={() => handlePageActionOpenChange("send", true)}
+                                    >
+                                        <ObjectIcons.Invite /> Send to {sendCount}
+                                    </Button>
+                                ) : null}
+                            </ActionsCard>
+                        ) : (
+                            <ActionsCard
+                                title="Results"
+                                description="What members need, and where their answers differ from D4H."
+                            >
                                 <Button asChild variant="outline">
                                     <Link
                                         href={scopedRoute(
@@ -538,8 +552,6 @@ export function D4HI3Module_AuditCampaign_Content({
                                         <ClipboardListIcon /> Needs Report
                                     </Link>
                                 </Button>
-                            )}
-                            {isDraft ? null : (
                                 <Button asChild variant="outline">
                                     <Link
                                         href={scopedRoute(
@@ -554,8 +566,8 @@ export function D4HI3Module_AuditCampaign_Content({
                                         <GitCompareIcon /> Differences from D4H
                                     </Link>
                                 </Button>
-                            )}
-                        </ActionsCard>
+                            </ActionsCard>
+                        )}
                     </Saratoga.Column>
                 )}
             </Saratoga.Columns>
@@ -590,12 +602,11 @@ export function D4HI3Module_AuditCampaign_Content({
                     )}
                 </div>
                 <D4HI3Module_AuditCampaign_StatusStrip
-                    auditor={auditor}
                     statuses={statuses}
                     counts={campaign.counts}
-                    activeStatus={activeStatus}
-                    onSelect={(status) => {
-                        statusColumn?.setFilterValue(status ? [status] : undefined);
+                    filter={statusFilter}
+                    onFilterChange={(next) => {
+                        statusColumn?.setFilterValue(next);
                         table.setPageIndex(0);
                     }}
                 />
