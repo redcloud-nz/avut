@@ -503,6 +503,12 @@ export function D4HI3Module_AuditCampaign_Content({
                             <DataItemValue>{campaign.bundleName ?? "—"}</DataItemValue>
                         </DataItem>
                         <DataItem>
+                            <DataItemTitle>Audited by</DataItemTitle>
+                            <DataItemValue>
+                                {auditor === "Officer" ? "Equipment officers" : "Each member"}
+                            </DataItemValue>
+                        </DataItem>
+                        <DataItem>
                             <DataItemTitle>Status</DataItemTitle>
                             <DataItemValue>{campaign.status}</DataItemValue>
                         </DataItem>

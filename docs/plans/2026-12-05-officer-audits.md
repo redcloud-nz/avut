@@ -118,7 +118,7 @@ Officer audits (officer campaigns, filling in for a member, standalone audits): 
 
 ## Parked
 
-None yet. (The two-device problem became task 11.)
+- Rename an audit campaign. A campaign's name is set when it's created and can't be changed: there is no update procedure, and its record card has no pencil. Raised at the visual checkpoint.
 
 ## Review notes
 
