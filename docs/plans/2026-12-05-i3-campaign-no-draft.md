@@ -141,7 +141,7 @@ _Review group B ends: visual checkpoint._
 
 ### Review group C: removal
 
-- [ ] **7. Drop the campaign's `sentAt`/`sentById`**
+- [x] **7. Drop the campaign's `sentAt`/`sentById`** refactor(d4h-i3): drop the audit campaign's sent stamp (#661)
   - **Files:** `prisma/schema.prisma`, a new migration, `src/server/services/i3-audit-campaigns.ts`, `i3-officer-audits.ts`, `src/trpc/routers/i3-audit-campaigns-router.ts`, and the test fixtures that set them: `i3-audit-campaigns.test.ts`, `i3-officer-audits.test.ts`, `i3-audits.test.ts` (about lines 202 and 598), `i3-audits-router.test.ts` (about lines 213 and 638), `i3-audit-campaigns-router.test.ts`, `public-forms-router.test.ts`, `trash.test.ts`, `trash-router.test.ts`, and `officer-audit-return.test.tsx:76`; also `.claude/skills/avut-test-in-browser/test-data.sh` (its `i3-audits` kind reads the campaign's `sentAt`: show who sent to how many instead, or drop the column), and `request-audit-content.tsx`'s request-form type.
   - **Do:** decision 18. Drop `I3AuditCampaign.sentAt`, `sentById` and `sentBy`, and the back-relation on `User`. Remove them from every select, type and output schema, `I3AuditRequestForm.campaign.sentAt` included, and from the fixtures. Rewrite the `withdrawnAt` doc comment ("from a sent campaign"). The `migrate dev` drops columns, so it stops at the data-loss prompt when run non-interactively. **The user runs it** on the branch DB. Then `npx prisma generate`, and review the generated SQL.
   - **Done when:** `npm run check -- --all` passes, `npm run prisma migrate status` is clean, and `grep -rn "sentByName\|campaign.sentAt" src` finds nothing.

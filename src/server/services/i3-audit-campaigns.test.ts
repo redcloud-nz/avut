@@ -354,8 +354,6 @@ describe("campaigns", () => {
                 d4hTeamId: TEAM_ID,
                 d4hTeamName: "Rescue Team",
                 bundleId: S.bundle,
-                sentAt: null,
-                sentById: null,
                 requests: [],
             });
             expect(campaign.templates).toEqual([
@@ -450,16 +448,13 @@ describe("campaigns", () => {
             const days = I3_AUDIT_TOKEN_DAYS * 24 * 60 * 60 * 1000;
             expect(requests[0].expiresAt!.getTime()).toBeGreaterThanOrEqual(before + days);
             expect(requests[1]).toMatchObject({ tokenHash: null, sentAt: null });
-            // Each member's link records who sent it; the campaign is no longer stamped.
+            // Each member's link records who sent it.
             expect(requests.map((request) => request.sentById)).toEqual([
                 S.admin,
                 null,
                 S.admin,
                 null,
             ]);
-            expect(
-                await db.i3AuditCampaign.findUniqueOrThrow({ where: { id: campaignId } }),
-            ).toMatchObject({ sentAt: null, sentById: null });
         });
 
         it("emails each member once over two sends in turn", async () => {
@@ -1414,20 +1409,17 @@ describe("campaigns", () => {
         const add = (campaignId: I3AuditCampaignId, d4hMemberIds: number[]) =>
             addMembers(ctx(), { accessToken, campaignId, d4hMemberIds });
 
-        it("is live from creation with no campaign-wide send, as a Member one is", async () => {
+        it("is live from creation, as a Member one is", async () => {
             const { campaignId } = await createOfficer();
             expect(await requireCampaignById(ctx(), campaignId)).toMatchObject({
                 auditor: "Officer",
                 status: "Active",
-                sentAt: null,
-                sentByName: null,
             });
 
             const { campaignId: memberCampaignId } = await create();
             expect(await requireCampaignById(ctx(), memberCampaignId)).toMatchObject({
                 auditor: "Member",
                 status: "Active",
-                sentAt: null,
             });
         });
 

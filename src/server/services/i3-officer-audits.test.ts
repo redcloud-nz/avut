@@ -216,12 +216,11 @@ describe("officer audits of a campaign's members", () => {
         });
     });
 
-    /** A member of their own sent campaign, with a live link, who has saved some answers. */
+    /** A member of their own campaign, sent a live link, who has saved some answers. */
     async function seedRequest({
-        sentAt = new Date(),
         openedAt = null,
         linkExpiresAt = addDays(new Date(), 14),
-    }: { sentAt?: Date | null; openedAt?: Date | null; linkExpiresAt?: Date } = {}) {
+    }: { openedAt?: Date | null; linkExpiresAt?: Date } = {}) {
         seeded++;
         const campaignId = I3AuditCampaignId.create();
         const requestId = I3AuditRequestId.create();
@@ -236,7 +235,6 @@ describe("officer audits of a campaign's members", () => {
                 d4hTeamName: "Rescue Team",
                 bundleId: S.bundle,
                 templates: [helmet],
-                sentAt,
             },
         });
         await db.formInstance.create({
@@ -339,7 +337,6 @@ describe("officer audits of a campaign's members", () => {
                 name: "Winter",
                 status: "Active",
                 auditor: "Member",
-                sentAt: expect.any(Date),
                 teamId: S.team,
                 d4hTeamName: "Rescue Team",
             },
@@ -395,7 +392,7 @@ describe("officer audits of a campaign's members", () => {
         });
 
         it("takes the form of a member who was never sent theirs", async () => {
-            const { requestId } = await seedRequest({ sentAt: null });
+            const { requestId } = await seedRequest();
             await db.i3AuditRequest.update({
                 where: { id: requestId },
                 data: { deliveryStatus: "Unsent", tokenHash: null, expiresAt: null },

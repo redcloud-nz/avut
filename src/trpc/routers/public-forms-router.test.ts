@@ -71,7 +71,6 @@ describe("publicFormsRouter audit", () => {
                 d4hTeamId: TEAM_ID,
                 d4hTeamName: "Rescue Team",
                 templates: [gloves],
-                sentAt: new Date(),
             },
         });
     });

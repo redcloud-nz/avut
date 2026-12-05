@@ -106,8 +106,9 @@ ORDER BY f."updatedAt" DESC LIMIT 30;
 SQL
 ) ;;
     i3-audits) sql=$(cat <<'SQL'
-SELECT c.id, o.slug AS org, c.name, c."d4hTeamName" AS d4h_team, c."sentAt"::date AS sent,
+SELECT c.id, o.slug AS org, c.name, c."d4hTeamName" AS d4h_team,
     (SELECT count(*) FROM i3_audit_requests r WHERE r."campaignId" = c.id) AS members,
+    (SELECT count(*) FROM i3_audit_requests r WHERE r."campaignId" = c.id AND r."sentAt" IS NOT NULL) AS sent,
     (SELECT count(*) FROM i3_audits a JOIN i3_audit_requests r ON r.id = a."requestId"
         WHERE r."campaignId" = c.id AND r."withdrawnAt" IS NULL) AS submitted
 FROM i3_audit_campaigns c JOIN organizations o ON o.id = c."organizationId"

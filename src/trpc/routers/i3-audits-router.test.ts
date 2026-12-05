@@ -210,7 +210,6 @@ describe("i3AuditsRouter", () => {
                     d4hTeamName: "Rescue Team",
                     bundleId: organizationId === T.org ? T.bundle : null,
                     templates: [template],
-                    sentAt: new Date("2026-11-20T09:00:00Z"),
                 },
             });
         }
@@ -635,7 +634,6 @@ describe("i3AuditsRouter", () => {
                     d4hTeamId: TEAM_ID,
                     d4hTeamName: "Rescue Team",
                     templates: [template],
-                    sentAt: new Date("2026-11-20T09:00:00Z"),
                 },
             });
             alpine = await seedMember({

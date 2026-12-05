@@ -203,14 +203,7 @@ export type I3AuditCampaignSummary = {
     bundleName: string | null;
     /** Who fills in its audits. */
     auditor: I3Auditor;
-    /**
-     * No longer written (the no-Draft plan, decision 1): set only on campaigns sent, or `Officer`
-     * campaigns created, before it. Goes with task 7 of that plan.
-     */
-    sentAt: Date | null;
     status: RecordStatus;
-    /** As `sentAt`: null on campaigns sent since, or once the sender's account is purged. */
-    sentByName: string | null;
     createdAt: Date;
     updatedAt: Date;
     counts: I3AuditCampaignCounts;
@@ -326,13 +319,11 @@ const campaignSelect = {
     name: true,
     d4hTeamName: true,
     auditor: true,
-    sentAt: true,
     status: true,
     createdAt: true,
     updatedAt: true,
     bundle: { select: { name: true } },
     team: { select: { id: true, name: true } },
-    sentBy: { select: { name: true } },
     requests: { select: requestSelect },
 } as const;
 
@@ -342,13 +333,11 @@ function toCampaignSummary(
         name: string;
         d4hTeamName: string;
         auditor: I3Auditor;
-        sentAt: Date | null;
         status: RecordStatus;
         createdAt: Date;
         updatedAt: Date;
         bundle: { name: string } | null;
         team: { id: string; name: string };
-        sentBy: { name: string } | null;
     },
     requests: readonly I3AuditRequestSummary[],
     toSend: ToSendCounts,
@@ -360,9 +349,7 @@ function toCampaignSummary(
         d4hTeamName: campaign.d4hTeamName,
         bundleName: campaign.bundle?.name ?? null,
         auditor: campaign.auditor,
-        sentAt: campaign.sentAt,
         status: campaign.status,
-        sentByName: campaign.sentBy?.name ?? null,
         createdAt: campaign.createdAt,
         updatedAt: campaign.updatedAt,
         counts: countRequests(requests),

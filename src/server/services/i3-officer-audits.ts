@@ -136,11 +136,6 @@ export type I3AuditRequestForm = {
         name: string;
         status: RecordStatus;
         auditor: I3Auditor;
-        /**
-         * No longer written or checked (decision 1 of `docs/plans/2026-12-05-i3-campaign-no-draft.md`);
-         * goes with task 7 of that plan.
-         */
-        sentAt: Date | null;
         teamId: TeamId;
         d4hTeamName: string;
     };
@@ -188,7 +183,6 @@ export async function getRequestForm(
                     name: true,
                     status: true,
                     auditor: true,
-                    sentAt: true,
                     teamId: true,
                     d4hTeamName: true,
                     templates: true,

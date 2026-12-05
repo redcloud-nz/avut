@@ -73,7 +73,6 @@ const requestForm: RouterOutput["i3AuditCampaigns"]["getRequestForm"] = {
         name: "Campaign",
         status: "Active",
         auditor: "Officer",
-        sentAt: new Date(),
         teamId: TeamId.create(),
         d4hTeamName: "Team",
     },

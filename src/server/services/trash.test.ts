@@ -362,7 +362,6 @@ describe("Trash service: Audit Campaigns", () => {
                     d4hTeamName: "Rescue Team",
                     templates: [],
                     status,
-                    sentAt: new Date("2026-11-01T00:00:00.000Z"),
                 },
             });
         }
@@ -437,10 +436,10 @@ describe("Trash service: Audit Campaigns", () => {
 describe("Trash service: a team's I3 audits", () => {
     /** The team's campaigns, with whether the one member of each submitted an audit. */
     const CAMPAIGNS = [
-        { name: "Draft", status: "Active", sent: false, submitted: false },
-        { name: "Active", status: "Active", sent: true, submitted: true },
-        { name: "Archived", status: "Archived", sent: true, submitted: true },
-        { name: "Deleted", status: "Deleted", sent: true, submitted: false },
+        { name: "Draft", status: "Active", submitted: false },
+        { name: "Active", status: "Active", submitted: true },
+        { name: "Archived", status: "Archived", submitted: true },
+        { name: "Deleted", status: "Deleted", submitted: false },
     ] as const;
     const T = {
         org: OrganizationId.create(),
@@ -471,7 +470,7 @@ describe("Trash service: a team's I3 audits", () => {
             await db.team.create({
                 data: { id: teamId, organizationId: T.org, name: teamId, status: "Deleted" },
             });
-            for (const { name, status, sent, submitted } of CAMPAIGNS) {
+            for (const { name, status, submitted } of CAMPAIGNS) {
                 const campaignId = I3AuditCampaignId.create();
                 await db.i3AuditCampaign.create({
                     data: {
@@ -483,7 +482,6 @@ describe("Trash service: a team's I3 audits", () => {
                         d4hTeamName: "Rescue Team",
                         templates: [],
                         status,
-                        sentAt: sent ? at : null,
                     },
                 });
                 const requestId = I3AuditRequestId.create();
@@ -689,7 +687,6 @@ describe("Trash service: I3 bundles", () => {
                 d4hTeamName: "Rescue Team",
                 bundleId: T.toPurge,
                 templates: [],
-                sentAt: new Date(),
             },
         });
         await db.formInstance.create({

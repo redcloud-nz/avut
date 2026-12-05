@@ -535,8 +535,6 @@ describe("i3AuditCampaignsRouter", () => {
                     d4hTeamName: "Rescue Team",
                     bundleId: T.bundle,
                     templates: [template],
-                    sentAt,
-                    sentById: T.editor,
                     createdAt: sentAt,
                 },
             });
@@ -693,9 +691,7 @@ describe("i3AuditCampaignsRouter", () => {
                     d4hTeamName: "Rescue Team",
                     bundleName: "Responder",
                     auditor: "Member",
-                    sentAt,
                     status: "Active",
-                    sentByName: "Sam Admin",
                     createdAt: sentAt,
                     updatedAt: expect.any(Date),
                     counts,
@@ -712,7 +708,7 @@ describe("i3AuditCampaignsRouter", () => {
                 campaignId: R.check,
             });
 
-            expect(check).toMatchObject({ id: R.check, sentByName: "Sam Admin", counts });
+            expect(check).toMatchObject({ id: R.check, counts });
             expect(check.requests.map((request) => [request.memberName, request.status])).toEqual([
                 ["Ana Lee", "Opened"],
                 ["Bo Hill", "Submitted"],
@@ -812,8 +808,6 @@ describe("i3AuditCampaignsRouter", () => {
                 team: { id: T.team, name: "Rescue" },
                 d4hTeamName: "Rescue Team",
                 bundleName: "Responder",
-                sentAt: null,
-                sentByName: null,
                 requests: [],
             });
             expect(sendEmail).not.toHaveBeenCalled();
@@ -827,8 +821,6 @@ describe("i3AuditCampaignsRouter", () => {
             expect(campaign).toMatchObject({
                 auditor: "Officer",
                 status: "Active",
-                sentAt: null,
-                sentByName: null,
             });
             await expect(
                 editor().sendCampaign({ organizationId: T.org, campaignId }),
@@ -1176,7 +1168,6 @@ describe("i3AuditCampaignsRouter", () => {
                         d4hTeamId: TEAM_ID,
                         d4hTeamName: "Rescue Team",
                         templates: [template],
-                        sentAt: submittedAt,
                     },
                 });
             }

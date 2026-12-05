@@ -196,10 +196,10 @@ describe("audit by token", () => {
         await db.i3Bundle.create({
             data: { id: S.bundle, organizationId: S.org, name: "Responder", description: "" },
         });
-        for (const [id, sentById, bundleId] of [
-            [S.check, S.sender, S.bundle],
-            [S.orphanCheck, null, null],
-            [S.archivedCheck, S.sender, S.bundle],
+        for (const [id, bundleId] of [
+            [S.check, S.bundle],
+            [S.orphanCheck, null],
+            [S.archivedCheck, S.bundle],
         ] as const) {
             await db.i3AuditCampaign.create({
                 data: {
@@ -211,8 +211,6 @@ describe("audit by token", () => {
                     d4hTeamName: "Rescue Team",
                     bundleId,
                     templates,
-                    sentAt: new Date(),
-                    sentById,
                 },
             });
         }

@@ -62,7 +62,6 @@ model User {
   startedD4HNagRuns         D4HNagRun[]        @relation("d4h_nag_run_to_started_by")
   createdD4HNagOptOuts      D4HNagOptOut[]     @relation("d4h_nag_opt_out_to_created_by")
   teamUsers                 TeamUser[]         @relation("team_user_to_user")
-  sentI3AuditCampaigns      I3AuditCampaign[]  @relation("i3_audit_campaign_to_sent_by")
   sentI3AuditRequests       I3AuditRequest[]   @relation("i3_audit_request_to_sent_by")
   recordedI3Audits          I3Audit[]          @relation("i3_audit_to_recorded_by")
 
@@ -1036,9 +1035,9 @@ model FormInstanceItem {
 
 // Audit campaigns
 
-/// One send of an I3 bundle's I3 audit form to the D4H members of one AVUT team. Created as a
-/// Draft (`sentAt` null) with the bundle's templates snapshotted, so the member form never reads I3
-/// or D4H (#578); members are added, then the campaign is sent.
+/// An I3 bundle's I3 audit form for the D4H members of one AVUT team. Created with the bundle's
+/// templates snapshotted, so the member form never reads I3 or D4H (#578); members are added and
+/// sent their links, each send emailing those not yet sent theirs.
 model I3AuditCampaign {
   id             String       @id
   organizationId String
@@ -1058,10 +1057,6 @@ model I3AuditCampaign {
   /// Who fills in its audits.
   auditor        I3Auditor    @default(Member)
   status         RecordStatus @default(Active)
-  /// Null while a Draft.
-  sentAt         DateTime?
-  sentById       String?
-  sentBy         User?        @relation("i3_audit_campaign_to_sent_by", fields: [sentById], references: [id], onDelete: SetNull)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -1096,7 +1091,7 @@ model I3AuditRequest {
   sentById       String?
   sentBy         User?                 @relation("i3_audit_request_to_sent_by", fields: [sentById], references: [id], onDelete: SetNull)
   openedAt       DateTime?
-  /// Set when the member is withdrawn from a sent campaign: the link is cleared, the answers kept.
+  /// Set when the member is withdrawn from the campaign: the link is cleared, the answers kept.
   /// Cleared again when they're re-added.
   withdrawnAt    DateTime?
   formInstanceId String                @unique
@@ -1163,7 +1158,7 @@ enum I3Auditor {
   Officer
 }
 
-/// The last send of an I3 audit request's link. `Unsent`: on a Draft, no link yet. `Pending`:
+/// The last send of an I3 audit request's link. `Unsent`: not sent yet, no link. `Pending`:
 /// claimed, send not confirmed.
 enum I3AuditDeliveryStatus {
   Unsent
