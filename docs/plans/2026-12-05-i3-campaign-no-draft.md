@@ -88,6 +88,7 @@ Settled while planning:
     - `changeStatus` loses its Draft check and its `sentAt` guard.
     - `createCampaign` stops setting `sentAt` for `Officer` campaigns.
     - `claimRequest` drops its "hasn't been sent" check, and `getRequestForm` stops depending on it. Keep `campaign.sentAt` in `I3AuditRequestForm` until task 7.
+    - Delete the `stampSent`/`sendAndStamp` test helpers task 2 added in the service and router tests. Rewrite the Draft doc comments left on `createCampaign`, `removeRequest`, `withdrawRequest`, `changeStatus` and archive/restore/delete.
   - **Done when:** `npm run check` passes, and tests show:
     - removing a member who was never sent deletes them
     - removing a member is a withdraw when they were sent, have a `Pending` token, have an audit, are held by an officer, or have a form an officer saved and that was handed back by a failed resend
@@ -95,10 +96,10 @@ Settled while planning:
     - an officer can claim an `Unsent` member's form in a `Member` campaign
 
 - [ ] **4. Router and effects**
-  - **Files:** `src/trpc/routers/i3-audit-campaigns-router.ts` (+ `.test.ts`), `src/client/i3-audit-campaigns-effects.ts`, and `src/modules/d4h-i3/components/audit-campaigns/campaign-content.tsx` and `add-members-dialog.tsx`, only as far as the new output types need to compile.
+  - **Files:** `src/trpc/routers/i3-audit-campaigns-router.ts` (+ `.test.ts`), `src/client/i3-audit-campaigns-effects.ts`, and `src/modules/d4h-i3/components/audit-campaigns/campaign-content.tsx` and `add-members-dialog.tsx` and `readd-request-dialog.tsx`, only as far as the new output types need to compile.
   - **Do:**
     - The campaign summary output gains `toSend`/`toSendNoEmail`.
-    - The `addMembers` output follows the new result, with its gate as in decision 16 (`mayAddMembers` too).
+    - The `addMembers` output follows the new result (remove task 2's `sent: 0, failed: 0, inactive: 0` shim), with its gate as in decision 16 (`mayAddMembers` too). `readd-request-dialog.tsx` reads that result: it no longer says the member was emailed or warns that the email failed; it says they're re-added and will get theirs at the next Send (or have no email in D4H).
     - `removeRequest` outputs `{ campaignId, outcome }`.
     - Remove the `withdrawRequest` and `discardCampaign` procedures and their effects. In the UI files, unmount the discard and withdraw dialogs and delete `discard-campaign-dialog.tsx` and `withdraw-request-dialog.tsx`. Task 5 rewires the ⋮.
     - `removeRequest`'s effects are the old remove and withdraw effects together.
