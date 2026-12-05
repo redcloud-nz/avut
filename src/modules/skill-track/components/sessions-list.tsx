@@ -51,7 +51,13 @@ export default function SkillTrack_Sessions_List({ teamId }: { teamId?: TeamId }
         }),
     );
 
-    const [teamFilter, setTeamFilter] = useState<string>(ALL_TEAMS);
+    const [chosenTeam, setChosenTeam] = useState<string>(ALL_TEAMS);
+    // The choice outlives a visit to a session, where the team's last session can be moved or deleted.
+    const teamFilter =
+        chosenTeam === NO_SESSION_TEAM || sessions.some(({ team }) => team?.id === chosenTeam)
+            ? chosenTeam
+            : ALL_TEAMS;
+
     const records = sessions
         .filter(
             (session) =>
@@ -87,7 +93,7 @@ export default function SkillTrack_Sessions_List({ teamId }: { teamId?: TeamId }
                         <TeamFilter
                             sessions={sessions}
                             value={teamFilter}
-                            onValueChange={setTeamFilter}
+                            onValueChange={setChosenTeam}
                         />
                     )
                 }
