@@ -6,6 +6,7 @@
  */
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { AdminModule_Teams_List } from "@/modules/org-admin/components/teams/teams-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
@@ -24,9 +25,11 @@ export default async function AdminModule_TeamsList_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <AdminModule_Teams_List />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <AdminModule_Teams_List />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

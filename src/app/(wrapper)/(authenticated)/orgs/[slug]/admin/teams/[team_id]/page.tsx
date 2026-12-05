@@ -8,6 +8,7 @@
 import { Metadata } from "next";
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { hasAnyRoleWithPermissions } from "@/lib/permissions";
 import { TeamId } from "@/lib/schemas/team";
@@ -54,9 +55,11 @@ export default async function AdminModule_Team_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <AdminModule_Team_Content teamId={teamId} />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <AdminModule_Team_Content teamId={teamId} />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

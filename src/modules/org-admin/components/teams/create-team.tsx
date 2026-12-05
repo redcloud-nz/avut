@@ -120,7 +120,7 @@ export function AdminModule_CreateTeam_Dialog() {
         <Dialog open={dialogOpen} onOpenChange={handleDialogOpenChange}>
             <DialogTrigger asChild>
                 <Button variant="outline">
-                    <ObjectIcons.Create /> <span className="sr-only md:not-sr-only">New Team</span>
+                    <ObjectIcons.Create /> New<span className="sr-only"> Team</span>
                 </Button>
             </DialogTrigger>
             <DialogContent>

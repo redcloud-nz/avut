@@ -32,7 +32,6 @@ export function D4HIssuedTypeLink({ type }: D4HIssuedTypeLinkProps) {
                 type_id: String(type.id),
             })}
             title={type.title}
-            type="D4H Issued Type"
         />
     );
 }

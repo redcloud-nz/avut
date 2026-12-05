@@ -200,11 +200,7 @@ function RunDetails_Card({ run }: { run: D4HNagRunDetail }) {
                         <DataItemTitle>Rule</DataItemTitle>
                         <DataItemValue>
                             {run.ruleId && ruleLabel ? (
-                                <EntityLink
-                                    href={rulePageHref(run.ruleId)}
-                                    title={ruleLabel}
-                                    type="Reminder rule"
-                                />
+                                <EntityLink href={rulePageHref(run.ruleId)} title={ruleLabel} />
                             ) : (
                                 <span className="text-muted-foreground">Deleted rule</span>
                             )}

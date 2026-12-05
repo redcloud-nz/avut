@@ -13,8 +13,8 @@ import { useD4HCatalogueLinkScope } from "./use-d4h-catalogue-link-scope";
 
 export type D4HEquipmentTypeLinkProps = {
     /**
-     * D4H calls equipment types "kinds" (`EquipmentKind`); users see "Type". `owner`, when
-     * known, is shown in the hover card.
+     * D4H calls equipment types "kinds" (`EquipmentKind`); users see "Type". In team scope,
+     * `owner` (when known) decides whether there is a page to link to.
      */
     type: D4HEquipmentKindRef & Partial<Pick<D4HEquipmentKind, "owner">>;
 };
@@ -41,9 +41,6 @@ export function D4HEquipmentTypeLink({ type }: D4HEquipmentTypeLinkProps) {
                 { type_id: String(type.id) },
             )}
             title={type.title}
-            type="D4H Equipment Type"
-        >
-            {owner && <span className="text-muted-foreground">Owned by {owner.title}</span>}
-        </EntityLink>
+        />
     );
 }

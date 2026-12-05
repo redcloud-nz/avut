@@ -28,7 +28,6 @@ export function I3AuditLink({ audit }: I3AuditLinkProps) {
                 { audit_id: audit.id },
             )}
             title={audit.memberName}
-            type="Audit"
         />
     );
 }

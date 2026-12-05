@@ -12,7 +12,7 @@ import { EntityLink } from "./entity-link";
 import { useD4HCatalogueLinkScope } from "./use-d4h-catalogue-link-scope";
 
 export type D4HEquipmentModelLinkProps = {
-    /** `owner`, when known, is shown in the hover card. */
+    /** In team scope, `owner` (when known) decides whether there is a page to link to. */
     model: D4HEquipmentModelRef & Partial<Pick<D4HEquipmentModel, "owner">>;
 };
 
@@ -38,9 +38,6 @@ export function D4HEquipmentModelLink({ model }: D4HEquipmentModelLinkProps) {
                 { model_id: String(model.id) },
             )}
             title={model.title}
-            type="D4H Equipment Model"
-        >
-            {owner && <span className="text-muted-foreground">Owned by {owner.title}</span>}
-        </EntityLink>
+        />
     );
 }

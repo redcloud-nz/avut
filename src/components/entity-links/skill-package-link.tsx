@@ -28,7 +28,6 @@ export function SkillPackageLink({ skillPackage }: SkillPackageLinkProps) {
                 { package_id: skillPackage.id },
             )}
             title={skillPackage.name}
-            type="Skill Package"
         />
     );
 }

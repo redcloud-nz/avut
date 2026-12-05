@@ -63,14 +63,7 @@ export function D4HNag_Rules_List() {
                                 { rule_id: ctx.row.original.id },
                             )}
                             title={ctx.getValue()}
-                            type="Reminder rule"
-                        >
-                            {!inTeam && (
-                                <span className="text-muted-foreground">
-                                    {ctx.row.original.team.name}
-                                </span>
-                            )}
-                        </EntityLink>
+                        />
                     ),
                     // Week order (Sunday first, as `weekday` counts), then hour.
                     sortingFn: (a, b) =>

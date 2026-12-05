@@ -1,0 +1,602 @@
+/*
+ *  Copyright (c) 2026 A.V.U.T. Project.
+ *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
+ */
+"use client";
+
+import {
+    ChevronRightIcon,
+    EllipsisVerticalIcon,
+    SearchIcon,
+    SearchXIcon,
+    XIcon,
+} from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
+import { useQueryState } from "nuqs";
+import {
+    CSSProperties,
+    KeyboardEvent,
+    ReactNode,
+    RefObject,
+    useDeferredValue,
+    useRef,
+    useState,
+    ViewTransition,
+} from "react";
+
+import { useHotkey } from "@tanstack/react-hotkeys";
+import { QueryKey, useQueryClient } from "@tanstack/react-query";
+
+import { DRILL_DOWN, SharedName } from "@/components/drilldown-transition";
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+    Empty,
+    EmptyContent,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyMedia,
+    EmptyTitle,
+} from "@/components/ui/empty";
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupButton,
+    InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHeadCell,
+    TableHeader,
+    TablePanel,
+    TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SEARCH_HOTKEY } from "@/lib/hotkeys";
+import { cn } from "@/lib/utils";
+
+import { useRangerColumnChoices } from "./ranger-columns";
+import { useSearchHighlight } from "./ranger-highlight";
+import { useRangerNavigation } from "./ranger-navigation";
+
+type RangerColumn<TRecord> = {
+    id: string;
+    header: string;
+    cell: (record: TRecord) => ReactNode;
+    /** The text the search box looks at. Leave out to keep the column out of the search. */
+    search?: (record: TRecord) => string | null | undefined;
+    /** Lists the column in the ⋮ menu, shown or hidden to begin with. */
+    optional?: "shown" | "hidden";
+    /** On a narrow page, show this column under the first one. The other columns are hidden there. */
+    stacked?: boolean;
+    /** Share of the table's width relative to the other columns. Default 1. */
+    width?: number;
+};
+
+type RangerTab<TRecord> = {
+    /** The value in the URL (`?tab=`). The first tab is the default, and leaves the URL clean. */
+    value: string;
+    label: string;
+    /** What the tab lists, as it reads in "No … match" (e.g. "archived teams"). */
+    noun: string;
+    filter: (record: TRecord) => boolean;
+};
+
+type RangerRowLink = {
+    href: Route;
+    /** The `SharedName` the record's page gives its title, so the name glides between the two. */
+    sharedName?: string;
+    /**
+     * The query the record's page reads, when it returns the same data as the list's record. The
+     * record is put in the cache under it, so the page renders at once.
+     */
+    queryKey?: QueryKey;
+};
+
+type RangerListProps<TRecord> = {
+    /** Identifies the list, for remembering its columns and the last link followed. */
+    id: string;
+    /** What the list holds, plural and lower case (e.g. "teams"). */
+    noun: string;
+    /** In the order to show them. */
+    records: TRecord[];
+    /** When the records were loaded (the query's `dataUpdatedAt`), for `rowLink`'s `queryKey`. */
+    recordsUpdatedAt?: number;
+    columns: RangerColumn<TRecord>[];
+    /**
+     * The record a row opens. The whole row is clickable, and its first cell holds the link. Leave
+     * it out when a row has no one destination: cells can hold their own links either way.
+     */
+    rowLink?: (record: TRecord) => RangerRowLink;
+    tabs?: RangerTab<TRecord>[];
+    /** Shown when the list is empty without a search. Default "No <noun>". */
+    emptyMessage?: string;
+};
+
+/**
+ * A short list of records for finding one and opening it: search, optional tabs, every row on one
+ * page in a fixed order. For a table that needs sorting, column filters or paging use `Kaga`.
+ * Converting a list, and what its records' pages need, is in `docs/patterns/ranger-list.md`.
+ *
+ * Arrow keys move between links in both directions (see `useRangerNavigation`). When the page is
+ * narrow (a container query at 36rem, as the sidebar takes width from the page), each row collapses
+ * to its first column over the `stacked` ones.
+ */
+function RangerList<TRecord extends { id: string | number }>({
+    id,
+    noun,
+    records,
+    recordsUpdatedAt,
+    columns,
+    rowLink,
+    tabs = [],
+    emptyMessage,
+}: RangerListProps<TRecord>) {
+    const [tabParam, setTabParam] = useQueryState("tab");
+    const tab = tabs.find(({ value }) => value === tabParam) ?? tabs[0];
+    // The list and the underline follow the tab a moment later, as a deferred update: that's what
+    // makes React animate them (a plain state change doesn't trigger a ViewTransition).
+    const shownTabValue = useDeferredValue(tab?.value);
+    const shownTab = tabs.find(({ value }) => value === shownTabValue) ?? tab;
+    const onFirstTab = shownTab === tabs[0];
+
+    const [search, setSearch] = useState("");
+    const needle = search.trim().toLowerCase();
+    const searchRef = useRef<HTMLInputElement>(null);
+    const searchColumns = columns.filter((column) => column.search);
+
+    const [columnChoices, setColumnChoice] = useRangerColumnChoices(id);
+    const isShown = (column: RangerColumn<TRecord>) =>
+        !column.optional || (columnChoices[column.id] ?? column.optional === "shown");
+    const shownColumns = columns.filter(isShown);
+
+    const matches = records.filter(
+        (record) =>
+            !needle ||
+            searchColumns.some((column) => column.search?.(record)?.toLowerCase().includes(needle)),
+    );
+    const rows = shownTab ? matches.filter(shownTab.filter) : matches;
+
+    function focusSearch() {
+        searchRef.current?.focus();
+        return searchRef.current !== null;
+    }
+
+    const { bodyRef, bodyHandlers, focusFirst } = useRangerNavigation(id, focusSearch);
+    useSearchHighlight(bodyRef, needle);
+
+    function selectTab(value: string) {
+        void setTabParam(value === tabs[0]?.value ? null : value);
+    }
+
+    function clearSearch() {
+        setSearch("");
+        focusSearch();
+    }
+
+    return (
+        <div data-component="RangerList" className="@container">
+            <div className="flex flex-col gap-2">
+                <div
+                    className={cn(
+                        "grid grid-cols-1 items-center gap-2",
+                        tabs.length > 0 && "@xl:grid-cols-[1fr_auto]",
+                    )}
+                >
+                    {tab && (
+                        <Tabs className="min-w-0" value={tab.value} onValueChange={selectTab}>
+                            <TabsList variant="line">
+                                {tabs.map(({ value, label, filter }) => (
+                                    <TabsTrigger key={value} value={value} className="after:hidden">
+                                        {label}
+                                        <span className="text-muted-foreground tabular-nums">
+                                            {records.filter(filter).length}
+                                        </span>
+                                        {value === shownTab?.value && <TabUnderline listId={id} />}
+                                    </TabsTrigger>
+                                ))}
+                            </TabsList>
+                        </Tabs>
+                    )}
+                    <ButtonGroup className={cn("w-full", tabs.length > 0 && "@xl:w-80")}>
+                        {searchColumns.length > 0 && (
+                            <RangerSearch
+                                ref={searchRef}
+                                noun={noun}
+                                value={search}
+                                onValueChange={setSearch}
+                                onClear={clearSearch}
+                                onEnterList={focusFirst}
+                            />
+                        )}
+                        <RangerColumnsMenu
+                            columns={columns.filter((column) => column.optional)}
+                            isShown={isShown}
+                            onShownChange={setColumnChoice}
+                        />
+                    </ButtonGroup>
+                </div>
+
+                {/* The first tab's list leaves and returns on the left, the others' on the right. */}
+                <ViewTransition
+                    // The same key with no tabs as on the first one, so tabs that arrive after the
+                    // list (they can depend on another query) don't remount it.
+                    key={onFirstTab ? "" : shownTab?.value}
+                    enter={onFirstTab ? "tab-left" : "tab-right"}
+                    exit={onFirstTab ? "tab-left" : "tab-right"}
+                    default="none"
+                >
+                    <TablePanel>
+                        {/* Fixed layout, so the columns don't shift as a search changes the rows. */}
+                        <Table
+                            role="grid"
+                            aria-label={noun}
+                            // With many columns shown, scroll sideways rather than squeeze them.
+                            className="table-fixed @xl:min-w-(--ranger-min-width)"
+                            style={
+                                {
+                                    "--ranger-min-width": `${shownColumns.length * 7.5}rem`,
+                                } as CSSProperties
+                            }
+                        >
+                            <RangerHeader columns={shownColumns} hasChevron={!!rowLink} />
+                            <TableBody
+                                ref={bodyRef}
+                                {...bodyHandlers}
+                                // Narrow, a cell can hold several links, so the focused one is underlined.
+                                className="[&_:focus-visible]:ring-0 [&_:focus-visible]:outline-none @max-xl:[&_a:focus-visible:not([data-row-link])]:underline"
+                            >
+                                {rows.map((record) => (
+                                    <RangerRow
+                                        key={record.id}
+                                        record={record}
+                                        recordUpdatedAt={recordsUpdatedAt}
+                                        columns={columns}
+                                        isShown={isShown}
+                                        link={rowLink?.(record)}
+                                    />
+                                ))}
+                            </TableBody>
+                            {rows.length === 0 && (
+                                <TableBody>
+                                    <TableRow className="hover:bg-transparent">
+                                        <TableCell
+                                            colSpan={shownColumns.length + (rowLink ? 1 : 0)}
+                                            className="whitespace-normal"
+                                        >
+                                            {needle ? (
+                                                <RangerNoMatches
+                                                    search={search.trim()}
+                                                    noun={shownTab?.noun ?? noun}
+                                                    searchedColumns={searchColumns.map(
+                                                        (column) => column.header,
+                                                    )}
+                                                    otherTabs={tabs
+                                                        .filter((other) => other !== shownTab)
+                                                        .map((other) => ({
+                                                            ...other,
+                                                            count: matches.filter(other.filter)
+                                                                .length,
+                                                        }))
+                                                        .filter(({ count }) => count > 0)}
+                                                    onSelectTab={(value) => {
+                                                        selectTab(value);
+                                                        focusSearch();
+                                                    }}
+                                                    onClear={clearSearch}
+                                                />
+                                            ) : (
+                                                <Empty>
+                                                    <EmptyDescription>
+                                                        {(records.length === 0 && emptyMessage) ||
+                                                            `No ${shownTab?.noun ?? noun}`}
+                                                    </EmptyDescription>
+                                                </Empty>
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            )}
+                        </Table>
+                    </TablePanel>
+                </ViewTransition>
+            </div>
+        </div>
+    );
+}
+
+function RangerHeader<TRecord>({
+    columns,
+    hasChevron,
+}: {
+    columns: RangerColumn<TRecord>[];
+    hasChevron: boolean;
+}) {
+    const totalWidth = columns.reduce((total, { width = 1 }) => total + width, 0);
+
+    return (
+        <TableHeader className="hidden @xl:table-header-group">
+            <TableRow className="hover:bg-transparent">
+                {columns.map(({ id, header, width = 1 }, index) => (
+                    <TableHeadCell
+                        key={id}
+                        className="truncate"
+                        // The last column takes what's left, after the chevron.
+                        style={
+                            index < columns.length - 1
+                                ? { width: `${(100 * width) / totalWidth}%` }
+                                : undefined
+                        }
+                    >
+                        {header}
+                    </TableHeadCell>
+                ))}
+                {hasChevron && <TableHeadCell className="w-9" />}
+            </TableRow>
+        </TableHeader>
+    );
+}
+
+function RangerRow<TRecord>({
+    record,
+    recordUpdatedAt,
+    columns,
+    isShown,
+    link,
+}: {
+    record: TRecord;
+    recordUpdatedAt: number | undefined;
+    columns: RangerColumn<TRecord>[];
+    isShown: (column: RangerColumn<TRecord>) => boolean;
+    link: RangerRowLink | undefined;
+}) {
+    const queryClient = useQueryClient();
+    const [firstColumn, ...otherColumns] = columns;
+    const first = firstColumn?.cell(record);
+
+    // Hand the record to its page, so the page renders at once (and the name can glide into the
+    // title) instead of suspending. Dated as the list's, so the server's newer copy replaces it.
+    function handleNavigate() {
+        if (!link?.queryKey || queryClient.getQueryData(link.queryKey)) return;
+        queryClient.setQueryData(link.queryKey, record, { updatedAt: recordUpdatedAt });
+    }
+
+    return (
+        <TableRow
+            className={cn(
+                // No transition: the highlight has to keep up with a held ↑/↓.
+                "rounded-lg outline-ring -outline-offset-2 transition-none",
+                // The row is outlined when its own link has focus, and tinted when another link has.
+                "has-[[data-row-link]:focus-visible]:outline-2 has-[:focus-visible:not([data-row-link])]:bg-accent/50",
+                link && "cursor-pointer",
+            )}
+        >
+            <TableCell className={cn(CELL_CLASS, "py-2.5 @xl:py-2")}>
+                <div className="truncate" data-search={firstColumn?.search && ""}>
+                    {link ? (
+                        <Link
+                            data-row-link
+                            href={link.href}
+                            transitionTypes={DRILL_DOWN}
+                            onNavigate={handleNavigate}
+                            className="font-medium hover:underline"
+                        >
+                            {link.sharedName ? (
+                                <SharedName name={link.sharedName}>{first}</SharedName>
+                            ) : (
+                                first
+                            )}
+                        </Link>
+                    ) : (
+                        first
+                    )}
+                </div>
+                {otherColumns
+                    .filter((column) => column.stacked)
+                    .map((column) => (
+                        <div
+                            key={column.id}
+                            data-search={column.search && ""}
+                            className="truncate text-muted-foreground empty:hidden @xl:hidden"
+                        >
+                            {column.cell(record)}
+                        </div>
+                    ))}
+            </TableCell>
+            {otherColumns.filter(isShown).map((column) => (
+                <TableCell
+                    key={column.id}
+                    data-search={column.search && ""}
+                    className={cn(
+                        CELL_CLASS,
+                        "hidden truncate @xl:table-cell",
+                        link && "text-muted-foreground",
+                    )}
+                >
+                    {column.cell(record)}
+                </TableCell>
+            ))}
+            {link && (
+                <TableCell className="w-9 pr-3 text-muted-foreground">
+                    <ChevronRightIcon aria-hidden className="size-4" />
+                </TableCell>
+            )}
+        </TableRow>
+    );
+}
+
+/** Outlines the cell when one of its own links has focus (the row link outlines the row instead). */
+const CELL_CLASS =
+    "outline-ring -outline-offset-2 has-[:focus-visible:not([data-row-link])]:rounded-lg has-[:focus-visible:not([data-row-link])]:outline-2";
+
+function RangerSearch({
+    ref,
+    noun,
+    value,
+    onValueChange,
+    onClear,
+    onEnterList,
+}: {
+    ref: RefObject<HTMLInputElement | null>;
+    noun: string;
+    value: string;
+    onValueChange: (value: string) => void;
+    onClear: () => void;
+    /** ↓ pressed. Returns whether there was a row to go to. */
+    onEnterList: () => boolean;
+}) {
+    // The same key and help entry as Kaga's search.
+    useHotkey(SEARCH_HOTKEY, () => ref.current?.focus(), {
+        preventDefault: true,
+        meta: { name: "Focus search", category: "Table" },
+    });
+
+    function handleKeyDown(ev: KeyboardEvent<HTMLInputElement>) {
+        if (ev.key === "ArrowDown") {
+            if (onEnterList()) ev.preventDefault();
+        } else if (ev.key === "Escape") {
+            ev.currentTarget.blur();
+        }
+    }
+
+    return (
+        <InputGroup className="grow bg-background @max-xl:rounded-r-lg!">
+            <InputGroupInput
+                ref={ref}
+                name="search"
+                aria-label={`Search ${noun}`}
+                placeholder="Search..."
+                value={value}
+                onChange={(ev) => onValueChange(ev.target.value)}
+                onKeyDown={handleKeyDown}
+            />
+            <InputGroupAddon>
+                <SearchIcon className="size-4" />
+            </InputGroupAddon>
+            {value !== "" && (
+                <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                        type="button"
+                        size="icon-xs"
+                        aria-label="Clear search"
+                        title="Clear"
+                        onClick={onClear}
+                    >
+                        <XIcon />
+                    </InputGroupButton>
+                </InputGroupAddon>
+            )}
+        </InputGroup>
+    );
+}
+
+function RangerColumnsMenu<TRecord>({
+    columns,
+    isShown,
+    onShownChange,
+}: {
+    columns: RangerColumn<TRecord>[];
+    isShown: (column: RangerColumn<TRecord>) => boolean;
+    onShownChange: (columnId: string, shown: boolean) => void;
+}) {
+    if (columns.length === 0) return null;
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Table options"
+                    className="hidden @xl:inline-flex"
+                >
+                    <EllipsisVerticalIcon className="size-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                    <DropdownMenuLabel>Show columns</DropdownMenuLabel>
+                    {columns.map((column) => (
+                        <DropdownMenuCheckboxItem
+                            key={column.id}
+                            checked={isShown(column)}
+                            onSelect={(ev) => ev.preventDefault()}
+                            onCheckedChange={(checked) => onShownChange(column.id, checked)}
+                        >
+                            {column.header}
+                        </DropdownMenuCheckboxItem>
+                    ))}
+                </DropdownMenuGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+const listFormat = new Intl.ListFormat("en-NZ", { type: "conjunction" });
+
+function RangerNoMatches({
+    search,
+    noun,
+    searchedColumns,
+    otherTabs,
+    onSelectTab,
+    onClear,
+}: {
+    search: string;
+    noun: string;
+    searchedColumns: string[];
+    /** The other tabs that do have matches. */
+    otherTabs: { value: string; label: string; count: number }[];
+    onSelectTab: (value: string) => void;
+    onClear: () => void;
+}) {
+    return (
+        <Empty role="status">
+            <EmptyHeader>
+                <EmptyMedia variant="icon">
+                    <SearchXIcon />
+                </EmptyMedia>
+                <EmptyTitle className="wrap-anywhere">
+                    No {noun} match &ldquo;{search}&rdquo;
+                </EmptyTitle>
+                <EmptyDescription>
+                    Search looks at {listFormat.format(searchedColumns)}.
+                </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent className="flex-row flex-wrap justify-center">
+                {otherTabs.map((tab) => (
+                    <Button key={tab.value} size="sm" onClick={() => onSelectTab(tab.value)}>
+                        Show {tab.count} in {tab.label}
+                    </Button>
+                ))}
+                <Button size="sm" variant="outline" onClick={onClear}>
+                    Clear search
+                </Button>
+            </EmptyContent>
+        </Empty>
+    );
+}
+
+/** The selected tab's underline. Only one is rendered at a time, so it glides from tab to tab. */
+function TabUnderline({ listId }: { listId: string }) {
+    return (
+        <ViewTransition name={`${listId}-tab-underline`} share="tab-underline" default="none">
+            <span aria-hidden className="absolute inset-x-0 bottom-[-5px] h-0.5 bg-foreground" />
+        </ViewTransition>
+    );
+}
+
+export const Ranger = {
+    List: RangerList,
+} as const;

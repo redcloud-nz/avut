@@ -4,16 +4,19 @@
  */
 "use client";
 
+import type { Route } from "next";
 import { Suspense } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SharedName } from "@/components/drilldown-transition";
 import { Protect } from "@/components/protect";
 import { CardContent, CardLoadingFallback } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { RecordStatusBadge } from "@/components/ui/status-badge";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
 import { PersonId } from "@/lib/schemas/person";
@@ -31,21 +34,28 @@ export function AdminModule_Person_Content({ personId }: { personId: PersonId })
         trpc.personnel.getPerson.queryOptions({ organizationId: organization.id, personId }),
     );
 
+    // Back to the tab this person is listed on.
+    const listRoute = route("/orgs/[slug]/admin/personnel", { slug: organization.slug });
+    const listHref = (
+        person.status === "Archived" ? `${listRoute}?tab=archived` : listRoute
+    ) as Route;
+
+    useBackHotkey(listHref, "Personnel");
+
     return (
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
+                drillUp
                 items={[
                     {
                         label: "Personnel",
-                        href: route("/orgs/[slug]/admin/personnel", {
-                            slug: organization.slug,
-                        }),
+                        href: listHref,
                     },
                 ]}
             />
             <Saratoga.Header>
                 <Saratoga.Title badges={<RecordStatusBadge status={person.status} />}>
-                    {person.name}
+                    <SharedName name={`person-name-${person.id}`}>{person.name}</SharedName>
                 </Saratoga.Title>
             </Saratoga.Header>
 

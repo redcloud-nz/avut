@@ -28,7 +28,6 @@ export function I3BundleLink({ bundle }: I3BundleLinkProps) {
                 { bundle_id: bundle.id },
             )}
             title={bundle.name}
-            type="Bundle"
         />
     );
 }

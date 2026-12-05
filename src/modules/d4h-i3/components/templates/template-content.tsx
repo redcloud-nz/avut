@@ -37,15 +37,23 @@ export function D4HI3Module_Template_Content({ templateId }: { templateId: I3Tem
         trpc.i3.getTemplate.queryOptions({ organizationId: organization.id, templateId }),
     );
 
-    // Not suspending: owners and the flag are extras, so a D4H failure leaves them out rather
+    // Only the flag (while the organisation-only setting is on) and team scope's links (which drop a
+    // record another D4H team owns) need these. Not suspending: a D4H failure leaves them out rather
     // than blanking the page.
+    const organisationOnlyId = useOrganisationOnlyId();
+    const catalogueQueryOpts = { enabled: organisationOnlyId != null || readOnly };
     const { data: categories } = useQuery(
-        trpc.d4hApi.listEquipmentCategories.queryOptions({ organizationId: organization.id }),
+        trpc.d4hApi.listEquipmentCategories.queryOptions(
+            { organizationId: organization.id },
+            catalogueQueryOpts,
+        ),
     );
     const { data: kinds } = useQuery(
-        trpc.d4hApi.listEquipmentKinds.queryOptions({ organizationId: organization.id }),
+        trpc.d4hApi.listEquipmentKinds.queryOptions(
+            { organizationId: organization.id },
+            catalogueQueryOpts,
+        ),
     );
-    const organisationOnlyId = useOrganisationOnlyId();
 
     const categoryOwner = categories?.find((c) => c.id === template.d4h?.categoryId)?.owner;
     const kindOwner = kinds?.find((k) => k.id === template.d4h?.kindId)?.owner;
