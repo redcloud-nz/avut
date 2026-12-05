@@ -43,17 +43,16 @@ type AddMembersCampaign = {
     id: I3AuditCampaignId;
     d4hTeamName: string;
     auditor: I3Auditor;
-    sentAt: Date | null;
     requests: readonly { withdrawnAt: Date | null }[];
 };
 
 /**
  * `?action=add-members`: pick members of the campaign's D4H team to add, or withdrawn ones to
- * re-add. On a Draft every addable member starts ticked and nobody is emailed until the send; on a
- * sent campaign nobody starts ticked and those added are emailed at once. An `Officer` campaign
- * emails no one, and everyone starts ticked until it has members. Host-driven: the campaign's page
- * owns the param. The list reads D4H with the caller's personal token, so without one the dialog
- * says where to add it.
+ * re-add. Adding emails nobody: in a `Member` campaign those added are emailed at the next Send.
+ * Everyone starts ticked only while the campaign has no members (decision 14 of
+ * `docs/plans/2026-12-05-i3-campaign-no-draft.md`). Host-driven: the campaign's page owns the param.
+ * The list reads D4H with the caller's personal token, so without one the dialog says where to add
+ * it.
  */
 export function D4HI3Module_AddAuditMembers_Dialog({
     campaign,
@@ -96,8 +95,7 @@ function AddMembers_Body({
     const idPrefix = useId();
 
     const emailsMembers = campaign.auditor === "Member";
-    const emailsNow = emailsMembers && campaign.sentAt !== null;
-    const startsTicked = emailsMembers ? !emailsNow : campaign.requests.length === 0;
+    const startsTicked = campaign.requests.length === 0;
 
     const { data: members } = useSuspenseQuery(
         trpc.i3AuditCampaigns.listAddableMembers.queryOptions({
@@ -180,14 +178,6 @@ function AddMembers_Body({
     return (
         <>
             <DialogBody className="flex flex-col gap-4">
-                {emailsNow && (
-                    <Alert variant="info">
-                        <AlertDescription>
-                            This campaign has been sent, so the members you add are emailed their
-                            link straight away.
-                        </AlertDescription>
-                    </Alert>
-                )}
                 <div className="flex items-center justify-between gap-2 border-b pb-1 text-sm">
                     <span className="text-muted-foreground">
                         {selected.size} of {members.length} selected
@@ -249,7 +239,7 @@ function AddMembers_Body({
                     disabled={selected.size === 0 || overCap}
                     text={{
                         idle: selected.size > 0 ? `Add ${selected.size}` : "Add",
-                        pending: emailsNow ? "Adding and sending" : "Adding",
+                        pending: "Adding",
                         success: "Added",
                     }}
                     onClick={handleAdd}

@@ -127,7 +127,7 @@ _Review group A ends._
     - `request-audit-content.tsx` loses the "hasn't been sent yet" closed reason.
   - **Done when:** `npm run check` passes. On a campaign with members who were never sent, sent, held by an officer, and submitted, the ⋮ items and the Remove dialog read as above.
 
-- [ ] **6. List, dialogs and help card** `visual`
+- [x] **6. List, dialogs and help card** `visual` feat(d4h-i3): campaign list, add, send and create dialogs without Draft (#661)
   - **Files:** `campaign-list.tsx`, `add-members-dialog.tsx`, `send-campaign-dialog.tsx`, `create-campaign-dialog.tsx`, `content/help/d4h-i3/audits.mdx`.
   - **Do:**
     - The list drops its Sent/Draft column.

@@ -21,7 +21,6 @@ import { I3AuditCampaignLink } from "@/components/entity-links/i3-audit-campaign
 import { TeamLink } from "@/components/entity-links/team-link";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
-import { usePreferences } from "@/hooks/use-preferences";
 import { TeamId } from "@/lib/schemas/team";
 import { trpc } from "@/trpc/client";
 
@@ -35,7 +34,6 @@ import { D4HI3Module_CreateAuditCampaign_Dialog } from "./create-campaign-dialog
  */
 export function D4HI3Module_AuditCampaignList({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
-    const { formatDateTime } = usePreferences();
     const canCreate = useHasPermission({ i3Audit: ["create"] });
     // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
     const canViewTeam = useHasPermission({ team: ["view"] });
@@ -87,27 +85,13 @@ export function D4HI3Module_AuditCampaignList({ teamId }: { teamId?: TeamId }) {
                         ],
                     },
                 }),
-                col.accessor("sentAt", {
-                    // A `Member` campaign starts when it's sent, an `Officer` one when it's created.
-                    header: "Started",
-                    cell: (ctx) => {
-                        const sentAt = ctx.getValue();
-                        return sentAt ? (
-                            <time dateTime={sentAt.toISOString()}>{formatDateTime(sentAt)}</time>
-                        ) : (
-                            "Draft"
-                        );
-                    },
-                    enableColumnFilter: false,
-                    enableGlobalFilter: false,
-                }),
                 col.display({
                     id: "submitted",
                     header: "Submitted",
                     cell: (ctx) => describeSubmitted(ctx.row.original.counts),
                 }),
             ]),
-        [formatDateTime, teamId, canViewTeam],
+        [teamId, canViewTeam],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions

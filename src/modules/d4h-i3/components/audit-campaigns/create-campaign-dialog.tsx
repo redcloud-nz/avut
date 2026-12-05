@@ -68,15 +68,14 @@ const formSchema = z.object({
 });
 
 const AUDITOR_DESCRIPTIONS: Record<I3Auditor, string> = {
-    Member: "Each member is emailed their own form when you send the campaign.",
+    Member: "Each member is emailed their own form when you send it to them.",
     Officer: "Equipment officers fill in each member's form in AVUT. Nobody is emailed.",
 };
 
 /**
  * `?action=create` — self-triggered: the "New Campaign" button lives here. Pick a team, a bundle
- * and who does the audit (and optionally a name), then go to the new campaign: a Draft, or live at
- * once when officers do the audit. Picking a team reads D4H with the caller's personal D4H token,
- * so without one the dialog says where to add it. With `teamId` (team scope) the team is fixed:
+ * and who does the audit (and optionally a name), then go to the new campaign. Picking a team reads
+ * D4H with the caller's personal D4H token, so without one the dialog says where to add it. With `teamId` (team scope) the team is fixed:
  * shown, not picked, and only if the token reaches it.
  */
 export function D4HI3Module_CreateAuditCampaign_Dialog({ teamId }: { teamId?: TeamId }) {
