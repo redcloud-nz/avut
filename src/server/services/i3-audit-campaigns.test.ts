@@ -1020,6 +1020,58 @@ describe("campaigns", () => {
             },
         );
 
+        it("refuses when a send emails the member meanwhile, sending nothing more", async () => {
+            const { campaignId, ids } = await campaignWithMembers();
+            // The campaign's send lands after the resend has read John's request as Unsent.
+            const findFirst = db.i3AuditRequest.findFirst.bind(db.i3AuditRequest);
+            const spy = vi.spyOn(db.i3AuditRequest, "findFirst").mockImplementationOnce((async (
+                args: Parameters<typeof findFirst>[0],
+            ) => {
+                const found = await findFirst(args);
+                await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
+                return found;
+            }) as unknown as typeof findFirst);
+            const deps = resendDeps();
+            try {
+                const error = await resendRequest(ctx(), ids[42], deps).catch(
+                    (caught: unknown) => caught,
+                );
+                expect(error).toBeInstanceOf(ConflictError);
+                expect((error as Error).message).toContain("sent meanwhile");
+            } finally {
+                spy.mockRestore();
+            }
+
+            expect(deps.sendEmail).not.toHaveBeenCalled();
+            const after = await db.i3AuditRequest.findUniqueOrThrow({ where: { id: ids[42] } });
+            expect(after.deliveryStatus).toBe("Sent");
+            expect(after.tokenHash).not.toBe("resent-hash");
+        });
+
+        it("leaves a member a resend reached first out of a send in progress", async () => {
+            const { campaignId, ids } = await campaignWithMembers();
+            const resend = resendDeps();
+            const deps = makeDeps();
+            // Kim, claimed Pending by the send, is resent while John's email goes.
+            deps.sendEmail.mockImplementationOnce(async () => {
+                await resendRequest(ctx(), ids[44], resend);
+                return { ok: true as const };
+            });
+
+            const result = await sendCampaign(ctx(), { accessToken, campaignId }, deps);
+
+            expect(result).toMatchObject({ sent: 1, failed: 0 });
+            expect(deps.sendEmail.mock.calls.map(([args]) => args.to)).toEqual([
+                "john@example.com",
+            ]);
+            expect(resend.sendEmail.mock.calls.map(([args]) => args.to)).toEqual([
+                "kim@example.com",
+            ]);
+            expect(
+                await db.i3AuditRequest.findUniqueOrThrow({ where: { id: ids[44] } }),
+            ).toMatchObject({ deliveryStatus: "Sent", tokenHash: "resent-hash" });
+        });
+
         it("refuses a NoEmail request, sending nothing", async () => {
             const { lee } = await sentCampaign();
             const deps = resendDeps();
@@ -1136,6 +1188,21 @@ describe("campaigns", () => {
                 },
                 { d4hMemberId: 43, email: null, deliveryStatus: "NoEmail", heldItems: [] },
             ]);
+        });
+
+        it("adds a member whose form reads as never saved, so Remove deletes them", async () => {
+            const { campaignId } = await create();
+            await add(campaignId, [42]);
+            const [request] = await requestsOf(campaignId);
+            const formInstance = await db.formInstance.findUniqueOrThrow({
+                where: { id: request!.formInstanceId },
+            });
+            expect(formInstance.updatedAt).toEqual(formInstance.createdAt);
+
+            expect(await removeRequest(ctx(), I3AuditRequestId.schema.parse(request!.id))).toEqual({
+                campaignId,
+                outcome: "Removed",
+            });
         });
 
         it("snapshots held items against the campaign's templates, not the bundle's now", async () => {
@@ -1390,6 +1457,11 @@ describe("campaigns", () => {
                 "Audit for Ana Lee",
                 "Audit for John Smith",
             ]);
+            // Not sent, so nobody counts as left to send to.
+            expect(await requireCampaignById(ctx(), campaignId)).toMatchObject({
+                toSend: 0,
+                toSendNoEmail: 0,
+            });
         });
 
         it("re-adds a withdrawn member Unsent", async () => {
