@@ -16,6 +16,7 @@ import {
     fetchD4HMember,
     fetchD4HMembersByIds,
     fetchD4HRequestedAttendance,
+    fetchD4HTeamMembersForSync,
     getD4HFetchClient,
 } from "./client";
 
@@ -205,7 +206,7 @@ describe("fetchD4HMember", () => {
     });
 });
 
-describe("D4H list fetches for attendance reminders", () => {
+describe("D4H list fetches", () => {
     const token: D4HAccessToken_ServerOnly = {
         id: ProviderCredentialId.create(),
         organizationId: null,
@@ -412,6 +413,19 @@ describe("D4H list fetches for attendance reminders", () => {
                 { id: 42 },
                 { id: 43, email: null },
             ]);
+        });
+    });
+
+    describe("fetchD4HTeamMembersForSync", () => {
+        it("filters to current members, asking for the whole list", async () => {
+            const fetchMock = stubList([]);
+
+            await fetchD4HTeamMembersForSync(token, 7);
+
+            const url = requestedUrl(fetchMock);
+            expect(url.pathname).toBe("/v3/team/7/members");
+            expect(url.searchParams.getAll("status")).toEqual(["OPERATIONAL", "NON_OPERATIONAL"]);
+            expect(url.searchParams.get("size")).toBe("10000");
         });
     });
 });

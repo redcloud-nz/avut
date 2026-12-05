@@ -227,6 +227,7 @@ export async function getD4HTeamMembers(
             },
             query: {
                 status: ["OPERATIONAL", "NON_OPERATIONAL"],
+                size: 10000,
             },
         },
     });
@@ -399,7 +400,7 @@ export async function fetchD4HTeamMembersForSync(
     const { data, response } = await fetchClient.GET("/v3/{context}/{contextId}/members", {
         params: {
             path: { context: "team", contextId: d4hTeamId },
-            query: { status: ["OPERATIONAL", "NON_OPERATIONAL"] },
+            query: { status: ["OPERATIONAL", "NON_OPERATIONAL"], size: 10000 },
         },
     });
     if (!response.ok) {
