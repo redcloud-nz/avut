@@ -76,7 +76,7 @@ as the worked example.
     same `listMembers` query.
   - **Done when:** `npm run check`; row, person link and Esc work in the browser.
 
-- [ ] **3. Admin: D4H Access Tokens** (`visual`)
+- [x] **3. Admin: D4H Access Tokens** (`visual`) — feat(org-admin): convert the D4H Access Tokens list to Ranger (#634)
   - **Files:** `src/modules/org-admin/components/d4h-access-tokens/{d4h-access-tokens-list,access-token-content}.tsx`,
     the `orgs/[slug]/admin/d4h-access-tokens` list and `[token_id]` pages
   - **Do:** convert. Columns: Label (falls back to `Access Token: <id>`, as the page's title does;
@@ -165,3 +165,8 @@ issue (#565).
 - Changing a team's memberships doesn't refresh `listTeamMemberships` read with only `organizationId`
   (the filters in `src/client/teams-effects.ts` add `teamId` or `personId`), so Skill Track's change
   personnel dialog (`change-session-personnel.tsx`) can be up to 10 minutes out of date.
+
+## Review notes
+
+- Task 3: `refreshToken` in `src/client/d4h-access-tokens-effects.ts` should also invalidate
+  `listOrganizationAccessTokens`, now that the list's copy can seed the token's page.

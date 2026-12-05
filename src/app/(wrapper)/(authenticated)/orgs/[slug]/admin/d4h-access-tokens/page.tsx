@@ -6,6 +6,7 @@
  */
 
 import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { AdminModule_D4HAccessTokensList } from "@/modules/org-admin/components/d4h-access-tokens/d4h-access-tokens-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
@@ -28,9 +29,11 @@ export default async function AdminModule_D4HAccessTokens_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
-                <AdminModule_D4HAccessTokensList organization={organization} />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <AdminModule_D4HAccessTokensList organization={organization} />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }
