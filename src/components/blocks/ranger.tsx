@@ -71,7 +71,7 @@ import { useRangerColumnChoices } from "./ranger-columns";
 import { useSearchHighlight } from "./ranger-highlight";
 import { isLastFollowed, useRangerNavigation } from "./ranger-navigation";
 
-type RangerColumn<TRecord> = {
+export type RangerColumn<TRecord> = {
     id: string;
     header: string;
     cell: (record: TRecord) => ReactNode;
@@ -129,6 +129,8 @@ type RangerListProps<TRecord> = {
      * own links either way.
      */
     rowLink?: (record: TRecord) => RangerRowLink | null;
+    /** A control for the end of a row (a ⋮ menu or an icon button), in place of its chevron. */
+    rowAction?: (record: TRecord) => ReactNode;
     tabs?: RangerTab<TRecord>[];
     /** The `value` of the tab to open on. Default the first. */
     defaultTab?: string;
@@ -156,6 +158,7 @@ function RangerList<TRecord extends { id: string | number }>({
     recordsUpdatedAt,
     columns: allColumns,
     rowLink,
+    rowAction,
     tabs = [],
     defaultTab = tabs[0]?.value,
     emptyMessage,
@@ -182,22 +185,27 @@ function RangerList<TRecord extends { id: string | number }>({
     const [search, setSearch] = useState("");
     const needle = search.trim().toLowerCase();
     const searchRef = useRef<HTMLInputElement>(null);
-    const columns = allColumns.filter(
-        (column) => !column.tabs || !shownTab || column.tabs.includes(shownTab.value),
-    );
+    const columnsIn = (inTab: RangerTab<TRecord> | undefined) =>
+        allColumns.filter((column) => !column.tabs || !inTab || column.tabs.includes(inTab.value));
+    const columns = columnsIn(shownTab);
     const searchColumns = columns.filter((column) => column.search);
 
     const [columnChoices, setColumnChoice] = useRangerColumnChoices(id);
     const isShown = (column: RangerColumn<TRecord>) =>
         !column.optional || (columnChoices[column.id] ?? column.optional === "shown");
     const shownColumns = columns.filter(isShown);
+    /** Whether rows end with a cell for the chevron or `rowAction`. */
+    const hasRowEnd = !!rowLink || !!rowAction;
 
-    const matches = records.filter(
-        (record) =>
-            !needle ||
-            searchColumns.some((column) => column.search?.(record)?.toLowerCase().includes(needle)),
-    );
-    const rows = shownTab ? matches.filter(shownTab.filter) : matches;
+    function matchesIn(inTab: RangerTab<TRecord> | undefined) {
+        const tabRecords = inTab ? records.filter(inTab.filter) : records;
+        if (!needle) return tabRecords;
+        const tabColumns = columnsIn(inTab);
+        return tabRecords.filter((record) =>
+            tabColumns.some((column) => column.search?.(record)?.toLowerCase().includes(needle)),
+        );
+    }
+    const rows = matchesIn(shownTab);
 
     // "Show more" applies to one tab and search: changing either starts again from the first page.
     const view = `${shownTab?.value ?? ""}:${needle}`;
@@ -310,7 +318,7 @@ function RangerList<TRecord extends { id: string | number }>({
                                 } as CSSProperties
                             }
                         >
-                            <RangerHeader columns={shownColumns} hasChevron={!!rowLink} />
+                            <RangerHeader columns={shownColumns} hasRowEnd={hasRowEnd} />
                             <TableBody
                                 ref={bodyRef}
                                 {...bodyHandlers}
@@ -325,6 +333,8 @@ function RangerList<TRecord extends { id: string | number }>({
                                         columns={columns}
                                         isShown={isShown}
                                         link={rowLink?.(record)}
+                                        hasRowEnd={hasRowEnd}
+                                        action={rowAction?.(record)}
                                     />
                                 ))}
                             </TableBody>
@@ -332,7 +342,7 @@ function RangerList<TRecord extends { id: string | number }>({
                                 <TableBody>
                                     <TableRow className="hover:bg-transparent">
                                         <TableCell
-                                            colSpan={shownColumns.length + (rowLink ? 1 : 0)}
+                                            colSpan={shownColumns.length + (hasRowEnd ? 1 : 0)}
                                             className="whitespace-normal"
                                         >
                                             {needle ? (
@@ -346,8 +356,7 @@ function RangerList<TRecord extends { id: string | number }>({
                                                         .filter((other) => other !== shownTab)
                                                         .map((other) => ({
                                                             ...other,
-                                                            count: matches.filter(other.filter)
-                                                                .length,
+                                                            count: matchesIn(other).length,
                                                         }))
                                                         .filter(({ count }) => count > 0)}
                                                     onSelectTab={(value) => {
@@ -387,10 +396,10 @@ function RangerList<TRecord extends { id: string | number }>({
 
 function RangerHeader<TRecord>({
     columns,
-    hasChevron,
+    hasRowEnd,
 }: {
     columns: RangerColumn<TRecord>[];
-    hasChevron: boolean;
+    hasRowEnd: boolean;
 }) {
     const totalWidth = columns.reduce((total, { width = 1 }) => total + width, 0);
 
@@ -401,7 +410,7 @@ function RangerHeader<TRecord>({
                     <TableHeadCell
                         key={id}
                         className="truncate"
-                        // The last column takes what's left, after the chevron.
+                        // The last column takes what's left, after the chevron or action.
                         style={
                             index < columns.length - 1
                                 ? { width: `${(100 * width) / totalWidth}%` }
@@ -411,7 +420,7 @@ function RangerHeader<TRecord>({
                         {header}
                     </TableHeadCell>
                 ))}
-                {hasChevron && <TableHeadCell className="w-9" />}
+                {hasRowEnd && <TableHeadCell className="w-9" />}
             </TableRow>
         </TableHeader>
     );
@@ -423,6 +432,8 @@ function RangerRow<TRecord>({
     columns,
     isShown,
     link,
+    hasRowEnd,
+    action,
 }: {
     record: TRecord;
     recordUpdatedAt: number | undefined;
@@ -430,6 +441,8 @@ function RangerRow<TRecord>({
     isShown: (column: RangerColumn<TRecord>) => boolean;
     /** `null` when this row has no page, `undefined` when the list has no row links. */
     link: RangerRowLink | null | undefined;
+    hasRowEnd: boolean;
+    action: ReactNode;
 }) {
     const queryClient = useQueryClient();
     const [firstColumn, ...otherColumns] = columns;
@@ -503,9 +516,11 @@ function RangerRow<TRecord>({
                     {column.cell(record)}
                 </TableCell>
             ))}
-            {link !== undefined && (
-                <TableCell className="w-9 pr-3 text-muted-foreground">
-                    {link && <ChevronRightIcon aria-hidden className="size-4" />}
+            {hasRowEnd && (
+                <TableCell
+                    className={cn(CELL_CLASS, "w-9 text-muted-foreground", action ? "p-0" : "pr-3")}
+                >
+                    {action || (link && <ChevronRightIcon aria-hidden className="size-4" />)}
                 </TableCell>
             )}
         </TableRow>

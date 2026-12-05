@@ -5,26 +5,22 @@
 "use client";
 
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-import { useCallback, useMemo, useRef } from "react";
+import { ReactNode, useRef } from "react";
 
 import { useSuspenseQueries } from "@tanstack/react-query";
-import {
-    getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
-    useReactTable,
-} from "@tanstack/react-table";
 
-import { Kaga } from "@/components/blocks/kaga";
+import { Ranger, type RangerColumn } from "@/components/blocks/ranger";
 import { Saratoga, type SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { OrgUserLink } from "@/components/entity-links/org-user-link";
 import { ObjectIcons } from "@/components/icons";
+import { InvitationExpiry } from "@/components/invitations/invitation-expiry";
 import { Protect } from "@/components/protect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useOrganization } from "@/hooks/use-organization";
+import { usePreferences } from "@/hooks/use-preferences";
+import type { OrganizationInvitationData } from "@/lib/schemas/organization-invitation";
 import type { TeamId } from "@/lib/schemas/team";
 import type { TeamUserData } from "@/lib/schemas/team-user";
 import { trpc } from "@/trpc/client";
@@ -32,11 +28,17 @@ import { trpc } from "@/trpc/client";
 import { Teams_GrantTeamAccess_Dialog } from "./grant-team-access";
 import { Teams_RevokeTeamAccess_Dialog } from "./revoke-team-access";
 
+/** A row on the Users tab has a `grant`, and one on the Invitations tab an `invitation`. */
+type Row = { id: string; grant?: TeamUserData; invitation?: OrganizationInvitationData };
+
 /**
  * A team's Users page: the users granted access to the team (`TeamUser`), with **Grant Access**
  * and a revoke button on each row. Shared by org admin (`…/teams/[team_id]/users`) and team admin
  * (`/teams/[slug]/admin/users`). Owns the `?action=grant-access` and
  * `?action=revoke-access&userId=…` params for its dialogs.
+ *
+ * With `invitations`, the team's pending invitations go on a second tab, each with the menu
+ * `invitations.menu` gives it.
  */
 export function Teams_TeamUsers_List({
     teamId,
@@ -44,6 +46,8 @@ export function Teams_TeamUsers_List({
     breadcrumbs,
     linkPeople = true,
     onSelfRevoked,
+    addButton,
+    invitations,
 }: {
     teamId: TeamId;
     title: string;
@@ -52,9 +56,19 @@ export function Teams_TeamUsers_List({
     linkPeople?: boolean;
     /** Called after the signed-in user revokes their own grant, in place of closing the dialog. */
     onSelfRevoked?: () => void;
+    /**
+     * A button for the header in place of **Grant Access**, whose dialog the host owns (team
+     * admin's **Add**, which also invites). The grant dialog is then never opened.
+     */
+    addButton?: ReactNode;
+    invitations?: {
+        records: OrganizationInvitationData[];
+        menu: (invitation: OrganizationInvitationData) => ReactNode;
+    };
 }) {
     const organization = useOrganization();
     const currentUser = useCurrentUser();
+    const { formatDateTime } = usePreferences();
 
     const [action, setAction] = useQueryState(
         "action",
@@ -76,87 +90,26 @@ export function Teams_TeamUsers_List({
     const revokeGrant = grants.find((grant) => grant.userId === userId) ?? null;
     const revokeIsSelf = revokeGrant != null && revokeGrant.userId === currentUser?.id;
 
-    const openRevoke = useCallback(
-        (id: string) => {
-            void setUserId(id, { history: "push" });
-            void setAction("revoke-access", { history: "push" });
-        },
-        [setAction, setUserId],
-    );
+    function openRevoke(id: string) {
+        void setUserId(id, { history: "push" });
+        void setAction("revoke-access", { history: "push" });
+    }
     function closeRevoke() {
         void setAction(null, { history: "replace" });
         void setUserId(null, { history: "replace" });
     }
 
-    const columns = useMemo(
-        () =>
-            Kaga.defineColumns<TeamUserData>((columnHelper) => [
-                columnHelper.accessor((row) => `${row.user.name} ${row.user.email}`, {
-                    id: "name",
-                    header: "Name",
-                    cell: (ctx) => {
-                        const grant = ctx.row.original;
-                        return (
-                            <span className="flex items-center gap-2">
-                                {linkPeople ? <OrgUserLink user={grant.user} /> : grant.user.name}
-                                {grant.onRoster && <Badge variant="secondary">Team member</Badge>}
-                            </span>
-                        );
-                    },
-                    sortingFn: (a, b) => a.original.user.name.localeCompare(b.original.user.name),
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                    enableHiding: false,
-                }),
-                columnHelper.accessor("user.email", {
-                    id: "email",
-                    header: "Email",
-                    cell: (ctx) => ctx.getValue(),
-                    enableSorting: true,
-                    enableGlobalFilter: false,
-                    enableColumnFilter: false,
-                    meta: {
-                        headerProps: { className: "hidden md:table-cell" },
-                        cellProps: { className: "hidden md:table-cell" },
-                    },
-                }),
-                columnHelper.display({
-                    id: "actions",
-                    header: "",
-                    cell: (ctx) => (
-                        <Protect permissions={{ member: ["update"] }}>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Revoke access for ${ctx.row.original.user.name}`}
-                                onClick={() => openRevoke(ctx.row.original.userId)}
-                            >
-                                <ObjectIcons.Delete />
-                            </Button>
-                        </Protect>
-                    ),
-                    enableHiding: false,
-                    meta: { cellProps: { className: "w-9 p-0" } },
-                }),
-            ]),
-        [linkPeople, openRevoke],
-    );
+    const users: Row[] = grants
+        .toSorted((a, b) => a.user.name.localeCompare(b.user.name))
+        .map((grant) => ({ id: grant.userId, grant }));
+    // Newest first, as `listTeamInvitations` returns them.
+    const pending: Row[] = (invitations?.records ?? []).map((invitation) => ({
+        id: invitation.id,
+        invitation,
+    }));
 
-    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
-    const table = useReactTable<TeamUserData>({
-        data: grants,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        globalFilterFn: "includesString",
-        initialState: {
-            pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
-            sorting: [{ id: "name", desc: false }],
-        },
-    });
+    const invitationColumns = (columns: RangerColumn<Row>[]) =>
+        invitations ? columns.map((column) => ({ ...column, tabs: ["invitations"] })) : [];
 
     return (
         <>
@@ -167,31 +120,132 @@ export function Teams_TeamUsers_List({
                         {title}
                     </Saratoga.Title>
                     <Saratoga.Actions>
-                        {team.status === "Active" && (
-                            <Protect permissions={{ member: ["update"] }}>
-                                <Button
-                                    ref={grantButtonRef}
-                                    variant="outline"
-                                    onClick={() => setAction("grant-access", { history: "push" })}
-                                >
-                                    <ObjectIcons.Create />{" "}
-                                    <span className="sr-only md:not-sr-only">Grant Access</span>
-                                </Button>
-                            </Protect>
-                        )}
+                        {addButton !== undefined
+                            ? addButton
+                            : team.status === "Active" && (
+                                  <Protect permissions={{ member: ["update"] }}>
+                                      <Button
+                                          ref={grantButtonRef}
+                                          variant="outline"
+                                          onClick={() =>
+                                              setAction("grant-access", { history: "push" })
+                                          }
+                                      >
+                                          <ObjectIcons.Create />{" "}
+                                          <span className="sr-only md:not-sr-only">
+                                              Grant Access
+                                          </span>
+                                      </Button>
+                                  </Protect>
+                              )}
                     </Saratoga.Actions>
                 </Saratoga.Header>
-                <div>
-                    <Kaga.TableToolbar table={table} />
-                    <Kaga.Table table={table} />
-                    <Kaga.TablePagination table={table} />
-                </div>
+
+                <Ranger.List
+                    id="team-users"
+                    noun="users"
+                    records={[...users, ...pending]}
+                    rowAction={({ grant, invitation }) =>
+                        grant ? (
+                            <Protect permissions={{ member: ["update"] }}>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Revoke access for ${grant.user.name}`}
+                                    onClick={() => openRevoke(grant.userId)}
+                                >
+                                    <ObjectIcons.Delete />
+                                </Button>
+                            </Protect>
+                        ) : (
+                            invitation && invitations?.menu(invitation)
+                        )
+                    }
+                    tabs={
+                        invitations
+                            ? [
+                                  {
+                                      value: "users",
+                                      label: "Users",
+                                      noun: "users",
+                                      filter: (row) => !!row.grant,
+                                  },
+                                  {
+                                      value: "invitations",
+                                      label: "Invitations",
+                                      noun: "invitations",
+                                      filter: (row) => !!row.invitation,
+                                      emptyMessage: "No pending invitations",
+                                  },
+                              ]
+                            : undefined
+                    }
+                    columns={[
+                        {
+                            id: "name",
+                            header: "Name",
+                            cell: ({ grant }) =>
+                                grant && (
+                                    <span className="flex items-center gap-2">
+                                        <span className="truncate">
+                                            {linkPeople ? (
+                                                <OrgUserLink user={grant.user} />
+                                            ) : (
+                                                grant.user.name
+                                            )}
+                                        </span>
+                                        {grant.onRoster && (
+                                            <Badge variant="secondary">Team member</Badge>
+                                        )}
+                                    </span>
+                                ),
+                            search: ({ grant }) => grant?.user.name,
+                            width: 2,
+                            tabs: ["users"],
+                        },
+                        {
+                            id: "email",
+                            header: "Email",
+                            cell: ({ grant }) => grant?.user.email,
+                            search: ({ grant }) => grant?.user.email,
+                            stacked: true,
+                            width: 3,
+                            tabs: ["users"],
+                        },
+                        ...invitationColumns([
+                            {
+                                id: "invited-email",
+                                header: "Email",
+                                cell: ({ invitation }) => invitation?.email,
+                                search: ({ invitation }) => invitation?.email,
+                                width: 3,
+                            },
+                            {
+                                id: "created",
+                                header: "Created",
+                                cell: ({ invitation }) =>
+                                    invitation && formatDateTime(invitation.createdAt),
+                                width: 2,
+                            },
+                            {
+                                id: "expires",
+                                header: "Expires",
+                                cell: ({ invitation }) =>
+                                    invitation && <InvitationExpiry invitation={invitation} />,
+                                stacked: true,
+                                width: 2,
+                            },
+                        ]),
+                    ]}
+                />
             </Saratoga.Root>
 
             <Teams_GrantTeamAccess_Dialog
                 team={team}
                 returnFocusRef={grantButtonRef}
-                open={action === "grant-access" && team.status === "Active"}
+                open={
+                    addButton === undefined && action === "grant-access" && team.status === "Active"
+                }
                 onOpenChange={(open) =>
                     setAction(open ? "grant-access" : null, {
                         history: open ? "push" : "replace",

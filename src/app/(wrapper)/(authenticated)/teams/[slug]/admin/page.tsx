@@ -64,22 +64,8 @@ export default async function TeamAdmin_Index_Page(props: PageProps<"/teams/[slu
                                 <ItemContent>
                                     <ItemTitle>Users</ItemTitle>
                                     <ItemDescription>
-                                        The users who have access to this team.
-                                    </ItemDescription>
-                                </ItemContent>
-                                <ItemActions>
-                                    <ChevronRightIcon className="size-4" />
-                                </ItemActions>
-                            </Link>
-                        </Item>
-                    </Protect>
-                    <Protect permissions={{ member: ["update"] }}>
-                        <Item variant="outline" asChild>
-                            <Link href={route("/teams/[slug]/admin/invitations", { slug })}>
-                                <ItemContent>
-                                    <ItemTitle>Invitations</ItemTitle>
-                                    <ItemDescription>
-                                        Invite someone new to this team.
+                                        The users who have access to this team, and invitations to
+                                        it.
                                     </ItemDescription>
                                 </ItemContent>
                                 <ItemActions>

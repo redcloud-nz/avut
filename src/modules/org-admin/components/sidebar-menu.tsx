@@ -24,12 +24,6 @@ export function Admin_Sidebar_Menu() {
                     href={route("/orgs/[slug]/admin/d4h-access-tokens", { slug })}
                 />
             </Protect>
-            <Protect permissions={{ invitation: ["view"] }}>
-                <NavSubItem
-                    label="Invitations"
-                    href={route("/orgs/[slug]/admin/invitations", { slug })}
-                />
-            </Protect>
             <NavSubItem
                 label="Organisation"
                 href={route("/orgs/[slug]/admin/organization", { slug })}
