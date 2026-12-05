@@ -26,7 +26,7 @@ const ACTIONS = ["update", "delete", "add-membership", "archive", "restore", "re
 
 /**
  * The Team card's ⋮ (the page's primary record card): Archive, Restore or Recover, and Delete.
- * Edit is the card's pencil, History its "Updated" footer, Add person the Related card's Add,
+ * Edit is the card's pencil, History its "Updated" footer, Add person the Members section's,
  * and the D4H actions are on the Linked D4H Team card and the D4H action card.
  *
  * Mounts the page's lifecycle and Add person dialogs; `Teams_D4HCard` mounts the D4H ones.

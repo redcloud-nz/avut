@@ -24,7 +24,7 @@ column.
     more than one job ("Record" and "Review" on a session, "Publishing" on a package).
   - **Bare (no `title`)** when the button labels say it all ("Invite to AVUT", "Link to existing
     user").
-- **An action with a home elsewhere stays there.** Add to team is the Team Memberships card's
+- **An action with a home elsewhere stays there.** Add to team is the Team Memberships section's
   Add, not a menu item. Its ⌥N goes with it: ⌥N stays a list page's Create key.
 - **A single-item ⋮ stays a ⋮.** A lone Delete or Unlink as a bare icon would sit one click from
   the pencil with no label, and pages would differ by how many actions the viewer happens to
@@ -108,7 +108,11 @@ wraps the slot in `<ActionsCardFocusFallback value={pencilRef}>` and the card re
 
 A page whose secondary column would be empty drops `Saratoga.Columns` and renders its cards full
 width (`Saratoga.Root`'s `max-w-5xl` still caps them). A page with an action card keeps the
-columns.
+columns. When the page can't tell because the cards decide for themselves, CSS does it, as in
+`team-content.tsx` (`src/modules/org-admin/components/teams/`).
+
+Another module adds its action card through a slot: `page.tsx` passes the element in, as the team
+and person pages do with Skill Track's (`actionCards`).
 
 ## Pages that need care
 

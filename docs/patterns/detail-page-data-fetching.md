@@ -96,8 +96,9 @@ Key points:
   `TRPCError` codes into Next's `notFound()`/`forbidden()` interrupts — that's still
   worth having run once, via the metadata call.
 - **Secondary data the content component needs but that isn't title-critical** (e.g.
-  `personnel.getLinkedUser`, `teams.listTeamMemberships`) is `prefetch`-only, never
-  awaited in `page.tsx` at all.
+  `teams.listTeamMemberships`) is `prefetch`-only, never
+  awaited in `page.tsx` at all. The exception is data read with plain `useQuery`
+  (`personnel.getLinkedUser`), which is awaited so it can't mismatch on hydration.
 - **`page.tsx` renders `Std.ScrollContainer`, and nothing else of the shell.** The
   scope's frame (`ScopeShell`, rendered by each scope's layout) already renders
   `Std.SidebarInset` and the one navbar (`AppNavbar`), so a page renders neither, and there's no page-level navbar or
@@ -232,8 +233,8 @@ Apply it to the page **and** to the content, list and Glorious components it ren
    what this page is, not which record it belongs to:
    - A History page is titled "`<Record type>` History" ("Team History", "Person
      History", "Session History"), not "`<name>` — History".
-   - A page that's one of a record's related items (a team membership) takes that item's
-     own name (the person's name), not its type ("Team Membership").
+   - A page that's one of a record's related items takes that item's own name, not its
+     type.
 
    Exceptions are decided case by case and listed in the app-frame plan
    (`docs/plans/2026-11-21-app-frame.md` → Decisions). So far there is one: a note keeps

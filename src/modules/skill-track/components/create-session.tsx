@@ -36,6 +36,7 @@ import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { SkillCheckSessionId } from "@/lib/schemas/skill-check-session";
+import type { TeamId } from "@/lib/schemas/team";
 import { useSkillTrackScope } from "@/modules/skill-track/lib/use-skill-track-scope";
 import { trpc } from "@/trpc/client";
 
@@ -48,27 +49,36 @@ import {
     SkillTrack_SessionWhenPicker,
 } from "./session-when-picker";
 
-export function SkillTrack_CreateSession_Dialog() {
+/**
+ * The New Session dialog with its trigger. `teamId` pins the session to that team, for a button on
+ * the team's own page: it fills an action card, and registers no hotkey.
+ */
+export function SkillTrack_CreateSession_Dialog({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
     const scopedRoute = useScopedRoute();
     const router = useRouter();
-    // In team scope the session belongs to this team, so the Team field is hidden and pinned.
+    // In team scope, or with `teamId`, the session belongs to that team, so the Team field is
+    // hidden and pinned.
     const scope = useSkillTrackScope();
-    const pinnedTeamId = scope.scope === "team" ? scope.team.id : null;
+    const pinnedTeamId = teamId ?? (scope.scope === "team" ? scope.team.id : null);
 
     const [action, setAction] = useQueryState("action", parseAsStringLiteral(["create"] as const));
     const dialogOpen = action === "create";
 
     const canCreateSession = useHasPermission({ skillCheckSession: ["create"] });
-    useActionHotkeys([
-        {
-            verb: "create",
-            run: () => void setAction("create", { history: "push" }),
-            enabled: canCreateSession,
-            name: "New session",
-            category: "Sessions",
-        },
-    ]);
+    useActionHotkeys(
+        teamId
+            ? []
+            : [
+                  {
+                      verb: "create",
+                      run: () => void setAction("create", { history: "push" }),
+                      enabled: canCreateSession,
+                      name: "New session",
+                      category: "Sessions",
+                  },
+              ],
+    );
 
     const nextSessionNumberQuery = useQuery(
         trpc.skillCheckSessions.nextSessionNumber.queryOptions(
@@ -139,7 +149,11 @@ export function SkillTrack_CreateSession_Dialog() {
             <DialogTrigger asChild>
                 <Button variant="outline">
                     <ObjectIcons.Create />
-                    <span className="sr-only sm:not-sr-only">New Session</span>
+                    {teamId ? (
+                        "New session"
+                    ) : (
+                        <span className="sr-only sm:not-sr-only">New Session</span>
+                    )}
                 </Button>
             </DialogTrigger>
             <DialogContent>
