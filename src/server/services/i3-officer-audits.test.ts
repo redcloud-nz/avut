@@ -13,8 +13,11 @@ import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
     I3AuditCampaignId,
     I3AuditRequestId,
+    I3AuditSessionId,
+    type I3AuditAnswersVersion,
     type I3AuditHeldItem,
     type I3AuditResponseData,
+    type I3AuditSaveVersion,
     type I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
@@ -25,7 +28,7 @@ import { UserId } from "@/lib/schemas/user";
 import { fetchD4HTeamEquipmentItems } from "@/server/d4h-api/equipment";
 import { listFitsForD4HTeam } from "@/server/services/i3-templates";
 import { createMockPrisma } from "@/test/create-prisma-mock";
-import { item, seedI3Audit, TEAM_ID } from "@/test/i3-audits";
+import { firstSaveVersion, item, seedI3Audit, TEAM_ID } from "@/test/i3-audits";
 import { createOrganizationMockContext } from "@/test/trpc-helpers";
 
 import {
@@ -102,6 +105,80 @@ const complete: I3AuditResponseData = {
     held: { [heldHelmet.id]: { ...EMPTY_ANSWER, has: "yes" } },
     comments: "Checked in the store",
 };
+
+type Ctx = ReturnType<typeof createOrganizationMockContext>;
+
+/** One officer's form, as `savedAt` had it, and the calls that write it. */
+type OpenForm = {
+    savedAt: Date;
+    /** Complete answers. */
+    answers: I3AuditResponseData;
+    save: (answers: I3AuditResponseData, version: I3AuditSaveVersion) => Promise<unknown>;
+    submit: (answers: I3AuditResponseData, version: I3AuditSaveVersion) => Promise<unknown>;
+    read: () => Promise<{ answers: I3AuditResponseData; version: I3AuditAnswersVersion }>;
+    /** Everything a save or submit could write. */
+    readAll: () => Promise<unknown>;
+};
+
+/** Which versions of a form's answers a save or submit may follow, for both kinds of form. */
+function describeVersions(open: () => Promise<OpenForm>) {
+    describe("a form open in two places", () => {
+        /** So the next write's `updatedAt` is later. */
+        const tick = () => new Promise((resolve) => setTimeout(resolve, 2));
+        const session = (savedAt: Date) => {
+            const sessionId = I3AuditSessionId.create();
+            return (number: number): I3AuditSaveVersion => ({
+                savedAt,
+                save: { sessionId, number },
+            });
+        };
+        const commented = (form: OpenForm, comments: string) => ({ ...form.answers, comments });
+
+        it("refuses a stale save and a stale submit, writing nothing", async () => {
+            const form = await open();
+            const [phone, laptop] = [session(form.savedAt), session(form.savedAt)];
+            await tick();
+            // The phone's own save doesn't let it past the laptop's.
+            const saved = (await form.save(form.answers, phone(1))) as I3AuditSaveVersion;
+            await tick();
+            await form.save(commented(form, "laptop"), {
+                ...laptop(1),
+                savedAt: saved.savedAt,
+            });
+            const before = await form.readAll();
+
+            for (const write of [form.save, form.submit]) {
+                for (const stale of [phone(2), session(form.savedAt)(1)]) {
+                    await expect(write(commented(form, "stale"), stale)).rejects.toThrow(
+                        new ConflictError("This audit was changed somewhere else."),
+                    );
+                }
+            }
+            expect(await form.readAll()).toEqual(before);
+        });
+
+        it("takes every save from one form, whatever order they land in, then its submit", async () => {
+            const form = await open();
+            const version = session(form.savedAt);
+            await tick();
+
+            // None waits for another's response, so all are based on the version it opened with.
+            await form.save(commented(form, "second"), version(2));
+            await form.save(commented(form, "first"), version(1));
+            expect(await form.read()).toMatchObject({
+                answers: { comments: "second" },
+                version: { save: version(2).save },
+            });
+            const saved = await form.save(commented(form, "third"), version(3));
+            expect(await form.read()).toMatchObject({
+                answers: { comments: "third" },
+                version: saved,
+            });
+
+            await expect(form.submit(form.answers, version(4))).resolves.toBeDefined();
+        });
+    });
+}
 
 describe("officer audits of a campaign's members", () => {
     const S = {
@@ -226,14 +303,25 @@ describe("officer audits of a campaign's members", () => {
         }
     }
 
+    /** Save or submit as a form that's up to date does. */
+    const upToDate =
+        <T>(write: (ctx: Ctx, args: Parameters<typeof saveRequestForm>[1]) => Promise<T>) =>
+        async (ctx: Ctx, args: Omit<Parameters<typeof saveRequestForm>[1], "version">) =>
+            write(ctx, {
+                ...args,
+                version: await firstSaveVersion(db, { i3AuditRequest: { id: args.requestId } }),
+            });
+    const save = upToDate(saveRequestForm);
+    const submit = upToDate(submitRequestForm);
+
     it("refuses every call for another organization's request", async () => {
         const { requestId } = await seedRequest();
         const away = ctxOf(S.ana, S.otherOrg);
         for (const call of [
             () => getRequestForm(away, requestId),
             () => claimRequest(away, requestId),
-            () => saveRequestForm(away, { requestId, formData: complete }),
-            () => submitRequestForm(away, { requestId, formData: complete }),
+            () => save(away, { requestId, formData: complete }),
+            () => submit(away, { requestId, formData: complete }),
         ]) {
             await expect(call()).rejects.toBeInstanceOf(NotFoundError);
         }
@@ -260,6 +348,7 @@ describe("officer audits of a campaign's members", () => {
             templates: [helmet],
             heldItems: [heldHelmet],
             answers: membersAnswers,
+            version: { savedAt: expect.any(Date), save: null },
             formStatus: "Draft",
             officer: null,
             hasLiveLink: true,
@@ -380,7 +469,7 @@ describe("officer audits of a campaign's members", () => {
             const { requestId } = await seedRequest();
             await claimRequest(ana(), requestId);
 
-            await saveRequestForm(ana(), { requestId, formData: complete });
+            await save(ana(), { requestId, formData: complete });
 
             expect(await readRequest(requestId)).toMatchObject({
                 openedAt: null,
@@ -392,7 +481,7 @@ describe("officer audits of a campaign's members", () => {
         it("refuses the first officer once a second claims the form, who gets their answers", async () => {
             const { requestId } = await seedRequest();
             await claimRequest(ana(), requestId);
-            await saveRequestForm(ana(), { requestId, formData: complete });
+            await save(ana(), { requestId, formData: complete });
 
             expect(await claimRequest(bo(), requestId)).toMatchObject({
                 officer: { id: S.bo },
@@ -400,9 +489,9 @@ describe("officer audits of a campaign's members", () => {
             });
 
             const late = { requestId, formData: unanswered };
-            await expect(saveRequestForm(ana(), late)).rejects.toBeInstanceOf(ConflictError);
-            await expect(submitRequestForm(ana(), late)).rejects.toBeInstanceOf(ConflictError);
-            expect((await readRequest(requestId)).formInstance.formData).toEqual(complete);
+            await expect(save(ana(), late)).rejects.toBeInstanceOf(ConflictError);
+            await expect(submit(ana(), late)).rejects.toBeInstanceOf(ConflictError);
+            expect((await readRequest(requestId)).formInstance.formData).toMatchObject(complete);
         });
     });
 
@@ -411,7 +500,7 @@ describe("officer audits of a campaign's members", () => {
             const { requestId, campaignId } = await seedRequest();
             await claimRequest(ana(), requestId);
 
-            const result = await submitRequestForm(ana(), { requestId, formData: complete });
+            const result = await submit(ana(), { requestId, formData: complete });
 
             const after = await readRequest(requestId);
             expect(result).toEqual({ auditId: after.audit!.id, campaignId });
@@ -428,7 +517,7 @@ describe("officer audits of a campaign's members", () => {
         it("updates the same audit when another officer changes the answers", async () => {
             const { requestId } = await seedRequest();
             await claimRequest(ana(), requestId);
-            const { auditId } = await submitRequestForm(ana(), { requestId, formData: complete });
+            const { auditId } = await submit(ana(), { requestId, formData: complete });
 
             expect(await claimRequest(bo(), requestId)).toMatchObject({
                 formStatus: "Draft",
@@ -436,7 +525,7 @@ describe("officer audits of a campaign's members", () => {
                 audit: { id: auditId, auditor: "Officer" },
             });
             const changed = { ...complete, comments: "Found a second one" };
-            expect(await submitRequestForm(bo(), { requestId, formData: changed })).toMatchObject({
+            expect(await submit(bo(), { requestId, formData: changed })).toMatchObject({
                 auditId,
             });
 
@@ -452,9 +541,9 @@ describe("officer audits of a campaign's members", () => {
             const { requestId } = await seedRequest();
             await claimRequest(ana(), requestId);
 
-            await expect(
-                submitRequestForm(ana(), { requestId, formData: unanswered }),
-            ).rejects.toBeInstanceOf(ValidationError);
+            await expect(submit(ana(), { requestId, formData: unanswered })).rejects.toBeInstanceOf(
+                ValidationError,
+            );
             expect((await readRequest(requestId)).audit).toBeNull();
         });
 
@@ -463,7 +552,7 @@ describe("officer audits of a campaign's members", () => {
             await claimRequest(ana(), requestId);
 
             const error = await racing(
-                () => submitRequestForm(ana(), { requestId, formData: complete }),
+                () => submit(ana(), { requestId, formData: complete }),
                 () => claimRequest(bo(), requestId),
             );
 
@@ -475,9 +564,23 @@ describe("officer audits of a campaign's members", () => {
         });
     });
 
+    describeVersions(async () => {
+        const { requestId } = await seedRequest();
+        const { version } = await claimRequest(ana(), requestId);
+        return {
+            savedAt: version.savedAt,
+            answers: complete,
+            save: (formData, version) => saveRequestForm(ana(), { requestId, formData, version }),
+            submit: (formData, version) =>
+                submitRequestForm(ana(), { requestId, formData, version }),
+            read: () => getRequestForm(ana(), requestId),
+            readAll: async () => [await readRequest(requestId), await logOf(requestId)],
+        };
+    });
+
     describe.each([
-        ["save", saveRequestForm],
-        ["submit", submitRequestForm],
+        ["save", save],
+        ["submit", submit],
     ] as const)("a %s is refused, writing nothing,", (_, write) => {
         it.each([
             ["for a form the caller hasn't claimed", false, null],
@@ -491,8 +594,7 @@ describe("officer audits of a campaign's members", () => {
             [
                 "once the form is submitted",
                 true,
-                (id: I3AuditRequestId) =>
-                    submitRequestForm(ana(), { requestId: id, formData: complete }),
+                (id: I3AuditRequestId) => submit(ana(), { requestId: id, formData: complete }),
             ],
         ] as const)("%s", async (_, claimed, land) => {
             const { requestId } = await seedRequest();
@@ -617,6 +719,17 @@ describe("standalone audits", () => {
         return formInstanceId;
     };
 
+    /** Save or submit as a form that's up to date does. */
+    const upToDate =
+        <T>(write: (ctx: Ctx, args: Parameters<typeof saveDraft>[1]) => Promise<T>) =>
+        async (ctx: Ctx, args: Omit<Parameters<typeof saveDraft>[1], "version">) =>
+            write(ctx, {
+                ...args,
+                version: await firstSaveVersion(db, { id: args.formInstanceId }),
+            });
+    const save = upToDate(saveDraft);
+    const submit = upToDate(submitDraft);
+
     const readForm = (id: FormInstanceId) =>
         db.formInstance.findUniqueOrThrow({ where: { id }, include: { i3Audit: true } });
 
@@ -636,13 +749,14 @@ describe("standalone audits", () => {
                 templates: [expect.objectContaining({ id: S.helmet, name: "Helmet" })],
                 heldItems: [expect.objectContaining({ id: "1", templateId: S.helmet })],
                 answers: { ...unanswered, held: { "1": EMPTY_ANSWER } },
+                version: { savedAt: expect.any(Date), save: null },
             });
             expect(await db.logEntry.count()).toBe(logged);
         });
 
         it("returns the officer's open draft for the same team, member and bundle", async () => {
             const id = await start();
-            await saveDraft(ana(), { formInstanceId: id, answers });
+            await save(ana(), { formInstanceId: id, answers });
 
             expect(await start()).toBe(id);
             expect((await requireDraftById(ana(), id)).answers).toEqual(answers);
@@ -656,7 +770,7 @@ describe("standalone audits", () => {
             expect(new Set([id, ...others]).size).toBe(5);
 
             // Once submitted, it's a new audit.
-            await submitDraft(ana(), { formInstanceId: id, answers });
+            await submit(ana(), { formInstanceId: id, answers });
             expect(await start()).not.toBe(id);
         });
 
@@ -689,8 +803,8 @@ describe("standalone audits", () => {
         for (const ctx of [bo(), ctxOf(S.ana, S.otherOrg)]) {
             for (const call of [
                 () => requireDraftById(ctx, formInstanceId),
-                () => saveDraft(ctx, { formInstanceId, answers }),
-                () => submitDraft(ctx, { formInstanceId, answers }),
+                () => save(ctx, { formInstanceId, answers }),
+                () => submit(ctx, { formInstanceId, answers }),
                 () => discardDraft(ctx, formInstanceId),
             ]) {
                 await expect(call()).rejects.toBeInstanceOf(NotFoundError);
@@ -704,11 +818,12 @@ describe("standalone audits", () => {
         const before = await readForm(formInstanceId);
 
         const forged = { ...answers, templates: [], heldItems: [], teamId: S.otherTeam };
-        await saveDraft(ana(), { formInstanceId, answers: forged });
+        await save(ana(), { formInstanceId, answers: forged });
 
         expect((await readForm(formInstanceId)).formData).toEqual({
             ...(before.formData as object),
             answers: forged,
+            save: expect.anything(),
         });
         expect((await requireDraftById(ana(), formInstanceId)).answers).toEqual(answers);
     });
@@ -717,7 +832,7 @@ describe("standalone audits", () => {
         it("records an audit with no campaign, once, which nothing can change", async () => {
             const formInstanceId = await start();
 
-            const { auditId } = await submitDraft(ana(), { formInstanceId, answers });
+            const { auditId } = await submit(ana(), { formInstanceId, answers });
 
             const submitted = await readForm(formInstanceId);
             expect(submitted).toMatchObject({
@@ -747,8 +862,8 @@ describe("standalone audits", () => {
             ]);
 
             for (const call of [
-                () => submitDraft(ana(), { formInstanceId, answers }),
-                () => saveDraft(ana(), { formInstanceId, answers: unanswered }),
+                () => submit(ana(), { formInstanceId, answers }),
+                () => save(ana(), { formInstanceId, answers: unanswered }),
                 () => discardDraft(ana(), formInstanceId),
             ]) {
                 await expect(call()).rejects.toBeInstanceOf(NotFoundError);
@@ -759,7 +874,7 @@ describe("standalone audits", () => {
         it("refuses incomplete answers", async () => {
             const formInstanceId = await start();
             await expect(
-                submitDraft(ana(), { formInstanceId, answers: unanswered }),
+                submit(ana(), { formInstanceId, answers: unanswered }),
             ).rejects.toBeInstanceOf(ValidationError);
             expect(await readForm(formInstanceId)).toMatchObject({
                 formStatus: "Draft",
@@ -777,7 +892,7 @@ describe("standalone audits", () => {
             await db.i3Bundle.delete({ where: { id: bundleId } });
 
             expect(await requireDraftById(ana(), formInstanceId)).toMatchObject({ bundle: null });
-            await submitDraft(ana(), { formInstanceId, answers });
+            await submit(ana(), { formInstanceId, answers });
 
             expect((await readForm(formInstanceId)).i3Audit).toMatchObject({ bundleId: null });
         });
@@ -793,14 +908,31 @@ describe("standalone audits", () => {
                 return findMany(args);
             }) as unknown as typeof findMany);
             try {
-                await expect(
-                    submitDraft(ana(), { formInstanceId, answers }),
-                ).rejects.toBeInstanceOf(NotFoundError);
+                await expect(submit(ana(), { formInstanceId, answers })).rejects.toBeInstanceOf(
+                    NotFoundError,
+                );
             } finally {
                 spy.mockRestore();
             }
             expect([await db.i3Audit.count(), await db.logEntry.count()]).toEqual(before);
         });
+    });
+
+    describeVersions(async () => {
+        const formInstanceId = await start();
+        const { version } = await requireDraftById(ana(), formInstanceId);
+        return {
+            savedAt: version.savedAt,
+            answers,
+            save: (answers, version) => saveDraft(ana(), { formInstanceId, answers, version }),
+            submit: (answers, version) => submitDraft(ana(), { formInstanceId, answers, version }),
+            read: () => requireDraftById(ana(), formInstanceId),
+            readAll: async () => [
+                await readForm(formInstanceId),
+                await db.i3Audit.count(),
+                await db.logEntry.count(),
+            ],
+        };
     });
 
     it("discards a draft", async () => {

@@ -23,6 +23,7 @@ import { TeamId } from "@/lib/schemas/team";
 import { UserId } from "@/lib/schemas/user";
 import { hashLinkToken } from "@/server/link-token";
 import { createMockPrisma } from "@/test/create-prisma-mock";
+import { firstSaveVersion } from "@/test/i3-audits";
 import { createOrganizationMockContext } from "@/test/trpc-helpers";
 
 import { resendRequest } from "./i3-audit-campaigns";
@@ -760,7 +761,11 @@ describe("audit by token", () => {
             prisma: db,
         });
         await claimRequest(officer, id);
-        const { auditId } = await submitRequestForm(officer, { requestId: id, formData: complete });
+        const { auditId } = await submitRequestForm(officer, {
+            requestId: id,
+            formData: complete,
+            version: await firstSaveVersion(db, { i3AuditRequest: { id } }),
+        });
         expect((await readRequest(id)).audit).toMatchObject({
             auditor: "Officer",
             recordedById: S.sender,

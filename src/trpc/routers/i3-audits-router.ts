@@ -8,12 +8,14 @@ import * as z from "zod";
 import { I3AuditApplyResult, I3AuditDifferences } from "@/lib/i3-audit-differences";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
+    I3AuditAnswersVersion,
     I3AuditCampaignId,
     I3AuditHeldItem,
     I3AuditId,
     I3Auditor,
     I3AuditRequestId,
     I3AuditResponseData,
+    I3AuditSaveVersion,
     I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
 import { I3BundleId, I3BundleRef } from "@/lib/schemas/i3-bundle";
@@ -126,6 +128,7 @@ export const i3AuditsRouter = createTrpcRouter({
                 templates: z.array(I3AuditTemplate),
                 heldItems: z.array(I3AuditHeldItem),
                 answers: I3AuditResponseData,
+                version: I3AuditAnswersVersion,
             }),
         )
         .query(async ({ ctx, input: { formInstanceId } }) => {
@@ -191,11 +194,19 @@ export const i3AuditsRouter = createTrpcRouter({
      * Save the answers of one of the caller's standalone audit drafts.
      *
      * @throws TRPCError(NOT_FOUND) if it isn't a draft of the caller's in the organization.
+     * @throws TRPCError(CONFLICT) if it has changed since the version the answers are based on.
      */
     saveDraft: organizationProcedure({ i3Audit: ["create"] })
-        .input(z.object({ formInstanceId: FormInstanceId.schema, formData: I3AuditResponseData }))
-        .mutation(async ({ ctx, input: { formInstanceId, formData } }) => {
-            await I3OfficerAudits.saveDraft(ctx, { formInstanceId, answers: formData });
+        .input(
+            z.object({
+                formInstanceId: FormInstanceId.schema,
+                formData: I3AuditResponseData,
+                version: I3AuditSaveVersion,
+            }),
+        )
+        .output(I3AuditSaveVersion)
+        .mutation(async ({ ctx, input: { formInstanceId, formData, version } }) => {
+            return I3OfficerAudits.saveDraft(ctx, { formInstanceId, answers: formData, version });
         }),
 
     /**
@@ -227,13 +238,20 @@ export const i3AuditsRouter = createTrpcRouter({
      * changed afterwards.
      *
      * @throws TRPCError(NOT_FOUND) if it isn't a draft of the caller's in the organization.
+     * @throws TRPCError(CONFLICT) if it has changed since the version the answers are based on.
      * @throws TRPCError(BAD_REQUEST) if something the form asks is unanswered, or a variant isn't
      * one the template offers.
      */
     submitDraft: organizationProcedure({ i3Audit: ["create"] })
-        .input(z.object({ formInstanceId: FormInstanceId.schema, formData: I3AuditResponseData }))
+        .input(
+            z.object({
+                formInstanceId: FormInstanceId.schema,
+                formData: I3AuditResponseData,
+                version: I3AuditSaveVersion,
+            }),
+        )
         .output(z.object({ auditId: I3AuditId.schema }))
-        .mutation(async ({ ctx, input: { formInstanceId, formData } }) => {
-            return I3OfficerAudits.submitDraft(ctx, { formInstanceId, answers: formData });
+        .mutation(async ({ ctx, input: { formInstanceId, formData, version } }) => {
+            return I3OfficerAudits.submitDraft(ctx, { formInstanceId, answers: formData, version });
         }),
 });

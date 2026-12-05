@@ -229,6 +229,41 @@ export const I3AuditResponseData = z.object({
 
 export type I3AuditResponseData = z.infer<typeof I3AuditResponseData>;
 
+// Which answers an officer's form is based on
+
+/** One load of the app in a browser tab. Not a record, so not branded. */
+export const I3AuditSessionId = {
+    schema: zodNanoId16("I3AuditSessionId expected"),
+
+    create: (): string => nanoId16(),
+} as const;
+
+/** One save from an officer's form. A session numbers its saves in the order it sends them. */
+export const I3AuditSave = z.object({
+    sessionId: I3AuditSessionId.schema,
+    number: z.number().int().positive(),
+});
+
+export type I3AuditSave = z.infer<typeof I3AuditSave>;
+
+/** Which version of a form's answers these are. */
+export const I3AuditAnswersVersion = z.object({
+    /** When the server last wrote the form (`FormInstance.updatedAt`). */
+    savedAt: z.date(),
+    /** The save the answers came from. Null if they didn't come from an officer's form. */
+    save: I3AuditSave.nullable(),
+});
+
+export type I3AuditAnswersVersion = z.infer<typeof I3AuditAnswersVersion>;
+
+/**
+ * The version of answers an officer's form has sent: the save itself, and `savedAt` of the version
+ * the form started from, until the server answers with its own.
+ */
+export const I3AuditSaveVersion = I3AuditAnswersVersion.extend({ save: I3AuditSave });
+
+export type I3AuditSaveVersion = z.infer<typeof I3AuditSaveVersion>;
+
 /**
  * A standalone audit's `FormInstance.formData`: what the member is asked, snapshotted when the
  * officer starts it, beside the answers. A save replaces only the answers.

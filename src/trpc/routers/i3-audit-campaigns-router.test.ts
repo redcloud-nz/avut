@@ -13,6 +13,7 @@ import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
     I3AuditCampaignId,
     I3AuditRequestId,
+    I3AuditSessionId,
     type I3AuditHeldItem,
     type I3AuditId,
     type I3AuditRequestStatus,
@@ -292,6 +293,10 @@ describe("i3AuditCampaignsRouter", () => {
         const formData: I3AuditResponseData = { held: {}, missing: {}, extras: [], comments: "" };
 
         /** Every procedure, with the `i3Audit` actions decision 3 of the plan maps it to. */
+        const version = {
+            savedAt: new Date(),
+            save: { sessionId: I3AuditSessionId.create(), number: 1 },
+        };
         const procedures: Record<
             string,
             { needs: I3AuditAction[]; call: (caller: Caller) => Promise<unknown> }
@@ -360,12 +365,12 @@ describe("i3AuditCampaignsRouter", () => {
             },
             saveRequestForm: {
                 needs: ["update"],
-                call: (c) => c.saveRequestForm({ ...org, requestId, formData }),
+                call: (c) => c.saveRequestForm({ ...org, requestId, formData, version }),
             },
             sendCampaign: { needs: ["send"], call: (c) => c.sendCampaign({ ...org, campaignId }) },
             submitRequestForm: {
                 needs: ["update"],
-                call: (c) => c.submitRequestForm({ ...org, requestId, formData }),
+                call: (c) => c.submitRequestForm({ ...org, requestId, formData, version }),
             },
             withdrawRequest: {
                 needs: ["update"],

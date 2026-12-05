@@ -3,8 +3,10 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
+import type { QueryClient } from "@tanstack/react-query";
+
 import type { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
-import { trpc } from "@/trpc/client";
+import { trpc, type RouterInput } from "@/trpc/client";
 import { createEffects, invalidate, write } from "@/trpc/mutation-effector";
 
 /**
@@ -161,10 +163,24 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
 });
 
 /**
+ * After a save or submit was refused: read the form as it is now, even if the officer has left its
+ * page. Resolves once it's in the cache.
+ */
+export function refetchRequestForm(
+    client: QueryClient,
+    { organizationId, requestId }: RouterInput["i3AuditCampaigns"]["getRequestForm"],
+) {
+    return client.invalidateQueries({
+        ...trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId, requestId }),
+        refetchType: "all",
+    });
+}
+
+/**
  * Saves the answers of a form the officer holds. They go into the cached form as the save is sent,
  * not once it succeeds, so leaving the form and coming back never seeds it from older answers. A
  * save that fails leaves them there, as the officer's latest; one that's refused (the form is no
- * longer theirs) refetches the form. Then the caller's `onError` runs.
+ * longer theirs, or is out of date) refetches the form. Then the caller's `onError` runs.
  */
 export function saveRequestFormMutation({
     onError,
@@ -174,21 +190,26 @@ export function saveRequestFormMutation({
 > = {}) {
     return trpc.i3AuditCampaigns.saveRequestForm.mutationOptions({
         meta: { effects: i3AuditCampaignsEffects.saveRequestForm },
-        async onMutate({ organizationId, requestId, formData }, { client }) {
+        async onMutate({ organizationId, requestId, formData, version }, { client }) {
             const queryKey = trpc.i3AuditCampaigns.getRequestForm.queryKey({
                 organizationId,
                 requestId,
             });
             // So a refetch already on its way doesn't overwrite these answers with older ones.
             await client.cancelQueries({ queryKey });
-            client.setQueryData(queryKey, (old) => old && { ...old, answers: formData });
+            client.setQueryData(queryKey, (old) => old && { ...old, answers: formData, version });
         },
-        onError(error, variables, result, context) {
-            const { organizationId, requestId } = variables;
+        // The same answers, with the version the server gave them.
+        onSuccess(version, { organizationId, requestId, formData }, _result, { client }) {
+            const queryKey = trpc.i3AuditCampaigns.getRequestForm.queryKey({
+                organizationId,
+                requestId,
+            });
+            client.setQueryData(queryKey, (old) => old && { ...old, answers: formData, version });
+        },
+        async onError(error, variables, result, context) {
             if (error.data?.code === "CONFLICT" || error.data?.code === "NOT_FOUND") {
-                void context.client.invalidateQueries(
-                    trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId, requestId }),
-                );
+                await refetchRequestForm(context.client, variables);
             }
             return onError?.(error, variables, result, context);
         },

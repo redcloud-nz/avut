@@ -9,9 +9,10 @@ import { useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { toast } from "sonner";
 
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 
-import { i3AuditsEffects, saveDraftMutation } from "@/client/i3-audits-effects";
+import { isOwnVersion, keepLatestAnswers } from "@/client/i3-audit-answers";
+import { i3AuditsEffects, refetchDraft, saveDraftMutation } from "@/client/i3-audits-effects";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { trpcErrorCode } from "@/components/errors/describe-error";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,7 +23,7 @@ import { useVisitKey } from "@/hooks/use-visit-key";
 import type { FormInstanceId } from "@/lib/schemas/form-instance";
 import { trpc, type RouterOutput } from "@/trpc/client";
 
-import { D4HI3Module_OfficerAudit_Form } from "./officer-audit-form";
+import { D4HI3Module_OfficerAudit_Form, toastAnswersReplaced } from "./officer-audit-form";
 
 /**
  * One of the caller's standalone audits, as they fill it in. A draft submitted or discarded since
@@ -81,6 +82,9 @@ function DraftAudit({ formInstanceId }: { formInstanceId: FormInstanceId }) {
         // Kept while the form isn't showing. If it were dropped, Back could restore the answers from the
         // page's first load, and the next save would overwrite everything entered since.
         gcTime: Infinity,
+        // The officer may have changed it on another device.
+        refetchOnWindowFocus: "always",
+        structuralSharing: keepLatestAnswers,
     });
 
     // Kept, because neither sign lasts: a failed refetch leaves the old draft in `data`, and a later
@@ -113,9 +117,26 @@ function DraftAudit_Form({
     const router = useRouter();
     const scopedRoute = useScopedRoute();
 
+    /** After a CONFLICT, once the draft has been refetched. */
+    function showChangedElsewhere(client: QueryClient): boolean {
+        const latest = client.getQueryData(
+            trpc.i3Audits.getDraft.queryKey({
+                organizationId: organization.id,
+                formInstanceId: draft.id,
+            }),
+        );
+        if (!latest || isOwnVersion(latest.version)) return false;
+        toastAnswersReplaced();
+        return true;
+    }
+
     const save = useMutation(
         saveDraftMutation({
-            onError(error) {
+            onError(error, _variables, _result, { client }) {
+                if (error.data?.code === "CONFLICT" && showChangedElsewhere(client)) {
+                    logger.warn("Draft audit save refused", error.message);
+                    return;
+                }
                 if (error.data?.code === "NOT_FOUND") {
                     logger.warn("Draft audit save refused", error.message);
                     onGone();
@@ -129,7 +150,11 @@ function DraftAudit_Form({
     const submit = useMutation(
         trpc.i3Audits.submitDraft.mutationOptions({
             meta: { effects: i3AuditsEffects.submitDraft, navigates: true },
-            onError(error) {
+            async onError(error, variables, _result, { client }) {
+                if (error.data?.code === "CONFLICT") {
+                    await refetchDraft(client, variables);
+                    if (showChangedElsewhere(client)) return;
+                }
                 logger.error("Failed to submit the audit", error.message);
                 toast.error(`Failed to submit the audit: ${error.message}`);
             },
@@ -152,18 +177,25 @@ function DraftAudit_Form({
             templates={draft.templates}
             heldItems={draft.heldItems}
             answers={draft.answers}
-            save={(formData) =>
-                save.mutate({
+            version={draft.version}
+            save={(formData, version) =>
+                save.mutateAsync({
                     organizationId: organization.id,
                     formInstanceId: draft.id,
                     formData,
+                    version,
                 })
             }
             saveStatus={save.status}
             resetSave={save.reset}
-            submit={(formData) =>
+            submit={(formData, version) =>
                 submit.mutateAsync(
-                    { organizationId: organization.id, formInstanceId: draft.id, formData },
+                    {
+                        organizationId: organization.id,
+                        formInstanceId: draft.id,
+                        formData,
+                        version,
+                    },
                     {
                         // Here, not on the mutation: an officer who has left isn't pulled back.
                         onSuccess({ auditId }) {

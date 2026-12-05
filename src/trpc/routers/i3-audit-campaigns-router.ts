@@ -9,6 +9,7 @@ import { I3AuditNeedsReport } from "@/lib/i3-audit-needs";
 import {
     I3_AUDIT_CAMPAIGN_NAME_MAX,
     I3_AUDIT_RECIPIENTS_MAX,
+    I3AuditAnswersVersion,
     I3AuditCampaignId,
     I3AuditDeliveryStatus,
     I3AuditHeldItem,
@@ -17,6 +18,7 @@ import {
     I3AuditRequestId,
     I3AuditRequestStatus,
     I3AuditResponseData,
+    I3AuditSaveVersion,
     I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
 import { I3BundleId, I3BundleSummary } from "@/lib/schemas/i3-bundle";
@@ -81,6 +83,7 @@ const I3AuditRequestForm = z.object({
     templates: z.array(I3AuditTemplate),
     heldItems: z.array(I3AuditHeldItem),
     answers: I3AuditResponseData,
+    version: I3AuditAnswersVersion,
     formStatus: z.string(),
     officer: UserRef.schema.nullable(),
     hasLiveLink: z.boolean(),
@@ -420,12 +423,20 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      *
      * @throws TRPCError(NOT_FOUND) if the request isn't in the organization.
      * @throws TRPCError(CONFLICT) if the form isn't a Draft the caller holds, the member is
-     * withdrawn, or the campaign isn't Active.
+     * withdrawn, the campaign isn't Active, or the form has changed since the version the answers
+     * are based on.
      */
     saveRequestForm: organizationProcedure({ i3Audit: ["update"] })
-        .input(z.object({ requestId: I3AuditRequestId.schema, formData: I3AuditResponseData }))
-        .mutation(async ({ ctx, input: { requestId, formData } }) => {
-            await I3OfficerAudits.saveRequestForm(ctx, { requestId, formData });
+        .input(
+            z.object({
+                requestId: I3AuditRequestId.schema,
+                formData: I3AuditResponseData,
+                version: I3AuditSaveVersion,
+            }),
+        )
+        .output(I3AuditSaveVersion)
+        .mutation(async ({ ctx, input: { requestId, formData, version } }) => {
+            return I3OfficerAudits.saveRequestForm(ctx, { requestId, formData, version });
         }),
 
     /**
@@ -455,15 +466,22 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
      *
      * @throws TRPCError(NOT_FOUND) if the request isn't in the organization.
      * @throws TRPCError(CONFLICT) if the form isn't a Draft the caller holds, the member is
-     * withdrawn, or the campaign isn't Active.
+     * withdrawn, the campaign isn't Active, or the form has changed since the version the answers
+     * are based on.
      * @throws TRPCError(BAD_REQUEST) if something the form asks is unanswered, or a variant isn't
      * one the template offers.
      */
     submitRequestForm: organizationProcedure({ i3Audit: ["update"] })
-        .input(z.object({ requestId: I3AuditRequestId.schema, formData: I3AuditResponseData }))
+        .input(
+            z.object({
+                requestId: I3AuditRequestId.schema,
+                formData: I3AuditResponseData,
+                version: I3AuditSaveVersion,
+            }),
+        )
         .output(z.object({ auditId: I3AuditId.schema, campaignId: I3AuditCampaignId.schema }))
-        .mutation(async ({ ctx, input: { requestId, formData } }) => {
-            return I3OfficerAudits.submitRequestForm(ctx, { requestId, formData });
+        .mutation(async ({ ctx, input: { requestId, formData, version } }) => {
+            return I3OfficerAudits.submitRequestForm(ctx, { requestId, formData, version });
         }),
 
     /**

@@ -12,6 +12,9 @@
  *
  * A standalone audit has no campaign: its draft is a form instance of its own, which only the
  * officer who started it sees.
+ *
+ * An officer can have the same form open in two places. A save or submit from one that's out of date
+ * is refused (`basedOnCurrent`).
  */
 
 import "server-only";
@@ -29,9 +32,12 @@ import {
     I3AuditHeldItem,
     I3AuditId,
     I3AuditResponseData,
+    I3AuditSave,
     I3AuditTemplate,
+    type I3AuditAnswersVersion,
     type I3Auditor,
     type I3AuditRequestId,
+    type I3AuditSaveVersion,
 } from "@/lib/schemas/i3-audit";
 import { I3BundleRef, type I3BundleId } from "@/lib/schemas/i3-bundle";
 import { TeamId } from "@/lib/schemas/team";
@@ -48,6 +54,78 @@ import {
 import { checkI3AuditResponse, i3AuditSubmitWrites } from "./i3-audit-submit";
 import { hasLiveLink } from "./i3-audits";
 import type { OrgServiceContext } from "./service-context";
+
+// Versions of a form's answers
+
+/** The save a form's answers came from, kept in its `formData` beside them. */
+const StoredSave = z.object({ save: I3AuditSave.optional() });
+
+const versionOf = (form: {
+    formData: Prisma.JsonValue;
+    updatedAt: Date;
+}): I3AuditAnswersVersion => ({
+    savedAt: form.updatedAt,
+    save: StoredSave.parse(form.formData).save ?? null,
+});
+
+/**
+ * Guards a write on the form not having changed since the version it's based on, except by earlier
+ * saves from the same session. Those can still be on their way when this one is sent, or have landed
+ * with the response lost, so checking `updatedAt` alone would refuse a form its own saves.
+ */
+const basedOnCurrent = ({ savedAt, save }: I3AuditSaveVersion) => ({
+    OR: [
+        { updatedAt: savedAt },
+        {
+            AND: [
+                { formData: { path: ["save", "sessionId"], equals: save.sessionId } },
+                { formData: { path: ["save", "number"], lt: save.number } },
+            ],
+        },
+    ],
+});
+
+const outOfDate = () => new ConflictError("This audit was changed somewhere else.");
+
+/**
+ * Save answers to the form `where` finds, if they're based on its current version. A save overtaken
+ * by a later one from the same session succeeds without writing.
+ *
+ * @returns the saved answers' version.
+ * @throws ConflictError if the form has changed since.
+ * @throws `notFound()` if `where` finds nothing.
+ */
+async function saveFormData(
+    ctx: OrgServiceContext,
+    {
+        where,
+        formData,
+        version,
+        notFound,
+    }: {
+        where: Prisma.FormInstanceWhereInput;
+        formData: I3AuditResponseData | I3AuditDraftData;
+        version: I3AuditSaveVersion;
+        notFound: () => Error;
+    },
+): Promise<I3AuditSaveVersion> {
+    const { save } = version;
+    const savedAt = new Date();
+    const { count } = await ctx.prisma.formInstance.updateMany({
+        where: { ...where, ...basedOnCurrent(version) },
+        data: { formData: { ...formData, save }, updatedAt: savedAt },
+    });
+    if (count > 0) return { savedAt, save };
+
+    const form = await ctx.prisma.formInstance.findFirst({
+        where,
+        select: { formData: true, updatedAt: true },
+    });
+    if (!form) throw notFound();
+    const current = versionOf(form);
+    if (current.save?.sessionId !== save.sessionId) throw outOfDate();
+    return { savedAt: current.savedAt, save };
+}
 
 // A campaign member's form
 
@@ -72,6 +150,7 @@ export type I3AuditRequestForm = {
     heldItems: I3AuditHeldItem[];
     /** The working copy. */
     answers: I3AuditResponseData;
+    version: I3AuditAnswersVersion;
     formStatus: string;
     /** The officer holding the form; still set once they've submitted it. */
     officer: UserRef | null;
@@ -117,6 +196,7 @@ export async function getRequestForm(
                 select: {
                     formData: true,
                     formStatus: true,
+                    updatedAt: true,
                     user: { select: { id: true, name: true } },
                 },
             },
@@ -138,6 +218,7 @@ export async function getRequestForm(
         templates: z.array(I3AuditTemplate).parse(templates),
         heldItems: z.array(I3AuditHeldItem).parse(request.heldItems),
         answers: I3AuditResponseData.parse(formInstance.formData),
+        version: versionOf(formInstance),
         formStatus: formInstance.formStatus,
         officer: formInstance.user && UserRef.schema.parse(formInstance.user),
         hasLiveLink: hasLiveLink(request),
@@ -210,33 +291,46 @@ const formNotHeld = () =>
         "This audit can't be changed here any more: it was submitted, taken over or withdrawn, or its campaign is no longer active.",
     );
 
+/** Finds a member's form only while the caller can write it. */
+const heldForm = (ctx: OrgServiceContext, formInstanceId: string) => ({
+    id: formInstanceId,
+    userId: ctx.userId,
+    formStatus: "Draft",
+    i3AuditRequest: { withdrawnAt: null, campaign: { status: "Active" as const } },
+});
+
 /**
  * Save the answers of a form the caller holds. Not logged.
  *
+ * @returns the saved answers' version.
  * @throws NotFoundError if the request isn't in the organization.
- * @throws ConflictError if the form isn't a Draft the caller holds, the member is withdrawn, or the
- * campaign isn't Active.
+ * @throws ConflictError if the form isn't a Draft the caller holds, the member is withdrawn, the
+ * campaign isn't Active, or the form has changed since the version the answers are based on.
  */
 export async function saveRequestForm(
     ctx: OrgServiceContext,
-    { requestId, formData }: { requestId: I3AuditRequestId; formData: I3AuditResponseData },
-): Promise<void> {
+    {
+        requestId,
+        formData,
+        version,
+    }: {
+        requestId: I3AuditRequestId;
+        formData: I3AuditResponseData;
+        version: I3AuditSaveVersion;
+    },
+): Promise<I3AuditSaveVersion> {
     const request = await ctx.prisma.i3AuditRequest.findFirst({
         where: { id: requestId, organizationId: ctx.organizationId },
         select: { formInstanceId: true },
     });
     if (!request) throw new NotFoundError(`I3AuditRequest(id=${requestId}) not found.`);
 
-    const { count } = await ctx.prisma.formInstance.updateMany({
-        where: {
-            id: request.formInstanceId,
-            userId: ctx.userId,
-            formStatus: "Draft",
-            i3AuditRequest: { withdrawnAt: null, campaign: { status: "Active" } },
-        },
-        data: { formData, updatedAt: new Date() },
+    return saveFormData(ctx, {
+        where: heldForm(ctx, request.formInstanceId),
+        formData,
+        version,
+        notFound: formNotHeld,
     });
-    if (count === 0) throw formNotHeld();
 }
 
 /**
@@ -244,14 +338,22 @@ export async function saveRequestForm(
  * recorded by the caller, or update the one an officer submitted before. Logged against the audit.
  *
  * @throws NotFoundError if the request isn't in the organization.
- * @throws ConflictError if the form isn't a Draft the caller holds, the member is withdrawn, or the
- * campaign isn't Active.
+ * @throws ConflictError if the form isn't a Draft the caller holds, the member is withdrawn, the
+ * campaign isn't Active, or the form has changed since the version the answers are based on.
  * @throws ValidationError if the answers leave something the form asks unanswered, or pick a
  * variant the template doesn't offer.
  */
 export async function submitRequestForm(
     ctx: OrgServiceContext,
-    { requestId, formData }: { requestId: I3AuditRequestId; formData: I3AuditResponseData },
+    {
+        requestId,
+        formData,
+        version,
+    }: {
+        requestId: I3AuditRequestId;
+        formData: I3AuditResponseData;
+        version: I3AuditSaveVersion;
+    },
 ): Promise<{ auditId: I3AuditId; campaignId: I3AuditCampaignId }> {
     const request = await ctx.prisma.i3AuditRequest.findFirst({
         where: { id: requestId, organizationId: ctx.organizationId },
@@ -293,7 +395,10 @@ export async function submitRequestForm(
         heldItems,
         answers,
         submittedBy: { auditor: "Officer", recordedById: ctx.userId },
-        guards: { formInstance: { userId: ctx.userId }, request: {} },
+        guards: {
+            formInstance: { userId: ctx.userId, ...basedOnCurrent(version) },
+            request: {},
+        },
     });
     await ctx.prisma
         .$transaction([
@@ -313,10 +418,14 @@ export async function submitRequestForm(
                 ],
             }),
         ])
-        .catch((error: unknown) => {
-            // A claim, a withdraw, an archive, a delete or another submit landed since the read.
-            if (isPrismaRecordNotFound(error)) throw formNotHeld();
-            throw error;
+        .catch(async (error: unknown) => {
+            if (!isPrismaRecordNotFound(error)) throw error;
+            // The answers are out of date, or a claim, a withdraw, an archive, a delete or another
+            // submit landed since the read.
+            const held = await ctx.prisma.formInstance.count({
+                where: heldForm(ctx, request.formInstanceId),
+            });
+            throw held > 0 ? outOfDate() : formNotHeld();
         });
     return {
         auditId: I3AuditId.schema.parse(auditId),
@@ -343,6 +452,7 @@ export type I3AuditDraft = I3AuditDraftSummary & {
     templates: I3AuditTemplate[];
     heldItems: I3AuditHeldItem[];
     answers: I3AuditResponseData;
+    version: I3AuditAnswersVersion;
 };
 
 /** The caller's own drafts. Nobody else sees them, and a submitted one is no longer one. */
@@ -360,13 +470,14 @@ const draftNotFound = () =>
 async function loadDrafts(ctx: OrgServiceContext, id?: FormInstanceId) {
     const records = await ctx.prisma.formInstance.findMany({
         where: { ...ownDrafts(ctx), id },
-        select: { id: true, formData: true, createdAt: true },
+        select: { id: true, formData: true, createdAt: true, updatedAt: true },
         orderBy: { createdAt: "desc" },
     });
     const drafts = records.map((record) => ({
         id: FormInstanceId.schema.parse(record.id),
         createdAt: record.createdAt,
         data: I3AuditDraftData.parse(record.formData),
+        version: versionOf(record),
     }));
     const [teams, bundles] = await Promise.all([
         ctx.prisma.team.findMany({
@@ -509,23 +620,29 @@ export async function startDraft(
 /**
  * Save the answers of one of the caller's drafts, keeping its snapshot. Not logged.
  *
+ * @returns the saved answers' version.
  * @throws NotFoundError if it isn't a draft of the caller's in the organization.
+ * @throws ConflictError if it has changed since the version the answers are based on.
  */
 export async function saveDraft(
     ctx: OrgServiceContext,
-    { formInstanceId, answers }: { formInstanceId: FormInstanceId; answers: I3AuditResponseData },
-): Promise<void> {
+    {
+        formInstanceId,
+        answers,
+        version,
+    }: {
+        formInstanceId: FormInstanceId;
+        answers: I3AuditResponseData;
+        version: I3AuditSaveVersion;
+    },
+): Promise<I3AuditSaveVersion> {
     const where = { ...ownDrafts(ctx), id: formInstanceId };
     const draft = await ctx.prisma.formInstance.findFirst({ where, select: { formData: true } });
     if (!draft) throw draftNotFound();
 
     // Nothing changes the snapshot once it's written, so writing back the one just read is safe.
     const formData: I3AuditDraftData = { ...I3AuditDraftData.parse(draft.formData), answers };
-    const { count } = await ctx.prisma.formInstance.updateMany({
-        where,
-        data: { formData, updatedAt: new Date() },
-    });
-    if (count === 0) throw draftNotFound();
+    return saveFormData(ctx, { where, formData, version, notFound: draftNotFound });
 }
 
 /**
@@ -534,6 +651,7 @@ export async function saveDraft(
  *
  * @throws NotFoundError if it isn't a draft of the caller's in the organization, or its team is
  * gone.
+ * @throws ConflictError if it has changed since the version the answers are based on.
  * @throws ValidationError if the answers leave something the form asks unanswered, or pick a
  * variant the template doesn't offer.
  */
@@ -542,7 +660,12 @@ export async function submitDraft(
     {
         formInstanceId,
         answers: submitted,
-    }: { formInstanceId: FormInstanceId; answers: I3AuditResponseData },
+        version,
+    }: {
+        formInstanceId: FormInstanceId;
+        answers: I3AuditResponseData;
+        version: I3AuditSaveVersion;
+    },
 ): Promise<{ auditId: I3AuditId }> {
     const [draft] = await loadDrafts(ctx, formInstanceId);
     if (!draft) throw draftNotFound();
@@ -551,11 +674,12 @@ export async function submitDraft(
 
     const answers = checkI3AuditResponse(submitted, templates, heldItems);
     const formData: I3AuditDraftData = { ...data, answers };
+    const where = { ...ownDrafts(ctx), id: formInstanceId };
     const auditId = I3AuditId.create();
     await ctx.prisma
         .$transaction([
             ctx.prisma.formInstance.update({
-                where: { ...ownDrafts(ctx), id: formInstanceId },
+                where: { ...where, ...basedOnCurrent(version) },
                 data: { formData, formStatus: "Submitted" },
             }),
             ctx.prisma.i3Audit.create({
@@ -584,10 +708,11 @@ export async function submitDraft(
                 description: `Audit submitted for ${memberName} (${d4hTeamName})`,
             }),
         ])
-        .catch((error: unknown) => {
-            // It was submitted or discarded since the read.
-            if (isPrismaRecordNotFound(error)) throw draftNotFound();
-            throw error;
+        .catch(async (error: unknown) => {
+            if (!isPrismaRecordNotFound(error)) throw error;
+            // The answers are out of date, or it was submitted or discarded since the read.
+            const drafts = await ctx.prisma.formInstance.count({ where });
+            throw drafts > 0 ? outOfDate() : draftNotFound();
         });
     return { auditId };
 }

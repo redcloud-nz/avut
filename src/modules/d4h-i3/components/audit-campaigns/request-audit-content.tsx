@@ -8,10 +8,12 @@
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 
+import { isOwnVersion, keepLatestAnswers } from "@/client/i3-audit-answers";
 import {
     i3AuditCampaignsEffects,
+    refetchRequestForm,
     saveRequestFormMutation,
 } from "@/client/i3-audit-campaigns-effects";
 import { Saratoga } from "@/components/blocks/saratoga";
@@ -32,7 +34,7 @@ import { useVisitKey } from "@/hooks/use-visit-key";
 import type { I3AuditRequestId } from "@/lib/schemas/i3-audit";
 import { trpc, type RouterOutput } from "@/trpc/client";
 
-import { D4HI3Module_OfficerAudit_Form } from "../audits/officer-audit-form";
+import { D4HI3Module_OfficerAudit_Form, toastAnswersReplaced } from "../audits/officer-audit-form";
 
 type RequestForm = RouterOutput["i3AuditCampaigns"]["getRequestForm"];
 
@@ -57,6 +59,9 @@ export function D4HI3Module_AuditCampaign_RequestAudit_Content({
         // Kept while the form isn't showing. If it were dropped, Back could restore the answers from the
         // page's first load, and the next save would overwrite everything entered since.
         gcTime: Infinity,
+        // The officer may have changed it on another device.
+        refetchOnWindowFocus: "always",
+        structuralSharing: keepLatestAnswers,
     });
 
     return (
@@ -101,10 +106,31 @@ function RequestAudit({ requestId, form }: { requestId: I3AuditRequestId; form: 
     const scopedRoute = useScopedRoute();
     const user = useCurrentUser();
 
+    const holdsDraft = (latest: RequestForm) =>
+        !closedReason(latest) &&
+        latest.formStatus === "Draft" &&
+        !!user &&
+        latest.officer?.id === user.id;
+
+    /** After a CONFLICT, once the form has been refetched. Not if it's no longer theirs. */
+    function showChangedElsewhere(client: QueryClient): boolean {
+        const latest = client.getQueryData(
+            trpc.i3AuditCampaigns.getRequestForm.queryKey({
+                organizationId: organization.id,
+                requestId,
+            }),
+        );
+        if (!latest || !holdsDraft(latest) || isOwnVersion(latest.version)) return false;
+        toastAnswersReplaced();
+        return true;
+    }
+
     const save = useMutation(
         saveRequestFormMutation({
-            onError(error) {
-                // Refused: the form is refetched, and the card says who has it now.
+            onError(error, _variables, _result, { client }) {
+                // Refused: the form has been refetched. It has the latest answers, or the card says
+                // who has it now.
+                if (error.data?.code === "CONFLICT") showChangedElsewhere(client);
                 if (error.data?.code === "CONFLICT" || error.data?.code === "NOT_FOUND") {
                     logger.warn("Audit save refused", error.message);
                     return;
@@ -117,7 +143,11 @@ function RequestAudit({ requestId, form }: { requestId: I3AuditRequestId; form: 
     const submit = useMutation(
         trpc.i3AuditCampaigns.submitRequestForm.mutationOptions({
             meta: { effects: i3AuditCampaignsEffects.submitRequestForm, navigates: true },
-            onError(error) {
+            async onError(error, variables, _result, { client }) {
+                if (error.data?.code === "CONFLICT") {
+                    await refetchRequestForm(client, variables);
+                    if (showChangedElsewhere(client)) return;
+                }
                 logger.error("Failed to submit the audit", error.message);
                 toast.error(`Failed to submit the audit: ${error.message}`);
             },
@@ -126,11 +156,8 @@ function RequestAudit({ requestId, form }: { requestId: I3AuditRequestId; form: 
     const submitting = submit.isPending || submit.isSuccess;
 
     const closed = closedReason(form);
-    const holdsDraft =
-        !closed && form.formStatus === "Draft" && !!user && form.officer?.id === user.id;
-
     // Submitted, the form stays up until the audit's page opens, though it's no longer a Draft.
-    if (!holdsDraft && !submitting) {
+    if (!holdsDraft(form) && !submitting) {
         if (!closed) return <ClaimRequest_Card requestId={requestId} form={form} />;
         return (
             <Card>
@@ -152,14 +179,15 @@ function RequestAudit({ requestId, form }: { requestId: I3AuditRequestId; form: 
             templates={form.templates}
             heldItems={form.heldItems}
             answers={form.answers}
-            save={(formData) =>
-                save.mutate({ organizationId: organization.id, requestId, formData })
+            version={form.version}
+            save={(formData, version) =>
+                save.mutateAsync({ organizationId: organization.id, requestId, formData, version })
             }
             saveStatus={save.status}
             resetSave={save.reset}
-            submit={(formData) =>
+            submit={(formData, version) =>
                 submit.mutateAsync(
-                    { organizationId: organization.id, requestId, formData },
+                    { organizationId: organization.id, requestId, formData, version },
                     {
                         // Here, not on the mutation: an officer who has left isn't pulled back.
                         onSuccess({ auditId }) {

@@ -11,6 +11,7 @@
 
 import "server-only";
 
+import type { Prisma } from "@/generated/prisma/client";
 import { ValidationError } from "@/lib/errors";
 import { NOT_NEEDED, OTHER_VARIANT } from "@/lib/i3-audit-types";
 import { answerErrors, ANY_VARIANT, EMPTY_ANSWER } from "@/lib/i3-audit-validate";
@@ -185,8 +186,11 @@ export function i3AuditSubmitWrites(
             | { auditor: "Member"; recordedById: null }
             | { auditor: "Officer"; recordedById: string };
         guards: {
-            /** Who must hold the form: null for the member, through their link. */
-            formInstance: { userId: string | null };
+            /**
+             * Who must hold the form: null for the member, through their link. An officer's submit
+             * adds that its answers are up to date (`OR`).
+             */
+            formInstance: { userId: string | null; OR?: Prisma.FormInstanceWhereInput[] };
             /** The link a member's submit came through; omitted for an officer's. */
             request: { tokenHash?: string };
         };

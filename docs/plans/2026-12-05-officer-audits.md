@@ -92,7 +92,7 @@ Settled while planning:
   - **Do:** add the four new routes to the card and drop them, and `inspect`, from the opt-outs. Cover officer campaigns, filling in for a member and New Audit within the 250-word limit, trimming what's there. Run `npx next typegen` and `npx content-collections build`.
   - **Done when:** `npm run check` passes; `git grep inspect -- src` shows nothing left of the stub.
 
-- [ ] **11. Out-of-date forms** `visual` fix(d4h-i3): refuse a save from an out-of-date officer audit form
+- [x] **11. Out-of-date forms** `visual` fix(d4h-i3): refuse a save from an out-of-date officer audit form
   - **Files:** `src/server/services/i3-officer-audits.ts` (+ `.test.ts`), both audit routers (+ tests), `src/client/i3-audit-campaigns-effects.ts`, `src/client/i3-audits-effects.ts`, `officer-audit-form.tsx`, `request-audit-content.tsx`, `draft-audit-content.tsx` and `officer-audit-return.test.tsx` in `src/modules/d4h-i3/components/`.
   - **Do:** an officer with the same form open on two devices (or tabs) can overwrite their own answers, because the server checks who holds the form and not which version they have. Both campaign forms and standalone drafts have this.
     - `getRequestForm`, `claimRequest` and `getDraft` return the form's version (`FormInstance.updatedAt`, unless something else writes it). Saving and submitting send the version the answers are based on, and the guarded write requires it to match. A stale one is a `ConflictError`, with nothing written. A save returns the new version. No migration.

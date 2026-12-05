@@ -33,7 +33,7 @@ import { fetchD4HTeamEquipmentItems } from "@/server/d4h-api/equipment";
 import { createLinkToken } from "@/server/link-token";
 import { listFitsForD4HTeam } from "@/server/services/i3-templates";
 import { createMockPrisma } from "@/test/create-prisma-mock";
-import { item, seedI3Audit, TEAM_ID } from "@/test/i3-audits";
+import { firstSaveVersion, item, seedI3Audit, TEAM_ID } from "@/test/i3-audits";
 import { createOrganizationMockContext } from "@/test/trpc-helpers";
 
 import {
@@ -865,7 +865,11 @@ describe("campaigns", () => {
         it("hands a taken-over form back to the member, with the answers as they stand", async () => {
             const { campaignId, john } = await sentCampaign();
             await claimRequest(ctx(), john.id);
-            await saveRequestForm(ctx(), { requestId: john.id, formData: officersAnswers });
+            await saveRequestForm(ctx(), {
+                requestId: john.id,
+                formData: officersAnswers,
+                version: await firstSaveVersion(db, { i3AuditRequest: { id: john.id } }),
+            });
 
             const result = await resendRequest(ctx(), john.id, resendDeps());
 
