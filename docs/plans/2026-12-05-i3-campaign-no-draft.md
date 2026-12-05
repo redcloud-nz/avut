@@ -79,7 +79,7 @@ Settled while planning:
     - the public page names the request's sender
     - `toSend`/`toSendNoEmail` count a re-added member
 
-- [ ] **3. Remove, delete and take-over without Draft**
+- [x] **3. Remove, delete and take-over without Draft** feat(d4h-i3): remove, delete and take over audit members without Draft (#661)
   - **Files:** `src/server/services/i3-audit-campaigns.ts` (+ `.test.ts`), `src/server/services/i3-officer-audits.ts` (+ `.test.ts`).
   - **Do:** decisions 4, 5, 6, 10, 13 and 15.
     - `removeRequest` reads what decision 10 needs and either deletes the member or withdraws them, returning the outcome. Run the delete under `lockCampaign`, and re-check the decision-10 conditions under the lock. If one no longer holds, withdraw instead.

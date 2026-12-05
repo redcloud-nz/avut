@@ -41,7 +41,6 @@ import {
     archiveCampaign,
     createCampaign,
     deleteCampaign,
-    discardCampaign,
     listAddableMembers,
     listCampaigns,
     listTeams,
@@ -275,11 +274,12 @@ describe("campaigns", () => {
         createCampaign(ctx(), { accessToken, teamId: S.team, bundleId: S.bundle, ...overrides });
 
     /**
-     * A Draft with three members as they were added, before D4H changed: John (42, an old
-     * address; D4H now has another), Ana (43; D4H now has no email) and Kim (44), all `Unsent`,
-     * and Lee (45), added with no email (`NoEmail`).
+     * A campaign never sent, with four members as they were added, before D4H changed: John (42,
+     * an old address; D4H now has another), Ana (43; D4H now has no email) and Kim (44), all
+     * `Unsent`, and Lee (45), added with no email (`NoEmail`). Their form instances were never
+     * saved: `updatedAt` is `createdAt`, as Prisma writes it.
      */
-    async function draftWithMembers() {
+    async function campaignWithMembers() {
         const { campaignId } = await create();
         const members = [
             { d4hMemberId: 42, memberName: "Johnny Smith", email: "old-john@example.com" },
@@ -288,6 +288,7 @@ describe("campaigns", () => {
             { d4hMemberId: 45, memberName: "Lee Park", email: null },
         ];
         const ids: Record<number, I3AuditRequestId> = {};
+        const added = new Date(Date.now() - 60_000);
         for (const member of members) {
             const id = I3AuditRequestId.create();
             const formInstanceId = FormInstanceId.create();
@@ -300,6 +301,8 @@ describe("campaigns", () => {
                     userId: null,
                     formData: { held: {}, missing: {}, extras: [], comments: "" },
                     formStatus: "Draft",
+                    createdAt: added,
+                    updatedAt: added,
                 },
             });
             await db.i3AuditRequest.create({
@@ -320,20 +323,6 @@ describe("campaigns", () => {
     const requestsOf = (campaignId: I3AuditCampaignId) =>
         db.i3AuditRequest.findMany({ where: { campaignId }, orderBy: { d4hMemberId: "asc" } });
 
-    /**
-     * Stamp the campaign's `sentAt`, as a send did before
-     * `docs/plans/2026-12-05-i3-campaign-no-draft.md`: `removeRequest`, `withdrawRequest`,
-     * `discardCampaign` and the status changes still branch on it until that plan's task 3.
-     */
-    const stampSent = (campaignId: I3AuditCampaignId) =>
-        db.i3AuditCampaign.update({ where: { id: campaignId }, data: { sentAt: new Date() } });
-
-    /** Send the campaign with deps that succeed, then stamp it as sent (`stampSent`). */
-    async function sendAndStamp(campaignId: I3AuditCampaignId) {
-        await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
-        await stampSent(campaignId);
-    }
-
     describe("listTeams", () => {
         it("lists the org's Active teams linked to a D4H team the token reaches", async () => {
             expect(await listTeams(ctx(), accessToken)).toEqual([
@@ -343,7 +332,7 @@ describe("campaigns", () => {
     });
 
     describe("createCampaign", () => {
-        it("creates a Draft pinned to the team, with its templates and no members", async () => {
+        it("creates a campaign pinned to the team, with its templates and no members", async () => {
             const { campaignId } = await create();
 
             const campaign = await db.i3AuditCampaign.findUniqueOrThrow({
@@ -418,7 +407,7 @@ describe("campaigns", () => {
             sendCampaign(ctx(), { accessToken, campaignId }, deps);
 
         it("emails the members D4H has an email for, at the addresses it has now", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             const deps = makeDeps();
             const before = Date.now();
 
@@ -465,7 +454,7 @@ describe("campaigns", () => {
         });
 
         it("emails each member once over two sends in turn", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             const first = makeDeps();
             await send(campaignId, first);
             expect(first.sendEmail).toHaveBeenCalledTimes(2);
@@ -477,7 +466,7 @@ describe("campaigns", () => {
         });
 
         it("refuses a send once everyone has been sent theirs, before reading D4H", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             for (const id of [ids[43], ids[45]]) await db.i3AuditRequest.delete({ where: { id } });
             await send(campaignId, makeDeps());
             vi.mocked(getD4HTeamMembers).mockClear();
@@ -493,7 +482,7 @@ describe("campaigns", () => {
         });
 
         it("waits for a send that ran meanwhile, then finds nobody left to email", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             for (const id of [ids[43], ids[45]]) await db.i3AuditRequest.delete({ where: { id } });
             const other = makeDeps();
             // The other send runs to the end while this one reads D4H.
@@ -513,7 +502,7 @@ describe("campaigns", () => {
         });
 
         it("emails only the members added since the last send", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             await send(campaignId, makeDeps());
             const team = [
                 d4hMember(42, "John Smith", "john@example.com"),
@@ -540,11 +529,10 @@ describe("campaigns", () => {
         });
 
         it("skips a member an officer holds, and includes one whose first send failed", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             await send(campaignId, makeDeps(["kim@example.com"]));
             // John was sent his; Kim's failed. An officer takes Lee's form, and D4H now has
             // emails for Ana and Lee.
-            await stampSent(campaignId);
             await claimRequest(ctx(), ids[45]);
             vi.mocked(getD4HTeamMembers).mockResolvedValueOnce([
                 d4hMember(42, "John Smith", "john@example.com"),
@@ -573,7 +561,7 @@ describe("campaigns", () => {
         });
 
         it("reads D4H's members fresh, not from the cache", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             vi.mocked(expireD4HTeamMembers).mockClear();
             vi.mocked(getD4HTeamMembers).mockClear();
 
@@ -589,7 +577,7 @@ describe("campaigns", () => {
         });
 
         it("sends a member added with no email once D4H has one", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             vi.mocked(getD4HTeamMembers).mockResolvedValueOnce([
                 d4hMember(45, "Lee Park", "lee@example.com"),
             ]);
@@ -605,7 +593,7 @@ describe("campaigns", () => {
         });
 
         it("refuses when D4H has no email for any member left, changing nothing", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             vi.mocked(getD4HTeamMembers).mockResolvedValueOnce([
                 d4hMember(42, "John Smith", ""),
                 d4hMember(43, "Ana Lee", ""),
@@ -624,7 +612,7 @@ describe("campaigns", () => {
         });
 
         it("writes nothing when every member was removed meanwhile", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             // Removed while this send reads D4H, after its first read found them.
             vi.mocked(getD4HTeamMembers).mockImplementationOnce(async () => {
                 await db.i3AuditRequest.deleteMany({ where: { campaignId } });
@@ -640,7 +628,7 @@ describe("campaigns", () => {
         });
 
         it("refuses a campaign whose D4H team the token no longer reaches", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             vi.mocked(getD4HTokenMetadata).mockResolvedValueOnce({
                 d4HTeams: [],
                 d4HOrganisations: [],
@@ -658,7 +646,7 @@ describe("campaigns", () => {
         });
 
         it("is NotFound for another org's campaign", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             await expect(
                 sendCampaign(
                     createOrganizationMockContext({
@@ -673,7 +661,7 @@ describe("campaigns", () => {
         });
 
         it("names the campaign in the email when its bundle is purged", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             await db.i3AuditCampaign.update({
                 where: { id: campaignId },
                 data: { name: "Winter check", bundleId: null },
@@ -689,7 +677,7 @@ describe("campaigns", () => {
         });
 
         it("marks a failed send Failed with no token, and sends the rest", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             const result = await send(campaignId, makeDeps(["john@example.com"]));
 
             expect(result).toMatchObject({ sent: 1, failed: 1, noEmail: 2 });
@@ -704,7 +692,7 @@ describe("campaigns", () => {
         });
 
         it("counts a send whose Sent write keeps failing as sent, keeping its live link", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             const deps = makeDeps();
             // John goes first: his Sent write and its one retry both fail.
             const update = db.i3AuditRequest.update.bind(db.i3AuditRequest);
@@ -734,7 +722,7 @@ describe("campaigns", () => {
         });
 
         it("retries a failed Sent write once", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             const update = db.i3AuditRequest.update.bind(db.i3AuditRequest);
             let sentWrites = 0;
             const spy = vi.spyOn(db.i3AuditRequest, "update").mockImplementation(((
@@ -756,7 +744,7 @@ describe("campaigns", () => {
         });
 
         it("spaces the sends, not before the first", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             const deps = makeDeps();
             await send(campaignId, deps);
 
@@ -768,7 +756,7 @@ describe("campaigns", () => {
         });
 
         it("leaves the rest Pending when the send is cut short, and they can be resent", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             const deps = makeDeps();
             deps.sleep.mockRejectedValueOnce(new Error("Function timed out"));
 
@@ -785,7 +773,7 @@ describe("campaigns", () => {
         });
 
         it("logs the send, each refresh to no email and each outcome in one i3-audit-campaign-send batch", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             await send(campaignId, makeDeps(["kim@example.com"]));
 
             const entries = await db.logEntry.findMany({
@@ -813,8 +801,8 @@ describe("campaigns", () => {
     describe("resendRequest", () => {
         /** A sent campaign, and John's request (Sent) and Lee's (NoEmail). */
         async function sentCampaign() {
-            const { campaignId, ids } = await draftWithMembers();
-            await sendAndStamp(campaignId);
+            const { campaignId, ids } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
             const john = await db.i3AuditRequest.findUniqueOrThrow({
                 where: { id: ids[42] },
                 include: { formInstance: true },
@@ -880,7 +868,7 @@ describe("campaigns", () => {
                 });
                 return deps;
             }
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             await sendCampaign(ctx(), { accessToken, campaignId }, realTokenDeps());
             // John is sent first.
             const oldToken = issued[0]!;
@@ -1049,7 +1037,7 @@ describe("campaigns", () => {
         });
 
         it("sends an Unsent member their link, recording who sent it", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             const deps = resendDeps();
 
             const result = await resendRequest(ctx(), ids[42], deps);
@@ -1157,7 +1145,7 @@ describe("campaigns", () => {
         });
 
         it("emails nobody when adding to a campaign that has been sent, in one i3-audit-add-members batch", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             const sent = makeDeps();
             await sendCampaign(ctx(), { accessToken, campaignId }, sent);
             withNewMembers();
@@ -1188,8 +1176,8 @@ describe("campaigns", () => {
         });
 
         it("re-adds a withdrawn member: same request, email refreshed, held items and answers kept", async () => {
-            const { campaignId, ids } = await draftWithMembers();
-            await sendAndStamp(campaignId);
+            const { campaignId, ids } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
             // Ana had no email at the send; she opened her (now dead) form before being withdrawn.
             const openedAt = new Date("2026-11-21T09:00:00Z");
             const heldItems = [
@@ -1236,8 +1224,8 @@ describe("campaigns", () => {
         });
 
         it("hands a taken-over form back to a member it re-adds", async () => {
-            const { campaignId, ids } = await draftWithMembers();
-            await sendAndStamp(campaignId);
+            const { campaignId, ids } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
             await claimRequest(ctx(), ids[42]);
             await withdrawRequest(ctx(), ids[42]);
 
@@ -1255,8 +1243,8 @@ describe("campaigns", () => {
         });
 
         it("reads D4H fresh to re-add a withdrawn member, and from the cache otherwise", async () => {
-            const { campaignId, ids } = await draftWithMembers();
-            await sendAndStamp(campaignId);
+            const { campaignId, ids } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
             withNewMembers();
             vi.mocked(expireD4HTeamMembers).mockClear();
             await add(campaignId, [46]);
@@ -1280,7 +1268,7 @@ describe("campaigns", () => {
         });
 
         it("refuses going over the cap with members another add put in meanwhile", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             // Four members, a cap of five (mocked): another add takes the last place.
             vi.mocked(getD4HTeamMembers).mockImplementationOnce(async () => {
                 withNewMembers();
@@ -1296,7 +1284,7 @@ describe("campaigns", () => {
         });
 
         it("refuses a member already in the campaign, or not in the D4H team, adding nobody", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             for (const memberIds of [[42], [99]]) {
                 await expect(add(campaignId, memberIds)).rejects.toBeInstanceOf(ValidationError);
             }
@@ -1304,12 +1292,12 @@ describe("campaigns", () => {
         });
 
         it("refuses going over the member cap, not counting withdrawn members", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             // Four members, a cap of five (mocked).
             withNewMembers();
             await expect(add(campaignId, [46, 47])).rejects.toBeInstanceOf(ValidationError);
 
-            await sendAndStamp(campaignId);
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
             await withdrawRequest(ctx(), ids[44]);
             withNewMembers();
             expect(await add(campaignId, [46, 47])).toMatchObject({ added: 2 });
@@ -1350,17 +1338,19 @@ describe("campaigns", () => {
         const add = (campaignId: I3AuditCampaignId, d4hMemberIds: number[]) =>
             addMembers(ctx(), { accessToken, campaignId, d4hMemberIds });
 
-        it("is live from creation, sent by its creator; a Member one is a Draft", async () => {
-            const before = Date.now();
+        it("is live from creation with no campaign-wide send, as a Member one is", async () => {
             const { campaignId } = await createOfficer();
-
-            const campaign = await requireCampaignById(ctx(), campaignId);
-            expect(campaign).toMatchObject({ auditor: "Officer", sentByName: "Ana Admin" });
-            expect(campaign.sentAt!.getTime()).toBeGreaterThanOrEqual(before);
+            expect(await requireCampaignById(ctx(), campaignId)).toMatchObject({
+                auditor: "Officer",
+                status: "Active",
+                sentAt: null,
+                sentByName: null,
+            });
 
             const { campaignId: memberCampaignId } = await create();
             expect(await requireCampaignById(ctx(), memberCampaignId)).toMatchObject({
                 auditor: "Member",
+                status: "Active",
                 sentAt: null,
             });
         });
@@ -1464,7 +1454,7 @@ describe("campaigns", () => {
 
     describe("listAddableMembers", () => {
         it("lists the D4H team's members not in the campaign, and withdrawn ones", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             await db.i3AuditRequest.delete({ where: { id: ids[44] } });
             await db.i3AuditRequest.update({
                 where: { id: ids[43] },
@@ -1484,13 +1474,21 @@ describe("campaigns", () => {
     });
 
     describe("removeRequest", () => {
-        it("deletes a Draft's request and its form instance, logging one entry", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+        const logOf = async (id: I3AuditRequestId) =>
+            (await db.logEntry.findMany({ where: { objectId: id } })).map(
+                ({ action, description }) => `${action}: ${description}`,
+            );
+
+        it("deletes a member never sent theirs, and their form instance, logging one entry", async () => {
+            const { campaignId, ids } = await campaignWithMembers();
             const { formInstanceId } = await db.i3AuditRequest.findUniqueOrThrow({
                 where: { id: ids[42] },
             });
 
-            expect(await removeRequest(ctx(), ids[42])).toEqual({ campaignId });
+            expect(await removeRequest(ctx(), ids[42])).toEqual({
+                campaignId,
+                outcome: "Removed",
+            });
 
             expect(await db.i3AuditRequest.findUnique({ where: { id: ids[42] } })).toBeNull();
             expect(await db.formInstance.findUnique({ where: { id: formInstanceId } })).toBeNull();
@@ -1499,43 +1497,119 @@ describe("campaigns", () => {
                 expect.objectContaining({
                     action: "Delete",
                     objectType: "I3AuditRequest",
+                    description: "Audit for Johnny Smith removed",
                     batchId: null,
                 }),
             ]);
         });
 
-        it("refuses once the campaign is sent, removing nothing", async () => {
-            const { campaignId, ids } = await draftWithMembers();
-            await sendAndStamp(campaignId);
+        /** Withdraws `requestId`, keeping its request and form instance, logging one entry. */
+        async function expectWithdrawn(campaignId: I3AuditCampaignId, requestId: I3AuditRequestId) {
+            const before = await db.logEntry.count({ where: { objectId: requestId } });
+
+            expect(await removeRequest(ctx(), requestId)).toEqual({
+                campaignId,
+                outcome: "Withdrawn",
+            });
+
+            const after = await db.i3AuditRequest.findUniqueOrThrow({
+                where: { id: requestId },
+                include: { formInstance: true },
+            });
+            expect(after).toMatchObject({ tokenHash: null, expiresAt: null });
+            expect(after.withdrawnAt).not.toBeNull();
+            const entries = await logOf(requestId);
+            expect(entries).toHaveLength(before + 1);
+            expect(entries.at(-1)).toMatch(/^Update: Audit withdrawn from /);
+        }
+
+        it("withdraws a member who was sent theirs", async () => {
+            const { campaignId, ids } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
+
+            await expectWithdrawn(campaignId, ids[42]);
+        });
+
+        it("withdraws a member with a Pending link that may have gone out", async () => {
+            const { campaignId, ids } = await campaignWithMembers();
+            await db.i3AuditRequest.update({
+                where: { id: ids[42] },
+                data: { tokenHash: "pending-hash", deliveryStatus: "Pending" },
+            });
+
+            await expectWithdrawn(campaignId, ids[42]);
+        });
+
+        it("withdraws a member with a submitted audit", async () => {
+            const { campaignId, ids } = await campaignWithMembers();
+            await seedI3Audit(db, ids[42], {
+                answers: { held: {}, missing: {}, extras: [], comments: "" },
+                submittedAt: new Date(),
+            });
+
+            await expectWithdrawn(campaignId, ids[42]);
+        });
+
+        it("withdraws a member an officer holds", async () => {
+            const { campaignId, ids } = await campaignWithMembers();
+            await claimRequest(ctx(), ids[42]);
+
+            await expectWithdrawn(campaignId, ids[42]);
+        });
+
+        it("withdraws a member whose form an officer saved, then handed back by a failed resend", async () => {
+            const { campaignId, ids } = await campaignWithMembers();
+            await claimRequest(ctx(), ids[44]);
+            await saveRequestForm(ctx(), {
+                requestId: ids[44],
+                formData: { held: {}, missing: {}, extras: [], comments: "Checked in the store" },
+                version: await firstSaveVersion(db, { i3AuditRequest: { id: ids[44] } }),
+            });
+            await resendRequest(ctx(), ids[44], makeDeps(["kim@example.com"]));
+            expect(
+                await db.i3AuditRequest.findUniqueOrThrow({
+                    where: { id: ids[44] },
+                    include: { formInstance: true },
+                }),
+            ).toMatchObject({
+                sentAt: null,
+                tokenHash: null,
+                deliveryStatus: "Failed",
+                formInstance: { userId: null },
+            });
+
+            await expectWithdrawn(campaignId, ids[44]);
+        });
+
+        it("withdraws a member sent theirs after the first read, as the lock shows", async () => {
+            const { campaignId, ids } = await campaignWithMembers();
+            // The send's Pending write lands after this remove has read John.
+            const findFirst = db.i3AuditRequest.findFirst.bind(db.i3AuditRequest);
+            const spy = vi.spyOn(db.i3AuditRequest, "findFirst").mockImplementationOnce((async (
+                args: Parameters<typeof findFirst>[0],
+            ) => {
+                const found = await findFirst(args);
+                await db.i3AuditRequest.update({
+                    where: { id: ids[42] },
+                    data: { tokenHash: "pending-hash", deliveryStatus: "Pending" },
+                });
+                return found;
+            }) as unknown as typeof findFirst);
+            try {
+                await expectWithdrawn(campaignId, ids[42]);
+            } finally {
+                spy.mockRestore();
+            }
+        });
+
+        it("refuses a member already withdrawn, logging nothing more", async () => {
+            const { campaignId, ids } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
+            await removeRequest(ctx(), ids[42]);
+            const entries = await logOf(ids[42]);
 
             await expect(removeRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ValidationError);
-            expect(await requestsOf(campaignId)).toHaveLength(4);
-        });
-    });
-
-    describe("discardCampaign", () => {
-        it("deletes a Draft with its requests and form instances, logging one entry", async () => {
-            const { campaignId } = await draftWithMembers();
-            const formInstanceIds = (await requestsOf(campaignId)).map((r) => r.formInstanceId);
-
-            expect(await discardCampaign(ctx(), campaignId)).toEqual({ campaignId });
-
-            expect(await db.i3AuditCampaign.findUnique({ where: { id: campaignId } })).toBeNull();
-            expect(await requestsOf(campaignId)).toHaveLength(0);
-            expect(await db.formInstance.count({ where: { id: { in: formInstanceIds } } })).toBe(0);
-            expect(
-                await db.logEntry.findMany({ where: { objectId: campaignId, action: "Delete" } }),
-            ).toEqual([expect.objectContaining({ objectType: "I3AuditCampaign" })]);
-        });
-
-        it("refuses a sent campaign, deleting nothing", async () => {
-            const { campaignId } = await draftWithMembers();
-            await sendAndStamp(campaignId);
-
-            await expect(discardCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
-                ValidationError,
-            );
-            expect(await requestsOf(campaignId)).toHaveLength(4);
+            expect(await logOf(ids[42])).toEqual(entries);
         });
     });
 
@@ -1548,9 +1622,8 @@ describe("campaigns", () => {
                 issued.push(link.token);
                 return link;
             });
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             await sendCampaign(ctx(), { accessToken, campaignId }, deps);
-            await stampSent(campaignId);
             // John is sent first.
             const link = { slug: "acme", token: issued[0]! };
             expect(await getI3AuditByToken({ prisma: db }, link)).toMatchObject({ state: "ok" });
@@ -1589,18 +1662,15 @@ describe("campaigns", () => {
             ).toEqual([expect.objectContaining({ action: "Update", batchId: null })]);
         });
 
-        it("refuses a Draft's member, or one already withdrawn", async () => {
-            const { campaignId, ids } = await draftWithMembers();
-            await expect(withdrawRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ValidationError);
-
-            await sendAndStamp(campaignId);
+        it("withdraws a member never sent theirs, and refuses one already withdrawn", async () => {
+            const { ids } = await campaignWithMembers();
             await withdrawRequest(ctx(), ids[42]);
             await expect(withdrawRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ValidationError);
         });
 
         it("refuses a member withdrawn meanwhile, logging the withdraw once", async () => {
-            const { campaignId, ids } = await draftWithMembers();
-            await sendAndStamp(campaignId);
+            const { campaignId, ids } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
             await withdrawRequest(ctx(), ids[42]);
             // This withdraw read John before the other one landed.
             const findFirst = db.i3AuditRequest.findFirst.bind(db.i3AuditRequest);
@@ -1625,7 +1695,7 @@ describe("campaigns", () => {
         });
 
         it("stops a send in progress from emailing a member withdrawn meanwhile", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             const deps = makeDeps();
             // Kim is withdrawn while John's email goes.
             deps.sendEmail.mockImplementationOnce(async () => {
@@ -1647,8 +1717,7 @@ describe("campaigns", () => {
     });
 
     it("stops a send in progress from emailing a member an officer takes over meanwhile", async () => {
-        const { campaignId, ids } = await draftWithMembers();
-        await stampSent(campaignId);
+        const { campaignId, ids } = await campaignWithMembers();
         const deps = makeDeps();
         // An officer takes over Kim's audit while John's email goes.
         deps.sendEmail.mockImplementationOnce(async () => {
@@ -1670,8 +1739,8 @@ describe("campaigns", () => {
 
     describe("archive, restore, delete, recover", () => {
         async function sentCampaign() {
-            const { campaignId } = await draftWithMembers();
-            await sendAndStamp(campaignId);
+            const { campaignId } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
             return campaignId;
         }
 
@@ -1695,11 +1764,19 @@ describe("campaigns", () => {
             });
         });
 
-        it("refuses to archive a Draft, or a campaign already archived", async () => {
-            const { campaignId: draftId } = await draftWithMembers();
-            await expect(archiveCampaign(ctx(), draftId)).rejects.toBeInstanceOf(ValidationError);
-            expect(await statusOfCampaign(draftId)).toBe("Active");
+        it("archives and deletes a campaign never sent", async () => {
+            const { campaignId: archivedId } = await campaignWithMembers();
+            const { campaignId: deletedId } = await campaignWithMembers();
 
+            expect(await archiveCampaign(ctx(), archivedId)).toEqual({ campaignId: archivedId });
+            expect(await deleteCampaign(ctx(), deletedId)).toEqual({ campaignId: deletedId });
+
+            expect(await statusOfCampaign(archivedId)).toBe("Archived");
+            expect(await statusOfCampaign(deletedId)).toBe("Deleted");
+            expect(await requestsOf(deletedId)).toHaveLength(4);
+        });
+
+        it("refuses to archive a campaign already archived", async () => {
             const campaignId = await sentCampaign();
             await archiveCampaign(ctx(), campaignId);
             await expect(archiveCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(
@@ -1734,11 +1811,7 @@ describe("campaigns", () => {
             }
         });
 
-        it("refuses to delete a Draft, or a campaign already deleted", async () => {
-            const { campaignId: draftId } = await draftWithMembers();
-            await expect(deleteCampaign(ctx(), draftId)).rejects.toBeInstanceOf(ValidationError);
-            expect(await statusOfCampaign(draftId)).toBe("Active");
-
+        it("refuses to delete a campaign already deleted", async () => {
             const campaignId = await sentCampaign();
             await deleteCampaign(ctx(), campaignId);
             await expect(deleteCampaign(ctx(), campaignId)).rejects.toBeInstanceOf(ValidationError);
@@ -1865,12 +1938,12 @@ describe("campaigns", () => {
                 .filter((changes) => Array.isArray(changes) && changes.length > 0);
         };
 
-        it("renames a Draft and a live campaign, logging the old and new name", async () => {
-            const { campaignId: draftId } = await draftWithMembers();
-            const { campaignId: liveId } = await draftWithMembers();
-            await sendAndStamp(liveId);
+        it("renames a campaign never sent and one sent, logging the old and new name", async () => {
+            const { campaignId: unsentId } = await campaignWithMembers();
+            const { campaignId: sentId } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId: sentId }, makeDeps());
 
-            for (const campaignId of [draftId, liveId]) {
+            for (const campaignId of [unsentId, sentId]) {
                 const prev = await nameOf(campaignId);
 
                 expect(await updateCampaign(ctx(), campaignId, { name: "Renamed" })).toEqual({
@@ -1885,7 +1958,7 @@ describe("campaigns", () => {
         });
 
         it("writes nothing for the name it already has", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
 
             await updateCampaign(ctx(), campaignId, { name: await nameOf(campaignId) });
 
@@ -1894,7 +1967,7 @@ describe("campaigns", () => {
 
         it("refuses an Archived or a Deleted campaign, changing nothing", async () => {
             for (const status of ["Archived", "Deleted"] as const) {
-                const { campaignId } = await draftWithMembers();
+                const { campaignId } = await campaignWithMembers();
                 await db.i3AuditCampaign.update({ where: { id: campaignId }, data: { status } });
                 const name = await nameOf(campaignId);
 
@@ -1907,7 +1980,7 @@ describe("campaigns", () => {
         });
 
         it("refuses a campaign archived meanwhile, logging nothing", async () => {
-            const { campaignId } = await draftWithMembers();
+            const { campaignId } = await campaignWithMembers();
             const name = await nameOf(campaignId);
             // Archived between the rename's read and its write.
             const findFirst = db.i3AuditCampaign.findFirst.bind(db.i3AuditCampaign);
@@ -1936,15 +2009,15 @@ describe("campaigns", () => {
     describe("read-only unless Active", () => {
         /** A sent campaign, archived, and its requests' ids. */
         async function archivedCampaign() {
-            const { campaignId, ids } = await draftWithMembers();
-            await sendAndStamp(campaignId);
+            const { campaignId, ids } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
             await archiveCampaign(ctx(), campaignId);
             return { campaignId, ids };
         }
 
-        /** A Draft set straight to `status` (the service never archives a Draft). */
-        async function inactiveDraft(status: "Archived" | "Deleted" = "Archived") {
-            const { campaignId, ids } = await draftWithMembers();
+        /** A campaign never sent, set straight to `status`. */
+        async function inactiveUnsent(status: "Archived" | "Deleted" = "Archived") {
+            const { campaignId, ids } = await campaignWithMembers();
             await db.i3AuditCampaign.update({ where: { id: campaignId }, data: { status } });
             return { campaignId, ids };
         }
@@ -1964,9 +2037,9 @@ describe("campaigns", () => {
                 })) as unknown as typeof findFirst);
         }
 
-        it("refuses to send an archived or deleted Draft, claiming nothing and emailing nobody", async () => {
+        it("refuses to send an archived or deleted campaign, claiming nothing and emailing nobody", async () => {
             for (const status of ["Archived", "Deleted"] as const) {
-                const { campaignId } = await inactiveDraft(status);
+                const { campaignId } = await inactiveUnsent(status);
                 const deps = makeDeps();
 
                 await expect(
@@ -1975,8 +2048,8 @@ describe("campaigns", () => {
 
                 expect(deps.sendEmail).not.toHaveBeenCalled();
                 expect(
-                    await db.i3AuditCampaign.findUniqueOrThrow({ where: { id: campaignId } }),
-                ).toMatchObject({ sentAt: null });
+                    (await requestsOf(campaignId)).map((request) => request.deliveryStatus),
+                ).toEqual(["Unsent", "Unsent", "Unsent", "NoEmail"]);
             }
         });
 
@@ -1991,8 +2064,8 @@ describe("campaigns", () => {
         });
 
         it("refuses to add or re-add members to an archived campaign, adding nobody", async () => {
-            const { campaignId, ids } = await draftWithMembers();
-            await sendAndStamp(campaignId);
+            const { campaignId, ids } = await campaignWithMembers();
+            await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
             await withdrawRequest(ctx(), ids[44]);
             await archiveCampaign(ctx(), campaignId);
             const deps = makeDeps();
@@ -2008,8 +2081,8 @@ describe("campaigns", () => {
             expect(requests.find((r) => r.id === ids[44])!.withdrawnAt).not.toBeNull();
         });
 
-        it("refuses to remove a member from an archived Draft", async () => {
-            const { campaignId, ids } = await inactiveDraft();
+        it("refuses to remove a member from an archived campaign", async () => {
+            const { campaignId, ids } = await inactiveUnsent();
 
             await expect(removeRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ValidationError);
             expect(await requestsOf(campaignId)).toHaveLength(4);
@@ -2065,7 +2138,7 @@ describe("campaigns", () => {
         });
 
         it("stops a send in progress once the campaign is archived", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             const deps = makeDeps();
             // The campaign is archived while John's email goes.
             deps.sendEmail.mockImplementationOnce(async () => {
@@ -2100,7 +2173,7 @@ describe("campaigns", () => {
         });
 
         it("marks every request a stopped send didn't reach Failed, and counts them inactive", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             const deps = makeDeps();
             // Archived just before the first link is written: nobody is sent one.
             const updateMany = db.i3AuditRequest.updateMany.bind(db.i3AuditRequest);
@@ -2134,7 +2207,7 @@ describe("campaigns", () => {
         });
 
         it("lets a member a stopped send didn't reach be sent theirs once restored", async () => {
-            const { campaignId, ids } = await draftWithMembers();
+            const { campaignId, ids } = await campaignWithMembers();
             const deps = makeDeps();
             deps.sendEmail.mockImplementationOnce(async () => {
                 await db.i3AuditCampaign.update({
@@ -2144,7 +2217,6 @@ describe("campaigns", () => {
                 return { ok: true as const };
             });
             await sendCampaign(ctx(), { accessToken, campaignId }, deps);
-            await stampSent(campaignId);
             await restoreCampaign(ctx(), campaignId);
             expect(await requireCampaignById(ctx(), campaignId)).toMatchObject({
                 toSend: 1,

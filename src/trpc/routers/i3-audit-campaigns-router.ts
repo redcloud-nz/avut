@@ -231,17 +231,19 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         }),
 
     /**
-     * Discard a Draft: delete it with its members and their forms.
+     * Discard is gone (decision 6 of `docs/plans/2026-12-05-i3-campaign-no-draft.md`): until task 4
+     * of that plan removes this procedure and its dialog, it deletes the campaign to the Rubbish
+     * bin, as `deleteCampaign` does.
      *
      * @throws TRPCError(NOT_FOUND) if the campaign isn't in the organization.
-     * @throws TRPCError(BAD_REQUEST) if it has been sent.
-     * @throws TRPCError(CONFLICT) if it was sent meanwhile.
+     * @throws TRPCError(BAD_REQUEST) if it's already Deleted, or has a submitted audit.
+     * @throws TRPCError(CONFLICT) if its status changed meanwhile.
      */
     discardCampaign: organizationProcedure({ i3Audit: ["delete"] })
         .input(z.object({ campaignId: I3AuditCampaignId.schema }))
         .output(I3AuditCampaignRef)
         .mutation(async ({ ctx, input: { campaignId } }) => {
-            return I3AuditCampaigns.discardCampaign(ctx, campaignId);
+            return I3AuditCampaigns.deleteCampaign(ctx, campaignId);
         }),
 
     /**

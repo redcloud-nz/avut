@@ -394,14 +394,32 @@ describe("officer audits of a campaign's members", () => {
             ]);
         });
 
-        it("refuses a Draft's member, an inactive campaign's, and a withdrawn one", async () => {
-            const draft = await seedRequest({ sentAt: null });
+        it("takes the form of a member who was never sent theirs", async () => {
+            const { requestId } = await seedRequest({ sentAt: null });
+            await db.i3AuditRequest.update({
+                where: { id: requestId },
+                data: { deliveryStatus: "Unsent", tokenHash: null, expiresAt: null },
+            });
+
+            const form = await claimRequest(ana(), requestId);
+
+            expect(form).toMatchObject({
+                officer: { id: S.ana, name: "Ana Officer" },
+                answers: membersAnswers,
+                hasLiveLink: false,
+            });
+            expect(await logOf(requestId)).toEqual([
+                "Update I3AuditRequest: Audit for John Smith started",
+            ]);
+        });
+
+        it("refuses an inactive campaign's member, and a withdrawn one", async () => {
             const archived = await seedRequest();
             await archive(archived.campaignId);
             const withdrawn = await seedRequest();
             await withdraw(withdrawn.requestId);
 
-            for (const { requestId } of [draft, archived, withdrawn]) {
+            for (const { requestId } of [archived, withdrawn]) {
                 await expect(claimRequest(ana(), requestId)).rejects.toBeInstanceOf(
                     ValidationError,
                 );
