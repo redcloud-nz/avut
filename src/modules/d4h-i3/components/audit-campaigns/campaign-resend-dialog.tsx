@@ -34,10 +34,20 @@ type ResendRequest = {
     email: string | null;
     /** Null until they've been sent their link: the dialog sends it rather than resending. */
     sentAt: Date | null;
+    /** Set while a link is live, `Pending` included: a send that started may already have gone. */
+    expiresAt: Date | null;
     formStatus: string;
     /** The officer who took over the form, if any; still set once they've submitted it. */
     officer: { name: string } | null;
 };
+
+/**
+ * Whether the member may already have a link: sent, or a send that started (`Pending`, its token
+ * written) but never confirmed. Such a member is resent, not sent: their old link stops working.
+ */
+export function hasLink(request: { sentAt: Date | null; expiresAt: Date | null }): boolean {
+    return request.sentAt !== null || request.expiresAt !== null;
+}
 
 /**
  * `?action=resend&requestId=…`: email a member their link (Send, decision 12 of the no-Draft plan),
@@ -55,8 +65,8 @@ export function D4HI3Module_ResendAudit_Dialog({
     const returnFocus = useReturnFocus();
     const { officer } = request;
     // Held from before the send, so the dialog doesn't turn into Resend as it closes on the
-    // refetch that sets `sentAt`.
-    const [isFirstSend, setIsFirstSend] = useState(request.sentAt === null);
+    // refetch that sets `sentAt`. The host keys the dialog by request, so it starts fresh per member.
+    const [isFirstSend] = useState(!hasLink(request));
 
     const mutation = useMutation(
         trpc.i3AuditCampaigns.resendRequest.mutationOptions({
@@ -85,10 +95,6 @@ export function D4HI3Module_ResendAudit_Dialog({
             },
         }),
     );
-    if (mutation.status === "idle" && isFirstSend !== (request.sentAt === null)) {
-        setIsFirstSend(request.sentAt === null);
-    }
-
     useEffect(() => {
         if (props.open) mutation.reset();
         // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh state on the open transition only

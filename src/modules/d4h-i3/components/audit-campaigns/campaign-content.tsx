@@ -62,7 +62,7 @@ import { D4HI3Module_AddAuditMembers_Dialog } from "./add-members-dialog";
 import { D4HI3Module_ArchiveAuditCampaign_Dialog } from "./archive-campaign-dialog";
 import { campaignStatuses, STATUS_BADGES, STATUS_ORDER, statusLabel } from "./campaign-labels";
 import { D4HI3Module_AuditCampaignMember_Dialog } from "./campaign-member-dialog";
-import { D4HI3Module_ResendAudit_Dialog } from "./campaign-resend-dialog";
+import { D4HI3Module_ResendAudit_Dialog, hasLink } from "./campaign-resend-dialog";
 import { D4HI3Module_AuditCampaign_StatusStrip } from "./campaign-status-strip";
 import { D4HI3Module_DeleteAuditCampaign_Dialog } from "./delete-campaign-dialog";
 import { D4HI3Module_ReaddAuditRequest_Dialog } from "./readd-request-dialog";
@@ -463,10 +463,11 @@ export function D4HI3Module_AuditCampaign_Content({
                     {canSend && (
                         <ActionsCard
                             title="Send"
-                            description="Email each member who hasn't been sent theirs their own link."
+                            description="Email their own link to each member who hasn't had one."
                         >
                             <Button onClick={() => handlePageActionOpenChange("send", true)}>
-                                <ObjectIcons.Invite /> Send to {sendCount}
+                                <ObjectIcons.Invite />{" "}
+                                {campaign.toSend > 0 ? `Send to ${campaign.toSend}` : "Send"}
                             </Button>
                         </ActionsCard>
                     )}
@@ -599,6 +600,7 @@ export function D4HI3Module_AuditCampaign_Content({
             )}
             {target && isSendable(target) && (
                 <D4HI3Module_ResendAudit_Dialog
+                    key={target.id}
                     request={target}
                     open={action === "resend" && requestActions.resend}
                     onOpenChange={(open) => (open ? undefined : closeRequestAction())}
@@ -646,6 +648,7 @@ function RequestMenu({
         status: I3AuditRequestStatus;
         deliveryStatus: I3AuditDeliveryStatus;
         sentAt: Date | null;
+        expiresAt: Date | null;
         withdrawnAt: Date | null;
         auditedBy: I3Auditor | null;
     };
@@ -739,7 +742,7 @@ function RequestMenu({
                         ))}
                     {allowed.resend && isSendable(request) && (
                         <DropdownMenuItem onClick={() => onAction("resend")}>
-                            {request.sentAt === null ? "Send" : "Resend"}
+                            {hasLink(request) ? "Resend" : "Send"}
                         </DropdownMenuItem>
                     )}
                     {allowed.readd && isReaddable(request) && (

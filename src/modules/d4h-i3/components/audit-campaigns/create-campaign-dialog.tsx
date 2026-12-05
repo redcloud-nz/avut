@@ -75,8 +75,8 @@ const AUDITOR_DESCRIPTIONS: Record<I3Auditor, string> = {
 /**
  * `?action=create` — self-triggered: the "New Campaign" button lives here. Pick a team, a bundle
  * and who does the audit (and optionally a name), then go to the new campaign. Picking a team reads
- * D4H with the caller's personal D4H token, so without one the dialog says where to add it. With `teamId` (team scope) the team is fixed:
- * shown, not picked, and only if the token reaches it.
+ * D4H with the caller's personal D4H token, so without one the dialog says where to add it. With
+ * `teamId` (team scope) the team is fixed: shown, not picked, and only if the token reaches it.
  */
 export function D4HI3Module_CreateAuditCampaign_Dialog({ teamId }: { teamId?: TeamId }) {
     const [action, setAction] = useQueryState("action", parseAsStringLiteral(["create"] as const));
