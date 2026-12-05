@@ -61,8 +61,9 @@ export const I3Auditor = z.enum(["Member", "Officer"]) satisfies z.ZodType<I3Aud
 export type I3Auditor = z.infer<typeof I3Auditor>;
 
 /**
- * How a request's last send went. `Unsent`: on a Draft, no link yet, or in an `Officer` campaign,
- * which emails no one. `Pending`: claimed, send not confirmed.
+ * How a request's last send went. `Unsent`: added (or re-added) and not sent a link since, or in an
+ * `Officer` campaign, which emails no one. `Pending`: link written, send not confirmed. `NoEmail`:
+ * D4H had no email for the member when they were added or last sent to.
  */
 export const I3AuditDeliveryStatus = z.enum([
     "Unsent",
@@ -78,8 +79,8 @@ export type I3AuditDeliveryStatus = z.infer<typeof I3AuditDeliveryStatus>;
  * A request's one status, merging its delivery and its progress, in precedence order: the first
  * that applies wins (`statusOf` in `src/server/services/i3-audit-campaigns.ts`). `Editing`:
  * submitted, then reopened. `WithOfficer`: an officer holds the form, never submitted. `Sent`
- * includes `Pending`; `Unsent` is a Draft's member, or one no officer has started on in an
- * `Officer` campaign.
+ * includes `Pending`; `Unsent` is a member not sent their link yet, or one no officer has started on
+ * in an `Officer` campaign.
  */
 export const I3AuditRequestStatus = z.enum([
     "Withdrawn",

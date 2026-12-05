@@ -146,6 +146,7 @@ describe("audit by token", () => {
     const S = {
         org: OrganizationId.create(),
         sender: UserId.create(),
+        resender: UserId.create(),
         bundle: I3BundleId.create(),
         team: TeamId.create(),
         check: I3AuditCampaignId.create(),
@@ -173,6 +174,16 @@ describe("audit by token", () => {
                 id: S.sender,
                 name: "Ana Admin",
                 email: "ana.admin@example.com",
+                emailVerified: true,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+        });
+        await db.user.create({
+            data: {
+                id: S.resender,
+                name: "Rua Resender",
+                email: "rua.resender@example.com",
                 emailVerified: true,
                 createdAt: new Date(),
                 updatedAt: new Date(),
@@ -207,11 +218,16 @@ describe("audit by token", () => {
         }
     });
 
-    /** A fresh request, sent, with a live link unless told otherwise. */
+    /** A fresh request, sent by Ana, with a live link unless told otherwise. */
     async function seedRequest({
         campaignId = S.check,
         expiresAt = addDays(new Date(), 14),
-    }: { campaignId?: I3AuditCampaignId; expiresAt?: Date } = {}) {
+        sentById = S.sender,
+    }: {
+        campaignId?: I3AuditCampaignId;
+        expiresAt?: Date;
+        sentById?: UserId | null;
+    } = {}) {
         seeded++;
         const token = `token-${seeded}-${Math.random()}`;
         const id = I3AuditRequestId.create();
@@ -239,6 +255,7 @@ describe("audit by token", () => {
                 expiresAt,
                 deliveryStatus: "Sent",
                 sentAt: new Date(),
+                sentById,
                 formInstanceId,
             },
         });
@@ -367,8 +384,15 @@ describe("audit by token", () => {
         expect((await readRequest(id)).openedAt).toBeNull();
     });
 
+    it("names who sent this member their link, not who sent the campaign's first links", async () => {
+        const { token } = await seedRequest({ sentById: S.resender });
+        expect(await getI3AuditByToken(ctx, { slug: "acme", token })).toMatchObject({
+            subject: { requestedBy: "Rua Resender" },
+        });
+    });
+
     it("names the team equipment officer when the sender is gone", async () => {
-        const { token } = await seedRequest({ campaignId: S.orphanCheck });
+        const { token } = await seedRequest({ sentById: null });
         expect(await getI3AuditByToken(ctx, { slug: "acme", token })).toMatchObject({
             subject: { requestedBy: "the team equipment officer" },
         });

@@ -58,7 +58,7 @@ Settled while planning:
   - **Do:** decision 11. Add `sentById String?` and `sentBy User? @relation("i3_audit_request_to_sent_by", fields: [sentById], references: [id], onDelete: SetNull)`, with its back-relation on `User`. Run `npm run db:branch i3-campaign-no-draft` first (stop this worktree's dev server). Then, **with permission**, run `npm run prisma migrate dev --name i3_audit_request_sent_by` and `npx prisma generate`.
   - **Done when:** the migration applies on the branch DB, `npm run prisma migrate status` is clean, and `npm run check` passes.
 
-- [ ] **2. Send, add and resend without Draft**
+- [x] **2. Send, add and resend without Draft** feat(d4h-i3): send, add and resend audit campaigns without Draft (#661)
   - **Files:** `src/server/services/i3-audit-campaigns.ts` (+ `.test.ts`), `src/server/services/i3-audit-public.ts` (+ `.test.ts`), `src/lib/schemas/i3-audit.ts`, `src/server/services/i3-audit-submit.ts` (comment only).
   - **Do:** decisions 2, 3, 8, 9, 11 and 12.
     - `lockCampaign` drops its `sentAt` parameter and condition, and locks on `status: "Active"` alone. Update every caller, including `i3-officer-audits.ts`. `i3-audit-submit.ts` doesn't call it, so only its comment that names it changes.

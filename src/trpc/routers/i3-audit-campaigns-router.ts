@@ -134,7 +134,15 @@ export const i3AuditCampaignsRouter = createTrpcRouter({
         )
         .mutation(async ({ ctx, input: { campaignId, d4hMemberIds } }) => {
             const accessToken = await getConfiguredD4HAccessToken(ctx.organizationId, ctx.userId);
-            return I3AuditCampaigns.addMembers(ctx, { accessToken, campaignId, d4hMemberIds });
+            const result = await I3AuditCampaigns.addMembers(ctx, {
+                accessToken,
+                campaignId,
+                d4hMemberIds,
+            });
+            // Adding no longer emails anyone. Until task 4 of
+            // `docs/plans/2026-12-05-i3-campaign-no-draft.md` narrows this output, the send
+            // counts it still has are zero.
+            return { ...result, sent: 0, failed: 0, inactive: 0 };
         }),
 
     /**

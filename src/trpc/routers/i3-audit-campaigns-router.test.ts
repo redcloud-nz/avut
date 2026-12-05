@@ -254,6 +254,14 @@ describe("i3AuditCampaignsRouter", () => {
     const create = { organizationId: T.org, teamId: T.team, bundleId: T.bundle };
 
     /** A Draft of the bundle for the Rescue team, with John (42) and Ana (43) added, `Unsent`. */
+    /**
+     * Stamp the campaign's `sentAt`, as a send did before
+     * `docs/plans/2026-12-05-i3-campaign-no-draft.md`: remove, withdraw, discard and the status
+     * changes still branch on it until that plan's task 3.
+     */
+    const stampSent = (campaignId: I3AuditCampaignId) =>
+        db.i3AuditCampaign.update({ where: { id: campaignId }, data: { sentAt: new Date() } });
+
     async function draftWithMembers() {
         const { campaignId } = await editor().createCampaign(create);
         for (const [d4hMemberId, memberName] of [
@@ -889,8 +897,6 @@ describe("i3AuditCampaignsRouter", () => {
             );
 
             const campaign = await editor().getCampaign({ organizationId: T.org, campaignId });
-            expect(campaign).toMatchObject({ sentByName: "Sam Admin" });
-            expect(campaign.sentAt).not.toBeNull();
             expect(
                 campaign.requests.map((request) => [request.memberName, request.status]),
             ).toEqual([
@@ -899,14 +905,15 @@ describe("i3AuditCampaignsRouter", () => {
             ]);
         });
 
-        it("is CONFLICT for a campaign already sent", async () => {
+        it("is BAD_REQUEST once nobody it can email is left", async () => {
             const campaignId = await draftWithMembers();
             await editor().sendCampaign({ organizationId: T.org, campaignId });
             vi.mocked(sendEmail).mockClear();
 
+            // Only Ana, with no email in D4H, is left.
             await expect(
                 editor().sendCampaign({ organizationId: T.org, campaignId }),
-            ).rejects.toMatchObject({ code: "CONFLICT" });
+            ).rejects.toMatchObject({ code: "BAD_REQUEST" });
             expect(sendEmail).not.toHaveBeenCalled();
         });
 
@@ -946,6 +953,7 @@ describe("i3AuditCampaignsRouter", () => {
         async function sentRequests() {
             const campaignId = await draftWithMembers();
             await editor().sendCampaign({ organizationId: T.org, campaignId });
+            await stampSent(campaignId);
             const campaign = await editor().getCampaign({ organizationId: T.org, campaignId });
             vi.mocked(sendEmail).mockClear();
             const byName = Object.fromEntries(
@@ -1052,6 +1060,7 @@ describe("i3AuditCampaignsRouter", () => {
             ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
             await editor().sendCampaign({ organizationId: T.org, campaignId });
+            await stampSent(campaignId);
             expect(
                 await editor().withdrawRequest({ organizationId: T.org, requestId: john!.id }),
             ).toEqual({ campaignId });
@@ -1078,6 +1087,7 @@ describe("i3AuditCampaignsRouter", () => {
 
             const sentId = await draftWithMembers();
             await editor().sendCampaign({ organizationId: T.org, campaignId: sentId });
+            await stampSent(sentId);
             await expect(
                 editor().discardCampaign({ organizationId: T.org, campaignId: sentId }),
             ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -1086,6 +1096,7 @@ describe("i3AuditCampaignsRouter", () => {
         it("archives, restores and deletes a sent campaign", async () => {
             const campaignId = await draftWithMembers();
             await editor().sendCampaign({ organizationId: T.org, campaignId });
+            await stampSent(campaignId);
             const status = async () =>
                 (await editor().getCampaign({ organizationId: T.org, campaignId })).status;
 
