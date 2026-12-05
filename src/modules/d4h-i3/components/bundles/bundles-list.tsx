@@ -46,7 +46,7 @@ export function D4HI3Module_BundleList() {
                     header: "Name",
                     cell: (bundle) => bundle.name,
                     search: (bundle) => bundle.name,
-                    width: 2,
+                    width: 3,
                 },
                 {
                     id: "description",
@@ -54,10 +54,11 @@ export function D4HI3Module_BundleList() {
                     cell: (bundle) => bundle.description || "—",
                     search: (bundle) => bundle.description,
                     stacked: true,
-                    width: 3,
+                    width: 4,
                 },
                 {
                     id: "templates",
+                    width: 2,
                     header: "Templates",
                     cell: (bundle) => bundle.templateCount,
                 },

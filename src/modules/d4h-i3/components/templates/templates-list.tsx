@@ -104,7 +104,7 @@ export function D4HI3Module_TemplateList() {
                     header: "Name",
                     cell: (template) => template.name,
                     search: (template) => template.name,
-                    width: 3,
+                    width: 2,
                 },
                 // Its own column, as the badge takes focus and so can't sit inside the row's link.
                 ...(organisationOnlyId != null
@@ -155,6 +155,7 @@ export function D4HI3Module_TemplateList() {
                 },
                 {
                     id: "variants",
+                    width: 2,
                     header: "Variants",
                     cell: (template) => template.variants.length,
                 },
