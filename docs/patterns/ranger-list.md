@@ -30,7 +30,8 @@ For the list and the record's page to slide into each other:
 3. Pass `rowLink`'s `queryKey` and the list's `recordsUpdatedAt` when the list and the page read the same
    type of record. The page then renders at once from the list's copy while the server's is on its way.
    Leave both out when the types differ.
-4. Call `useBackHotkey(listHref, "Teams")`, with the same `listHref` as the breadcrumb. An archived
+4. Set `drillUp` on the page's `Saratoga.Breadcrumbs`.
+5. Call `useBackHotkey(listHref, "Teams")`, with the same `listHref` as the breadcrumb. An archived
    record's goes to `?tab=archived`.
 
 ## Testing

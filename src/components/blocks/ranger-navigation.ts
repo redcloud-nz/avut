@@ -12,11 +12,16 @@ const STOP_SELECTOR = "a[href], button, [tabindex]";
 /** The link last followed from each list, so coming back to the list focuses it. */
 const lastFollowed = new Map<string, string>();
 
+/** Safari before 17.4 has no `checkVisibility`. */
+function isVisible(element: HTMLElement) {
+    return element.checkVisibility?.() ?? element.getClientRects().length > 0;
+}
+
 /** The row's stops, leaving out those hidden at this width. A cell's later stops count as slightly to its right. */
 function stopsInRow(row: HTMLTableRowElement | undefined) {
     return Array.from(row?.cells ?? []).flatMap((cell) =>
         Array.from(cell.querySelectorAll<HTMLElement>(STOP_SELECTOR))
-            .filter((element) => element.checkVisibility())
+            .filter(isVisible)
             .map((element, index) => ({ element, column: cell.cellIndex + index / 100 })),
     );
 }
@@ -26,6 +31,16 @@ function nearestStop(row: HTMLTableRowElement | undefined, column: number) {
     return stopsInRow(row).sort(
         (a, b) => Math.abs(a.column - column) - Math.abs(b.column - column),
     )[0]?.element;
+}
+
+/** Where Tab lands: the stop nearest `column` in `row`, or in the first row that has any. */
+function entryStop(body: HTMLTableSectionElement, row: number, column: number) {
+    const inRow = nearestStop(body.rows[row], column);
+    if (inRow) return inRow;
+    for (const other of body.rows) {
+        const stop = nearestStop(other, column);
+        if (stop) return stop;
+    }
 }
 
 /**
@@ -47,8 +62,7 @@ export function useRangerNavigation(listId: string, onExit: () => boolean) {
     function updateTabStop() {
         const body = bodyRef.current;
         if (!body) return;
-        const row = Math.min(position.current.row, body.rows.length - 1);
-        const current = nearestStop(body.rows[row], position.current.column);
+        const current = entryStop(body, position.current.row, position.current.column);
         for (const stop of body.querySelectorAll<HTMLElement>(STOP_SELECTOR)) {
             const tabIndex = stop === current ? 0 : -1;
             if (stop.tabIndex !== tabIndex) stop.tabIndex = tabIndex;
@@ -65,14 +79,14 @@ export function useRangerNavigation(listId: string, onExit: () => boolean) {
         if (!href) return;
         const links = bodyRef.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [];
         Array.from(links)
-            .find((link) => link.href === href && link.checkVisibility())
+            .find((link) => link.href === href && isVisible(link))
             ?.focus();
     }, [listId]);
 
     function focusFirst() {
-        const stop = nearestStop(bodyRef.current?.rows[0], 0);
+        const stop = bodyRef.current && entryStop(bodyRef.current, 0, 0);
         stop?.focus();
-        return stop !== undefined;
+        return !!stop;
     }
 
     function handleFocus(ev: FocusEvent<HTMLTableSectionElement>) {
@@ -130,7 +144,9 @@ export function useRangerNavigation(listId: string, onExit: () => boolean) {
         const target = ev.target as HTMLElement;
         const newTab = ev.metaKey || ev.ctrlKey || ev.button === 1;
         const followed = target.closest("a");
-        if (followed && !newTab) lastFollowed.set(listId, followed.href);
+        if (followed && ev.button === 0 && !newTab && !ev.shiftKey) {
+            lastFollowed.set(listId, followed.href);
+        }
 
         if (ev.button > 1 || target.closest("a, button, input, label")) return;
         if (window.getSelection()?.toString()) return;

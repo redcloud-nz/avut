@@ -45,6 +45,7 @@ export function AdminModule_Person_Content({ personId }: { personId: PersonId })
     return (
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
+                drillUp
                 items={[
                     {
                         label: "Personnel",

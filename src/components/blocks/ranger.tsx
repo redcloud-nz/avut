@@ -15,6 +15,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useQueryState } from "nuqs";
 import {
+    CSSProperties,
     KeyboardEvent,
     ReactNode,
     RefObject,
@@ -238,7 +239,17 @@ function RangerList<TRecord extends { id: string | number }>({
                 >
                     <TablePanel>
                         {/* Fixed layout, so the columns don't shift as a search changes the rows. */}
-                        <Table role="grid" aria-label={noun} className="table-fixed">
+                        <Table
+                            role="grid"
+                            aria-label={noun}
+                            // With many columns shown, scroll sideways rather than squeeze them.
+                            className="table-fixed @xl:min-w-(--ranger-min-width)"
+                            style={
+                                {
+                                    "--ranger-min-width": `${shownColumns.length * 7.5}rem`,
+                                } as CSSProperties
+                            }
+                        >
                             <RangerHeader columns={shownColumns} hasChevron={!!rowLink} />
                             <TableBody
                                 ref={bodyRef}

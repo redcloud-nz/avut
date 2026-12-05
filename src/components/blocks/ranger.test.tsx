@@ -270,6 +270,35 @@ describe("Ranger.List keyboard", () => {
         expect(tabStops()).toEqual(["Axe"]);
     });
 
+    it("can be entered when the first row has no links", () => {
+        renderList({
+            columns: [
+                {
+                    id: "brand",
+                    header: "Brand",
+                    cell: (item) =>
+                        item.id === "a" ? item.name : <a href={`#${item.id}`}>{item.name}</a>,
+                    search: (item) => item.name,
+                },
+            ],
+        });
+        expect(screen.getByText("Bag").tabIndex).toBe(0);
+        searchBox().focus();
+        press("ArrowDown");
+        expect(focused()).toBe("Bag");
+    });
+
+    it("doesn't count a right-click as following a link", () => {
+        const { unmount } = renderList({ rowLink });
+        fireEvent(
+            screen.getByText("Cup"),
+            new MouseEvent("auxclick", { bubbles: true, button: 2 }),
+        );
+        unmount();
+        renderList({ rowLink });
+        expect(focused()).not.toBe("Cup");
+    });
+
     it("focuses the link last followed when the list is opened again", () => {
         const { unmount } = renderList({ rowLink });
         fireEvent.click(screen.getByText("Cup"));

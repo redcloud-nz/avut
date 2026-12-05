@@ -43,6 +43,7 @@ export function AdminModule_Team_Content({ teamId }: { teamId: TeamId }) {
     return (
         <Saratoga.Root>
             <Saratoga.Breadcrumbs
+                drillUp
                 items={[
                     {
                         label: "Teams",

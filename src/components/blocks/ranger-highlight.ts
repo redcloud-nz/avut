@@ -27,14 +27,18 @@ export function useSearchHighlight(ref: RefObject<HTMLElement | null>, needle: s
             const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
             while (walker.nextNode()) {
                 const node = walker.currentNode;
-                const start = node.textContent?.toLowerCase().indexOf(needle) ?? -1;
-                if (start === -1 || start + needle.length > (node.textContent?.length ?? 0))
-                    continue;
-                const range = new Range();
-                range.setStart(node, start);
-                range.setEnd(node, start + needle.length);
-                highlight.add(range);
-                ranges.push(range);
+                const text = node.textContent?.toLowerCase() ?? "";
+                // Lower-casing a few characters changes the text's length, so stay inside the node.
+                const length = node.textContent?.length ?? 0;
+                let start = text.indexOf(needle);
+                while (start !== -1 && start + needle.length <= length) {
+                    const range = new Range();
+                    range.setStart(node, start);
+                    range.setEnd(node, start + needle.length);
+                    highlight.add(range);
+                    ranges.push(range);
+                    start = text.indexOf(needle, start + needle.length);
+                }
             }
         }
         return () => ranges.forEach((range) => highlight.delete(range));

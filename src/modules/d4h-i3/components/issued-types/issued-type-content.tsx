@@ -166,7 +166,7 @@ export function D4HI3Module_IssuedType_Content({
                         id: "ref",
                         header: "Ref",
                         cell: ({ item }) => (
-                            <>
+                            <span className="whitespace-normal">
                                 <D4HEquipmentItemLink item={item} />
                                 {returnedIds.has(item.id) && (
                                     <>
@@ -174,7 +174,7 @@ export function D4HI3Module_IssuedType_Content({
                                         <D4HI3Module_ReturnedBadge />
                                     </>
                                 )}
-                            </>
+                            </span>
                         ),
                         search: ({ item }) => item.ref,
                         width: 1.5,
@@ -240,6 +240,7 @@ export function D4HI3Module_IssuedType_Content({
                         cell: ({ item }) => item.serial,
                         search: ({ item }) => item.serial,
                         optional: "hidden",
+                        width: 1.25,
                     },
                     {
                         id: "expiry",
@@ -250,7 +251,8 @@ export function D4HI3Module_IssuedType_Content({
                     {
                         id: "notes",
                         header: "Notes",
-                        cell: ({ item }) => item.notes,
+                        cell: ({ item }) => <span className="whitespace-normal">{item.notes}</span>,
+                        width: 2,
                         optional: "hidden",
                     },
                     {

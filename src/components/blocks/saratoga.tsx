@@ -54,13 +54,18 @@ export type SaratogaBreadcrumb = { label: string; href: Route };
  * The trail of pages above this one, rendered in the page directly above `Saratoga.Header` rather
  * than in the navbar. Ancestors only: the page's own `<h1>` is the current crumb, so it isn't
  * repeated. On a narrow screen the trail stays on one line and each ancestor truncates.
+ *
+ * `drillUp` slides back up to the ancestor. Set it when this page and its ancestors' are wrapped in
+ * `DrilldownTransition`; otherwise only half of the animation plays.
  */
 function SaratogaBreadcrumbs({
     items,
     className,
+    drillUp = false,
 }: {
     items: SaratogaBreadcrumb[];
     className?: string;
+    drillUp?: boolean;
 }) {
     return (
         <Breadcrumb data-component="SaratogaBreadcrumbs" className={className}>
@@ -73,7 +78,7 @@ function SaratogaBreadcrumbs({
                                 <Link
                                     href={item.href}
                                     className="truncate"
-                                    transitionTypes={DRILL_UP}
+                                    transitionTypes={drillUp ? DRILL_UP : undefined}
                                 >
                                     {item.label}
                                 </Link>
