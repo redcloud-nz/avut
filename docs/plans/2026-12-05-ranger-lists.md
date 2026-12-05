@@ -85,7 +85,7 @@ as the worked example.
     `recordsUpdatedAt`.
   - **Done when:** `npm run check`; opening a token renders at once.
 
-- [ ] **4. Skill Package Builder: Packages** (`visual`, `mechanical`)
+- [x] **4. Skill Package Builder: Packages** (`visual`, `mechanical`) — feat(skill-package-builder): convert the Packages list to Ranger (#634)
   - **Files:** `src/modules/skill-package-builder/components/{packages-list,package-content}.tsx`, the
     `orgs/[slug]/skill-package-builder` index and `packages/[package_id]` pages
   - **Do:** convert. Tabs Active / Archived. Columns: Name, Description (searchable, stacked),

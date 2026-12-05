@@ -4,20 +4,22 @@
  */
 "use client";
 
+import type { Route } from "next";
+
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SharedName } from "@/components/drilldown-transition";
 import { Protect } from "@/components/protect";
 import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { RecordStatusBadge, SkillPackagePublishBadge } from "@/components/ui/status-badge";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
 import { SkillPackageId } from "@/lib/schemas/skill-package";
 import { trpc } from "@/trpc/client";
-
-import { packageBreadcrumbs } from "../lib/breadcrumbs";
 
 import { SkillPackageBuilder_Package_Contents_List } from "./package-contents";
 import {
@@ -40,9 +42,16 @@ export function SkillPackageBuilder_Package_Content({
         }),
     );
 
+    // Back to the tab this package is listed on.
+    const listRoute = route("/orgs/[slug]/skill-package-builder", { slug: organization.slug });
+    const listHref = (
+        skillPackage.status === "Archived" ? `${listRoute}?tab=archived` : listRoute
+    ) as Route;
+    useBackHotkey(listHref, "Skill Packages");
+
     return (
         <Saratoga.Root>
-            <Saratoga.Breadcrumbs items={packageBreadcrumbs(organization.slug, null)} />
+            <Saratoga.Breadcrumbs drillUp items={[{ label: "Skill Packages", href: listHref }]} />
             <Saratoga.Header>
                 <Saratoga.Title
                     badges={
@@ -52,7 +61,9 @@ export function SkillPackageBuilder_Package_Content({
                         </>
                     }
                 >
-                    {skillPackage.name}
+                    <SharedName name={`skill-package-name-${skillPackage.id}`}>
+                        {skillPackage.name}
+                    </SharedName>
                 </Saratoga.Title>
             </Saratoga.Header>
             <Saratoga.Columns>
