@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/select";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
-import { formatPlainDate } from "@/lib/schemas/date-range";
+import { formatPlainDate } from "@/lib/datetime";
 import {
     getEnabledSkillCheckResultOptions,
     type CheckSearchRow,

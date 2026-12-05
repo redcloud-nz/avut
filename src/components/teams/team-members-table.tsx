@@ -54,6 +54,13 @@ export function Teams_Members_Table({
     const teamIsD4HLinked = team.d4h != null;
     const lastSyncedAt = team.d4h?.lastSyncedAt ?? null;
 
+    // Archiving or binning a person leaves their memberships alone, so restoring them brings the
+    // rows back. Until then they aren't members, here or in the counts (`isActiveTeamMembership`).
+    const rows = useMemo(
+        () => memberships.filter((membership) => membership.person.status === "Active"),
+        [memberships],
+    );
+
     const columns = useMemo(
         () =>
             Kaga.defineColumns<Teams_MembershipRow>((columnHelper) => [
@@ -149,7 +156,7 @@ export function Teams_Members_Table({
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
     const table = useReactTable<Teams_MembershipRow>({
-        data: memberships,
+        data: rows,
         columns,
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
@@ -186,6 +193,7 @@ export function Teams_Members_Table({
                             extraWhere: [
                                 `OrganizationId = '${organization.id}'`,
                                 `TeamId = '${team.id}'`,
+                                `Personnel.Status = 'Active'`,
                             ],
                         }}
                     />

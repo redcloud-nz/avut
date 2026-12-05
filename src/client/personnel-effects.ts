@@ -6,6 +6,10 @@
 import { trpc } from "@/trpc/client";
 import { createEffects, invalidate, write } from "@/trpc/mutation-effector";
 
+/** Team member lists and counts leave out people who aren't Active, so a status change moves them. */
+const teamMemberships = (vars: { organizationId: string }) =>
+    invalidate(trpc.teams.listTeamMemberships.queryFilter({ organizationId: vars.organizationId }));
+
 /**
  * Cache effects for `personnel` router mutations, keyed by procedure name.
  *
@@ -15,6 +19,7 @@ import { createEffects, invalidate, write } from "@/trpc/mutation-effector";
  */
 export const personnelEffects = createEffects<"personnel">()({
     archivePerson: (vars, { updated }) => [
+        teamMemberships(vars),
         write(
             trpc.personnel.getPerson.queryKey({
                 organizationId: vars.organizationId,
@@ -43,12 +48,14 @@ export const personnelEffects = createEffects<"personnel">()({
         ),
     ],
     deletePerson: (vars) => [
+        teamMemberships(vars),
         invalidate(
             trpc.personnel.listPersonnel.queryFilter({ organizationId: vars.organizationId }),
         ),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
     ],
     restorePerson: (vars, { updated }) => [
+        teamMemberships(vars),
         write(
             trpc.personnel.getPerson.queryKey({
                 organizationId: vars.organizationId,
@@ -61,6 +68,7 @@ export const personnelEffects = createEffects<"personnel">()({
         ),
     ],
     recoverPerson: (vars, { updated }) => [
+        teamMemberships(vars),
         write(
             trpc.personnel.getPerson.queryKey({
                 organizationId: vars.organizationId,

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
-import { format, formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow, parseISO } from "date-fns";
 
 import { TZDate } from "@date-fns/tz";
 
@@ -60,12 +60,29 @@ export type DisplayPreferences = UserSettings["display"];
 export const DEFAULT_DISPLAY_PREFERENCES: DisplayPreferences = UserSettings.default().display;
 
 /**
- * Formats a date for display to the user, in their `dateFormat` preset and `timeZone`.
+ * A plain calendar date (`YYYY-MM-DD`) in the viewer's `dateFormat` preset. It names a day, not an
+ * instant, so it renders without any time zone shift.
+ */
+export function formatPlainDate(isoDate: string, prefs: DisplayPreferences): string {
+    // `parseISO` reads a date-only string as local midnight, so formatting it locally gives the
+    // same calendar day back.
+    return format(parseISO(isoDate), DATE_FORMAT_PATTERNS[prefs.dateFormat]);
+}
+
+const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Formats a date for display to the user, in their `dateFormat` preset and `timeZone`. A date-only
+ * string (`YYYY-MM-DD`) renders as the day it names: `new Date` would read it as UTC midnight,
+ * which is the day before for a viewer west of UTC.
  *
  * Client components take the bound `formatDate` from `usePreferences()` rather than calling this
  * directly; server components pass `getDisplayPreferences()` from `@/server/display-preferences`.
  */
 export function formatDate(dateOrString: string | Date, prefs: DisplayPreferences): string {
+    if (typeof dateOrString === "string" && PLAIN_DATE.test(dateOrString)) {
+        return formatPlainDate(dateOrString, prefs);
+    }
     return format(
         new TZDate(new Date(dateOrString), prefs.timeZone),
         DATE_FORMAT_PATTERNS[prefs.dateFormat],

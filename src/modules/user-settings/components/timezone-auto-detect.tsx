@@ -24,12 +24,15 @@ import { trpc } from "@/trpc/client";
  *
  * `hasUserTimeZonePreference` gates it rather than comparing the resolved zone against the
  * default, so a user who explicitly opens Settings and picks a zone never gets silently
- * reverted by this effect on a later visit from a different browser/device.
+ * reverted by this effect on a later visit from a different browser/device. A user in the default
+ * zone never gets a saved preference, so the write is also skipped when the zone already matches.
  */
 export function TimeZoneAutoDetect() {
     const { data: hasPreference } = useQuery(
         trpc.settings.hasUserTimeZonePreference.queryOptions(),
     );
+    const { data: settings } = useQuery(trpc.settings.getUserSettings.queryOptions());
+    const currentTimeZone = settings?.display.timeZone;
     const mutation = useMutation(
         trpc.settings.updateUserSettingsSlice.mutationOptions({
             meta: { effects: settingsEffects.updateUserSettingsSlice },
@@ -43,13 +46,15 @@ export function TimeZoneAutoDetect() {
     const firedRef = useRef(false);
 
     useEffect(() => {
-        if (hasPreference !== false || firedRef.current) return;
+        if (hasPreference !== false || currentTimeZone === undefined || firedRef.current) return;
         firedRef.current = true;
 
         const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (detected === currentTimeZone) return;
+
         mutation.mutate({ update: { slice: "display", patch: { timeZone: detected } } });
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once when hasPreference first resolves false
-    }, [hasPreference]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once, when both queries have resolved
+    }, [hasPreference, currentTimeZone]);
 
     return null;
 }

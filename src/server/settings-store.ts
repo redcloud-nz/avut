@@ -155,6 +155,9 @@ export function createSettingsStore<
             R.map((key) => delegate.deleteMany({ where: { [scopeField]: scopeId, key } })),
         );
 
+        // Nothing to store, so nothing to log either.
+        if (writes.length === 0 && removals.length === 0) return existing;
+
         const changes = diffObject(
             existing as Record<string, unknown>,
             parsed as Record<string, unknown>,
