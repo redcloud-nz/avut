@@ -63,7 +63,7 @@ export function AdminModule_Users_List() {
                         search: (member) => member.user.email,
                         optional: "shown",
                         stacked: true,
-                        width: 2,
+                        width: 3,
                     },
                     {
                         id: "person",
@@ -82,7 +82,7 @@ export function AdminModule_Users_List() {
                         header: "Roles",
                         cell: (member) => OrganizationRole.formatList(member.role),
                         stacked: true,
-                        width: 2,
+                        width: 3,
                     },
                 ]}
             />

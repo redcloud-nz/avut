@@ -170,3 +170,5 @@ issue (#565).
 
 - Task 3: `refreshToken` in `src/client/d4h-access-tokens-effects.ts` should also invalidate
   `listOrganizationAccessTokens`, now that the list's copy can seed the token's page.
+- Task 4: nothing passes `null` to `packageBreadcrumbs()` any more. Drop `| null` and its early return.
+- Task 1: rewrap the overlong doc comment line in `use-d4h-catalogue-link-scope.ts`.
