@@ -181,6 +181,16 @@ describe("Ranger.List rows", () => {
         expect(queryClient.getQueryData(["item", "b"])).toEqual(ITEMS[1]);
     });
 
+    it("shows a row with no page as plain text, with the same cells", () => {
+        renderList({ rowLink: (item) => (item.id === "b" ? null : rowLink(item)) });
+        expect(names()).toEqual(["Axe", "Cup", "Drill"]);
+
+        const row = screen.getByText("Bag").closest("tr")!;
+        expect(row.cells).toHaveLength(screen.getByText("Axe").closest("tr")!.cells.length);
+        fireEvent.click(row.cells[0]!);
+        expect(navigated).not.toHaveBeenCalled();
+    });
+
     it("leaves another control in the row to do its own thing", () => {
         renderList({
             rowLink,

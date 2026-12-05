@@ -11,9 +11,11 @@ Design and the lists still to convert: #634.
 `teams-list.tsx` (`src/modules/org-admin/components/teams/`) is the simplest example.
 
 - **`records`** in the order to show them. `Ranger` doesn't sort.
-- **`rowLink`** when a row opens one record. The whole row is clickable and the first column holds the
-  link, so that column's `cell` returns plain text, not an entity link.
-- **No `rowLink`** when several columns link somewhere. Their cells hold ordinary entity links, as in
+- **`rowLink`** when a row has one main record to open, even when other cells have links of their own.
+  The whole row is clickable and the first column holds the link, so that column's `cell` returns plain
+  text, not an entity link. The other cells hold ordinary entity links. Return `null` for a row with no
+  page.
+- **No `rowLink`** when rows have no main record. Any links are ordinary entity links in the cells, as in
   `issued-type-content.tsx` (`src/modules/d4h-i3/components/issued-types/`).
 - **`tabs`** in place of a Status column. A tab's `noun` is how it reads in "No archived teams match …".
 - **`search`** on each column the search box should look at. It returns the text the cell shows, so the

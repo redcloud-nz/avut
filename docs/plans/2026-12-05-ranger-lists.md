@@ -56,7 +56,7 @@ as the worked example.
 
 ### Group A: `Ranger`, Admin and Skill Package Builder
 
-- [ ] **1. `Ranger` rows without a page**
+- [x] **1. `Ranger` rows without a page** — feat(ranger): allow rows without a page (#634)
   - **Files:** `src/components/blocks/ranger.tsx`, `ranger.test.tsx`, `docs/patterns/ranger-list.md`,
     `src/components/entity-links/use-d4h-catalogue-link-scope.ts`
   - **Do:** let `rowLink` return `RangerRowLink | null`. A row with `null` isn't clickable, shows its
