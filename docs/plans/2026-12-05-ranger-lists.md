@@ -134,7 +134,7 @@ as the worked example.
     schedule only.
   - **Done when:** `npm run check`; the Last Run and Team links open their own pages, not the rule.
 
-- [ ] **9. Docs for the finished set** (`mechanical`)
+- [x] **9. Docs for the finished set** (`mechanical`) — docs(ranger): point the unconverted-lists notes at #635-#638 (#634)
   - **Files:** `docs/conventions-checklist.md`, `docs/patterns/ranger-list.md`, `content/help/`
   - **Do:** remove the "lists not yet converted are tracked in #634" and "lists still to convert" notes,
     pointing instead at #635–#638 for the Skill Track and Invitations lists. Check the help cards for

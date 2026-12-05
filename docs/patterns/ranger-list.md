@@ -4,7 +4,7 @@
 opening it. Every row is on one page, in an order the list sets. Use `Kaga` when people need to sort,
 filter by column or page through the table.
 
-Design and the lists still to convert: #634.
+Design: #634. The Skill Track and Invitations lists are still to convert: #635–#638.
 
 ## The list
 
