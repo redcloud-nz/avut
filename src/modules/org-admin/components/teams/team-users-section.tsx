@@ -81,6 +81,7 @@ export function AdminModule_Team_Users_Section({ team }: { team: TeamData }) {
                         slug: organization.slug,
                         user_id: grant.userId,
                     }),
+                    sharedName: `user-name-${grant.userId}`,
                 })}
                 columns={[
                     { id: "name", header: "Name", cell: (grant) => grant.user.name, width: 3 },
@@ -111,7 +112,7 @@ export function AdminModule_Team_Users_Section({ team }: { team: TeamData }) {
                                           Revoke
                                       </Button>
                                   ),
-                                  stacked: true,
+                                  pinned: true,
                               },
                           ]
                         : []),

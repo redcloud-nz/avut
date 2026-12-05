@@ -34,7 +34,6 @@ directly:
 | Skill Group            | `SkillGroupLink`           | `group: SkillGroupRef`                                                             |
 | Skill Package          | `SkillPackageLink`         | `skillPackage: SkillPackageRef`                                                    |
 | Team                   | `TeamLink`                 | `team: TeamRef`                                                                    |
-| Team Membership        | `TeamMembershipLink`       | `teamMembership: TeamMembershipRef`                                                |
 | User (system admin)    | `UserLink`                 | `user: UserRef`                                                                    |
 | User (org admin)       | `OrgUserLink`              | `user: UserRef`                                                                    |
 
@@ -98,8 +97,8 @@ substitute for an existing wrapper.
 
 ## Prop typing: use the `Ref` schema, don't hand-roll the shape
 
-A wrapper's prop is typed as `<Entity>Ref`, from `src/lib/schemas/<entity>.ts`: `{id, name}`, or for
-`TeamMembershipRef` `{teamId, personId, name}`, as team memberships have no single-id detail route.
+A wrapper's prop is typed as `<Entity>Ref`, from `src/lib/schemas/<entity>.ts`: `{id, name}`. A team
+membership has no page of its own, so link to its person.
 Add a field only when the link itself needs it, as the D4H catalogue links do with `owner`:
 `<Entity>Ref & Partial<Pick<<Entity>, "owner">>`.
 

@@ -84,16 +84,6 @@ export type TeamMembershipData = z.infer<typeof teamMembershipSchema>;
 
 export type ModifiableTeamMembershipData = z.infer<typeof TeamMembershipData.modifiableSchema>;
 
-export const TeamMembershipRef = {
-    schema: z.object({
-        teamId: TeamId.schema,
-        personId: PersonId.schema,
-        name: z.string(),
-    }),
-} as const;
-
-export type TeamMembershipRef = z.infer<typeof TeamMembershipRef.schema>;
-
 /**
  * Whether a membership counts as an active member of its team: the membership is `Active` and so
  * is its person (archiving or binning a person leaves their membership's status alone). The one
