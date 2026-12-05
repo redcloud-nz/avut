@@ -1612,42 +1612,6 @@ async function withdrawIn(
     );
 }
 
-/**
- * Withdraw a member from an Active campaign, whether or not they were sent theirs (`withdrawIn`),
- * keeping their answers. `removeRequest` is how a member is taken off (decision 13 of the no-Draft
- * plan); this is exported only for the router's `withdrawRequest`, which task 4 of that plan
- * removes.
- *
- * @throws NotFoundError if the request isn't in the organization.
- * @throws ValidationError if the campaign isn't Active, or the member is already withdrawn.
- * @throws ConflictError if the campaign was archived or deleted since it was read.
- */
-export async function withdrawRequest(
-    ctx: OrgServiceContext,
-    requestId: I3AuditRequestId,
-): Promise<{ campaignId: I3AuditCampaignId }> {
-    const request = await ctx.prisma.i3AuditRequest.findFirst({
-        where: { id: requestId, organizationId: ctx.organizationId },
-        select: {
-            campaignId: true,
-            memberName: true,
-            withdrawnAt: true,
-            campaign: { select: { name: true, status: true } },
-        },
-    });
-    if (!request) throw new NotFoundError(`I3AuditRequest(id=${requestId}) not found.`);
-    requireActive(request.campaign);
-    if (request.withdrawnAt !== null) {
-        throw new ValidationError(`${request.memberName} is already withdrawn.`);
-    }
-    const campaignId = I3AuditCampaignId.schema.parse(request.campaignId);
-
-    await ctx.prisma.$transaction((tx) =>
-        withdrawIn(ctx, tx, requestId, request, { id: campaignId, name: request.campaign.name }),
-    );
-    return { campaignId };
-}
-
 // Archive, restore, delete, recover
 
 /** A status change of a campaign: the statuses it's allowed from, and what it logs. */

@@ -65,24 +65,14 @@ import { D4HI3Module_AuditCampaignMember_Dialog } from "./campaign-member-dialog
 import { D4HI3Module_ResendAudit_Dialog } from "./campaign-resend-dialog";
 import { D4HI3Module_AuditCampaign_StatusStrip } from "./campaign-status-strip";
 import { D4HI3Module_DeleteAuditCampaign_Dialog } from "./delete-campaign-dialog";
-import { D4HI3Module_DiscardAuditCampaign_Dialog } from "./discard-campaign-dialog";
 import { D4HI3Module_ReaddAuditRequest_Dialog } from "./readd-request-dialog";
 import { D4HI3Module_RemoveAuditRequest_Dialog } from "./remove-request-dialog";
 import { D4HI3Module_RestoreAuditCampaign_Dialog } from "./restore-campaign-dialog";
 import { D4HI3Module_SendAuditCampaign_Dialog } from "./send-campaign-dialog";
 import { D4HI3Module_UpdateAuditCampaign_Dialog } from "./update-campaign-dialog";
-import { D4HI3Module_WithdrawAuditRequest_Dialog } from "./withdraw-request-dialog";
 
-const REQUEST_ACTIONS = ["view-answers", "resend", "remove", "withdraw", "re-add"] as const;
-const PAGE_ACTIONS = [
-    "add-members",
-    "send",
-    "update",
-    "discard",
-    "archive",
-    "restore",
-    "delete",
-] as const;
+const REQUEST_ACTIONS = ["view-answers", "resend", "remove", "re-add"] as const;
+const PAGE_ACTIONS = ["add-members", "send", "update", "archive", "restore", "delete"] as const;
 
 type RequestAction = (typeof REQUEST_ACTIONS)[number];
 type PageAction = (typeof PAGE_ACTIONS)[number];
@@ -93,7 +83,6 @@ type RequestActionFlags = {
     audit: boolean;
     resend: boolean;
     remove: boolean;
-    withdraw: boolean;
     readd: boolean;
 };
 
@@ -122,8 +111,8 @@ function isAuditable(request: { withdrawnAt: Date | null; auditedBy: I3Auditor |
     return request.withdrawnAt === null && request.auditedBy !== "Member";
 }
 
-/** A member of a sent campaign who can be withdrawn: anyone not withdrawn already. */
-function isWithdrawable(request: { status: I3AuditRequestStatus }): boolean {
+/** A member who can be taken off the campaign: anyone not withdrawn already. */
+function isRemovable(request: { status: I3AuditRequestStatus }): boolean {
     return request.status !== "Withdrawn";
 }
 
@@ -160,10 +149,9 @@ function lastActivityOf(request: {
  * An audit campaign's page: the campaign's record, its members by status, and the members
  * table, which the status strip filters. Hosts the page's dialogs, `?action=add-members` and, on a
  * Draft, `?action=send`; the record card's pencil one, `?action=update`, and its ⋮ ones,
- * `?action=discard` on a Draft, `archive` on a sent Active campaign, `restore` on an Archived one
- * and `delete` on either until it has an audit; and the per-request ones, `?action=…&requestId=…`:
- * `view-answers` and, as the member's state allows, `resend`, `remove` (Draft), `withdraw` (sent)
- * and `re-add` (withdrawn). An officer fills in a member's form from their row. An `Officer`
+ * `archive` on a sent Active campaign, `restore` on an Archived one and `delete` on any campaign
+ * until it has an audit; and the per-request ones, `?action=…&requestId=…`: `view-answers` and, as
+ * the member's state allows, `resend`, `remove` (not withdrawn) and `re-add` (withdrawn). An officer fills in a member's form from their row. An `Officer`
  * campaign is never a Draft, and nothing is sent in it.
  *
  * Only an Active campaign can be changed: on an Archived or Deleted one the write actions are
@@ -179,13 +167,11 @@ export function D4HI3Module_AuditCampaign_Content({
     const scopedRoute = useScopedRoute();
     const { formatDateTime } = usePreferences();
 
-    // One check per procedure gate: rename/archive/restore/remove/withdraw and filling in a form need
-    // `update`, delete/discard `delete`, send/resend `send`, and `addMembers` (add members, re-add)
-    // both `update` and `send`.
+    // One check per procedure gate: rename/archive/restore/remove, filling in a form and
+    // `addMembers` (add members, re-add) need `update`, delete `delete`, and send/resend `send`.
     const mayUpdate = useHasPermission({ i3Audit: ["update"] });
     const mayDelete = useHasPermission({ i3Audit: ["delete"] });
     const maySend = useHasPermission({ i3Audit: ["send"] });
-    const mayAddMembers = useHasPermission({ i3Audit: ["update", "send"] });
     // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
     const canViewTeam = useHasPermission({ team: ["view"] });
 
@@ -220,14 +206,12 @@ export function D4HI3Module_AuditCampaign_Content({
     const statuses = useMemo(() => campaignStatuses(auditor, isDraft), [auditor, isDraft]);
     // Archived and Deleted campaigns are read-only: the server refuses their writes.
     const isActive = campaign.status === "Active";
-    // A Draft can only be discarded; a sent campaign is archived, restored or deleted by status.
-    const canDiscard = isDraft && mayDelete;
     const canArchive = !isDraft && campaign.status === "Active" && mayUpdate;
     const canRestore = !isDraft && campaign.status === "Archived" && mayUpdate;
     // Submitted audits are kept, and their campaign with them: it can only be archived.
     const hasAudit = campaign.requests.some((request) => request.auditId !== null);
-    const canDelete = !isDraft && campaign.status !== "Deleted" && !hasAudit && mayDelete;
-    const canAddMembers = isActive && mayAddMembers;
+    const canDelete = campaign.status !== "Deleted" && !hasAudit && mayDelete;
+    const canAddMembers = isActive && mayUpdate;
     const canSend = isDraft && isActive && maySend;
     const canUpdate = isActive && mayUpdate;
     // The per-request actions, before the member's own state (which `RequestMenu` checks).
@@ -235,25 +219,15 @@ export function D4HI3Module_AuditCampaign_Content({
         () => ({
             audit: isActive && !isDraft && mayUpdate,
             resend: isActive && auditor === "Member" && maySend,
-            remove: isActive && isDraft && mayUpdate,
-            withdraw: isActive && !isDraft && mayUpdate,
-            readd: isActive && !isDraft && mayAddMembers,
+            remove: isActive && mayUpdate,
+            readd: isActive && mayUpdate,
         }),
-        [auditor, isActive, isDraft, maySend, mayUpdate, mayAddMembers],
+        [auditor, isActive, isDraft, maySend, mayUpdate],
     );
 
     // The record card's ⋮, hidden-not-disabled: only what the campaign's state allows now.
     const menuTriggerRef = useRef<HTMLButtonElement>(null);
     const recordActions: MenuActionProps[] = [];
-    if (canDiscard) {
-        recordActions.push({
-            verb: "delete",
-            label: "Discard draft",
-            icon: <ObjectIcons.Delete />,
-            onSelect: () => handlePageActionOpenChange("discard", true),
-            destructive: true,
-        });
-    }
     if (canArchive) {
         recordActions.push({
             verb: "archive",
@@ -290,10 +264,8 @@ export function D4HI3Module_AuditCampaign_Content({
         (action === "send" && !canSend) ||
         (action === "update" && !canUpdate) ||
         (action === "resend" && !requestActions.resend) ||
-        (action === "remove" && !requestActions.remove) ||
-        (action === "withdraw" && !(requestActions.withdraw && target && isWithdrawable(target))) ||
+        (action === "remove" && !(requestActions.remove && target && isRemovable(target))) ||
         (action === "re-add" && !(requestActions.readd && target && isReaddable(target))) ||
-        (action === "discard" && !canDiscard) ||
         (action === "archive" && !canArchive) ||
         (action === "restore" && !canRestore) ||
         (action === "delete" && !canDelete);
@@ -634,17 +606,9 @@ export function D4HI3Module_AuditCampaign_Content({
                 open={action === "send" && canSend}
                 onOpenChange={(open) => handlePageActionOpenChange("send", open)}
             />
-            {canDiscard && (
-                <D4HI3Module_DiscardAuditCampaign_Dialog
-                    campaign={campaign}
-                    returnFocusRef={menuTriggerRef}
-                    open={action === "discard"}
-                    onOpenChange={(open) => handlePageActionOpenChange("discard", open)}
-                />
-            )}
             {/* Archive and restore stay mounted as the status flips, so their close outlives the
-                refetch. Delete and Discard navigate away on success, but Cancel and Escape stay
-                on the page, so they return focus to the ⋮ too. */}
+                refetch. Delete navigates away on success, but Cancel and Escape stay on the page,
+                so it returns focus to the ⋮ too. */}
             <D4HI3Module_ArchiveAuditCampaign_Dialog
                 campaign={campaign}
                 returnFocusRef={menuTriggerRef}
@@ -678,26 +642,16 @@ export function D4HI3Module_AuditCampaign_Content({
                     onOpenChange={(open) => (open ? undefined : closeRequestAction())}
                 />
             )}
-            {target && isDraft && (
+            {/* Remove and re-add stay mounted as the member's status flips, so their close
+                outlives the refetch. */}
+            {target && (
                 <D4HI3Module_RemoveAuditRequest_Dialog
                     request={target}
-                    open={action === "remove" && requestActions.remove}
+                    open={action === "remove" && requestActions.remove && isRemovable(target)}
                     onOpenChange={(open) => (open ? undefined : closeRequestAction())}
                 />
             )}
-            {/* Withdraw and re-add stay mounted as the member's status flips, so their close
-                outlives the refetch. */}
-            {target && !isDraft && (
-                <D4HI3Module_WithdrawAuditRequest_Dialog
-                    auditor={auditor}
-                    request={target}
-                    open={
-                        action === "withdraw" && requestActions.withdraw && isWithdrawable(target)
-                    }
-                    onOpenChange={(open) => (open ? undefined : closeRequestAction())}
-                />
-            )}
-            {target && !isDraft && (
+            {target && (
                 <D4HI3Module_ReaddAuditRequest_Dialog
                     campaign={campaign}
                     request={target}
@@ -831,22 +785,11 @@ function RequestMenu({
                         </DropdownMenuItem>
                     )}
                 </DropdownMenuGroup>
-                {allowed.remove && (
+                {allowed.remove && isRemovable(request) && (
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem variant="destructive" onClick={() => onAction("remove")}>
                             Remove
-                        </DropdownMenuItem>
-                    </>
-                )}
-                {allowed.withdraw && isWithdrawable(request) && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => onAction("withdraw")}
-                        >
-                            Withdraw
                         </DropdownMenuItem>
                     </>
                 )}

@@ -43,9 +43,9 @@ type ReaddRequest = {
 };
 
 /**
- * `?action=re-add&requestId=…`: bring a withdrawn member back into a sent campaign. Their name and
- * email are read fresh from D4H, their answers so far are kept, and they're emailed a fresh link
- * (an `Officer` campaign emails no one).
+ * `?action=re-add&requestId=…`: bring a withdrawn member back into the campaign. Their name and
+ * email are read fresh from D4H and their answers so far are kept. Nobody is emailed: in a
+ * `Member` campaign they get a fresh link at the next Send (an `Officer` campaign emails no one).
  * Re-adds through `addMembers` with that one member, which needs the caller's personal D4H token;
  * without one the dialog says where to add it. Host-driven: the campaign's page owns both params,
  * resolves the request, and keeps this mounted through the re-add (the member stops being
@@ -74,30 +74,19 @@ export function D4HI3Module_ReaddAuditRequest_Dialog({
                     toast.error(`Failed to re-add member: ${error.message}`);
                 }
             },
-            onSuccess({ sent, noEmail, inactive }) {
+            onSuccess({ noEmail }) {
                 const name = <ObjectName>{request.memberName}</ObjectName>;
                 if (!emailsMembers) {
                     toast.success(<>{name} re-added.</>);
-                } else if (sent > 0) {
-                    toast.success(<>{name} re-added and emailed a new link.</>);
-                } else if (inactive > 0) {
-                    toast.warning(
-                        <>
-                            {name} re-added, but the campaign was archived or deleted before their
-                            link was sent.
-                        </>,
-                    );
                 } else if (noEmail > 0) {
                     toast.warning(
-                        <>{name} re-added, but they have no email in D4H, so no link was sent.</>,
-                    );
-                } else {
-                    toast.warning(
                         <>
-                            {name} re-added, but the email didn&rsquo;t send. Resend it to try
-                            again.
+                            {name} re-added, but they have no email in D4H, so Send can&rsquo;t
+                            reach them yet.
                         </>,
                     );
+                } else {
+                    toast.success(<>{name} re-added. They&rsquo;ll get theirs at the next Send.</>);
                 }
                 props.onOpenChange?.(false);
             },
@@ -117,8 +106,7 @@ export function D4HI3Module_ReaddAuditRequest_Dialog({
                 <DialogHeader>
                     <DialogTitle>Re-add member</DialogTitle>
                     <DialogDescription>
-                        Bring <ObjectName>{request.memberName}</ObjectName> back into this campaign
-                        {emailsMembers && " and email them a fresh link"}.
+                        Bring <ObjectName>{request.memberName}</ObjectName> back into this campaign.
                     </DialogDescription>
                 </DialogHeader>
                 {noToken ? (
@@ -129,8 +117,9 @@ export function D4HI3Module_ReaddAuditRequest_Dialog({
                             {emailsMembers ? (
                                 <p>
                                     Their name and email are read fresh from D4H first. Anything
-                                    they&rsquo;d answered before they were withdrawn is kept, and
-                                    the new link lasts {I3_AUDIT_TOKEN_DAYS} days.
+                                    they&rsquo;d answered before they were withdrawn is kept.
+                                    They&rsquo;re emailed a new link, lasting {I3_AUDIT_TOKEN_DAYS}{" "}
+                                    days, at the next Send.
                                 </p>
                             ) : (
                                 <p>

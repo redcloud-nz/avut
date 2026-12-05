@@ -95,7 +95,7 @@ Settled while planning:
     - a campaign that was never sent can be deleted and archived
     - an officer can claim an `Unsent` member's form in a `Member` campaign
 
-- [ ] **4. Router and effects**
+- [x] **4. Router and effects** feat(d4h-i3): one remove for audit members, no discard or withdraw procedures (#661)
   - **Files:** `src/trpc/routers/i3-audit-campaigns-router.ts` (+ `.test.ts`), `src/client/i3-audit-campaigns-effects.ts`, and `src/modules/d4h-i3/components/audit-campaigns/campaign-content.tsx` and `add-members-dialog.tsx` and `readd-request-dialog.tsx`, only as far as the new output types need to compile.
   - **Do:**
     - The campaign summary output gains `toSend`/`toSendNoEmail`.

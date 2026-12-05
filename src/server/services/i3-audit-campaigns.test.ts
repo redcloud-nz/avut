@@ -53,7 +53,6 @@ import {
     sendCampaign,
     statusOf,
     updateCampaign,
-    withdrawRequest,
     type I3AuditSendDeps,
 } from "./i3-audit-campaigns";
 import { getI3AuditByToken } from "./i3-audit-public";
@@ -322,6 +321,16 @@ describe("campaigns", () => {
 
     const requestsOf = (campaignId: I3AuditCampaignId) =>
         db.i3AuditRequest.findMany({ where: { campaignId }, orderBy: { d4hMemberId: "asc" } });
+
+    /**
+     * Withdraws a member as `removeRequest` does one who was emailed or has answers, whatever
+     * state the test left them in: one never sent theirs would be deleted instead.
+     */
+    const withdraw = (requestId: string) =>
+        db.i3AuditRequest.update({
+            where: { id: requestId },
+            data: { withdrawnAt: new Date(), tokenHash: null, expiresAt: null },
+        });
 
     describe("listTeams", () => {
         it("lists the org's Active teams linked to a D4H team the token reaches", async () => {
@@ -1024,7 +1033,7 @@ describe("campaigns", () => {
 
         it("refuses a withdrawn request, sending nothing", async () => {
             const { john } = await sentCampaign();
-            await withdrawRequest(ctx(), john.id);
+            await withdraw(john.id);
             const deps = resendDeps();
 
             await expect(resendRequest(ctx(), john.id, deps)).rejects.toBeInstanceOf(
@@ -1194,7 +1203,7 @@ describe("campaigns", () => {
                 where: { id: ids[43] },
                 data: { openedAt, heldItems },
             });
-            await withdrawRequest(ctx(), ids[43]);
+            await withdraw(ids[43]);
             vi.mocked(getD4HTeamMembers).mockResolvedValueOnce([
                 d4hMember(43, "Ana Lee-Smith", "ana.new@example.com"),
             ]);
@@ -1227,7 +1236,7 @@ describe("campaigns", () => {
             const { campaignId, ids } = await campaignWithMembers();
             await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
             await claimRequest(ctx(), ids[42]);
-            await withdrawRequest(ctx(), ids[42]);
+            await withdraw(ids[42]);
 
             expect(await add(campaignId, [42])).toMatchObject({ added: 1 });
 
@@ -1250,7 +1259,7 @@ describe("campaigns", () => {
             await add(campaignId, [46]);
             expect(expireD4HTeamMembers).not.toHaveBeenCalled();
 
-            await withdrawRequest(ctx(), ids[44]);
+            await withdraw(ids[44]);
             await add(campaignId, [44]);
             expect(expireD4HTeamMembers).toHaveBeenCalledWith(expect.anything(), TEAM_ID);
         });
@@ -1298,7 +1307,7 @@ describe("campaigns", () => {
             await expect(add(campaignId, [46, 47])).rejects.toBeInstanceOf(ValidationError);
 
             await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
-            await withdrawRequest(ctx(), ids[44]);
+            await withdraw(ids[44]);
             withNewMembers();
             expect(await add(campaignId, [46, 47])).toMatchObject({ added: 2 });
         });
@@ -1387,7 +1396,7 @@ describe("campaigns", () => {
             const { campaignId } = await createOfficer();
             await add(campaignId, [42]);
             const [request] = await requestsOf(campaignId);
-            await withdrawRequest(ctx(), I3AuditRequestId.schema.parse(request.id));
+            await withdraw(request.id);
 
             expect(await add(campaignId, [42])).toMatchObject({ added: 1 });
 
@@ -1613,7 +1622,7 @@ describe("campaigns", () => {
         });
     });
 
-    describe("withdrawRequest", () => {
+    describe("withdrawing a member", () => {
         it("kills the link at once, keeps the answers, and counts the member as Withdrawn", async () => {
             const issued: string[] = [];
             const deps = makeDeps();
@@ -1632,7 +1641,10 @@ describe("campaigns", () => {
                 include: { formInstance: true },
             });
 
-            expect(await withdrawRequest(ctx(), ids[42])).toEqual({ campaignId });
+            expect(await removeRequest(ctx(), ids[42])).toEqual({
+                campaignId,
+                outcome: "Withdrawn",
+            });
 
             expect(await getI3AuditByToken({ prisma: db }, link)).toEqual({
                 state: "not-found",
@@ -1662,16 +1674,10 @@ describe("campaigns", () => {
             ).toEqual([expect.objectContaining({ action: "Update", batchId: null })]);
         });
 
-        it("withdraws a member never sent theirs, and refuses one already withdrawn", async () => {
-            const { ids } = await campaignWithMembers();
-            await withdrawRequest(ctx(), ids[42]);
-            await expect(withdrawRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ValidationError);
-        });
-
         it("refuses a member withdrawn meanwhile, logging the withdraw once", async () => {
             const { campaignId, ids } = await campaignWithMembers();
             await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
-            await withdrawRequest(ctx(), ids[42]);
+            await removeRequest(ctx(), ids[42]);
             // This withdraw read John before the other one landed.
             const findFirst = db.i3AuditRequest.findFirst.bind(db.i3AuditRequest);
             const spy = vi
@@ -1681,9 +1687,7 @@ describe("campaigns", () => {
                         request ? { ...request, withdrawnAt: null } : request,
                     )) as unknown as typeof findFirst);
             try {
-                await expect(withdrawRequest(ctx(), ids[42])).rejects.toBeInstanceOf(
-                    ValidationError,
-                );
+                await expect(removeRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ValidationError);
             } finally {
                 spy.mockRestore();
             }
@@ -1821,7 +1825,7 @@ describe("campaigns", () => {
             const submitAudit = async (campaignId: I3AuditCampaignId, withdrawn = false) => {
                 const [request] = await requestsOf(campaignId);
                 if (withdrawn) {
-                    await withdrawRequest(ctx(), I3AuditRequestId.schema.parse(request.id));
+                    await withdraw(request.id);
                 }
                 await seedI3Audit(db, request.id, {
                     answers: { held: {}, missing: {}, extras: [], comments: "" },
@@ -2066,7 +2070,7 @@ describe("campaigns", () => {
         it("refuses to add or re-add members to an archived campaign, adding nobody", async () => {
             const { campaignId, ids } = await campaignWithMembers();
             await sendCampaign(ctx(), { accessToken, campaignId }, makeDeps());
-            await withdrawRequest(ctx(), ids[44]);
+            await withdraw(ids[44]);
             await archiveCampaign(ctx(), campaignId);
             const deps = makeDeps();
 
@@ -2088,10 +2092,10 @@ describe("campaigns", () => {
             expect(await requestsOf(campaignId)).toHaveLength(4);
         });
 
-        it("refuses to withdraw a member of an archived campaign", async () => {
+        it("refuses to remove a member sent theirs from an archived campaign", async () => {
             const { ids } = await archivedCampaign();
 
-            await expect(withdrawRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ValidationError);
+            await expect(removeRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ValidationError);
             expect(
                 await db.i3AuditRequest.findUniqueOrThrow({ where: { id: ids[42] } }),
             ).toMatchObject({ withdrawnAt: null });
@@ -2102,7 +2106,7 @@ describe("campaigns", () => {
             // This withdraw read the campaign before the archive landed.
             const spy = readCampaignAsActive();
             try {
-                await expect(withdrawRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ConflictError);
+                await expect(removeRequest(ctx(), ids[42])).rejects.toBeInstanceOf(ConflictError);
             } finally {
                 spy.mockRestore();
             }
@@ -2241,7 +2245,10 @@ describe("campaigns", () => {
             expect(await resendRequest(ctx(), ids[42], deps)).toMatchObject({
                 deliveryStatus: "Sent",
             });
-            expect(await withdrawRequest(ctx(), ids[44])).toEqual({ campaignId });
+            expect(await removeRequest(ctx(), ids[44])).toEqual({
+                campaignId,
+                outcome: "Withdrawn",
+            });
         });
     });
 });

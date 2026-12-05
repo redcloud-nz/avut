@@ -27,8 +27,9 @@ function campaignChanged(organizationId: string, campaignId: I3AuditCampaignId) 
 }
 
 /**
- * A member was withdrawn, or perhaps re-added: whether an officer can fill in their form changes,
- * whether their audit's fixes can be applied, and whether the campaign's differences include them.
+ * A member was withdrawn or removed, or perhaps re-added: whether an officer can fill in their form
+ * changes, whether their audit's fixes can be applied, and whether the campaign's differences
+ * include them.
  */
 function memberAuditsChanged(organizationId: string, campaignId: I3AuditCampaignId) {
     return [
@@ -105,11 +106,12 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
         ...campaignChanged(organizationId, campaignId),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId })),
     ],
-    // Gone from the list; its page navigates away (`meta.navigates`).
-    discardCampaign: ({ organizationId }, { campaignId }) =>
-        campaignChanged(organizationId, campaignId),
-    removeRequest: ({ organizationId }, { campaignId }) =>
-        campaignChanged(organizationId, campaignId),
+    // The member's request is deleted, or they're withdrawn: their link dies and they become
+    // re-addable.
+    removeRequest: ({ organizationId }, { campaignId }) => [
+        ...campaignChanged(organizationId, campaignId),
+        ...memberAuditsChanged(organizationId, campaignId),
+    ],
     // The request's delivery changes, and with it the campaign's counts.
     // Whether a member can still change their answers depends on their link.
     resendRequest: ({ organizationId }, { campaignId }) => [
@@ -131,10 +133,12 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
         ),
         requestAnswersChanged(organizationId, requestId),
     ],
-    // The campaign is no longer a Draft, and every member's delivery changes.
+    // The delivery of every member sent theirs changes, and with it the campaign's counts and
+    // whether their form has a live link.
     sendCampaign: ({ organizationId }, { campaignId }) => [
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        invalidate(trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId })),
     ],
     // A new audit, or new answers to one: everything that reads the campaign's answers. The form is
     // written too: its page navigates away (`meta.navigates`), and a return mustn't find the Draft.
@@ -169,11 +173,6 @@ export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
         invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
         invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
         ...campaignAuditsChanged(organizationId),
-    ],
-    // The member's link dies and they become re-addable.
-    withdrawRequest: ({ organizationId }, { campaignId }) => [
-        ...campaignChanged(organizationId, campaignId),
-        ...memberAuditsChanged(organizationId, campaignId),
     ],
 });
 

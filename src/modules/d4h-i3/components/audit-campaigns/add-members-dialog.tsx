@@ -38,7 +38,6 @@ import {
 import { trpc } from "@/trpc/client";
 
 import { D4HI3Module_AuditCampaign_D4HGate } from "./campaign-d4h-gate";
-import { describeSendOutcome } from "./campaign-labels";
 
 type AddMembersCampaign = {
     id: I3AuditCampaignId;
@@ -140,20 +139,13 @@ function AddMembers_Body({
                 logger.error("Failed to add audit members", error);
                 toast.error(`Failed to add members: ${error.message}`);
             },
-            onSuccess({ added, sent, failed, noEmail, inactive }) {
+            onSuccess({ added, noEmail }) {
                 const members = `${added} member${added === 1 ? "" : "s"}`;
-                if (!emailsNow) {
-                    toast.success(
-                        noEmail > 0
-                            ? `Added ${members}. ${noEmail} ha${noEmail === 1 ? "s" : "ve"} no email in D4H.`
-                            : `Added ${members}.`,
-                    );
-                } else {
-                    const outcome = describeSendOutcome({ sent, failed, noEmail, inactive });
-                    if (failed > 0 || noEmail > 0 || inactive > 0) {
-                        toast.warning(`Added ${members}: ${outcome}.`);
-                    } else toast.success(`Added ${members}: ${outcome}.`);
-                }
+                toast.success(
+                    noEmail > 0
+                        ? `Added ${members}. ${noEmail} ha${noEmail === 1 ? "s" : "ve"} no email in D4H.`
+                        : `Added ${members}.`,
+                );
                 onDone();
             },
         }),
