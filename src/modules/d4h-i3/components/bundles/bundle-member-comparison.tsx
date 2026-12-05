@@ -13,7 +13,6 @@ import { D4HEquipmentItemLink } from "@/components/entity-links/d4h-equipment-it
 import { D4HMemberLink } from "@/components/entity-links/d4h-member-link";
 import { I3TemplateLink } from "@/components/entity-links/i3-template-link";
 import { Badge } from "@/components/ui/badge";
-import { MutationButton } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import {
@@ -24,16 +23,14 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
-import { useTeam, useTeamSlug } from "@/hooks/use-team";
+import { useTeamSlug } from "@/hooks/use-team";
 import { compareBundle, groupColumnsByCategory, type BundleCell } from "@/lib/i3-bundle-compare";
 import type { ItemQualityResult } from "@/lib/i3-item-quality";
 import { route } from "@/lib/routes";
 import { D4HEquipmentStatus } from "@/lib/schemas/d4h/equipment-item";
 import { D4HMember } from "@/lib/schemas/d4h/member";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
-import { useStartAudit } from "@/modules/d4h-i3/components/audits/create-audit-dialog";
 import { D4HI3Module_ItemQuality_Badge } from "@/modules/d4h-i3/components/item-quality-badge";
 import { trpc, type RouterOutput } from "@/trpc/client";
 
@@ -43,9 +40,8 @@ type IssuedItem = RouterOutput["d4hApi"]["listTeamIssuedEquipment"][number];
 
 /**
  * One member's row of a bundle comparison (team scope only): each comparable line, grouped by
- * category, held or missing, with the items that match. "Audit this member" starts a standalone
- * audit of them against the bundle. Reads D4H, so without a token the queries fail and the error
- * boundary explains.
+ * category, held or missing, with the items that match. Reads D4H, so without a token the queries
+ * fail and the error boundary explains.
  */
 export function D4HI3Module_BundleMemberComparison({
     bundleId,
@@ -58,7 +54,6 @@ export function D4HI3Module_BundleMemberComparison({
 }) {
     const organizationId = useOrganization().id;
     const teamSlug = useTeamSlug();
-    const canAudit = useHasPermission({ i3Audit: ["create"] });
 
     const {
         data: { bundle, lines },
@@ -126,12 +121,6 @@ export function D4HI3Module_BundleMemberComparison({
             />
             <Saratoga.Header>
                 <Saratoga.Title>{member.name}</Saratoga.Title>
-                {/* Not when the server would refuse: a deleted bundle, or nothing to check. */}
-                {canAudit && bundle.status === "Active" && columns.length > 0 && (
-                    <Saratoga.Actions>
-                        <AuditMember_Button bundleId={bundleId} memberId={memberId} />
-                    </Saratoga.Actions>
-                )}
             </Saratoga.Header>
             <p className="text-sm text-muted-foreground">
                 {row.heldCount} of {columns.length} held · Bundle: {bundle.name} · D4H Member:{" "}
@@ -187,22 +176,6 @@ export function D4HI3Module_BundleMemberComparison({
 
             {excluded.length > 0 && <D4HI3Module_BundleExcludedLines excluded={excluded} />}
         </Saratoga.Root>
-    );
-}
-
-/** Starts (or returns to) the officer's standalone audit of the member, and opens it. */
-function AuditMember_Button({ bundleId, memberId }: { bundleId: I3BundleId; memberId: number }) {
-    const team = useTeam();
-    const { start, starting } = useStartAudit();
-
-    return (
-        <MutationButton
-            type="button"
-            variant="outline"
-            status={starting ? "pending" : "idle"}
-            text={{ idle: "Audit this member", pending: "Starting", success: "Started" }}
-            onClick={() => start({ teamId: team.id, bundleId, d4hMemberId: memberId })}
-        />
     );
 }
 

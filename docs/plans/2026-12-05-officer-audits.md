@@ -84,7 +84,7 @@ Settled while planning:
 
 - [x] **9. Standalone screens** `visual` feat(d4h-i3): start a standalone audit from Audits and the bundle comparison
   - **Files:** `src/modules/d4h-i3/components/audits/audit-list.tsx`, new `create-audit-dialog.tsx`, `draft-audits.tsx` and `draft-audit-content.tsx` beside it; `src/modules/d4h-i3/components/bundles/bundle-member-comparison.tsx`; new `page.tsx` under `orgs/[slug]/d4h-i3/audits/drafts/[instance_id]/` and the same path under `teams/[slug]/`; the two `audits/page.tsx` files (prefetch); `src/components/docs/help-cards.test.ts` (opt-outs until task 10).
-  - **Do:** "New Audit" on the Audits list, following `docs/patterns/mutation-dialog.md` and `create-campaign-dialog.tsx`: team (fixed in team scope), then member (the team's D4H members, in a searchable picker if the module already has one), then bundle. It starts the draft and opens it. The caller's open drafts sit above the table, each with Continue and Discard, and nothing shows when there are none. "Audit this member" on the one-person comparison starts the same draft with everything chosen. The draft page reuses task 7's form; its trail is `Audits`. Everything is gated on `i3Audit: ["create"]`.
+  - **Do:** "New Audit" on the Audits list, following `docs/patterns/mutation-dialog.md` and `create-campaign-dialog.tsx`: team (fixed in team scope), then member (the team's D4H members, in a searchable picker if the module already has one), then bundle. It starts the draft and opens it. The caller's open drafts sit above the table, each with Continue and Discard, and nothing shows when there are none. ("Audit this member" on the one-person comparison was built, then moved to #532 at the visual checkpoint.) The draft page reuses task 7's form; its trail is `Audits`. Everything is gated on `i3Audit: ["create"]`.
   - **Done when:** `npm run check` passes.
 
 - [x] **10. Help card and the inspect stub** chore(d4h-i3): document officer audits and remove the inspect stub
@@ -113,6 +113,7 @@ Officer audits (officer campaigns, filling in for a member, standalone audits): 
 - A Needs report across standalone audits (the issue's "Later").
 - Assigning officers, or reminding them.
 - Editing, archiving or deleting a submitted standalone audit.
+- "Audit this member" on the bundle comparison, and opening that comparison in a popup: #532.
 - A printable sheet (the scratch `equipment-check` route).
 
 ## Parked

@@ -69,7 +69,7 @@ const formSchema = z.object({
  * `starting` lasts until the draft's page is showing. Not the mutation's status: Next keeps this
  * page mounted, and a return to it would find the button still saying "Started".
  */
-export function useStartAudit() {
+function useStartAudit() {
     const logger = useLogger("I3", "StartAudit");
     const organization = useOrganization();
     const router = useRouter();
