@@ -13,7 +13,7 @@ import * as z from "zod";
 
 import { csvCell } from "@/lib/csv";
 import { OTHER_VARIANT } from "@/lib/i3-audit-types";
-import { ANY_VARIANT, wantsOne } from "@/lib/i3-audit-validate";
+import { ANY_VARIANT, NO_SIZE, wantsOne } from "@/lib/i3-audit-validate";
 import type {
     I3AuditAnswerData,
     I3AuditHeldItem,
@@ -63,8 +63,7 @@ export const I3AuditNeedsReport = z.object({
 });
 export type I3AuditNeedsReport = z.infer<typeof I3AuditNeedsReport>;
 
-/** The size of a need that gives none. */
-export const NO_SIZE = "No size given";
+export { NO_SIZE };
 
 type Need = {
     templateIndex: number;

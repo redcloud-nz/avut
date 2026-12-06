@@ -129,7 +129,7 @@ i3-audit-checklist` (stop this worktree's dev server; ask the user to stop their
     comment.
   - **Done when:** snapshot tests cover a template with sized variants, one with unsized variants,
     and one with none; `npm run check` passes.
-- [ ] **3a. The new answer, beside the old.**
+- [x] **3a. The new answer, beside the old.**
   - **Files:** `src/lib/schemas/i3-audit.ts` (+ test), `src/lib/i3-audit-validate.ts` (+ test).
   - **Do:** add the held and missing answer schemas, `I3AuditIssue` and the helpers in
     [The new answer](#the-new-answer), as new exports alongside the current ones (nothing switched

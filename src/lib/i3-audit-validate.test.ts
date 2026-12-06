@@ -7,15 +7,26 @@ import { describe, expect, it } from "vitest";
 
 import type { I3AuditHeldItem, I3AuditTemplate } from "@/lib/i3-audit-types";
 import { NOT_NEEDED } from "@/lib/i3-audit-types";
+import type { I3AuditHeldAnswerData, I3AuditMissingAnswerData } from "@/lib/schemas/i3-audit";
 
 import {
     answerErrors,
+    answerErrorsNext,
     ANY_VARIANT,
+    clearHiddenFields,
     EMPTY_ANSWER,
+    EMPTY_HELD_ANSWER,
+    EMPTY_MISSING_ANSWER,
     EMPTY_PROPOSAL_ANSWER,
+    holds,
+    needReason,
+    needSize,
+    NO_SIZE,
     proposalErrors,
     visibleFields,
+    visibleFieldsNext,
     wantsOne,
+    wantsOneNext,
 } from "./i3-audit-validate";
 
 const harness: I3AuditTemplate = {
@@ -232,5 +243,274 @@ describe("proposalErrors", () => {
 
     it("skips the fit when there's only one", () => {
         expect(Object.keys(proposalErrors(yes, oneFit))).toEqual(["size"]);
+    });
+});
+
+describe("the checklist answer", () => {
+    const sized: I3AuditTemplate = {
+        ...harness,
+        variants: [
+            { id: "avao", label: "Petzl Avao Bod", size: "2" },
+            { id: "falcon", label: "Petzl Falcon", size: null },
+        ],
+        sizeOptions: ["2"],
+    };
+    const heldRow = (answer: Partial<I3AuditHeldAnswerData>, held = heldComplete) => ({
+        kind: "held" as const,
+        held,
+        answer: { ...EMPTY_HELD_ANSWER, ...answer },
+    });
+    const missingRow = (answer: Partial<I3AuditMissingAnswerData>) => ({
+        kind: "missing" as const,
+        answer: { ...EMPTY_MISSING_ANSWER, ...answer },
+    });
+
+    describe("answerErrorsNext on a held row", () => {
+        it("asks Correct or not first, and nothing more of Correct with a complete record", () => {
+            expect(answerErrorsNext(heldRow({}), harness)).toEqual({
+                check: "Please answer this one.",
+            });
+            expect(answerErrorsNext(heldRow({ check: "correct" }), harness)).toEqual({});
+        });
+
+        it("asks a Correct row what its record lacks", () => {
+            const row = heldRow(
+                { check: "correct" },
+                { ...heldNoSerial, problems: ["serial", "variant"] },
+            );
+            expect(Object.keys(answerErrorsNext(row, harness)).sort()).toEqual([
+                "serial",
+                "variantId",
+            ]);
+        });
+
+        it("asks what's not right, then each issue's own fields", () => {
+            expect(answerErrorsNext(heldRow({ check: "not-right" }), harness)).toEqual({
+                issues: "Please say what's not right.",
+            });
+            const all = heldRow({ check: "not-right", issues: ["details", "serial", "replace"] });
+            expect(Object.keys(answerErrorsNext(all, harness)).sort()).toEqual([
+                "sameSize",
+                "serial",
+                "variantId",
+            ]);
+            const different = heldRow({ check: "not-right", issues: ["replace"], sameSize: false });
+            expect(answerErrorsNext(different, harness)).toEqual({
+                size: "Please give your size.",
+            });
+        });
+
+        it("asks I don't have it whether they need one, then a size", () => {
+            const notHeld = heldRow({ check: "not-right", issues: ["not-held"] }, heldNoSerial);
+            expect(answerErrorsNext(notHeld, harness, "officer")).toEqual({
+                need: "Do they need one?",
+            });
+            const needs = { ...notHeld, answer: { ...notHeld.answer, need: true } };
+            expect(answerErrorsNext(needs, harness)).toEqual({ size: "Please give your size." });
+            const doesnt = { ...notHeld, answer: { ...notHeld.answer, need: false } };
+            expect(answerErrorsNext(doesnt, harness)).toEqual({});
+        });
+
+        it("doesn't offer a different model without variants", () => {
+            const lamp = { ...harness, variants: [], requireSN: false };
+            const row = heldRow({ check: "not-right", issues: ["details"] });
+            expect(answerErrorsNext(row, lamp)).toEqual({
+                issues: "Please say what's not right.",
+            });
+            expect(visibleFieldsNext(row, lamp).has("variantId")).toBe(false);
+        });
+    });
+
+    describe("answerErrorsNext on a missing row", () => {
+        it("asks I have one for its variant and serial", () => {
+            expect(answerErrorsNext(missingRow({}), harness)).toEqual({
+                has: "Please answer this one.",
+            });
+            const yes = missingRow({ has: "yes" });
+            expect(Object.keys(answerErrorsNext(yes, harness)).sort()).toEqual([
+                "serial",
+                "variantId",
+            ]);
+        });
+
+        it("asks I don't have one whether they need one, then a size", () => {
+            expect(Object.keys(answerErrorsNext(missingRow({ has: "no" }), harness))).toEqual([
+                "need",
+            ]);
+            const needs = missingRow({ has: "no", need: true });
+            expect(Object.keys(answerErrorsNext(needs, harness))).toEqual(["size"]);
+            const optionalSize = { ...harness, sizeOptional: true, sizeOptions: [] };
+            expect(answerErrorsNext(needs, optionalSize)).toEqual({});
+        });
+
+        it("asks nothing more of Not sure", () => {
+            const unsure = missingRow({ has: "unsure" });
+            expect(answerErrorsNext(unsure, harness)).toEqual({});
+            expect([...visibleFieldsNext(unsure, harness)]).toEqual(["has"]);
+        });
+    });
+
+    describe("holds", () => {
+        it("reads a held row's check and issues, and a missing row's has", () => {
+            expect(holds(heldRow({}), harness)).toBeNull();
+            expect(holds(heldRow({ check: "correct" }), harness)).toBe("yes");
+            expect(holds(heldRow({ check: "not-right", issues: ["serial"] }), harness)).toBe("yes");
+            expect(holds(heldRow({ check: "not-right", issues: ["not-held"] }), harness)).toBe(
+                "no",
+            );
+            // A stale issue on a Correct row is hidden.
+            expect(holds(heldRow({ check: "correct", issues: ["not-held"] }), harness)).toBe("yes");
+            expect(holds(missingRow({ has: "unsure" }), harness)).toBe("unsure");
+            expect(holds(missingRow({}), harness)).toBeNull();
+        });
+    });
+
+    describe("wantsOneNext and needReason", () => {
+        it("is a replacement, or a need after not having one", () => {
+            const replace = heldRow({ check: "not-right", issues: ["replace"] });
+            expect(wantsOneNext(replace, harness)).toBe(true);
+            expect(needReason(replace, harness)).toBe("Replacement");
+
+            const notHeld = heldRow({ check: "not-right", issues: ["not-held"], need: true });
+            expect(wantsOneNext(notHeld, harness)).toBe(true);
+            expect(needReason(notHeld, harness)).toBe("Has none");
+            const noNeed = heldRow({ check: "not-right", issues: ["not-held"], need: false });
+            expect(wantsOneNext(noNeed, harness)).toBe(false);
+
+            expect(needReason(missingRow({ has: "no", need: true }), harness)).toBe("Has none");
+            expect(wantsOneNext(missingRow({ has: "no", need: false }), harness)).toBe(false);
+        });
+
+        it("ignores hidden fields", () => {
+            const staleIssue = heldRow({ check: "correct", issues: ["replace"] });
+            expect(wantsOneNext(staleIssue, harness)).toBe(false);
+            expect(wantsOneNext(missingRow({ has: "yes", need: true }), harness)).toBe(false);
+            expect(needReason(heldRow({ check: "correct" }), harness)).toBeNull();
+        });
+
+        it("asks nothing of an optional item they don't have", () => {
+            const key = { ...harness, optional: true };
+            expect(wantsOneNext(missingRow({ has: "no", need: true }), key)).toBe(false);
+        });
+    });
+
+    describe("needSize", () => {
+        const replaceSame = {
+            check: "not-right" as const,
+            issues: ["replace" as const],
+            sameSize: true,
+        };
+
+        it("is the answered variant's size when the variant was asked", () => {
+            const row = heldRow({
+                ...replaceSame,
+                issues: ["details", "replace"],
+                variantId: "avao",
+            });
+            expect(needSize(row, sized)).toBe("2");
+        });
+
+        it("is Same as the answered variant when it has no size", () => {
+            const row = heldRow({
+                ...replaceSame,
+                issues: ["details", "replace"],
+                variantId: "falcon",
+            });
+            expect(needSize(row, sized)).toBe("Same as Petzl Falcon");
+        });
+
+        it("is the held item's snapshot variant's size when no variant was asked", () => {
+            expect(needSize(heldRow(replaceSame), sized)).toBe("2");
+        });
+
+        it("is Same as the held description with no size to read", () => {
+            const noSize = { ...heldComplete, variantId: "falcon", description: "Falcon 2019" };
+            expect(needSize(heldRow(replaceSame, noSize), sized)).toBe("Same as Falcon 2019");
+            // A hidden pre-filled variant (no details issue) isn't read.
+            const stale = heldRow({ ...replaceSame, variantId: "avao" }, noSize);
+            expect(needSize(stale, sized)).toBe("Same as Falcon 2019");
+        });
+
+        it("reads the typed size for a different size, or NO_SIZE when blank", () => {
+            const different = { ...replaceSame, sameSize: false };
+            expect(needSize(heldRow({ ...different, size: " 3 " }), sized)).toBe("3");
+            expect(needSize(heldRow(different), sized)).toBe(NO_SIZE);
+            const unanswered = heldRow({ ...replaceSame, sameSize: null, size: "3" });
+            expect(needSize(unanswered, sized)).toBe(NO_SIZE);
+        });
+
+        it("reads a missing row's size, never a same size", () => {
+            expect(needSize(missingRow({ has: "no", need: true, size: "1" }), sized)).toBe("1");
+            expect(needSize(missingRow({ has: "no", need: true }), sized)).toBe(NO_SIZE);
+        });
+
+        it("is null when nothing is needed", () => {
+            expect(needSize(heldRow({ check: "correct" }), sized)).toBeNull();
+        });
+    });
+
+    describe("clearHiddenFields", () => {
+        it("drops a pre-filled serial from an un-ticked issue, and a size after same size", () => {
+            const row = heldRow({
+                check: "not-right",
+                issues: ["replace"],
+                serial: "X9",
+                variantId: "falcon",
+                sameSize: true,
+                size: "3",
+                need: true,
+                notes: "Worn",
+            });
+            expect(clearHiddenFields(row, harness)).toEqual({
+                ...EMPTY_HELD_ANSWER,
+                check: "not-right",
+                issues: ["replace"],
+                sameSize: true,
+                notes: "Worn",
+            });
+        });
+
+        it("drops the issues of a Correct row, but keeps what its record lacks", () => {
+            const row = heldRow(
+                { check: "correct", issues: ["not-held"], need: true, serial: "X1" },
+                heldNoSerial,
+            );
+            expect(clearHiddenFields(row, harness)).toEqual({
+                ...EMPTY_HELD_ANSWER,
+                check: "correct",
+                serial: "X1",
+            });
+        });
+
+        it("drops a different model on a template with no variants", () => {
+            const lamp = { ...harness, variants: [] };
+            const row = heldRow({
+                check: "not-right",
+                issues: ["details", "serial"],
+                serial: "L2",
+            });
+            expect(clearHiddenFields(row, lamp)).toEqual({
+                ...EMPTY_HELD_ANSWER,
+                check: "not-right",
+                issues: ["serial"],
+                serial: "L2",
+            });
+        });
+
+        it("drops a missing row's need after it says I have one", () => {
+            const row = missingRow({
+                has: "yes",
+                variantId: "avao",
+                serial: "S",
+                need: true,
+                size: "2",
+            });
+            expect(clearHiddenFields(row, harness)).toEqual({
+                ...EMPTY_MISSING_ANSWER,
+                has: "yes",
+                variantId: "avao",
+                serial: "S",
+            });
+        });
     });
 });

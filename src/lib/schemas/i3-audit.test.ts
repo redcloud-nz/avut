@@ -14,7 +14,9 @@ import {
     I3_AUDIT_COMMENTS_MAX,
     I3_AUDIT_EXTRAS_MAX,
     I3_AUDIT_NOTES_MAX,
+    I3AuditHeldAnswerData,
     I3AuditHeldItem,
+    I3AuditMissingAnswerData,
     I3AuditResponseData,
     I3AuditTemplate,
 } from "./i3-audit";
@@ -92,6 +94,56 @@ describe("I3AuditResponseData", () => {
     it("rejects an oversized record key", () => {
         const held = { ["k".repeat(101)]: EMPTY_ANSWER };
         expect(I3AuditResponseData.safeParse({ ...stageOneResponse, held }).success).toBe(false);
+    });
+});
+
+describe("I3AuditHeldAnswerData", () => {
+    const answer = {
+        check: "not-right",
+        issues: ["details", "replace"],
+        serial: "",
+        variantId: "falcon",
+        need: null,
+        sameSize: true,
+        size: "",
+        notes: "",
+    };
+
+    it("parses issues that combine", () => {
+        expect(I3AuditHeldAnswerData.parse(answer)).toEqual(answer);
+    });
+
+    it("refuses an issue listed twice", () => {
+        const twice = { ...answer, issues: ["serial", "serial"] };
+        expect(I3AuditHeldAnswerData.safeParse(twice).success).toBe(false);
+    });
+
+    it("refuses not-held with any other issue", () => {
+        expect(I3AuditHeldAnswerData.safeParse({ ...answer, issues: ["not-held"] }).success).toBe(
+            true,
+        );
+        const withOther = { ...answer, issues: ["not-held", "replace"] };
+        expect(I3AuditHeldAnswerData.safeParse(withOther).success).toBe(false);
+    });
+
+    it("refuses an unknown issue", () => {
+        const unknown = { ...answer, issues: ["lost"] };
+        expect(I3AuditHeldAnswerData.safeParse(unknown).success).toBe(false);
+    });
+});
+
+describe("I3AuditMissingAnswerData", () => {
+    it('parses has: "unsure" and refuses has: "own"', () => {
+        const answer = {
+            has: "unsure",
+            serial: "",
+            variantId: "",
+            need: null,
+            size: "",
+            notes: "",
+        };
+        expect(I3AuditMissingAnswerData.parse(answer)).toEqual(answer);
+        expect(I3AuditMissingAnswerData.safeParse({ ...answer, has: "own" }).success).toBe(false);
     });
 });
 
