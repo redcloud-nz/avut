@@ -5,7 +5,7 @@
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { EMPTY_HELD_ANSWER } from "@/lib/i3-audit-validate";
 import { compareBundle } from "@/lib/i3-bundle-compare";
 import type { D4HAccessToken_ServerOnly } from "@/lib/schemas/d4h-access-token";
 import { I3AuditResponseData, type I3AuditTemplate } from "@/lib/schemas/i3-audit";
@@ -345,8 +345,8 @@ describe("buildI3AuditSnapshot", () => {
         const { response } = result.find((entry) => entry.member.id === 1)!;
         expect(response).toEqual({
             held: {
-                "30": { ...EMPTY_ANSWER },
-                "31": { ...EMPTY_ANSWER },
+                "30": EMPTY_HELD_ANSWER,
+                "31": EMPTY_HELD_ANSWER,
             },
             missing: {},
             extras: [],

@@ -185,30 +185,6 @@ export type I3AuditHeldItem = z.infer<typeof I3AuditHeldItem>;
 // The member's answer: a `FormInstance`'s `formData`, and an `I3Audit`'s `answers`
 
 /**
- * The member's answer for one held item or one missing template. `has` is Yes, No, Not sure, or
- * not yet answered. Not sure asks nothing more, and is neither a need nor a held item. The demo's
- * "Using my own" isn't offered (decision 4), so a save carrying it is refused.
- */
-export const I3AuditAnswerData = z.object({
-    has: z.enum(["yes", "no", "unsure"]).nullable(),
-    /** has = yes: the serial, when the record lacks one (or none is recorded). */
-    serial: z.string().max(I3_AUDIT_SERIAL_MAX),
-    /** has = yes: the variant they hold, when the record doesn't say (or none is recorded). */
-    variantId: idSchema,
-    /** has = yes: they asked for a replacement. */
-    replace: z.boolean(),
-    /** replace: the same variant again, or a different one. */
-    replaceWith: z.enum(["same", "different"]).nullable(),
-    /** The variant they want (replace = different, or has = no), or `NOT_NEEDED` when has = no. */
-    wantVariantId: idSchema,
-    /** The size of the one they want. */
-    size: z.string().max(I3_AUDIT_SIZE_MAX),
-    notes: z.string().max(I3_AUDIT_NOTES_MAX),
-});
-
-export type I3AuditAnswerData = z.infer<typeof I3AuditAnswerData>;
-
-/**
  * What's not right with a held item. `not-held`: they don't have it. `details`: it's a different
  * model or size (offered only when the template has variants). `serial`: the serial is different.
  * `replace`: it needs replacing.
@@ -284,9 +260,9 @@ export type I3AuditExtraItem = z.infer<typeof I3AuditExtraItem>;
 /** A member's whole answer, as saved and submitted. */
 export const I3AuditResponseData = z.object({
     /** Keyed by held item id (the D4H item id). */
-    held: cappedRecord(I3AuditAnswerData, I3_AUDIT_ANSWERS_MAX),
+    held: cappedRecord(I3AuditHeldAnswerData, I3_AUDIT_ANSWERS_MAX),
     /** Keyed by template id, for the bundle's templates D4H records nothing of. */
-    missing: cappedRecord(I3AuditAnswerData, I3_AUDIT_ANSWERS_MAX),
+    missing: cappedRecord(I3AuditMissingAnswerData, I3_AUDIT_ANSWERS_MAX),
     extras: z.array(I3AuditExtraItem).max(I3_AUDIT_EXTRAS_MAX),
     comments: z.string().max(I3_AUDIT_COMMENTS_MAX),
 });

@@ -7,7 +7,7 @@ import { addDays } from "date-fns";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { EMPTY_HELD_ANSWER } from "@/lib/i3-audit-validate";
 import type { D4HAccessToken_ServerOnly } from "@/lib/schemas/d4h-access-token";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
@@ -102,7 +102,7 @@ const membersAnswers: I3AuditResponseData = { ...unanswered, comments: "From the
 
 const complete: I3AuditResponseData = {
     ...unanswered,
-    held: { [heldHelmet.id]: { ...EMPTY_ANSWER, has: "yes" } },
+    held: { [heldHelmet.id]: { ...EMPTY_HELD_ANSWER, check: "correct" } },
     comments: "Checked in the store",
 };
 
@@ -668,7 +668,7 @@ describe("standalone audits", () => {
     /** John holds one helmet in D4H. */
     const answers: I3AuditResponseData = {
         ...unanswered,
-        held: { "1": { ...EMPTY_ANSWER, has: "yes" } },
+        held: { "1": { ...EMPTY_HELD_ANSWER, check: "correct" } },
         comments: "Checked in the store",
     };
 
@@ -778,7 +778,7 @@ describe("standalone audits", () => {
                 createdAt: expect.any(Date),
                 templates: [expect.objectContaining({ id: S.helmet, name: "Helmet" })],
                 heldItems: [expect.objectContaining({ id: "1", templateId: S.helmet })],
-                answers: { ...unanswered, held: { "1": EMPTY_ANSWER } },
+                answers: { ...unanswered, held: { "1": EMPTY_HELD_ANSWER } },
                 version: { savedAt: expect.any(Date), save: null },
             });
             expect(await db.logEntry.count()).toBe(logged);

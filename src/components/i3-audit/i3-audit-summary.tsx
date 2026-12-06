@@ -7,13 +7,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
     OTHER_VARIANT,
-    type I3AuditAnswer,
     type I3AuditHeldItem,
     type I3AuditProposal,
     type I3AuditResponse,
     type I3AuditTemplate,
 } from "@/lib/i3-audit-types";
-import { ANY_VARIANT, wantsOne } from "@/lib/i3-audit-validate";
+import {
+    ANY_VARIANT,
+    holds,
+    needReason,
+    needSize,
+    NO_SIZE,
+    visibleFields,
+    type I3AuditRow,
+} from "@/lib/i3-audit-validate";
 
 function variantLabel(template: I3AuditTemplate, variantId: string, notes: string): string {
     if (variantId === OTHER_VARIANT) return notes.trim() ? `Other: ${notes.trim()}` : "Other";
@@ -54,38 +61,47 @@ export function I3Audit_Summary({
 }) {
     const templateById = new Map(templates.map((template) => [template.id, template]));
 
-    type Row = {
-        template: I3AuditTemplate;
-        answer: I3AuditAnswer;
-        held: I3AuditHeldItem | null;
-    };
+    // The demo's "Using my own" is read as answered, asking and needing nothing more.
+    type Row = { template: I3AuditTemplate; row: I3AuditRow; own: boolean };
     const rows: Row[] = [
         ...heldItems.flatMap((held) => {
             const template = templateById.get(held.templateId);
             const answer = response.held[held.id];
-            return template && answer ? [{ template, answer, held }] : [];
+            return template && answer
+                ? [{ template, row: { kind: "held" as const, held, answer }, own: false }]
+                : [];
         }),
-        ...Object.entries(response.missing).flatMap(([templateId, answer]) => {
+        ...Object.entries(response.missing).flatMap(([templateId, { has, ...answer }]) => {
             const template = templateById.get(templateId);
-            return template ? [{ template, answer, held: null }] : [];
+            if (!template) return [];
+            const own = has === "own";
+            const row = { kind: "missing" as const, answer: { ...answer, has: own ? null : has } };
+            return [{ template, row, own }];
         }),
     ];
 
     const needs = [
-        ...rows
-            .filter(({ answer }) => wantsOne(answer))
-            .map(({ template, answer, held }) => {
-                const variantId =
-                    answer.has === "yes" && answer.replaceWith === "same"
-                        ? (held?.variantId ?? answer.variantId)
-                        : answer.wantVariantId;
-                return [
+        ...rows.flatMap(({ template, row }) => {
+            const reason = needReason(row, template);
+            const size = needSize(row, template);
+            if (reason === null || size === null) return [];
+            // A same-size replacement is for the one they have; any other need names none.
+            const visible = visibleFields(row, template);
+            const variantId =
+                row.kind === "held" && visible.has("sameSize") && row.answer.sameSize === true
+                    ? visible.has("variantId")
+                        ? row.answer.variantId
+                        : (row.held.variantId ?? "")
+                    : null;
+            return [
+                [
                     template.name,
-                    variantLabel(template, variantId, answer.notes),
-                    answer.size || "—",
-                    answer.has === "yes" ? "Replacement" : "Doesn't have",
-                ];
-            }),
+                    variantId === null ? "—" : variantLabel(template, variantId, row.answer.notes),
+                    size === NO_SIZE ? "—" : size,
+                    reason === "Replacement" ? "Replacement" : "Doesn't have",
+                ],
+            ];
+        }),
         ...response.extras
             .filter((extra) => extra.kind === "need")
             .map((extra) => [extra.item, extra.notes || "—", extra.size || "—", "Not on the list"]),
@@ -100,23 +116,28 @@ export function I3Audit_Summary({
                     (templateOrder.get(a.template.id) ?? 0) -
                     (templateOrder.get(b.template.id) ?? 0),
             )
-            .map(({ template, answer, held }) => {
+            .map(({ template, row, own }) => {
+                const { answer } = row;
+                const held = row.kind === "held" ? row.held : null;
+                // A draft can hold fields its row no longer asks: read only the asked ones.
+                const visible = visibleFields(row, template);
+                const variantId = visible.has("variantId") ? answer.variantId : "";
+                const serial = visible.has("serial") ? answer.serial.trim() : "";
                 const notes = answer.notes.trim();
-                // "Other" is labelled with the notes, here or under Needs.
-                const notesShown =
-                    answer.variantId === OTHER_VARIANT || answer.wantVariantId === OTHER_VARIANT;
+                // "Other" is labelled with the notes.
+                const notesShown = variantId === OTHER_VARIANT;
                 const details = [
-                    answer.variantId
-                        ? variantLabel(template, answer.variantId, notes)
+                    variantId
+                        ? variantLabel(template, variantId, notes)
                         : held && heldDescription(held, template),
-                    (answer.serial.trim() || held?.serial) &&
-                        `S/N ${answer.serial.trim() || held?.serial}`,
+                    (serial || held?.serial) && `S/N ${serial || held?.serial}`,
                     !notesShown && notes,
                 ].filter(Boolean);
+                const has = own ? "own" : holds(row, template);
                 return [
                     template.name,
                     // An admin can also read a form that hasn't been submitted.
-                    answer.has === null ? "Not answered" : HAS_LABELS[answer.has],
+                    has === null ? "Not answered" : HAS_LABELS[has],
                     details.join(" · ") || "—",
                 ];
             }),

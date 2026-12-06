@@ -138,7 +138,7 @@ i3-audit-checklist` (stop this worktree's dev server; ask the user to stop their
   - **Done when:** tests refuse duplicate issues and `not-held` with others; cover `holds`,
     `wantsOne`, `needSize` (answered variant, snapshot variant, no size, different size, missing
     row), `needReason`, the errors per row kind, and the hidden-field clear; `npm run check` passes.
-- [ ] **3b. Switch over.**
+- [x] **3b. Switch over.**
   - **Files:** `src/lib/schemas/i3-audit.ts`, `src/lib/i3-audit-types.ts`,
     `src/lib/i3-audit-validate.ts`, `src/server/services/i3-audit-submit.ts`,
     `i3-audit-public.ts`, `i3-officer-audits.ts`, `i3-audit-snapshot.ts` (unanswered entries),

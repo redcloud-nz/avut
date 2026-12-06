@@ -243,7 +243,7 @@ export async function saveI3AuditDraftByToken(
  * before the write.
  * @throws ConflictError if the form has already been submitted.
  * @throws ValidationError if the answers leave something the form asks unanswered, or pick a
- * variant the template doesn't offer.
+ * variant or size the template doesn't offer.
  */
 export async function submitI3AuditByToken(
     ctx: PublicContext,

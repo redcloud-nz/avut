@@ -1177,7 +1177,7 @@ describe("campaigns", () => {
                         formKey: "d4h-i3-audit",
                         formStatus: "Draft",
                         formData: expect.objectContaining({
-                            held: { "1": expect.objectContaining({ has: null }) },
+                            held: { "1": expect.objectContaining({ check: null }) },
                         }),
                     },
                 },

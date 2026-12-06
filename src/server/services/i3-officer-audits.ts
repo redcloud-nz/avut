@@ -356,7 +356,7 @@ export async function saveRequestForm(
  * @throws ConflictError if the form isn't a Draft the caller holds, the member is withdrawn, the
  * campaign isn't Active, or the form has changed since the version the answers are based on.
  * @throws ValidationError if the answers leave something the form asks unanswered, or pick a
- * variant the template doesn't offer.
+ * variant or size the template doesn't offer.
  */
 export async function submitRequestForm(
     ctx: OrgServiceContext,
@@ -689,7 +689,7 @@ export async function saveDraft(
  * gone.
  * @throws ConflictError if it has changed since the version the answers are based on.
  * @throws ValidationError if the answers leave something the form asks unanswered, or pick a
- * variant the template doesn't offer.
+ * variant or size the template doesn't offer.
  */
 export async function submitDraft(
     ctx: OrgServiceContext,

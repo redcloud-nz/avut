@@ -6,8 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { I3AuditResponse } from "@/lib/i3-audit-types";
-import { NOT_NEEDED } from "@/lib/i3-audit-types";
-import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { EMPTY_HELD_ANSWER, EMPTY_MISSING_ANSWER } from "@/lib/i3-audit-validate";
 
 import {
     I3_AUDIT_ANSWERS_MAX,
@@ -21,22 +20,21 @@ import {
     I3AuditTemplate,
 } from "./i3-audit";
 
-/** An answer as the stage-1 form produces it, proposals included. */
+/** An answer as the form produces it, proposals included. */
 const stageOneResponse: I3AuditResponse = {
     held: {
-        "d4h-1": { ...EMPTY_ANSWER, has: "yes", serial: "X1" },
+        "d4h-1": { ...EMPTY_HELD_ANSWER, check: "correct", serial: "X1" },
         "d4h-2": {
-            ...EMPTY_ANSWER,
-            has: "yes",
-            replace: true,
-            replaceWith: "different",
-            wantVariantId: "falcon",
+            ...EMPTY_HELD_ANSWER,
+            check: "not-right",
+            issues: ["replace"],
+            sameSize: false,
             size: "2",
         },
     },
     missing: {
-        helmet: { ...EMPTY_ANSWER, has: "no", wantVariantId: NOT_NEEDED },
-        gloves: { ...EMPTY_ANSWER, has: null },
+        helmet: { ...EMPTY_MISSING_ANSWER, has: "no", need: false },
+        gloves: { ...EMPTY_MISSING_ANSWER, has: null },
     },
     proposals: {
         "soft-shell-jacket": { interest: "yes", fit: "mens", size: "L", notes: "" },
@@ -46,25 +44,30 @@ const stageOneResponse: I3AuditResponse = {
 };
 
 describe("I3AuditResponseData", () => {
-    it("parses a stage-1-shaped answer, dropping the proposals", () => {
+    it("parses an answer, dropping the proposals", () => {
         const { proposals: _proposals, ...expected } = stageOneResponse;
         expect(I3AuditResponseData.parse(stageOneResponse)).toEqual(expected);
     });
 
-    it('accepts has: "unsure"', () => {
+    it('accepts a missing has: "unsure"', () => {
         const response = {
             ...stageOneResponse,
-            held: { "d4h-1": { ...EMPTY_ANSWER, has: "unsure", notes: "Lent it out" } },
+            missing: { helmet: { ...EMPTY_MISSING_ANSWER, has: "unsure", notes: "Lent out" } },
         };
-        expect(I3AuditResponseData.parse(response).held["d4h-1"].has).toBe("unsure");
+        expect(I3AuditResponseData.parse(response).missing.helmet.has).toBe("unsure");
     });
 
-    it('rejects has: "own"', () => {
-        const response = {
+    it('rejects has: "own", and a held answer in the old shape', () => {
+        const own = {
             ...stageOneResponse,
-            held: { "d4h-1": { ...EMPTY_ANSWER, has: "own" } },
+            missing: { helmet: { ...EMPTY_MISSING_ANSWER, has: "own" } },
         };
-        expect(I3AuditResponseData.safeParse(response).success).toBe(false);
+        expect(I3AuditResponseData.safeParse(own).success).toBe(false);
+        const old = {
+            ...stageOneResponse,
+            held: { "d4h-1": { ...EMPTY_MISSING_ANSWER, has: "yes" } },
+        };
+        expect(I3AuditResponseData.safeParse(old).success).toBe(false);
     });
 
     it("rejects an oversized string", () => {
@@ -73,14 +76,19 @@ describe("I3AuditResponseData", () => {
 
         const notes = {
             ...stageOneResponse,
-            missing: { helmet: { ...EMPTY_ANSWER, notes: "x".repeat(I3_AUDIT_NOTES_MAX + 1) } },
+            missing: {
+                helmet: { ...EMPTY_MISSING_ANSWER, notes: "x".repeat(I3_AUDIT_NOTES_MAX + 1) },
+            },
         };
         expect(I3AuditResponseData.safeParse(notes).success).toBe(false);
     });
 
     it("rejects too many answers or extra rows", () => {
         const held = Object.fromEntries(
-            Array.from({ length: I3_AUDIT_ANSWERS_MAX + 1 }, (_, i) => [`d4h-${i}`, EMPTY_ANSWER]),
+            Array.from({ length: I3_AUDIT_ANSWERS_MAX + 1 }, (_, i) => [
+                `d4h-${i}`,
+                EMPTY_HELD_ANSWER,
+            ]),
         );
         expect(I3AuditResponseData.safeParse({ ...stageOneResponse, held }).success).toBe(false);
 
@@ -92,7 +100,7 @@ describe("I3AuditResponseData", () => {
     });
 
     it("rejects an oversized record key", () => {
-        const held = { ["k".repeat(101)]: EMPTY_ANSWER };
+        const held = { ["k".repeat(101)]: EMPTY_HELD_ANSWER };
         expect(I3AuditResponseData.safeParse({ ...stageOneResponse, held }).success).toBe(false);
     });
 });

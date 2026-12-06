@@ -7,7 +7,7 @@ import { addDays } from "date-fns";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { EMPTY_HELD_ANSWER, EMPTY_MISSING_ANSWER } from "@/lib/i3-audit-validate";
 import type { D4HAccessToken_ServerOnly } from "@/lib/schemas/d4h-access-token";
 import { D4HTaskId } from "@/lib/schemas/d4h-task";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
@@ -214,7 +214,11 @@ describe("audits", () => {
                     memberId: 42,
                     memberName: "John Smith",
                     heldItems: [heldHelmet(1)],
-                    submittedData: answer({ held: { "1": { ...EMPTY_ANSWER, has: "no" } } }),
+                    submittedData: answer({
+                        held: {
+                            "1": { ...EMPTY_HELD_ANSWER, check: "not-right", issues: ["not-held"] },
+                        },
+                    }),
                 },
                 // Has one D4H doesn't record (no CREATE), and answered the deleted template.
                 {
@@ -223,8 +227,8 @@ describe("audits", () => {
                     heldItems: [],
                     submittedData: answer({
                         missing: {
-                            [S.helmet]: { ...EMPTY_ANSWER, has: "yes" },
-                            [deletedTemplate.id]: { ...EMPTY_ANSWER, has: "yes" },
+                            [S.helmet]: { ...EMPTY_MISSING_ANSWER, has: "yes" },
+                            [deletedTemplate.id]: { ...EMPTY_MISSING_ANSWER, has: "yes" },
                         },
                     }),
                 },
@@ -234,7 +238,14 @@ describe("audits", () => {
                     memberName: "Lee Gone",
                     heldItems: [heldHelmet(3)],
                     submittedData: answer({
-                        held: { "3": { ...EMPTY_ANSWER, has: "yes", serial: " SN-9 " } },
+                        held: {
+                            "3": {
+                                ...EMPTY_HELD_ANSWER,
+                                check: "not-right",
+                                issues: ["serial"],
+                                serial: " SN-9 ",
+                            },
+                        },
                     }),
                 },
                 // Agrees with D4H: listed, with no differences.
@@ -243,7 +254,9 @@ describe("audits", () => {
                     memberName: "Ana Lee",
                     heldItems: [],
                     submittedData: answer({
-                        missing: { [S.helmet]: { ...EMPTY_ANSWER, has: "no" } },
+                        missing: {
+                            [S.helmet]: { ...EMPTY_MISSING_ANSWER, has: "no", need: false },
+                        },
                     }),
                 },
                 // Withdrawn after submitting, and never submitted: left out.
@@ -251,7 +264,11 @@ describe("audits", () => {
                     memberId: 45,
                     memberName: "Bo Withdrawn",
                     heldItems: [heldHelmet(5)],
-                    submittedData: answer({ held: { "5": { ...EMPTY_ANSWER, has: "no" } } }),
+                    submittedData: answer({
+                        held: {
+                            "5": { ...EMPTY_HELD_ANSWER, check: "not-right", issues: ["not-held"] },
+                        },
+                    }),
                     withdrawn: true,
                 },
                 { memberId: 46, memberName: "Cy Unsent", heldItems: [], submittedData: null },
@@ -472,15 +489,16 @@ describe("audits", () => {
          */
         const johnAnswer: I3AuditResponseData = {
             held: {
-                "11": { ...EMPTY_ANSWER, has: "no" },
+                "11": { ...EMPTY_HELD_ANSWER, check: "not-right", issues: ["not-held"] },
                 "12": {
-                    ...EMPTY_ANSWER,
-                    has: "yes",
+                    ...EMPTY_HELD_ANSWER,
+                    check: "not-right",
+                    issues: ["details", "serial"],
                     serial: " SN-NEW ",
                     variantId: A.radioVariant,
                 },
             },
-            missing: { [A.torch]: { ...EMPTY_ANSWER, has: "yes", serial: " T-1 " } },
+            missing: { [A.torch]: { ...EMPTY_MISSING_ANSWER, has: "yes", serial: " T-1 " } },
             extras: [],
             comments: "",
         };

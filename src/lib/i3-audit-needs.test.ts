@@ -5,11 +5,12 @@
 
 import { describe, expect, it } from "vitest";
 
-import { NOT_NEEDED, OTHER_VARIANT } from "@/lib/i3-audit-types";
-import { ANY_VARIANT, EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { OTHER_VARIANT } from "@/lib/i3-audit-types";
+import { EMPTY_HELD_ANSWER, EMPTY_MISSING_ANSWER } from "@/lib/i3-audit-validate";
 import type {
-    I3AuditAnswerData,
+    I3AuditHeldAnswerData,
     I3AuditHeldItem,
+    I3AuditMissingAnswerData,
     I3AuditResponseData,
     I3AuditTemplate,
 } from "@/lib/schemas/i3-audit";
@@ -49,8 +50,18 @@ function held(id: string, templateId: string, variantId: string | null): I3Audit
     return { id, templateId, description: id, serial: null, variantId, problems: [] };
 }
 
-function answer(fields: Partial<I3AuditAnswerData>): I3AuditAnswerData {
-    return { ...EMPTY_ANSWER, has: null, ...fields };
+/** A held item that needs replacing. */
+function replace(fields: Partial<I3AuditHeldAnswerData>): I3AuditHeldAnswerData {
+    return { ...EMPTY_HELD_ANSWER, check: "not-right", issues: ["replace"], ...fields };
+}
+
+/** A held item they don't have. */
+function notHeld(fields: Partial<I3AuditHeldAnswerData>): I3AuditHeldAnswerData {
+    return { ...EMPTY_HELD_ANSWER, check: "not-right", issues: ["not-held"], ...fields };
+}
+
+function missing(fields: Partial<I3AuditMissingAnswerData>): I3AuditMissingAnswerData {
+    return { ...EMPTY_MISSING_ANSWER, ...fields };
 }
 
 function response(fields: Partial<I3AuditResponseData>): I3AuditResponseData {
@@ -77,118 +88,94 @@ function groupsOf(requests: I3AuditNeedsSource[]) {
 }
 
 describe("buildNeedsReport", () => {
-    it("labels a replacement of the same by the held item's variant", () => {
+    it("labels a same-size replacement by the held item's variant", () => {
         const requests = [
             request("Ana", [held("1", "helmet", "strato")], {
-                held: { "1": answer({ has: "yes", replace: true, replaceWith: "same" }) },
+                held: { "1": replace({ sameSize: true }) },
             }),
         ];
-        expect(groupsOf(requests)).toEqual([
-            ["Helmet", "Petzl Strato", "No size given", 1, ["Ana"]],
-        ]);
+        expect(groupsOf(requests)).toEqual([["Helmet", "Petzl Strato", "Same as 1", 1, ["Ana"]]]);
     });
 
-    it("falls back to the answer's variant, then Unknown, for a replacement of the same", () => {
+    it("falls back to the answered variant, then Unknown, for a same-size replacement", () => {
+        const noVariant = (id: string) => ({
+            ...held(id, "helmet", null),
+            problems: ["variant" as const],
+        });
         const requests = [
-            request("Ana", [held("1", "helmet", null)], {
-                held: {
-                    "1": answer({
-                        has: "yes",
-                        variantId: "vertex",
-                        replace: true,
-                        replaceWith: "same",
-                    }),
-                },
+            request("Ana", [noVariant("1")], {
+                held: { "1": replace({ sameSize: true, variantId: "vertex" }) },
             }),
-            request("Bo", [held("2", "helmet", null)], {
-                held: {
-                    "2": answer({
-                        has: "yes",
-                        variantId: OTHER_VARIANT,
-                        replace: true,
-                        replaceWith: "same",
-                    }),
-                },
+            request("Bo", [noVariant("2")], {
+                held: { "2": replace({ sameSize: true, variantId: OTHER_VARIANT }) },
             }),
             request("Cy", [held("3", "helmet", null)], {
-                held: { "3": answer({ has: "yes", replace: true, replaceWith: "same" }) },
+                held: { "3": replace({ sameSize: true }) },
             }),
         ];
         expect(groupsOf(requests)).toEqual([
-            ["Helmet", "Other", "No size given", 1, ["Bo"]],
-            ["Helmet", "Petzl Vertex", "No size given", 1, ["Ana"]],
-            ["Helmet", "Unknown", "No size given", 1, ["Cy"]],
+            ["Helmet", "Other", "Same size (see notes)", 1, ["Bo"]],
+            ["Helmet", "Petzl Vertex", "Same as Petzl Vertex", 1, ["Ana"]],
+            ["Helmet", "Unknown", "Same as 3", 1, ["Cy"]],
         ]);
     });
 
-    it("labels a replacement of a different one by the wanted variant, Other included", () => {
+    it("names no variant for a replacement in a different size", () => {
         const requests = [
             request("Ana", [held("1", "helmet", "vertex")], {
-                held: {
-                    "1": answer({
-                        has: "yes",
-                        replace: true,
-                        replaceWith: "different",
-                        wantVariantId: "strato",
-                    }),
-                },
+                held: { "1": replace({ sameSize: false, size: "56" }) },
             }),
             request("Bo", [held("2", "helmet", "vertex")], {
-                held: {
-                    "2": answer({
-                        has: "yes",
-                        replace: true,
-                        replaceWith: "different",
-                        wantVariantId: OTHER_VARIANT,
-                    }),
-                },
+                held: { "2": replace({ sameSize: false }) },
             }),
         ];
         expect(groupsOf(requests)).toEqual([
-            ["Helmet", "Other", "No size given", 1, ["Bo"]],
-            ["Helmet", "Petzl Strato", "No size given", 1, ["Ana"]],
+            ["Helmet", "—", "56", 1, ["Ana"]],
+            ["Helmet", "—", "No size given", 1, ["Bo"]],
         ]);
     });
 
-    it("counts a member who has none, with and without a size, and Any", () => {
+    it("counts a member who has none, with and without a size", () => {
         const requests = [
             request("Ana", [], {
-                missing: { gloves: answer({ has: "no", wantVariantId: ANY_VARIANT, size: " M " }) },
+                missing: { gloves: missing({ has: "no", need: true, size: " M " }) },
             }),
-            request("Bo", [], {
-                missing: { gloves: answer({ has: "no", wantVariantId: ANY_VARIANT, size: "" }) },
-            }),
+            request("Bo", [], { missing: { gloves: missing({ has: "no", need: true }) } }),
             request("Cy", [], {
-                missing: { gloves: answer({ has: "no", wantVariantId: ANY_VARIANT, size: "M" }) },
+                missing: { gloves: missing({ has: "no", need: true, size: "M" }) },
+            }),
+            request("Di", [held("4", "gloves", null)], {
+                held: { "4": notHeld({ need: true, size: "S" }) },
             }),
         ];
         expect(groupsOf(requests)).toEqual([
-            ["Gloves", "Any", "M", 2, ["Ana", "Cy"]],
-            ["Gloves", "Any", "No size given", 1, ["Bo"]],
+            ["Gloves", "—", "M", 2, ["Ana", "Cy"]],
+            ["Gloves", "—", "No size given", 1, ["Bo"]],
+            ["Gloves", "—", "S", 1, ["Di"]],
         ]);
-    });
-
-    it("labels a replacement of a template with no variants —", () => {
-        const requests = [
-            request("Ana", [held("1", "gloves", null)], {
-                held: { "1": answer({ has: "yes", replace: true, size: "L" }) },
-            }),
-        ];
-        expect(groupsOf(requests)).toEqual([["Gloves", "—", "L", 1, ["Ana"]]]);
     });
 
     it("leaves out not needed, unsure, unanswered and kept items", () => {
         const requests = [
-            request("Ana", [held("1", "helmet", "vertex"), held("2", "helmet", "vertex")], {
-                held: {
-                    "1": answer({ has: "unsure", wantVariantId: "strato" }),
-                    "2": answer({ has: "yes" }),
+            request(
+                "Ana",
+                [
+                    held("1", "helmet", "vertex"),
+                    held("2", "helmet", "vertex"),
+                    held("3", "boots", null),
+                ],
+                {
+                    held: {
+                        "1": notHeld({ need: false }),
+                        "2": { ...EMPTY_HELD_ANSWER, check: "correct" },
+                        "3": EMPTY_HELD_ANSWER,
+                    },
+                    missing: {
+                        gloves: missing({ has: "no", need: false }),
+                        boots: missing({ has: "unsure" }),
+                    },
                 },
-                missing: {
-                    gloves: answer({ has: "no", wantVariantId: NOT_NEEDED }),
-                    boots: answer({ has: null }),
-                },
-            }),
+            ),
         ];
         expect(groupsOf(requests)).toEqual([]);
     });
@@ -196,11 +183,8 @@ describe("buildNeedsReport", () => {
     it("ignores answers to items or templates not in the snapshot", () => {
         const requests = [
             request("Ana", [held("1", "radio", null)], {
-                held: {
-                    "1": answer({ has: "yes", replace: true }),
-                    "9": answer({ has: "yes", replace: true }),
-                },
-                missing: { radio: answer({ has: "no", wantVariantId: ANY_VARIANT }) },
+                held: { "1": replace({ sameSize: true }), "9": replace({ sameSize: true }) },
+                missing: { radio: missing({ has: "no", need: true }) },
             }),
         ];
         expect(groupsOf(requests)).toEqual([]);
@@ -210,23 +194,23 @@ describe("buildNeedsReport", () => {
         const requests = [
             request("Zoe", [], {
                 missing: {
-                    boots: answer({ has: "no", wantVariantId: "haix", size: "10" }),
-                    helmet: answer({ has: "no", wantVariantId: "vertex" }),
+                    boots: missing({ has: "no", need: true, size: "10" }),
+                    helmet: missing({ has: "no", need: true }),
                 },
             }),
             request("Ana", [], {
                 missing: {
-                    boots: answer({ has: "no", wantVariantId: "haix", size: "9" }),
-                    gloves: answer({ has: "no", wantVariantId: ANY_VARIANT, size: "S" }),
-                    helmet: answer({ has: "no", wantVariantId: "vertex" }),
+                    boots: missing({ has: "no", need: true, size: "9" }),
+                    gloves: missing({ has: "no", need: true, size: "S" }),
+                    helmet: missing({ has: "no", need: true }),
                 },
             }),
         ];
         expect(groupsOf(requests)).toEqual([
-            ["Helmet", "Petzl Vertex", "No size given", 2, ["Ana", "Zoe"]],
-            ["Gloves", "Any", "S", 1, ["Ana"]],
-            ["Boots", "Haix", "9", 1, ["Ana"]],
-            ["Boots", "Haix", "10", 1, ["Zoe"]],
+            ["Helmet", "—", "No size given", 2, ["Ana", "Zoe"]],
+            ["Gloves", "—", "S", 1, ["Ana"]],
+            ["Boots", "—", "9", 1, ["Ana"]],
+            ["Boots", "—", "10", 1, ["Zoe"]],
         ]);
         expect(buildNeedsReport({ templates, requests }).groups[0]).toMatchObject({
             templateId: "helmet",
@@ -261,26 +245,19 @@ describe("needsReportCsv", () => {
     it("writes a row per need, then the extra needs, escaping cells", () => {
         const requests = [
             request("Smith, John", [held("1", "helmet", "vertex")], {
-                held: {
-                    "1": answer({
-                        has: "yes",
-                        replace: true,
-                        replaceWith: "same",
-                        notes: 'Cracked "badly"',
-                    }),
-                },
-                missing: { gloves: answer({ has: "no", wantVariantId: ANY_VARIANT, size: "M" }) },
+                held: { "1": replace({ sameSize: true, notes: 'Cracked "badly"' }) },
+                missing: { gloves: missing({ has: "no", need: true, size: "M" }) },
                 extras: [{ id: "e1", item: "=Torch", kind: "need", size: "", notes: "" }],
             }),
             request("Ana Lee", [], {
-                missing: { gloves: answer({ has: "no", wantVariantId: ANY_VARIANT, size: "M" }) },
+                missing: { gloves: missing({ has: "no", need: true, size: "M" }) },
             }),
         ];
         expect(needsReportCsv({ templates, requests }).split("\r\n")).toEqual([
             "Template,Variant,Size,Member,Reason,Notes",
-            `Helmet,Petzl Vertex,No size given,"Smith, John",Replacement,"Cracked ""badly"""`,
-            "Gloves,Any,M,Ana Lee,Has none,",
-            `Gloves,Any,M,"Smith, John",Has none,`,
+            `Helmet,Petzl Vertex,Same as 1,"Smith, John",Replacement,"Cracked ""badly"""`,
+            "Gloves,—,M,Ana Lee,Has none,",
+            `Gloves,—,M,"Smith, John",Has none,`,
             `(not on list),'=Torch,No size given,"Smith, John",,`,
             "",
         ]);

@@ -17,12 +17,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
-    NOT_NEEDED,
     OTHER_VARIANT,
     type HaveAnswer,
-    type I3AuditAnswer,
     type I3AuditExtraItem,
     type I3AuditHeldItem,
+    type I3AuditMissingAnswer,
     type I3AuditProposal,
     type I3AuditProposalAnswer,
     type I3AuditResponse,
@@ -31,20 +30,51 @@ import {
 } from "@/lib/i3-audit-types";
 import {
     answerErrors,
-    ANY_VARIANT,
-    EMPTY_ANSWER,
+    EMPTY_HELD_ANSWER,
+    EMPTY_MISSING_ANSWER,
     EMPTY_PROPOSAL_ANSWER,
+    holds,
     proposalErrors,
     proposalFit,
     visibleFields,
-    type I3AuditField,
+    type I3AuditMissingRow,
+    type I3AuditRowField,
     type I3AuditVoice,
 } from "@/lib/i3-audit-validate";
+import type { I3AuditHeldAnswerData } from "@/lib/schemas/i3-audit";
 import { cn } from "@/lib/utils";
 
 import { heldDescription } from "./i3-audit-summary";
 
-type Errors = Partial<Record<I3AuditField, string>>;
+type Errors = Partial<Record<I3AuditRowField, string>>;
+
+/** A missing row as the helpers read it. The demo's "Using my own" asks nothing more. */
+function missingRow(answer: I3AuditMissingAnswer): I3AuditMissingRow {
+    return {
+        kind: "missing",
+        answer: { ...answer, has: answer.has === "own" ? null : answer.has },
+    };
+}
+
+function missingErrors(
+    answer: I3AuditMissingAnswer,
+    template: I3AuditTemplate,
+    voice: I3AuditVoice,
+): Errors {
+    return answer.has === "own" ? {} : answerErrors(missingRow(answer), template, voice);
+}
+
+function heldErrors(
+    held: I3AuditHeldItem,
+    answer: I3AuditHeldAnswerData,
+    template: I3AuditTemplate,
+    voice: I3AuditVoice,
+): Errors {
+    const errors = answerErrors({ kind: "held", held, answer }, template, voice);
+    // The held row's Yes/No carries both whether it's right and, for No, what's not.
+    if (errors.issues && !errors.check) return { ...errors, check: errors.issues };
+    return errors;
+}
 
 const PROBLEM_LABELS = {
     serial: "No serial number on our records",
@@ -70,8 +100,7 @@ const WORDING = {
         have: "Do you have this?",
         usingOwn: "Using my own",
         whichHave: "Which one do you have?",
-        sameOrDifferent: "Same as you have, or a different one?",
-        whichWant: "Which one would you like?",
+        sameOrDifferent: "Same size as you have, or a different one?",
         doNeed: "Do you need one?",
         need: "I need one",
         dontNeed: "I don't need one",
@@ -99,8 +128,7 @@ const WORDING = {
         have: "Do they have this?",
         usingOwn: "Using their own",
         whichHave: "Which one do they have?",
-        sameOrDifferent: "Same as they have, or a different one?",
-        whichWant: "Which one would they like?",
+        sameOrDifferent: "Same size as they have, or a different one?",
         doNeed: "Do they need one?",
         need: "They need one",
         dontNeed: "They don't need one",
@@ -180,10 +208,14 @@ export function I3Audit_Form({
         onChange?.(next);
     };
     const setHeld = (
-        change: (prev: Record<string, I3AuditAnswer>) => Record<string, I3AuditAnswer>,
+        change: (
+            prev: Record<string, I3AuditHeldAnswerData>,
+        ) => Record<string, I3AuditHeldAnswerData>,
     ) => update((prev) => ({ ...prev, held: change(prev.held) }));
     const setMissing = (
-        change: (prev: Record<string, I3AuditAnswer>) => Record<string, I3AuditAnswer>,
+        change: (
+            prev: Record<string, I3AuditMissingAnswer>,
+        ) => Record<string, I3AuditMissingAnswer>,
     ) => update((prev) => ({ ...prev, missing: change(prev.missing) }));
     const setProposalAnswers = (
         change: (
@@ -202,8 +234,8 @@ export function I3Audit_Form({
     const heldTemplateIds = new Set(heldItems.map((item) => item.templateId));
     const missingTemplates = templates.filter((template) => !heldTemplateIds.has(template.id));
 
-    const heldAnswer = (id: string) => held[id] ?? EMPTY_ANSWER;
-    const missingAnswer = (id: string) => missing[id] ?? EMPTY_ANSWER;
+    const heldAnswer = (id: string) => held[id] ?? EMPTY_HELD_ANSWER;
+    const missingAnswer = (id: string): I3AuditMissingAnswer => missing[id] ?? EMPTY_MISSING_ANSWER;
     const proposalAnswer = (id: string) => proposalAnswers[id] ?? EMPTY_PROPOSAL_ANSWER;
 
     const requiredMissing = missingTemplates.filter((t) => !t.optional);
@@ -213,11 +245,11 @@ export function I3Audit_Form({
     const rows = [
         ...heldRows.map(({ item, template }) => ({
             key: `${formId}-held-${item.id}`,
-            errors: answerErrors(heldAnswer(item.id), template, item, speaksTo),
+            errors: heldErrors(item, heldAnswer(item.id), template, speaksTo),
         })),
         ...[...requiredMissing, ...optionalMissing].map((template) => ({
             key: `${formId}-missing-${template.id}`,
-            errors: answerErrors(missingAnswer(template.id), template, null, speaksTo),
+            errors: missingErrors(missingAnswer(template.id), template, speaksTo),
         })),
         ...proposals.map((proposal) => ({
             key: `${formId}-proposal-${proposal.id}`,
@@ -237,16 +269,13 @@ export function I3Audit_Form({
     })();
 
     const renderMissing = (template: I3AuditTemplate) => (
-        <I3Audit_ItemCard
+        <I3Audit_MissingCard
             key={template.id}
             voice={speaksTo}
             idPrefix={`${formId}-missing-${template.id}`}
             template={template}
-            held={null}
             answer={missingAnswer(template.id)}
-            errors={
-                showErrors ? answerErrors(missingAnswer(template.id), template, null, speaksTo) : {}
-            }
+            errors={showErrors ? missingErrors(missingAnswer(template.id), template, speaksTo) : {}}
             onChange={(patch) =>
                 setMissing((prev) => ({
                     ...prev,
@@ -323,7 +352,7 @@ export function I3Audit_Form({
                 empty={wording.heldEmpty}
             >
                 {heldRows.map(({ item, template }) => (
-                    <I3Audit_ItemCard
+                    <I3Audit_HeldCard
                         key={item.id}
                         voice={speaksTo}
                         idPrefix={`${formId}-held-${item.id}`}
@@ -332,7 +361,7 @@ export function I3Audit_Form({
                         answer={heldAnswer(item.id)}
                         errors={
                             showErrors
-                                ? answerErrors(heldAnswer(item.id), template, item, speaksTo)
+                                ? heldErrors(item, heldAnswer(item.id), template, speaksTo)
                                 : {}
                         }
                         onChange={(patch) =>
@@ -565,7 +594,88 @@ function heldDetail(held: I3AuditHeldItem, template: I3AuditTemplate): string {
         .join(" · ");
 }
 
-function I3Audit_ItemCard({
+/** The card's heading: the item, and what D4H records of it. */
+function I3Audit_CardHeader({
+    template,
+    held,
+}: {
+    template: I3AuditTemplate;
+    held: I3AuditHeldItem | null;
+}) {
+    return (
+        <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <h3 className="font-semibold">{template.name}</h3>
+                <span className="text-xs text-muted-foreground">{template.category}</span>
+            </div>
+            {held && heldDetail(held, template) && (
+                <p className="text-sm text-muted-foreground">{heldDetail(held, template)}</p>
+            )}
+            {held?.problems.map((problem) => (
+                <Badge key={problem} variant="warning-outline" className="mt-1">
+                    {PROBLEM_LABELS[problem]}
+                </Badge>
+            ))}
+        </div>
+    );
+}
+
+/** "Do you need one?", and the size when they do. */
+function I3Audit_NeedFields({
+    voice,
+    idPrefix,
+    template,
+    visible,
+    need,
+    size,
+    errors,
+    onChange,
+}: {
+    voice: I3AuditVoice;
+    idPrefix: string;
+    template: I3AuditTemplate;
+    visible: Set<I3AuditRowField>;
+    need: boolean | null;
+    size: string;
+    errors: Errors;
+    onChange: (patch: { need?: boolean | null; size?: string }) => void;
+}) {
+    const wording = WORDING[voice];
+    if (!visible.has("need")) return null;
+    return (
+        <>
+            <ChoiceChips
+                label={wording.doNeed}
+                options={[
+                    { value: "yes", label: wording.need },
+                    { value: "no", label: wording.dontNeed },
+                ]}
+                value={need === null ? "" : need ? "yes" : "no"}
+                onChange={(value) =>
+                    onChange({ need: value === "" ? null : value === "yes", size: "" })
+                }
+                error={errors.need}
+            />
+            {visible.has("size") && (
+                <SizeField
+                    voice={voice}
+                    id={`${idPrefix}-size`}
+                    template={template}
+                    value={size}
+                    onChange={(value) => onChange({ size: value })}
+                    error={errors.size}
+                />
+            )}
+        </>
+    );
+}
+
+/**
+ * An item D4H records as issued to them. Yes is Correct, unless they ask for a replacement; No is
+ * "I don't have it". (Task 5 of `docs/plans/2026-12-06-i3-audit-checklist.md` rebuilds this as the
+ * checklist row.)
+ */
+function I3Audit_HeldCard({
     voice,
     idPrefix,
     template,
@@ -577,47 +687,182 @@ function I3Audit_ItemCard({
     voice: I3AuditVoice;
     idPrefix: string;
     template: I3AuditTemplate;
-    /** The D4H record, or `null` for a kit-list item D4H has nothing for. */
-    held: I3AuditHeldItem | null;
-    answer: I3AuditAnswer;
+    held: I3AuditHeldItem;
+    answer: I3AuditHeldAnswerData;
     errors: Errors;
-    onChange: (patch: Partial<I3AuditAnswer>) => void;
+    onChange: (patch: Partial<I3AuditHeldAnswerData>) => void;
 }) {
     const wording = WORDING[voice];
-    const visible = visibleFields(answer, template, held);
+    const row = { kind: "held" as const, held, answer };
+    const visible = visibleFields(row, template);
+    const has = holds(row, template);
     const hasError = Object.keys(errors).length > 0;
-
-    const wantOptions =
-        template.variants.length > 0
-            ? variantOptions(template)
-            : [{ value: ANY_VARIANT, label: wording.need }];
-    if (answer.has === "no") wantOptions.push({ value: NOT_NEEDED, label: wording.dontNeed });
-
-    const otherPicked =
-        answer.variantId === OTHER_VARIANT || answer.wantVariantId === OTHER_VARIANT;
+    const replacing = visible.has("sameSize");
 
     return (
         <Card id={idPrefix} className={cn("scroll-mt-4", hasError && "border-destructive/60")}>
             <CardContent className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                        <h3 className="font-semibold">{template.name}</h3>
-                        <span className="text-xs text-muted-foreground">{template.category}</span>
-                    </div>
-                    {held && heldDetail(held, template) && (
-                        <p className="text-sm text-muted-foreground">
-                            {heldDetail(held, template)}
-                        </p>
-                    )}
-                    {held?.problems.map((problem) => (
-                        <Badge key={problem} variant="warning-outline" className="mt-1">
-                            {PROBLEM_LABELS[problem]}
-                        </Badge>
-                    ))}
-                </div>
+                <I3Audit_CardHeader template={template} held={held} />
 
                 <ChoiceChips
-                    label={held ? wording.stillHave : wording.have}
+                    label={wording.stillHave}
+                    options={[
+                        { value: "yes", label: "Yes" },
+                        { value: "no", label: "No" },
+                    ]}
+                    value={has ?? ""}
+                    onChange={(value) =>
+                        onChange({
+                            ...EMPTY_HELD_ANSWER,
+                            notes: answer.notes,
+                            ...(value === "yes" && { check: "correct" }),
+                            ...(value === "no" && { check: "not-right", issues: ["not-held"] }),
+                        })
+                    }
+                    error={errors.check}
+                />
+
+                {visible.has("variantId") && (
+                    <ChoiceChips
+                        label={variantQuestion(template, wording.whichHave)}
+                        options={variantOptions(template)}
+                        value={answer.variantId}
+                        onChange={(variantId) => onChange({ variantId })}
+                        error={errors.variantId}
+                    />
+                )}
+
+                {visible.has("serial") && (
+                    <TextField
+                        id={`${idPrefix}-serial`}
+                        label="Serial number"
+                        value={answer.serial}
+                        onChange={(serial) => onChange({ serial })}
+                        placeholder="Usually on a label or stamped on the item"
+                        error={errors.serial}
+                    />
+                )}
+
+                {has === "yes" &&
+                    (replacing ? (
+                        <div className="flex flex-col gap-4 rounded-lg border border-dashed p-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-medium">Replacement requested</span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() =>
+                                        onChange({
+                                            check: "correct",
+                                            issues: [],
+                                            sameSize: null,
+                                            size: "",
+                                        })
+                                    }
+                                >
+                                    <XIcon /> Cancel
+                                </Button>
+                            </div>
+                            <ChoiceChips
+                                label={wording.sameOrDifferent}
+                                options={[
+                                    { value: "same", label: "The same size" },
+                                    { value: "different", label: "A different size" },
+                                ]}
+                                value={
+                                    answer.sameSize === null
+                                        ? ""
+                                        : answer.sameSize
+                                          ? "same"
+                                          : "different"
+                                }
+                                onChange={(value) =>
+                                    onChange({
+                                        sameSize: value === "" ? null : value === "same",
+                                        size: "",
+                                    })
+                                }
+                                error={errors.sameSize}
+                            />
+                            {visible.has("size") && (
+                                <SizeField
+                                    voice={voice}
+                                    id={`${idPrefix}-size`}
+                                    template={template}
+                                    value={answer.size}
+                                    onChange={(size) => onChange({ size })}
+                                    error={errors.size}
+                                />
+                            )}
+                        </div>
+                    ) : (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="self-start"
+                            onClick={() => onChange({ check: "not-right", issues: ["replace"] })}
+                        >
+                            <RefreshCwIcon /> Need a replacement
+                        </Button>
+                    ))}
+
+                <I3Audit_NeedFields
+                    voice={voice}
+                    idPrefix={idPrefix}
+                    template={template}
+                    visible={visible}
+                    need={answer.need}
+                    size={answer.size}
+                    errors={errors}
+                    onChange={onChange}
+                />
+
+                <TextField
+                    id={`${idPrefix}-notes`}
+                    label="Notes"
+                    value={answer.notes}
+                    onChange={(notes) => onChange({ notes })}
+                    placeholder={
+                        visible.has("variantId") && answer.variantId === OTHER_VARIANT
+                            ? "Which one? Brand and model"
+                            : has === "no"
+                              ? wording.lostPlaceholder
+                              : "Condition, or anything else"
+                    }
+                />
+            </CardContent>
+        </Card>
+    );
+}
+
+/** A kit-list item D4H has nothing for: do they have one anyway, and if not, do they need one. */
+function I3Audit_MissingCard({
+    voice,
+    idPrefix,
+    template,
+    answer,
+    errors,
+    onChange,
+}: {
+    voice: I3AuditVoice;
+    idPrefix: string;
+    template: I3AuditTemplate;
+    answer: I3AuditMissingAnswer;
+    errors: Errors;
+    onChange: (patch: Partial<I3AuditMissingAnswer>) => void;
+}) {
+    const wording = WORDING[voice];
+    const visible = visibleFields(missingRow(answer), template);
+    const hasError = Object.keys(errors).length > 0;
+
+    return (
+        <Card id={idPrefix} className={cn("scroll-mt-4", hasError && "border-destructive/60")}>
+            <CardContent className="flex flex-col gap-4">
+                <I3Audit_CardHeader template={template} held={null} />
+
+                <ChoiceChips
+                    label={wording.have}
                     options={[
                         { value: "yes", label: "Yes" },
                         { value: "no", label: "No" },
@@ -627,7 +872,7 @@ function I3Audit_ItemCard({
                     value={answer.has ?? ""}
                     onChange={(has) =>
                         onChange({
-                            ...EMPTY_ANSWER,
+                            ...EMPTY_MISSING_ANSWER,
                             notes: answer.notes,
                             has: has === "" ? null : (has as HaveAnswer),
                         })
@@ -656,103 +901,16 @@ function I3Audit_ItemCard({
                     />
                 )}
 
-                {visible.has("replace") &&
-                    (answer.replace ? (
-                        <div className="flex flex-col gap-4 rounded-lg border border-dashed p-3">
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-sm font-medium">Replacement requested</span>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() =>
-                                        onChange({
-                                            replace: false,
-                                            replaceWith: null,
-                                            wantVariantId: "",
-                                            size: "",
-                                        })
-                                    }
-                                >
-                                    <XIcon /> Cancel
-                                </Button>
-                            </div>
-                            {visible.has("replaceWith") && (
-                                <ChoiceChips
-                                    label={wording.sameOrDifferent}
-                                    options={[
-                                        { value: "same", label: "The same" },
-                                        { value: "different", label: "A different one" },
-                                    ]}
-                                    value={answer.replaceWith ?? ""}
-                                    onChange={(replaceWith) =>
-                                        onChange({
-                                            replaceWith:
-                                                replaceWith === ""
-                                                    ? null
-                                                    : (replaceWith as "same" | "different"),
-                                            wantVariantId: "",
-                                        })
-                                    }
-                                    error={errors.replaceWith}
-                                />
-                            )}
-                            {visible.has("wantVariantId") && (
-                                <ChoiceChips
-                                    label={variantQuestion(template, wording.whichWant)}
-                                    options={variantOptions(template)}
-                                    value={answer.wantVariantId}
-                                    onChange={(wantVariantId) => onChange({ wantVariantId })}
-                                    error={errors.wantVariantId}
-                                />
-                            )}
-                            {visible.has("size") && (
-                                <SizeField
-                                    voice={voice}
-                                    id={`${idPrefix}-size`}
-                                    template={template}
-                                    value={answer.size}
-                                    onChange={(size) => onChange({ size })}
-                                    error={errors.size}
-                                />
-                            )}
-                        </div>
-                    ) : (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="self-start"
-                            onClick={() => onChange({ replace: true })}
-                        >
-                            <RefreshCwIcon /> Need a replacement
-                        </Button>
-                    ))}
-
-                {answer.has === "no" && visible.has("wantVariantId") && (
-                    <>
-                        <ChoiceChips
-                            label={
-                                template.variants.length > 0
-                                    ? variantQuestion(template, wording.whichWant)
-                                    : wording.doNeed
-                            }
-                            options={wantOptions}
-                            value={answer.wantVariantId}
-                            onChange={(wantVariantId) => onChange({ wantVariantId, size: "" })}
-                            error={errors.wantVariantId}
-                        />
-                        {visible.has("size") && (
-                            <SizeField
-                                voice={voice}
-                                id={`${idPrefix}-size`}
-                                template={template}
-                                value={answer.size}
-                                onChange={(size) => onChange({ size })}
-                                error={errors.size}
-                            />
-                        )}
-                    </>
-                )}
+                <I3Audit_NeedFields
+                    voice={voice}
+                    idPrefix={idPrefix}
+                    template={template}
+                    visible={visible}
+                    need={answer.need}
+                    size={answer.size}
+                    errors={errors}
+                    onChange={onChange}
+                />
 
                 <TextField
                     id={`${idPrefix}-notes`}
@@ -760,15 +918,13 @@ function I3Audit_ItemCard({
                     value={answer.notes}
                     onChange={(notes) => onChange({ notes })}
                     placeholder={
-                        otherPicked
+                        visible.has("variantId") && answer.variantId === OTHER_VARIANT
                             ? "Which one? Brand and model"
                             : answer.has === "own"
                               ? wording.ownPlaceholder
                               : answer.has === "unsure"
                                 ? wording.unsurePlaceholder
-                                : held && answer.has === "no"
-                                  ? wording.lostPlaceholder
-                                  : "Condition, or anything else"
+                                : "Condition, or anything else"
                     }
                 />
             </CardContent>

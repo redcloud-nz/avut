@@ -7,7 +7,7 @@ import { addDays } from "date-fns";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotConfiguredError } from "@/lib/errors";
-import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { EMPTY_HELD_ANSWER } from "@/lib/i3-audit-validate";
 import { Roles, type Permissions, type Role } from "@/lib/permissions";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
@@ -136,7 +136,14 @@ describe("i3AuditsRouter", () => {
     };
     /** Has item 1, with a serial D4H doesn't have. */
     const answers: I3AuditResponseData = {
-        held: { "1": { ...EMPTY_ANSWER, has: "yes", serial: "SN-2" } },
+        held: {
+            "1": {
+                ...EMPTY_HELD_ANSWER,
+                check: "not-right",
+                issues: ["serial"],
+                serial: "SN-2",
+            },
+        },
         missing: {},
         extras: [],
         comments: "",

@@ -13,7 +13,7 @@ import "server-only";
 
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { I3AuditTemplateD4H, I3AuditVariantD4H } from "@/lib/i3-audit-differences";
-import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { EMPTY_HELD_ANSWER } from "@/lib/i3-audit-validate";
 import { compareBundle, type BundleRow, type ComparableLine } from "@/lib/i3-bundle-compare";
 import type { ItemQualityResult } from "@/lib/i3-item-quality";
 import type { D4HAccessToken_ServerOnly } from "@/lib/schemas/d4h-access-token";
@@ -22,7 +22,7 @@ import {
     I3AuditHeldItem,
     I3AuditResponseData,
     I3AuditTemplate,
-    type I3AuditAnswerData,
+    type I3AuditHeldAnswerData,
     type I3AuditProblem,
 } from "@/lib/schemas/i3-audit";
 import { I3BundleLine, type I3Bundle, type I3BundleId } from "@/lib/schemas/i3-bundle";
@@ -189,9 +189,9 @@ export function buildI3AuditSnapshot<M extends I3AuditMemberSource>({
                 ];
             }),
         );
-        const held: Record<string, I3AuditAnswerData> = Object.fromEntries(
-            // Unanswered: a pre-ticked "Yes" read as already answered (checkpoint 2).
-            heldItems.map((held) => [held.id, { ...EMPTY_ANSWER, has: null }]),
+        const held: Record<string, I3AuditHeldAnswerData> = Object.fromEntries(
+            // Unanswered: a pre-ticked "Correct" would read as already answered (checkpoint 2).
+            heldItems.map((held) => [held.id, EMPTY_HELD_ANSWER]),
         );
         return {
             member: row.member,

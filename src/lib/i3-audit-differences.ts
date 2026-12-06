@@ -13,7 +13,7 @@
 import * as z from "zod";
 
 import { OTHER_VARIANT } from "@/lib/i3-audit-types";
-import { ANY_VARIANT } from "@/lib/i3-audit-validate";
+import { ANY_VARIANT, holds } from "@/lib/i3-audit-validate";
 import type { D4HTaskKind } from "@/lib/schemas/d4h-task";
 import type { D4HEquipmentListItem } from "@/lib/schemas/d4h/equipment-item";
 import {
@@ -275,8 +275,13 @@ export function diffAnswers(input: I3AuditDiffInput): I3AuditDifference[] {
 
         if (!liveTemplateIds.has(template.id) || !templateD4H[template.id]) {
             const answered =
-                heldOfTemplate.some((held) => (answer.held[held.id]?.has ?? null) !== null) ||
-                (missingAnswer?.has ?? null) !== null;
+                heldOfTemplate.some((held) => {
+                    const heldAnswer = answer.held[held.id];
+                    return (
+                        heldAnswer !== undefined &&
+                        holds({ kind: "held", held, answer: heldAnswer }, template) !== null
+                    );
+                }) || (missingAnswer?.has ?? null) !== null;
             if (answered) {
                 differences.push({
                     key: `unlinked:${template.id}`,
@@ -297,8 +302,9 @@ export function diffAnswers(input: I3AuditDiffInput): I3AuditDifference[] {
             if (!heldAnswer) continue;
             const itemId = Number(held.id);
             const liveItem = liveById.get(itemId);
+            const has = holds({ kind: "held", held, answer: heldAnswer }, template);
 
-            if (heldAnswer.has === "no") {
+            if (has === "no") {
                 // Already gone from the member (moved, deleted, LOST): nothing to fix.
                 if (!liveItem) continue;
                 const base = {
@@ -332,7 +338,7 @@ export function diffAnswers(input: I3AuditDiffInput): I3AuditDifference[] {
                 continue;
             }
 
-            if (heldAnswer.has !== "yes") continue;
+            if (has !== "yes") continue;
 
             if (!liveItem) {
                 differences.push({

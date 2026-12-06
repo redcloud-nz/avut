@@ -13,13 +13,15 @@ import * as z from "zod";
 
 import { csvCell } from "@/lib/csv";
 import { OTHER_VARIANT } from "@/lib/i3-audit-types";
-import { ANY_VARIANT, NO_SIZE, wantsOne } from "@/lib/i3-audit-validate";
-import type {
-    I3AuditAnswerData,
-    I3AuditHeldItem,
-    I3AuditResponseData,
-    I3AuditTemplate,
-} from "@/lib/schemas/i3-audit";
+import {
+    ANY_VARIANT,
+    needReason,
+    needSize,
+    NO_SIZE,
+    visibleFields,
+    type I3AuditRow,
+} from "@/lib/i3-audit-validate";
+import type { I3AuditHeldItem, I3AuditResponseData, I3AuditTemplate } from "@/lib/schemas/i3-audit";
 
 /** One request as the report reads it: who answered, what they were asked, what they said. */
 export type I3AuditNeedsSource = {
@@ -83,19 +85,16 @@ function labelOf(template: I3AuditTemplate, variantId: string): string {
     return template.variants.find((variant) => variant.id === variantId)?.label ?? variantId;
 }
 
-/** Which variant a need is for (decision 2). */
-function needVariantLabel(
-    template: I3AuditTemplate,
-    held: I3AuditHeldItem | null,
-    answer: I3AuditAnswerData,
-): string {
-    if (answer.has === "yes" && answer.replaceWith === "same") {
-        const variantId = held?.variantId ?? (answer.variantId === "" ? null : answer.variantId);
-        return variantId === null ? "Unknown" : labelOf(template, variantId);
-    }
-    // A template with no variants asks no "which one" of a replacement.
-    if (answer.wantVariantId === "") return "—";
-    return labelOf(template, answer.wantVariantId);
+/**
+ * Which variant a need is for: a same-size replacement is for the one they have (the one they
+ * answered when asked, else the record's); any other need names none.
+ */
+function needVariantLabel(template: I3AuditTemplate, row: I3AuditRow): string {
+    if (row.kind !== "held") return "—";
+    const visible = visibleFields(row, template);
+    if (!visible.has("sameSize") || row.answer.sameSize !== true) return "—";
+    const variantId = visible.has("variantId") ? row.answer.variantId : (row.held.variantId ?? "");
+    return variantId === "" ? "Unknown" : labelOf(template, variantId);
 }
 
 /** Every need on the list, sorted by template (stored order), variant, size, then member. */
@@ -103,34 +102,39 @@ function listNeeds({ templates, requests }: I3AuditNeedsInput): Need[] {
     const templateIndex = new Map(templates.map((template, index) => [template.id, index]));
 
     const needs = requests.flatMap(({ memberName, heldItems, submittedData }) => {
-        const answered: {
-            templateId: string;
-            held: I3AuditHeldItem | null;
-            answer: I3AuditAnswerData;
-        }[] = [
+        const answered: { templateId: string; row: I3AuditRow }[] = [
             ...heldItems.flatMap((held) => {
                 const answer = submittedData.held[held.id];
-                return answer ? [{ templateId: held.templateId, held, answer }] : [];
+                return answer
+                    ? [
+                          {
+                              templateId: held.templateId,
+                              row: { kind: "held" as const, held, answer },
+                          },
+                      ]
+                    : [];
             }),
             ...Object.entries(submittedData.missing).map(([templateId, answer]) => ({
                 templateId,
-                held: null,
-                answer,
+                row: { kind: "missing" as const, answer },
             })),
         ];
-        return answered.flatMap(({ templateId, held, answer }): Need[] => {
+        return answered.flatMap(({ templateId, row }): Need[] => {
             const index = templateIndex.get(templateId);
-            if (index === undefined || !wantsOne(answer)) return [];
+            if (index === undefined) return [];
             const template = templates[index];
+            const reason = needReason(row, template);
+            const size = needSize(row, template);
+            if (reason === null || size === null) return [];
             return [
                 {
                     templateIndex: index,
                     template,
-                    variantLabel: needVariantLabel(template, held, answer),
-                    size: answer.size.trim() || NO_SIZE,
+                    variantLabel: needVariantLabel(template, row),
+                    size,
                     memberName,
-                    reason: answer.has === "yes" ? "Replacement" : "Has none",
-                    notes: answer.notes.trim(),
+                    reason,
+                    notes: row.answer.notes.trim(),
                 },
             ];
         });
