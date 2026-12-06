@@ -101,14 +101,13 @@ describe("snapshots", () => {
             id: "harness",
             category: "Rope",
             name: "Harness",
-            variants: [{ id: "avao", label: "Petzl Avao Bod" }],
+            variants: [{ id: "avao", label: "Petzl Avao Bod", size: null }],
             requireSN: true,
-            sized: false,
             sizeOptional: true,
             sizeOptions: [],
         };
         expect(I3AuditTemplate.parse(harness)).toEqual(harness);
-        const gloves = { ...harness, variants: [], requireSN: false, sized: true };
+        const gloves = { ...harness, variants: [], requireSN: false, sizeOptions: ["S", "M"] };
         expect(I3AuditTemplate.parse(gloves)).toEqual(gloves);
     });
 

@@ -52,13 +52,12 @@ export function visibleFields(
             // Same-or-different only means something when there are variants to differ by.
             if (hasVariants) fields.add("replaceWith");
             if (answer.replaceWith === "different" && hasVariants) fields.add("wantVariantId");
-            if ((answer.replaceWith !== null || !hasVariants) && template.sized) fields.add("size");
+            if (answer.replaceWith !== null || !hasVariants) fields.add("size");
         }
     } else if (answer.has === "no" && !template.optional) {
         // An optional item (only some members hold one) asks nothing more of a No.
         fields.add("wantVariantId");
-        if (answer.wantVariantId !== "" && answer.wantVariantId !== NOT_NEEDED && template.sized)
-            fields.add("size");
+        if (answer.wantVariantId !== "" && answer.wantVariantId !== NOT_NEEDED) fields.add("size");
     }
     return fields;
 }

@@ -51,11 +51,15 @@ export const demoProposals: I3AuditProposal[] = [
     },
 ];
 
-/** Variants already carry the size (e.g. "… Sz 07"), so picking one is picking the size. */
+/**
+ * The variants' labels carry the size (e.g. "… Sz 07") but record none, so a need asks an optional
+ * free-text size, as a snapshot of unsized variants would.
+ */
 export const demoTemplates: I3AuditTemplate[] = demoBundle.templates.map((template) => ({
     ...template,
+    variants: template.variants.map((variant) => ({ ...variant, size: null })),
     allowOwn: DEMO_ALLOW_OWN.has(template.name),
-    sized: false,
+    sizeOptional: true,
     sizeOptions: [],
 }));
 

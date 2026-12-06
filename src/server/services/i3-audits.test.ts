@@ -159,7 +159,6 @@ describe("audits", () => {
             name: "Helmet",
             variants: [],
             requireSN: false,
-            sized: true,
             sizeOptional: true,
             sizeOptions: [],
         };
@@ -457,7 +456,6 @@ describe("audits", () => {
             name,
             variants,
             requireSN: false,
-            sized: false,
             sizeOptions: [],
         });
         const held = (id: number, templateId: string, description: string): I3AuditHeldItem => ({
@@ -590,7 +588,7 @@ describe("audits", () => {
                     templates: [
                         template(S.helmet, "Helmet"),
                         template(A.radio, "Radio", [
-                            { id: A.radioVariant, label: "Motorola DP4400" },
+                            { id: A.radioVariant, label: "Motorola DP4400", size: null },
                         ]),
                         template(A.torch, "Torch"),
                     ],

@@ -137,6 +137,8 @@ function cappedRecord<T extends z.ZodType>(value: T, max: number) {
 export const I3AuditVariant = z.object({
     id: z.string(),
     label: z.string(),
+    /** The variant's size, when it has one. */
+    size: z.string().nullable(),
 });
 
 export type I3AuditVariant = z.infer<typeof I3AuditVariant>;
@@ -150,10 +152,9 @@ export const I3AuditTemplate = z.object({
     variants: z.array(I3AuditVariant),
     /** Whether an item of this template must have a serial number. */
     requireSN: z.boolean(),
-    /** The sizes to pick from for a new one; free text when `sized` and empty. */
-    sized: z.boolean(),
-    /** The member may leave the size blank (templates don't record sizes yet). */
+    /** The member may leave the size blank: the template's variants record no sizes. */
     sizeOptional: z.boolean().optional(),
+    /** The sizes to pick from for a new one: its offered variants' sizes. Free text when empty. */
     sizeOptions: z.array(z.string()),
     /** Shown in a free-text size field, e.g. "EU size". */
     sizeHint: z.string().optional(),
@@ -200,7 +201,7 @@ export const I3AuditAnswerData = z.object({
     replaceWith: z.enum(["same", "different"]).nullable(),
     /** The variant they want (replace = different, or has = no), or `NOT_NEEDED` when has = no. */
     wantVariantId: idSchema,
-    /** The size of the one they want, when the template is sized. */
+    /** The size of the one they want. */
     size: z.string().max(I3_AUDIT_SIZE_MAX),
     notes: z.string().max(I3_AUDIT_NOTES_MAX),
 });

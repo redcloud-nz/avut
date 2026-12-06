@@ -496,9 +496,8 @@ describe("i3AuditCampaignsRouter", () => {
             id: T.helmet,
             category: "PPE",
             name: "Helmet",
-            variants: [{ id: T.helmetVariant, label: "Petzl Vertex" }],
+            variants: [{ id: T.helmetVariant, label: "Petzl Vertex", size: null }],
             requireSN: false,
-            sized: false,
             sizeOptional: true,
             sizeOptions: [],
         };
@@ -1119,9 +1118,8 @@ describe("i3AuditCampaignsRouter", () => {
             id: T.helmet,
             category: "PPE",
             name: "Helmet",
-            variants: [{ id: T.helmetVariant, label: "Petzl Vertex" }],
+            variants: [{ id: T.helmetVariant, label: "Petzl Vertex", size: null }],
             requireSN: false,
-            sized: true,
             sizeOptional: true,
             sizeOptions: [],
         };

@@ -37,7 +37,6 @@ const gloves: I3AuditTemplate = {
     name: "Gloves",
     variants: [],
     requireSN: false,
-    sized: true,
     sizeOptional: true,
     sizeOptions: [],
 };

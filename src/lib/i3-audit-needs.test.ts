@@ -21,11 +21,10 @@ const helmet: I3AuditTemplate = {
     category: "PPE",
     name: "Helmet",
     variants: [
-        { id: "vertex", label: "Petzl Vertex" },
-        { id: "strato", label: "Petzl Strato" },
+        { id: "vertex", label: "Petzl Vertex", size: null },
+        { id: "strato", label: "Petzl Strato", size: null },
     ],
     requireSN: false,
-    sized: false,
     sizeOptions: [],
 };
 const gloves: I3AuditTemplate = {
@@ -34,16 +33,14 @@ const gloves: I3AuditTemplate = {
     name: "Gloves",
     variants: [],
     requireSN: false,
-    sized: true,
     sizeOptions: ["S", "M", "L"],
 };
 const boots: I3AuditTemplate = {
     id: "boots",
     category: "PPE",
     name: "Boots",
-    variants: [{ id: "haix", label: "Haix" }],
+    variants: [{ id: "haix", label: "Haix", size: null }],
     requireSN: false,
-    sized: true,
     sizeOptions: [],
 };
 const templates = [helmet, gloves, boots];

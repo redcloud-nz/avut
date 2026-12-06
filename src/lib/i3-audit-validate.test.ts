@@ -23,11 +23,10 @@ const harness: I3AuditTemplate = {
     category: "Rope",
     name: "Harness",
     variants: [
-        { id: "avao", label: "Petzl Avao Bod" },
-        { id: "falcon", label: "Petzl Falcon" },
+        { id: "avao", label: "Petzl Avao Bod", size: null },
+        { id: "falcon", label: "Petzl Falcon", size: null },
     ],
     requireSN: true,
-    sized: true,
     sizeOptions: ["0", "1", "2"],
 };
 
@@ -106,7 +105,7 @@ describe("answerErrors for an officer", () => {
 });
 
 describe("a template with no variants", () => {
-    const lamp = { ...harness, variants: [], requireSN: false, sized: false };
+    const lamp = { ...harness, variants: [], requireSN: false };
     const heldLamp = {
         ...heldComplete,
         templateId: "lamp",
@@ -114,9 +113,11 @@ describe("a template with no variants", () => {
         problems: ["variant" as const],
     };
 
-    it("asks a replacement nothing more: there's nothing to differ by", () => {
+    it("asks a replacement only its size: there's no variant to differ by", () => {
         const answer = { ...EMPTY_ANSWER, has: "yes" as const, replace: true };
-        expect(answerErrors(answer, lamp, heldComplete)).toEqual({});
+        expect(answerErrors(answer, lamp, heldComplete)).toEqual({
+            size: "Please give your size.",
+        });
     });
 
     it("doesn't ask which one they hold, even when the record lacks a brand/model", () => {
@@ -124,14 +125,13 @@ describe("a template with no variants", () => {
     });
 });
 
-describe("a sized template with no variants", () => {
+describe("a template with no variants and no sizes", () => {
     // How a sent I3 audit offers a template with no variants: a free-text size, optional.
     const overall = {
         ...harness,
         id: "overall",
         variants: [],
         requireSN: false,
-        sized: true,
         sizeOptional: true,
         sizeOptions: [],
     };

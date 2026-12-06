@@ -118,7 +118,7 @@ i3-audit-checklist` (stop this worktree's dev server; ask the user to stop their
     still validates before task 4 shows the field.
   - **Done when:** router tests round-trip `size` on create and update, and the update logs it;
     `npm run check` passes.
-- [ ] **2. Sizes in the snapshot.**
+- [x] **2. Sizes in the snapshot.**
   - **Files:** `src/lib/schemas/i3-audit.ts` (`I3AuditVariant`, `I3AuditTemplate`),
     `src/server/services/i3-audit-snapshot.ts` (+ test): `I3AuditVariantSource` and the variant
     reads around lines 268 and 362.

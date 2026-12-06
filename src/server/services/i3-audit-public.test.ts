@@ -47,7 +47,6 @@ const helmet: I3AuditTemplate = {
     name: "Helmet",
     variants: [],
     requireSN: false,
-    sized: true,
     sizeOptional: true,
     sizeOptions: [],
 };
@@ -105,7 +104,7 @@ describe("isI3AuditComplete", () => {
 describe("assertKnownI3AuditVariants", () => {
     const sizedGloves: I3AuditTemplate = {
         ...gloves,
-        variants: [{ id: "nitrile", label: "Nitrile" }],
+        variants: [{ id: "nitrile", label: "Nitrile", size: null }],
     };
     const templates = [helmet, sizedGloves];
     const withGloves = (answer: { wantVariantId: string }): I3AuditResponseData => ({

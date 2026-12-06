@@ -19,12 +19,11 @@ const harness: I3AuditTemplate = {
     category: "Rope",
     name: "Harness",
     variants: [
-        { id: "avao", label: "Petzl Avao" },
-        { id: "falcon", label: "Petzl Falcon" },
-        { id: "nolink", label: "Unlinked variant" },
+        { id: "avao", label: "Petzl Avao", size: null },
+        { id: "falcon", label: "Petzl Falcon", size: null },
+        { id: "nolink", label: "Unlinked variant", size: null },
     ],
     requireSN: true,
-    sized: false,
     sizeOptional: true,
     sizeOptions: [],
 };
@@ -35,7 +34,6 @@ const helmet: I3AuditTemplate = {
     name: "Helmet",
     variants: [],
     requireSN: false,
-    sized: true,
     sizeOptional: true,
     sizeOptions: [],
 };

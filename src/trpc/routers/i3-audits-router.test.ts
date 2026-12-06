@@ -124,7 +124,6 @@ describe("i3AuditsRouter", () => {
         name: "Helmet",
         variants: [],
         requireSN: false,
-        sized: false,
         sizeOptions: [],
     };
     const heldHelmet: I3AuditHeldItem = {
