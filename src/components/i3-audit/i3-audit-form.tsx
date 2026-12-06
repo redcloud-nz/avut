@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { PlusIcon, RefreshCwIcon, Trash2Icon, XIcon } from "lucide-react";
+import { CheckIcon, MessageSquarePlusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { ChoiceChips, TextField } from "@/components/forms/form-fields";
@@ -34,6 +34,7 @@ import {
     EMPTY_MISSING_ANSWER,
     EMPTY_PROPOSAL_ANSWER,
     holds,
+    offeredIssues,
     proposalErrors,
     proposalFit,
     visibleFields,
@@ -41,7 +42,7 @@ import {
     type I3AuditRowField,
     type I3AuditVoice,
 } from "@/lib/i3-audit-validate";
-import type { I3AuditHeldAnswerData } from "@/lib/schemas/i3-audit";
+import type { I3AuditHeldAnswerData, I3AuditIssue } from "@/lib/schemas/i3-audit";
 import { cn } from "@/lib/utils";
 
 import { heldDescription } from "./i3-audit-summary";
@@ -70,16 +71,31 @@ function heldErrors(
     template: I3AuditTemplate,
     voice: I3AuditVoice,
 ): Errors {
-    const errors = answerErrors({ kind: "held", held, answer }, template, voice);
-    // The held row's Yes/No carries both whether it's right and, for No, what's not.
-    if (errors.issues && !errors.check) return { ...errors, check: errors.issues };
-    return errors;
+    return answerErrors({ kind: "held", held, answer }, template, voice);
 }
 
 const PROBLEM_LABELS = {
     serial: "No serial number on our records",
     variant: "No brand or model on our records",
 } as const;
+
+/** The issue chips' text, but "I don't have it", which depends on the voice. */
+const ISSUE_LABELS = {
+    details: "It's a different model or size",
+    serial: "The serial is different",
+    replace: "It needs replacing",
+} as const satisfies Record<Exclude<I3AuditIssue, "not-held">, string>;
+
+/**
+ * The issues after a chip is toggled: "I don't have it" excludes the rest, so choosing it clears
+ * them and choosing another clears it. The schema refuses it beside others, even in a draft.
+ */
+function toggledIssues(prev: I3AuditIssue[], next: I3AuditIssue[]): I3AuditIssue[] {
+    const added = next.filter((issue) => !prev.includes(issue));
+    if (added.includes("not-held")) return ["not-held"];
+    if (added.length > 0) return next.filter((issue) => issue !== "not-held");
+    return next;
+}
 
 /** The form's text that depends on who's filling it in. */
 const WORDING = {
@@ -96,8 +112,11 @@ const WORDING = {
             "Team gear you have that isn't listed above, or something else you need.",
         submit: "Send my answers",
         submitting: "Sending…",
-        stillHave: "Do you still have this?",
+        isRight: "Is this right?",
+        notHeld: "I don't have it",
         have: "Do you have this?",
+        haveOne: "I have one",
+        dontHaveOne: "I don't have one",
         usingOwn: "Using my own",
         whichHave: "Which one do you have?",
         sameOrDifferent: "Same size as you have, or a different one?",
@@ -124,8 +143,11 @@ const WORDING = {
             "Team gear they have that isn't listed above, or something else they need.",
         submit: "Submit audit",
         submitting: "Submitting…",
-        stillHave: "Do they still have this?",
+        isRight: "Is this right?",
+        notHeld: "They don't have it",
         have: "Do they have this?",
+        haveOne: "They have one",
+        dontHaveOne: "They don't have one",
         usingOwn: "Using their own",
         whichHave: "Which one do they have?",
         sameOrDifferent: "Same size as they have, or a different one?",
@@ -148,10 +170,11 @@ type VoiceProps =
 
 /**
  * The form of an I3 audit, filled in by the member or, with `voice="officer"`, by an equipment
- * officer for them. It's in two parts: the items D4H records as issued to the member, and the
- * bundle's items D4H has nothing for. Each asks Have it (Yes, No or Not sure). Yes asks for whatever the record
- * lacks (serial, which variant) and offers a replacement; No asks which variant they want. Then
- * free rows for anything not on the list. Every visible question must be answered to submit.
+ * officer for them. It's in two parts, read as a checklist. Each item D4H records as issued to the
+ * member is Correct (asking only what the record lacks) or Something's not right, which asks what
+ * and then only that issue's details. Each of the bundle's items D4H has nothing for asks whether
+ * they have one (variant, serial) or, if not, whether they need one and the size. Then free rows
+ * for anything not on the list. Every visible question must be answered to submit.
  *
  * Uncontrolled, but seedable and observable: `initialResponse` sets where it starts (a saved
  * draft), and `onChange` hears the whole response after every edit (to autosave it).
@@ -598,13 +621,15 @@ function heldDetail(held: I3AuditHeldItem, template: I3AuditTemplate): string {
 function I3Audit_CardHeader({
     template,
     held,
+    className,
 }: {
     template: I3AuditTemplate;
     held: I3AuditHeldItem | null;
+    className?: string;
 }) {
     return (
-        <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <div className={cn("flex flex-col items-start gap-1", className)}>
+            <div className="flex flex-wrap items-baseline gap-x-2">
                 <h3 className="font-semibold">{template.name}</h3>
                 <span className="text-xs text-muted-foreground">{template.category}</span>
             </div>
@@ -612,7 +637,7 @@ function I3Audit_CardHeader({
                 <p className="text-sm text-muted-foreground">{heldDetail(held, template)}</p>
             )}
             {held?.problems.map((problem) => (
-                <Badge key={problem} variant="warning-outline" className="mt-1">
+                <Badge key={problem} variant="warning-outline">
                     {PROBLEM_LABELS[problem]}
                 </Badge>
             ))}
@@ -671,9 +696,9 @@ function I3Audit_NeedFields({
 }
 
 /**
- * An item D4H records as issued to them. Yes is Correct, unless they ask for a replacement; No is
- * "I don't have it". (Task 5 of `docs/plans/2026-12-06-i3-audit-checklist.md` rebuilds this as the
- * checklist row.)
+ * An item D4H records as issued to them, as a checklist row: ✓ Correct, or Something's not right.
+ * Correct asks only what the record lacks; Something's not right asks what, then each chosen
+ * issue's own fields. Notes sit behind "Add a note" until something's not right.
  */
 function I3Audit_HeldCard({
     voice,
@@ -697,29 +722,119 @@ function I3Audit_HeldCard({
     const visible = visibleFields(row, template);
     const has = holds(row, template);
     const hasError = Object.keys(errors).length > 0;
-    const replacing = visible.has("sameSize");
+    const [noteOpen, setNoteOpen] = useState(false);
+    const showNotes = visible.has("issues") || noteOpen || answer.notes !== "";
+    const issueLabels = { "not-held": wording.notHeld, ...ISSUE_LABELS };
+
+    const setIssues = (next: I3AuditIssue[]) => {
+        const issues = toggledIssues(answer.issues, next);
+        const added = issues.filter((issue) => !answer.issues.includes(issue));
+        onChange({
+            issues,
+            // A different model or serial starts from what D4H records.
+            ...(added.includes("details") && held.variantId ? { variantId: held.variantId } : {}),
+            ...(added.includes("serial") && held.serial ? { serial: held.serial } : {}),
+        });
+    };
 
     return (
-        <Card id={idPrefix} className={cn("scroll-mt-4", hasError && "border-destructive/60")}>
+        <Card
+            id={idPrefix}
+            size="sm"
+            className={cn("scroll-mt-4", hasError && "border-destructive/60")}
+        >
             <CardContent className="flex flex-col gap-4">
-                <I3Audit_CardHeader template={template} held={held} />
+                <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                        <I3Audit_CardHeader
+                            template={template}
+                            held={held}
+                            className="min-w-0 flex-1"
+                        />
+                        <div className="flex items-center gap-1">
+                            {!showNotes && has !== null && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setNoteOpen(true)}
+                                >
+                                    <MessageSquarePlusIcon />
+                                    <span className="sr-only sm:not-sr-only">Add a note</span>
+                                </Button>
+                            )}
+                            <ToggleGroup
+                                type="single"
+                                variant="outline"
+                                value={answer.check ?? ""}
+                                onValueChange={(check) =>
+                                    onChange({
+                                        check:
+                                            check === ""
+                                                ? null
+                                                : (check as NonNullable<
+                                                      I3AuditHeldAnswerData["check"]
+                                                  >),
+                                    })
+                                }
+                                aria-label={wording.isRight}
+                                aria-invalid={errors.check ? true : undefined}
+                                className={cn(
+                                    errors.check && "rounded-lg ring-2 ring-destructive/60",
+                                )}
+                            >
+                                <ToggleGroupItem value="correct" className="px-3">
+                                    <CheckIcon /> Correct
+                                </ToggleGroupItem>
+                                <ToggleGroupItem value="not-right" className="px-3">
+                                    Something&apos;s not right
+                                </ToggleGroupItem>
+                            </ToggleGroup>
+                        </div>
+                    </div>
+                    {errors.check && (
+                        <span className="text-sm text-destructive-foreground">{errors.check}</span>
+                    )}
+                </div>
 
-                <ChoiceChips
-                    label={wording.stillHave}
-                    options={[
-                        { value: "yes", label: "Yes" },
-                        { value: "no", label: "No" },
-                    ]}
-                    value={has ?? ""}
-                    onChange={(value) =>
-                        onChange({
-                            ...EMPTY_HELD_ANSWER,
-                            notes: answer.notes,
-                            ...(value === "yes" && { check: "correct" }),
-                            ...(value === "no" && { check: "not-right", issues: ["not-held"] }),
-                        })
-                    }
-                    error={errors.check}
+                {visible.has("issues") && (
+                    <div className="flex flex-col gap-1.5">
+                        <span className="text-sm font-medium">What&apos;s not right?</span>
+                        <ToggleGroup
+                            type="multiple"
+                            variant="outline"
+                            value={answer.issues}
+                            onValueChange={(next) => setIssues(next as I3AuditIssue[])}
+                            aria-label="What's not right?"
+                            aria-invalid={errors.issues ? true : undefined}
+                            className={cn(
+                                "flex-wrap",
+                                errors.issues && "rounded-lg ring-2 ring-destructive/60",
+                            )}
+                        >
+                            {offeredIssues(template).map((issue) => (
+                                <ToggleGroupItem key={issue} value={issue} className="px-3">
+                                    {issueLabels[issue]}
+                                </ToggleGroupItem>
+                            ))}
+                        </ToggleGroup>
+                        {errors.issues && (
+                            <span className="text-sm text-destructive-foreground">
+                                {errors.issues}
+                            </span>
+                        )}
+                    </div>
+                )}
+
+                <I3Audit_NeedFields
+                    voice={voice}
+                    idPrefix={idPrefix}
+                    template={template}
+                    visible={visible}
+                    need={answer.need}
+                    size={answer.size}
+                    errors={errors}
+                    onChange={onChange}
                 />
 
                 {visible.has("variantId") && (
@@ -743,94 +858,49 @@ function I3Audit_HeldCard({
                     />
                 )}
 
-                {has === "yes" &&
-                    (replacing ? (
-                        <div className="flex flex-col gap-4 rounded-lg border border-dashed p-3">
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-sm font-medium">Replacement requested</span>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() =>
-                                        onChange({
-                                            check: "correct",
-                                            issues: [],
-                                            sameSize: null,
-                                            size: "",
-                                        })
-                                    }
-                                >
-                                    <XIcon /> Cancel
-                                </Button>
-                            </div>
-                            <ChoiceChips
-                                label={wording.sameOrDifferent}
-                                options={[
-                                    { value: "same", label: "The same size" },
-                                    { value: "different", label: "A different size" },
-                                ]}
-                                value={
-                                    answer.sameSize === null
-                                        ? ""
-                                        : answer.sameSize
-                                          ? "same"
-                                          : "different"
-                                }
-                                onChange={(value) =>
-                                    onChange({
-                                        sameSize: value === "" ? null : value === "same",
-                                        size: "",
-                                    })
-                                }
-                                error={errors.sameSize}
-                            />
-                            {visible.has("size") && (
-                                <SizeField
-                                    voice={voice}
-                                    id={`${idPrefix}-size`}
-                                    template={template}
-                                    value={answer.size}
-                                    onChange={(size) => onChange({ size })}
-                                    error={errors.size}
-                                />
-                            )}
-                        </div>
-                    ) : (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="self-start"
-                            onClick={() => onChange({ check: "not-right", issues: ["replace"] })}
-                        >
-                            <RefreshCwIcon /> Need a replacement
-                        </Button>
-                    ))}
+                {visible.has("sameSize") && (
+                    <ChoiceChips
+                        label={wording.sameOrDifferent}
+                        options={[
+                            { value: "same", label: "The same size" },
+                            { value: "different", label: "A different size" },
+                        ]}
+                        value={
+                            answer.sameSize === null ? "" : answer.sameSize ? "same" : "different"
+                        }
+                        onChange={(value) =>
+                            onChange({ sameSize: value === "" ? null : value === "same", size: "" })
+                        }
+                        error={errors.sameSize}
+                    />
+                )}
 
-                <I3Audit_NeedFields
-                    voice={voice}
-                    idPrefix={idPrefix}
-                    template={template}
-                    visible={visible}
-                    need={answer.need}
-                    size={answer.size}
-                    errors={errors}
-                    onChange={onChange}
-                />
+                {visible.has("sameSize") && visible.has("size") && (
+                    <SizeField
+                        voice={voice}
+                        id={`${idPrefix}-size`}
+                        template={template}
+                        value={answer.size}
+                        onChange={(size) => onChange({ size })}
+                        error={errors.size}
+                    />
+                )}
 
-                <TextField
-                    id={`${idPrefix}-notes`}
-                    label="Notes"
-                    value={answer.notes}
-                    onChange={(notes) => onChange({ notes })}
-                    placeholder={
-                        visible.has("variantId") && answer.variantId === OTHER_VARIANT
-                            ? "Which one? Brand and model"
-                            : has === "no"
-                              ? wording.lostPlaceholder
-                              : "Condition, or anything else"
-                    }
-                />
+                {showNotes && (
+                    <TextField
+                        id={`${idPrefix}-notes`}
+                        label="Notes"
+                        value={answer.notes}
+                        onChange={(notes) => onChange({ notes })}
+                        placeholder={
+                            visible.has("variantId") && answer.variantId === OTHER_VARIANT
+                                ? "Which one? Brand and model"
+                                : has === "no"
+                                  ? wording.lostPlaceholder
+                                  : "Condition, or anything else"
+                        }
+                    />
+                )}
             </CardContent>
         </Card>
     );
@@ -857,15 +927,19 @@ function I3Audit_MissingCard({
     const hasError = Object.keys(errors).length > 0;
 
     return (
-        <Card id={idPrefix} className={cn("scroll-mt-4", hasError && "border-destructive/60")}>
+        <Card
+            id={idPrefix}
+            size="sm"
+            className={cn("scroll-mt-4", hasError && "border-destructive/60")}
+        >
             <CardContent className="flex flex-col gap-4">
                 <I3Audit_CardHeader template={template} held={null} />
 
                 <ChoiceChips
                     label={wording.have}
                     options={[
-                        { value: "yes", label: "Yes" },
-                        { value: "no", label: "No" },
+                        { value: "yes", label: wording.haveOne },
+                        { value: "no", label: wording.dontHaveOne },
                         { value: "unsure", label: "Not sure" },
                         ...(template.allowOwn ? [{ value: "own", label: wording.usingOwn }] : []),
                     ]}

@@ -52,22 +52,67 @@ export const demoProposals: I3AuditProposal[] = [
 ];
 
 /**
- * The variants' labels carry the size (e.g. "… Sz 07") but record none, so a need asks an optional
- * free-text size, as a snapshot of unsized variants would.
+ * Templates whose variants the demo gives a size, by name: the end of each variant's label
+ * ("Sz 07" → "7"). Mocked: the exported variants carry no size. The other templates with variants
+ * stay unsized, so the demo shows both ways of asking a size: chips of the variants' sizes, and an
+ * optional typed size.
  */
-export const demoTemplates: I3AuditTemplate[] = demoBundle.templates.map((template) => ({
-    ...template,
-    variants: template.variants.map((variant) => ({ ...variant, size: null })),
-    allowOwn: DEMO_ALLOW_OWN.has(template.name),
-    sizeOptional: true,
-    sizeOptions: [],
-}));
+const DEMO_SIZED = new Set(["Gloves", "NZRT Jacket", "NZRT Overalls", "NZRT Pants", "RT Boots"]);
+
+/** The words every label starts with, so what's left of each is its size. */
+function sharedPrefix(labels: string[]): string {
+    const split = labels.map((label) => label.split(/\s+/));
+    const shortest = Math.min(...split.map((words) => words.length));
+    let count = 0;
+    while (count < shortest - 1 && split.every((words) => words[count] === split[0][count]))
+        count++;
+    return split[0].slice(0, count).join(" ");
+}
+
+/** A variant label's size: what follows the shared prefix, without a dash, parens or leading 0. */
+function sizeOf(label: string, prefix: string): string {
+    return label
+        .slice(prefix.length)
+        .trim()
+        .replace(/^[-–:]\s*/, "")
+        .replace(/^\((.*)\)$/, "$1")
+        .replace(/^0+(?=\d)/, "");
+}
+
+const sizeCollator = new Intl.Collator(undefined, { numeric: true });
+
+/**
+ * The bundle's templates, with sizes on the `DEMO_SIZED` ones' variants. As in a snapshot, a
+ * template's `sizeOptions` are its variants' distinct sizes, sorted naturally, and a size is
+ * optional only when there are none.
+ */
+export const demoTemplates: I3AuditTemplate[] = demoBundle.templates.map((template) => {
+    const prefix = DEMO_SIZED.has(template.name)
+        ? sharedPrefix(template.variants.map(({ label }) => label))
+        : null;
+    const variants = template.variants.map((variant) => ({
+        ...variant,
+        size: prefix === null ? null : sizeOf(variant.label, prefix),
+    }));
+    const sizeOptions = [...new Set(variants.flatMap(({ size }) => (size ? [size] : [])))].toSorted(
+        sizeCollator.compare,
+    );
+    return {
+        ...template,
+        variants,
+        allowOwn: DEMO_ALLOW_OWN.has(template.name),
+        sizeOptional: sizeOptions.length === 0,
+        sizeOptions,
+    };
+});
 
 /**
  * The sample member's "D4H records": every other main-bundle template, plus any that needs a
  * serial, plus the first "might have" one, so every section has items and the serial question can
  * show. The first record with a serial requirement lacks its serial and the first with variants
- * lacks its brand/model, so the demo shows both kinds of follow-up question.
+ * lacks its brand/model, so the demo shows both kinds of record problem. Records with variants
+ * hold a sized one (NZRT Pants) and an unsized one (Respirator), so a same-size replacement reads
+ * a size or "Same as …", and every issue can be raised on one of them.
  */
 export const demoHeldItems: I3AuditHeldItem[] = (() => {
     let serialGapUsed = false;

@@ -169,7 +169,7 @@ i3-audit-checklist` (stop this worktree's dev server; ask the user to stop their
   - **Do:** an optional Size text field in both dialogs, after the name, following their existing
     fields and `docs/patterns/mutation-dialog.md`; the variants list shows the size beside the name.
   - **Done when:** a size can be added, changed and cleared; `npm run check` passes.
-- [ ] **5. Checklist form.** `visual`
+- [x] **5. Checklist form.** `visual`
   - **Files:** `src/components/i3-audit/i3-audit-form.tsx`, `i3-audit-demo-data.ts`,
     `i3-audit-demo.tsx` if it seeds answers.
   - **Do:** split `I3Audit_ItemCard` into a held row and a missing row per decisions 1–3. A held row
