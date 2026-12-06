@@ -155,6 +155,11 @@ export function D4HI3Module_Template_Variants_List({
                                         <TableCell>
                                             <span className="inline-flex items-center gap-1.5">
                                                 {variant.name}
+                                                {variant.size && (
+                                                    <span className="text-muted-foreground">
+                                                        ({variant.size})
+                                                    </span>
+                                                )}
                                                 {flagged && <D4HI3Module_OtherRecords_Marker />}
                                             </span>
                                         </TableCell>

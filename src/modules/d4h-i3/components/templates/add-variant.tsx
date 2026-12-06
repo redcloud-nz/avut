@@ -153,6 +153,27 @@ export function D4HI3Module_Template_AddVariant_Dialog({ template }: { template:
                                 )}
                             />
                             <Controller
+                                name="size"
+                                control={form.control}
+                                render={({ field, fieldState }) => (
+                                    <Field data-invalid={fieldState.invalid}>
+                                        <FieldLabel htmlFor={`${formId}-size`}>
+                                            Size (optional)
+                                        </FieldLabel>
+                                        <Input
+                                            id={`${formId}-size`}
+                                            autoComplete="off"
+                                            aria-invalid={fieldState.invalid}
+                                            {...field}
+                                            value={field.value ?? ""}
+                                        />
+                                        {fieldState.error && (
+                                            <FieldError errors={[fieldState.error]} />
+                                        )}
+                                    </Field>
+                                )}
+                            />
+                            <Controller
                                 control={form.control}
                                 name="d4h.brandId"
                                 render={({ field, fieldState }) => (

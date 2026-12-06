@@ -163,7 +163,7 @@ i3-audit-checklist` (stop this worktree's dev server; ask the user to stop their
 
 ### Group B — the form (visual; checkpoint)
 
-- [ ] **4. Variant size in the template pages.** `visual` `mechanical`
+- [x] **4. Variant size in the template pages.** `visual` `mechanical`
   - **Files:** `src/modules/d4h-i3/components/templates/add-variant.tsx`, `update-variant.tsx`,
     `template-variants.tsx`.
   - **Do:** an optional Size text field in both dialogs, after the name, following their existing
@@ -237,3 +237,10 @@ Variant dialogs would change.
 ## Parked
 
 (none yet)
+
+## Review notes
+
+- Group A: `needVariantLabel` (`i3-audit-needs.ts`) and the summary's Needs both copy `needSize`'s same-size branch. Task 7 drops the needs one; task 8 drops the summary's variant column (Item, Size, Why), so no copy remains. Check both are gone.
+- Group A: delete the unused `export { NO_SIZE }` re-export in `i3-audit-needs.ts`.
+- Group A: make `I3AuditTemplate.sizeOptional` a required `z.boolean()` (every producer sets it).
+- Group A: add an "updates a template with no D4H link" test beside the variant one in `i3-router.test.ts`.
