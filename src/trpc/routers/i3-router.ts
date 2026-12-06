@@ -442,9 +442,10 @@ export const i3Router = createTrpcRouter({
                                       },
                                   },
                               }
-                            : {
-                                  delete: true,
-                              },
+                            : // Deleting a link that doesn't exist throws.
+                              existing.d4h
+                              ? { delete: true }
+                              : undefined,
                     },
                     include: { d4h: true },
                 }),
@@ -503,9 +504,10 @@ export const i3Router = createTrpcRouter({
                                       },
                                   },
                               }
-                            : {
-                                  delete: true,
-                              },
+                            : // Deleting a link that doesn't exist throws.
+                              existing.d4h
+                              ? { delete: true }
+                              : undefined,
                     },
                     include: { d4h: true },
                 }),

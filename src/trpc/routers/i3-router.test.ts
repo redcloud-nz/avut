@@ -328,6 +328,25 @@ describe("i3Router.createTemplateVariant / updateTemplateVariant", () => {
             { type: "obj_mod", path: ["size"], prev: "9", curr: "10" },
         ]);
     });
+
+    it("updates a variant with no D4H link", async () => {
+        const { created } = await makeCaller().createTemplateVariant({
+            organizationId: T.org,
+            templateId: T.template,
+            variantId: I3TemplateVariantId.create(),
+            create: { name: "Unlinked", size: null, d4h: null },
+        });
+
+        const { updated } = await makeCaller().updateTemplateVariant({
+            organizationId: T.org,
+            templateId: T.template,
+            variantId: created.id,
+            update: { name: "Unlinked", size: "L", d4h: null },
+        });
+
+        expect(updated.size).toBe("L");
+        expect(updated.d4h).toBeNull();
+    });
 });
 
 describe("i3Router.listTemplates", () => {
