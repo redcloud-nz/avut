@@ -55,6 +55,7 @@ export function D4HI3Module_Template_AddVariant_Dialog({ template }: { template:
         resolver: zodResolver(I3TemplateVariant.modifiableSchema),
         defaultValues: {
             name: "",
+            size: null,
             d4h: {
                 brandId: 0,
                 brandTitle: "",

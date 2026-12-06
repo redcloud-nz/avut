@@ -12,6 +12,7 @@ import { ForbiddenError } from "@/lib/errors";
 import { nanoId16 } from "@/lib/id";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import { I3TemplateId } from "@/lib/schemas/i3-template";
+import { I3TemplateVariantId } from "@/lib/schemas/i3-template-variant";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { UserId } from "@/lib/schemas/user";
 import { fetchD4HWhoami, getD4HTokenMetadata } from "@/server/d4h-api/client";
@@ -251,6 +252,81 @@ describe("i3Router.deleteTemplate / recoverTemplate", () => {
             where: { objectType: "I3Template", objectId: created.id, action: "Recover" },
         });
         expect(entries).toHaveLength(1);
+    });
+});
+
+describe("i3Router.createTemplateVariant / updateTemplateVariant", () => {
+    const T = { org: OrganizationId.create(), template: I3TemplateId.create(), user: nanoId16() };
+    const db = createMockPrisma();
+
+    beforeAll(async () => {
+        await db.organization.create({
+            data: { id: T.org, name: "Acme", slug: "acme", createdAt: new Date() },
+        });
+        await db.i3Template.create({
+            data: { id: T.template, organizationId: T.org, name: "Boots", description: "" },
+        });
+    });
+
+    function makeCaller() {
+        return i3Router.createCaller(
+            createAuthenticatedMockContext({
+                user: { id: T.user },
+                permissions: { organization: ["view"], i3Template: ["update"] },
+                prisma: db,
+            }),
+        );
+    }
+
+    const d4h = { brandId: 1, brandTitle: "Acme", modelId: 2, modelTitle: "Boot" };
+
+    async function createVariant(name: string, size: string | null) {
+        const { created } = await makeCaller().createTemplateVariant({
+            organizationId: T.org,
+            templateId: T.template,
+            variantId: I3TemplateVariantId.create(),
+            create: { name, size, d4h },
+        });
+        return created;
+    }
+
+    it("stores the size on create", async () => {
+        const created = await createVariant("Size 12", "12");
+
+        expect(created.size).toBe("12");
+        const row = await db.i3TemplateVariant.findUnique({ where: { id: created.id } });
+        expect(row?.size).toBe("12");
+    });
+
+    it("stores a blank size as null", async () => {
+        const created = await createVariant("Unsized", "  ");
+
+        expect(created.size).toBeNull();
+        const row = await db.i3TemplateVariant.findUnique({ where: { id: created.id } });
+        expect(row?.size).toBeNull();
+    });
+
+    it("updates the size and logs the change", async () => {
+        const created = await createVariant("Size 9", "9");
+
+        const { updated } = await makeCaller().updateTemplateVariant({
+            organizationId: T.org,
+            templateId: T.template,
+            variantId: created.id,
+            update: { name: "Size 9", size: "10", d4h },
+        });
+
+        expect(updated.size).toBe("10");
+        const row = await db.i3TemplateVariant.findUnique({ where: { id: created.id } });
+        expect(row?.size).toBe("10");
+
+        const entries = await db.logEntry.findMany({
+            where: { objectType: "I3TemplateVariant", objectId: created.id, action: "Update" },
+        });
+        expect(entries).toHaveLength(1);
+        expect(entries[0].changes).toEqual([
+            { type: "obj_mod", path: ["size"], prev: "9", curr: "10" },
+        ]);
     });
 });
 

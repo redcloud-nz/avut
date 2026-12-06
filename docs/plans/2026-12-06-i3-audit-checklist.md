@@ -104,7 +104,7 @@ interprets `check`, `issues` or `has` itself:
 
 ### Group A — data layer
 
-- [ ] **1. Variant size.**
+- [x] **1. Variant size.**
   - **Files:** `prisma/schema.prisma`, a new migration, `src/lib/schemas/i3-template-variant.ts`,
     `src/trpc/routers/i3-router.ts` (`createTemplateVariant`, `updateTemplateVariant`) and
     `i3-router.test.ts`, `src/modules/d4h-i3/components/templates/add-variant.tsx` (defaults only).

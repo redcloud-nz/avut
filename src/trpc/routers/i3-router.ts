@@ -101,6 +101,7 @@ export const i3Router = createTrpcRouter({
                         id: variantId,
                         templateId: templateId,
                         name: create.name,
+                        size: create.size,
                         d4h: create.d4h
                             ? {
                                   create: {
@@ -490,6 +491,7 @@ export const i3Router = createTrpcRouter({
                     where: { id: variantId },
                     data: {
                         name: update.name,
+                        size: update.size,
                         d4h: update.d4h
                             ? {
                                   upsert: {
