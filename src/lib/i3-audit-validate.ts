@@ -89,6 +89,19 @@ export const NO_SIZE = "No size given";
 /** The size of a same-size replacement for what they said is Other. */
 export const SAME_SIZE_OTHER = "Same size (see notes)";
 
+/**
+ * Whether a need asks for a size: the template has sizes to pick from, or it has variants whose
+ * sizes just aren't recorded yet. A template with no variants (a whistle) asks none.
+ */
+export function comesInSizes(template: I3AuditTemplate): boolean {
+    return template.sizeOptions.length > 0 || template.variants.length > 0;
+}
+
+/** Whether a size the form asks for must be given: only when there are sizes to pick from. */
+export function sizeRequired(template: I3AuditTemplate): boolean {
+    return template.sizeOptions.length > 0;
+}
+
 export const EMPTY_HELD_ANSWER: I3AuditHeldAnswerData = {
     check: null,
     issues: [],
@@ -152,7 +165,7 @@ export function visibleFields(row: I3AuditRow, template: I3AuditTemplate): Set<I
         } else if (answer.has === "no" && !template.optional) {
             // An optional item (only some members hold one) asks nothing more of a No.
             fields.add("need");
-            if (answer.need === true) fields.add("size");
+            if (answer.need === true && comesInSizes(template)) fields.add("size");
         }
         return fields;
     }
@@ -165,7 +178,7 @@ export function visibleFields(row: I3AuditRow, template: I3AuditTemplate): Set<I
     if (issues.includes("not-held")) {
         if (!template.optional) {
             fields.add("need");
-            if (answer.need === true) fields.add("size");
+            if (answer.need === true && comesInSizes(template)) fields.add("size");
         }
         return fields;
     }
@@ -173,7 +186,7 @@ export function visibleFields(row: I3AuditRow, template: I3AuditTemplate): Set<I
     if (hasVariants && (held.problems.includes("variant") || issues.includes("details")))
         fields.add("variantId");
     if (held.problems.includes("serial") || issues.includes("serial")) fields.add("serial");
-    if (issues.includes("replace")) {
+    if (issues.includes("replace") && comesInSizes(template)) {
         fields.add("sameSize");
         if (answer.sameSize === false) fields.add("size");
     }
@@ -202,8 +215,26 @@ export function answerErrors(
         errors.variantId = `Please pick which one ${they} have.`;
     if (visible.has("serial") && answer.serial.trim() === "")
         errors.serial = "Please add the serial number.";
+    if (row.kind === "held") {
+        // A different serial or model left at what D4H records would quietly say nothing.
+        const issues = issuesOf(row.answer, template);
+        const unchanged = "That's the same as our records. Change it, or untick this.";
+        if (
+            issues.includes("serial") &&
+            row.held.serial !== null &&
+            answer.serial.trim() !== "" &&
+            answer.serial.trim() === row.held.serial.trim()
+        )
+            errors.serial = unchanged;
+        if (
+            issues.includes("details") &&
+            row.held.variantId !== null &&
+            answer.variantId === row.held.variantId
+        )
+            errors.variantId = unchanged;
+    }
     if (visible.has("need") && answer.need === null) errors.need = `Do ${they} need one?`;
-    if (visible.has("size") && !template.sizeOptional && answer.size.trim() === "")
+    if (visible.has("size") && sizeRequired(template) && answer.size.trim() === "")
         errors.size = `Please give ${their} size.`;
     return errors;
 }
@@ -238,7 +269,7 @@ export function wantsOne(row: I3AuditRow, template: I3AuditTemplate): boolean {
  * The size a row's need is for, or null when it needs nothing (decision 5). A replacement in the
  * same size takes the size of the variant they have: the one they answered when they were asked,
  * else the record's. With no size there, it reads "Same as" that variant, or the held description.
- * Any other need reads its typed size, or `NO_SIZE` when blank.
+ * Any other need reads its typed size, or `NO_SIZE` when blank or the template has no sizes.
  */
 export function needSize(row: I3AuditRow, template: I3AuditTemplate): string | null {
     if (!wantsOne(row, template)) return null;

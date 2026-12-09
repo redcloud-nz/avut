@@ -127,6 +127,24 @@ describe("the checklist answer", () => {
             });
         });
 
+        it("refuses a different serial or model left at what D4H records", () => {
+            const same = "That's the same as our records. Change it, or untick this.";
+            const unchanged = heldRow({
+                check: "not-right",
+                issues: ["details", "serial"],
+                serial: " X1 ",
+                variantId: "avao",
+            });
+            expect(answerErrors(unchanged, harness)).toEqual({ serial: same, variantId: same });
+            const changed = heldRow({
+                check: "not-right",
+                issues: ["details", "serial"],
+                serial: "X2",
+                variantId: "falcon",
+            });
+            expect(answerErrors(changed, harness)).toEqual({});
+        });
+
         it("asks I don't have it whether they need one, then a size", () => {
             const notHeld = heldRow({ check: "not-right", issues: ["not-held"] }, heldNoSerial);
             expect(answerErrors(notHeld, harness, "officer")).toEqual({
@@ -136,6 +154,27 @@ describe("the checklist answer", () => {
             expect(answerErrors(needs, harness)).toEqual({ size: "Please give your size." });
             const doesnt = { ...notHeld, answer: { ...notHeld.answer, need: false } };
             expect(answerErrors(doesnt, harness)).toEqual({});
+        });
+
+        it("asks no size of a template with no variants", () => {
+            const whistle = { ...harness, variants: [], sizeOptions: [], requireSN: false };
+            const needs = heldRow({ check: "not-right", issues: ["not-held"], need: true });
+            expect(visibleFields(needs, whistle).has("size")).toBe(false);
+            expect(answerErrors(needs, whistle)).toEqual({});
+            const replace = heldRow({ check: "not-right", issues: ["replace"] });
+            expect(visibleFields(replace, whistle).has("sameSize")).toBe(false);
+            expect(answerErrors(replace, whistle)).toEqual({});
+            expect(needSize(replace, whistle)).toBe(NO_SIZE);
+            const missing = missingRow({ has: "no", need: true, size: "L" });
+            expect(visibleFields(missing, whistle).has("size")).toBe(false);
+            expect(needSize(missing, whistle)).toBe(NO_SIZE);
+        });
+
+        it("asks an optional size of variants with no sizes recorded", () => {
+            const respirator = { ...harness, sizeOptions: [] };
+            const needs = heldRow({ check: "not-right", issues: ["not-held"], need: true });
+            expect(visibleFields(needs, respirator).has("size")).toBe(true);
+            expect(answerErrors(needs, respirator)).toEqual({});
         });
 
         it("doesn't offer a different model without variants", () => {
@@ -161,7 +200,7 @@ describe("the checklist answer", () => {
             expect(Object.keys(answerErrors(missingRow({ has: "no" }), harness))).toEqual(["need"]);
             const needs = missingRow({ has: "no", need: true });
             expect(Object.keys(answerErrors(needs, harness))).toEqual(["size"]);
-            const optionalSize = { ...harness, sizeOptional: true, sizeOptions: [] };
+            const optionalSize = { ...harness, sizeOptions: [] };
             expect(answerErrors(needs, optionalSize)).toEqual({});
         });
 

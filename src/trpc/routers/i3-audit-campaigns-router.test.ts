@@ -498,7 +498,6 @@ describe("i3AuditCampaignsRouter", () => {
             name: "Helmet",
             variants: [{ id: T.helmetVariant, label: "Petzl Vertex", size: null }],
             requireSN: false,
-            sizeOptional: true,
             sizeOptions: [],
         };
         const heldItem: I3AuditHeldItem = {
@@ -1120,7 +1119,6 @@ describe("i3AuditCampaignsRouter", () => {
             name: "Helmet",
             variants: [{ id: T.helmetVariant, label: "Petzl Vertex", size: null }],
             requireSN: false,
-            sizeOptional: true,
             sizeOptions: [],
         };
         /** Has none, needs one in M. */

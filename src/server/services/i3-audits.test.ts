@@ -159,7 +159,6 @@ describe("audits", () => {
             name: "Helmet",
             variants: [],
             requireSN: false,
-            sizeOptional: true,
             sizeOptions: [],
         };
         /** A stored template whose I3 template has since been deleted. */

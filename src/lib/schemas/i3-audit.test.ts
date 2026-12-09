@@ -163,7 +163,6 @@ describe("snapshots", () => {
             name: "Harness",
             variants: [{ id: "avao", label: "Petzl Avao Bod", size: null }],
             requireSN: true,
-            sizeOptional: true,
             sizeOptions: [],
         };
         expect(I3AuditTemplate.parse(harness)).toEqual(harness);

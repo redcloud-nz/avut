@@ -29,7 +29,6 @@ const harness: I3AuditTemplate = {
         { id: "nolink", label: "Unlinked variant", size: null },
     ],
     requireSN: true,
-    sizeOptional: true,
     sizeOptions: [],
 };
 
@@ -39,7 +38,6 @@ const helmet: I3AuditTemplate = {
     name: "Helmet",
     variants: [],
     requireSN: false,
-    sizeOptional: true,
     sizeOptions: [],
 };
 

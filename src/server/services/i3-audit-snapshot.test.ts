@@ -156,7 +156,6 @@ describe("buildI3AuditSnapshot", () => {
                     { id: "falcon", label: "Petzl Falcon", size: null },
                 ],
                 requireSN: true,
-                sizeOptional: true,
                 sizeOptions: [],
             },
             {
@@ -165,7 +164,6 @@ describe("buildI3AuditSnapshot", () => {
                 name: "Gloves",
                 variants: [],
                 requireSN: false,
-                sizeOptional: true,
                 sizeOptions: [],
             },
         ]);
@@ -173,7 +171,7 @@ describe("buildI3AuditSnapshot", () => {
         expect(templates[0]).not.toHaveProperty("optional");
     });
 
-    it("offers the distinct sizes of the offered variants, sorted naturally, and requires one", () => {
+    it("offers the distinct sizes of the offered variants, in list order, and requires one", () => {
         const sizes: Record<string, string | null> = {
             avao: "10",
             falcon: "8",
@@ -217,8 +215,8 @@ describe("buildI3AuditSnapshot", () => {
             { id: "avao-any", label: "Petzl Avao Any", size: null },
             { id: "falcon", label: "Petzl Falcon", size: "8" },
         ]);
-        expect(templates[0].sizeOptions).toEqual(["8", "10"]);
-        expect(templates[0].sizeOptional).toBe(false);
+        // The variants' order as given (avao, falcon, avao-8), not the chips' name order.
+        expect(templates[0].sizeOptions).toEqual(["10", "8"]);
     });
 
     it("lists each counted item, matching a variant on brand and model, with its serial", () => {
@@ -404,7 +402,6 @@ describe("snapshotCampaignMembers", () => {
         name: "Helmet",
         variants: [],
         requireSN: false,
-        sizeOptional: true,
         sizeOptions: [],
     };
     /** A stored template whose I3 template has since been deleted. */

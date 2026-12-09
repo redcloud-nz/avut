@@ -152,8 +152,6 @@ export const I3AuditTemplate = z.object({
     variants: z.array(I3AuditVariant),
     /** Whether an item of this template must have a serial number. */
     requireSN: z.boolean(),
-    /** The member may leave the size blank: the template's variants record no sizes. */
-    sizeOptional: z.boolean().optional(),
     /** The sizes to pick from for a new one: its offered variants' sizes. Free text when empty. */
     sizeOptions: z.array(z.string()),
     /** Shown in a free-text size field, e.g. "EU size". */

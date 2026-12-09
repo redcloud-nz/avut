@@ -37,6 +37,7 @@ import {
     offeredIssues,
     proposalErrors,
     proposalFit,
+    sizeRequired,
     visibleFields,
     type I3AuditMissingRow,
     type I3AuditRowField,
@@ -722,8 +723,8 @@ function I3Audit_HeldCard({
     const visible = visibleFields(row, template);
     const has = holds(row, template);
     const hasError = Object.keys(errors).length > 0;
-    const [noteOpen, setNoteOpen] = useState(false);
-    const showNotes = visible.has("issues") || noteOpen || answer.notes !== "";
+    const note = useNoteToggle(answer.notes);
+    const showNotes = visible.has("issues") || note.open;
     const issueLabels = { "not-held": wording.notHeld, ...ISSUE_LABELS };
 
     const setIssues = (next: I3AuditIssue[]) => {
@@ -731,9 +732,14 @@ function I3Audit_HeldCard({
         const added = issues.filter((issue) => !answer.issues.includes(issue));
         onChange({
             issues,
-            // A different model or serial starts from what D4H records.
-            ...(added.includes("details") && held.variantId ? { variantId: held.variantId } : {}),
-            ...(added.includes("serial") && held.serial ? { serial: held.serial } : {}),
+            // A different model or serial starts from what D4H records, unless they've already
+            // given one.
+            ...(added.includes("details") && held.variantId && answer.variantId === ""
+                ? { variantId: held.variantId }
+                : {}),
+            ...(added.includes("serial") && held.serial && answer.serial === ""
+                ? { serial: held.serial }
+                : {}),
         });
     };
 
@@ -753,15 +759,7 @@ function I3Audit_HeldCard({
                         />
                         <div className="flex items-center gap-1">
                             {!showNotes && has !== null && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setNoteOpen(true)}
-                                >
-                                    <MessageSquarePlusIcon />
-                                    <span className="sr-only sm:not-sr-only">Add a note</span>
-                                </Button>
+                                <I3Audit_AddNoteButton onClick={note.reveal} />
                             )}
                             <ToggleGroup
                                 type="single"
@@ -892,6 +890,7 @@ function I3Audit_HeldCard({
                         label="Notes"
                         value={answer.notes}
                         onChange={(notes) => onChange({ notes })}
+                        autoFocus={note.focus}
                         placeholder={
                             visible.has("variantId") && answer.variantId === OTHER_VARIANT
                                 ? "Which one? Brand and model"
@@ -925,6 +924,13 @@ function I3Audit_MissingCard({
     const wording = WORDING[voice];
     const visible = visibleFields(missingRow(answer), template);
     const hasError = Object.keys(errors).length > 0;
+    const note = useNoteToggle(answer.notes);
+    // Not sure, Using my own and Other each ask for a word of explanation.
+    const showNotes =
+        note.open ||
+        answer.has === "unsure" ||
+        answer.has === "own" ||
+        (visible.has("variantId") && answer.variantId === OTHER_VARIANT);
 
     return (
         <Card
@@ -933,7 +939,16 @@ function I3Audit_MissingCard({
             className={cn("scroll-mt-4", hasError && "border-destructive/60")}
         >
             <CardContent className="flex flex-col gap-4">
-                <I3Audit_CardHeader template={template} held={null} />
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <I3Audit_CardHeader
+                        template={template}
+                        held={null}
+                        className="min-w-0 flex-1"
+                    />
+                    {!showNotes && answer.has !== null && (
+                        <I3Audit_AddNoteButton onClick={note.reveal} />
+                    )}
+                </div>
 
                 <ChoiceChips
                     label={wording.have}
@@ -986,23 +1001,53 @@ function I3Audit_MissingCard({
                     onChange={onChange}
                 />
 
-                <TextField
-                    id={`${idPrefix}-notes`}
-                    label="Notes"
-                    value={answer.notes}
-                    onChange={(notes) => onChange({ notes })}
-                    placeholder={
-                        visible.has("variantId") && answer.variantId === OTHER_VARIANT
-                            ? "Which one? Brand and model"
-                            : answer.has === "own"
-                              ? wording.ownPlaceholder
-                              : answer.has === "unsure"
-                                ? wording.unsurePlaceholder
-                                : "Condition, or anything else"
-                    }
-                />
+                {showNotes && (
+                    <TextField
+                        id={`${idPrefix}-notes`}
+                        label="Notes"
+                        value={answer.notes}
+                        onChange={(notes) => onChange({ notes })}
+                        autoFocus={note.focus}
+                        placeholder={
+                            visible.has("variantId") && answer.variantId === OTHER_VARIANT
+                                ? "Which one? Brand and model"
+                                : answer.has === "own"
+                                  ? wording.ownPlaceholder
+                                  : answer.has === "unsure"
+                                    ? wording.unsurePlaceholder
+                                    : "Condition, or anything else"
+                        }
+                    />
+                )}
             </CardContent>
         </Card>
+    );
+}
+
+/**
+ * Whether a row's Notes field is open: from the start when it already has notes, or once "Add a
+ * note" is pressed (which also focuses it). Stays open if the notes are then cleared, so the field
+ * isn't pulled away mid-edit.
+ */
+function useNoteToggle(notes: string) {
+    const [open, setOpen] = useState(() => notes !== "");
+    const [focus, setFocus] = useState(false);
+    return {
+        open,
+        focus,
+        reveal: () => {
+            setOpen(true);
+            setFocus(true);
+        },
+    };
+}
+
+function I3Audit_AddNoteButton({ onClick }: { onClick: () => void }) {
+    return (
+        <Button type="button" variant="ghost" size="sm" onClick={onClick}>
+            <MessageSquarePlusIcon />
+            <span className="sr-only sm:not-sr-only">Add a note</span>
+        </Button>
     );
 }
 
@@ -1021,7 +1066,7 @@ function SizeField({
     onChange: (value: string) => void;
     error?: string;
 }) {
-    const label = template.sizeOptional ? "Size (optional)" : "Size";
+    const label = sizeRequired(template) ? "Size" : "Size (optional)";
     if (template.sizeOptions.length === 0) {
         return (
             <TextField

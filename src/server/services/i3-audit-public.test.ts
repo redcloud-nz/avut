@@ -47,7 +47,6 @@ const helmet: I3AuditTemplate = {
     name: "Helmet",
     variants: [],
     requireSN: false,
-    sizeOptional: true,
     sizeOptions: [],
 };
 

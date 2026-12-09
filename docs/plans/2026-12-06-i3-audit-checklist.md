@@ -69,6 +69,11 @@ procedures already carry `i3Template: ["update"]` and `ctx.logEvent`.
    (`I3AuditForm` and `I3StandaloneAuditForm` in `src/lib/forms.ts`). Each run on a shared DB is the user's, or needs
    their go-ahead that time.
 10. The demo's "Using my own" stays demo-only, on missing rows only.
+11. A template "comes in sizes" (`comesInSizes`) when it has size options or any variants. One
+    with no variants (a whistle) asks no size and no "same size or different?": its need reads
+    `NO_SIZE`. A size is required only when there are options to pick from (`sizeRequired`).
+    Both are worked out from the snapshot's template, so there's no `sizeOptional` field and no
+    migration. Added at the first visual checkpoint.
 
 ## The new answer
 
@@ -242,5 +247,9 @@ Variant dialogs would change.
 
 - Group A: `needVariantLabel` (`i3-audit-needs.ts`) and the summary's Needs both copy `needSize`'s same-size branch. Task 7 drops the needs one; task 8 drops the summary's variant column (Item, Size, Why), so no copy remains. Check both are gone.
 - Group A: delete the unused `export { NO_SIZE }` re-export in `i3-audit-needs.ts`.
-- Group A: make `I3AuditTemplate.sizeOptional` a required `z.boolean()` (every producer sets it).
+- ~~Group A: make `I3AuditTemplate.sizeOptional` a required `z.boolean()`.~~ Done another way at the visual checkpoint: the field is gone, replaced by `comesInSizes` and `sizeRequired` (`i3-audit-validate.ts`).
 - Group A: add an "updates a template with no D4H link" test beside the variant one in `i3-router.test.ts`.
+- Group B: Notes on a Correct row unmounts mid-edit when cleared (seed `noteOpen` from `answer.notes !== ""`, drop that term from `showNotes`); focus the notes field after "Add a note".
+- Group B: prefill `variantId`/`serial` from D4H only when the field is empty, so re-ticking an issue keeps what they typed.
+- Group B: a `multiple` mode for `ChoiceChips` in place of the hand-rolled "What's not right?" group; link chip-group errors with `aria-describedby` (in `ChoiceChips` too).
+- Group B: comment the demo's `sharedPrefix`/`sizeOf` as twins of `commonVariantPrefix`/`chipText`.

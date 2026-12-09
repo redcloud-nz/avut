@@ -83,9 +83,11 @@ function problemsOf(quality: ItemQualityResult): I3AuditProblem[] {
     return problems;
 }
 
-const sizeCollator = new Intl.Collator(undefined, { numeric: true });
-
-/** The distinct sizes of a template's offered variants, sorted naturally ("8" before "10"). */
+/**
+ * The distinct sizes of a template's offered variants, in the order the variants are listed (the
+ * order they were added: an officer adds them smallest to largest, which no sort of the text gets
+ * right for "S, M, L, XL").
+ */
 function sizeOptionsOf(variants: readonly I3AuditVariantSource[]): string[] {
     const sizes = new Set(
         variants.flatMap((variant) => {
@@ -93,7 +95,7 @@ function sizeOptionsOf(variants: readonly I3AuditVariantSource[]): string[] {
             return size ? [size] : [];
         }),
     );
-    return [...sizes].toSorted(sizeCollator.compare);
+    return [...sizes];
 }
 
 /** Brand and model, when D4H has them, otherwise the item's ref. */
@@ -110,8 +112,8 @@ function describeItem(item: D4HEquipmentListItem): string {
  * - **Templates:** one per comparable line, in the comparison's order. A template offers the
  *   variants that have a D4H record and fit the team (`fittingVariantIds`), labelled with their
  *   name and carrying their size. Its `sizeOptions` are the distinct sizes of those variants,
- *   sorted naturally; with none, a need asks for a free-text size, which may be left blank
- *   (`sizeOptional`).
+ *   in list order (`variants` must come oldest first). With none, a need for a template with
+ *   variants asks for a free-text size, which may be left blank (`comesInSizes`, `sizeRequired`).
  * - **Held items:** one per counted item (LOST items don't count) of each held line, each item
  *   once, under the first line it matches. Its `variantId` is the variant whose D4H brand and model
  *   both equal the item's, when that variant is offered; otherwise `null`. A match that isn't
@@ -141,7 +143,9 @@ export function buildI3AuditSnapshot<M extends I3AuditMemberSource>({
     );
 
     const templates = columns.map((column, index): I3AuditTemplate => {
-        const sizeOptions = sizeOptionsOf(offered[index]);
+        // `variants` comes in list order; `offered` is sorted by name for the chips.
+        const offeredIds = new Set(offered[index].map((variant) => variant.id));
+        const sizeOptions = sizeOptionsOf(variants.filter((variant) => offeredIds.has(variant.id)));
         return {
             id: column.template.id,
             category: column.template.d4h.categoryTitle,
@@ -152,7 +156,6 @@ export function buildI3AuditSnapshot<M extends I3AuditMemberSource>({
                 size: variant.size,
             })),
             requireSN: column.template.d4h.requireSN,
-            sizeOptional: sizeOptions.length === 0,
             sizeOptions,
         };
     });
@@ -289,6 +292,7 @@ export async function snapshotTemplates(
         ctx.prisma.i3TemplateVariant.findMany({
             where: { templateId: { in: lines.map((line) => line.template.id) } },
             include: { d4h: true },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         }),
         I3Templates.listFitsForD4HTeam(ctx, { accessToken, teamId: d4hTeamId }),
     ]);
@@ -380,7 +384,13 @@ export async function snapshotCampaignMembers<M extends I3AuditMemberSource>(
                 id: { in: templates.map((template) => template.id) },
                 organizationId: ctx.organizationId,
             },
-            include: { d4h: true, variants: { include: { d4h: true } } },
+            include: {
+                d4h: true,
+                variants: {
+                    include: { d4h: true },
+                    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+                },
+            },
         }),
         fetchD4HTeamEquipmentItems(accessToken, d4hTeamId),
     ]);

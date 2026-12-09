@@ -275,6 +275,8 @@ export const i3Router = createTrpcRouter({
                     },
                 },
                 include: { d4h: true },
+                // The order they were added, which the audit form's sizes follow.
+                orderBy: [{ createdAt: "asc" }, { id: "asc" }],
             });
 
             return variants.map(I3TemplateVariant.fromRecord);

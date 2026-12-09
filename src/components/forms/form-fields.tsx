@@ -61,6 +61,7 @@ export function TextField({
     error,
     className,
     maxLength,
+    autoFocus,
 }: {
     id: string;
     label: string;
@@ -71,6 +72,8 @@ export function TextField({
     className?: string;
     /** Match the server's limit, so a long answer is stopped here rather than refused. */
     maxLength?: number;
+    /** Focus it on mount: for a field a button has just revealed. */
+    autoFocus?: boolean;
 }) {
     return (
         <div className="flex flex-col gap-1.5">
@@ -83,6 +86,7 @@ export function TextField({
                 aria-invalid={error ? true : undefined}
                 className={className}
                 maxLength={maxLength}
+                autoFocus={autoFocus}
             />
             {error && <span className="text-sm text-destructive-foreground">{error}</span>}
         </div>

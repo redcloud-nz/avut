@@ -80,11 +80,19 @@ function sizeOf(label: string, prefix: string): string {
 }
 
 const sizeCollator = new Intl.Collator(undefined, { numeric: true });
+const LETTER_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
+
+/** Smallest to largest, as an officer adding the variants would list them. */
+function bySize(a: string, b: string): number {
+    const [ia, ib] = [LETTER_SIZES.indexOf(a), LETTER_SIZES.indexOf(b)];
+    return ia !== -1 && ib !== -1 ? ia - ib : sizeCollator.compare(a, b);
+}
 
 /**
- * The bundle's templates, with sizes on the `DEMO_SIZED` ones' variants. As in a snapshot, a
- * template's `sizeOptions` are its variants' distinct sizes, sorted naturally, and a size is
- * optional only when there are none.
+ * The bundle's templates, with sizes on the `DEMO_SIZED` ones' variants. A snapshot's
+ * `sizeOptions` follow the order the variants were added in; the demo stands in for that with
+ * smallest to largest. A size is optional only when there are none. (`sharedPrefix` and `sizeOf`
+ * echo `commonVariantPrefix` and `chipText` in `i3-audit-form.tsx`.)
  */
 export const demoTemplates: I3AuditTemplate[] = demoBundle.templates.map((template) => {
     const prefix = DEMO_SIZED.has(template.name)
@@ -95,13 +103,12 @@ export const demoTemplates: I3AuditTemplate[] = demoBundle.templates.map((templa
         size: prefix === null ? null : sizeOf(variant.label, prefix),
     }));
     const sizeOptions = [...new Set(variants.flatMap(({ size }) => (size ? [size] : [])))].toSorted(
-        sizeCollator.compare,
+        bySize,
     );
     return {
         ...template,
         variants,
         allowOwn: DEMO_ALLOW_OWN.has(template.name),
-        sizeOptional: sizeOptions.length === 0,
         sizeOptions,
     };
 });
