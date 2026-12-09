@@ -291,7 +291,7 @@ describe("needsReportCsv", () => {
             `Helmet,56,"Smith, John",Replacement,"Cracked ""badly"""`,
             "Gloves,M,Ana Lee,Has none,",
             `Gloves,M,"Smith, John",Has none,`,
-            `'=Torch,No size given,"Smith, John",,`,
+            `'=Torch,No size given,"Smith, John",Not on the list,`,
             "",
         ]);
     });

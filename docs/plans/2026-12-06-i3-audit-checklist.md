@@ -203,7 +203,7 @@ i3-audit-checklist` (stop this worktree's dev server; ask the user to stop their
   - **Files:** `src/lib/i3-audit-needs.ts` (+ test).
   - **Do:** group by template (stored order) then size, via `needSize`; drop `variantLabel` from
     `I3AuditNeedsGroup`; Reason via `needReason`; CSV header `Template, Size, Member, Reason, Notes`
-    with a not-on-list row's item in Template. The CSV routes only pass the text through.
+    with a not-on-list row's item in Template and "Not on the list" as its Reason. The CSV routes only pass the text through.
   - **Done when:** tests cover counting two members' same-size needs together, same-size resolution
     each way, and the CSV; `npm run check` passes.
 

@@ -160,9 +160,12 @@ export function buildNeedsReport(input: I3AuditNeedsInput): I3AuditNeedsReport {
     return { groups, extras: listExtras(input) };
 }
 
+/** The reason the CSV gives a need for an item that isn't on the list. */
+export const NOT_ON_LIST = "Not on the list";
+
 /**
  * The needs report as one CSV file: a row per need (not per group), in the report's order, then
- * the needs not on the list, with the item in the template column.
+ * the needs not on the list, with the item in the template column and `NOT_ON_LIST` as reason.
  */
 export function needsReportCsv(input: I3AuditNeedsInput): string {
     const header = ["Template", "Size", "Member", "Reason", "Notes"];
@@ -178,7 +181,7 @@ export function needsReportCsv(input: I3AuditNeedsInput): string {
             extra.item,
             extra.size,
             extra.memberName,
-            "",
+            NOT_ON_LIST,
             extra.notes,
         ]),
     ];

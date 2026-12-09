@@ -1281,8 +1281,8 @@ describe("i3AuditCampaignsRouter", () => {
                 "Template,Size,Member,Reason,Notes",
                 expect.stringMatching(/^Helmet,M,Ana Lee,/),
                 expect.stringMatching(/^Helmet,M,Zoe North,/),
-                "Head torch,No size given,Ana Lee,,",
-                "Head torch,No size given,Zoe North,,",
+                "Head torch,No size given,Ana Lee,Not on the list,",
+                "Head torch,No size given,Zoe North,Not on the list,",
                 "",
             ]);
         });
