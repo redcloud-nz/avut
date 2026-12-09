@@ -29,7 +29,7 @@ import { trpc } from "@/trpc/client";
 
 /**
  * An audit campaign's needs report: what its members asked for in their submitted answers,
- * by template, variant and size, then the needs not on the list, with a CSV download of both.
+ * by template (a group row) then size, then the needs not on the list, with a CSV download of both.
  */
 export function D4HI3Module_AuditCampaignNeeds({ campaignId }: { campaignId: I3AuditCampaignId }) {
     const organization = useOrganization();

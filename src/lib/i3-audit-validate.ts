@@ -144,7 +144,7 @@ export function offeredIssues(template: I3AuditTemplate): I3AuditIssue[] {
 }
 
 /** The issues a held answer raises: none unless it's Something's not right, and only offered ones. */
-function issuesOf(answer: I3AuditHeldAnswerData, template: I3AuditTemplate): I3AuditIssue[] {
+export function issuesOf(answer: I3AuditHeldAnswerData, template: I3AuditTemplate): I3AuditIssue[] {
     if (answer.check !== "not-right") return [];
     const offered = offeredIssues(template);
     return answer.issues.filter((issue) => offered.includes(issue));

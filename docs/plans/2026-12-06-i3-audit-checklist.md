@@ -209,7 +209,7 @@ i3-audit-checklist` (stop this worktree's dev server; ask the user to stop their
 
 ### Group D — showing answers (visual; checkpoint)
 
-- [ ] **8. Answers and needs pages.** `visual`
+- [x] **8. Answers and needs pages.** `visual`
   - **Files:** `src/components/i3-audit/i3-audit-summary.tsx`,
     `src/modules/d4h-i3/components/audit-campaigns/campaign-needs.tsx`.
   - **Do:** the summary's Equipment table reads "Correct", or "Not right" with the issues and their
