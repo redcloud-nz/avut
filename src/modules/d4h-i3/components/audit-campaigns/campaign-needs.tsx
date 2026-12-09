@@ -125,7 +125,6 @@ export function D4HI3Module_AuditCampaignNeeds({ campaignId }: { campaignId: I3A
                             <Table>
                                 <TableHeader>
                                     <TableRow className="hover:bg-transparent">
-                                        <TableHeadCell>Variant</TableHeadCell>
                                         <TableHeadCell>Size</TableHeadCell>
                                         <TableHeadCell className="w-24 text-center">
                                             Count
@@ -137,18 +136,15 @@ export function D4HI3Module_AuditCampaignNeeds({ campaignId }: { campaignId: I3A
                                     {templates.map((template) => (
                                         <Fragment key={template.templateId}>
                                             <TableRow className="bg-table-group hover:bg-table-group">
-                                                <TableHeadCell colSpan={4}>
+                                                <TableHeadCell colSpan={3}>
                                                     {template.templateName}
                                                 </TableHeadCell>
                                             </TableRow>
                                             {template.groups.map((group) => (
-                                                <TableRow
-                                                    key={`${group.variantLabel}\u0000${group.size}`}
-                                                >
+                                                <TableRow key={group.size}>
                                                     <TableCell className="pl-6">
-                                                        {group.variantLabel}
+                                                        {group.size}
                                                     </TableCell>
-                                                    <TableCell>{group.size}</TableCell>
                                                     <TableCell className="text-center">
                                                         {group.count}
                                                     </TableCell>

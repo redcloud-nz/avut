@@ -6,21 +6,15 @@
 /**
  * An audit campaign's needs report: what its members asked for, as a purchase list. Built from
  * the requests' last submitted answers only (decisions 1–3 of
- * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`); the caller picks the requests.
+ * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`); the caller picks the requests. Needs
+ * are counted by template and size, not variant: the officer picks the model (decision 6 of
+ * `docs/plans/2026-12-06-i3-audit-checklist.md`).
  */
 
 import * as z from "zod";
 
 import { csvCell } from "@/lib/csv";
-import { OTHER_VARIANT } from "@/lib/i3-audit-types";
-import {
-    ANY_VARIANT,
-    needReason,
-    needSize,
-    NO_SIZE,
-    visibleFields,
-    type I3AuditRow,
-} from "@/lib/i3-audit-validate";
+import { needReason, needSize, NO_SIZE, type I3AuditRow } from "@/lib/i3-audit-validate";
 import type { I3AuditHeldItem, I3AuditResponseData, I3AuditTemplate } from "@/lib/schemas/i3-audit";
 
 /** One request as the report reads it: who answered, what they were asked, what they said. */
@@ -36,12 +30,11 @@ export type I3AuditNeedsInput = {
     requests: readonly I3AuditNeedsSource[];
 };
 
-/** Needs of one template, variant and size. */
+/** Needs of one template and size. */
 export const I3AuditNeedsGroup = z.object({
     templateId: z.string(),
     templateName: z.string(),
     category: z.string(),
-    variantLabel: z.string(),
     size: z.string(),
     count: z.number(),
     /** One per need, sorted: a member who needs two appears twice. */
@@ -65,12 +58,9 @@ export const I3AuditNeedsReport = z.object({
 });
 export type I3AuditNeedsReport = z.infer<typeof I3AuditNeedsReport>;
 
-export { NO_SIZE };
-
 type Need = {
     templateIndex: number;
     template: I3AuditTemplate;
-    variantLabel: string;
     size: string;
     memberName: string;
     reason: "Replacement" | "Has none";
@@ -79,25 +69,7 @@ type Need = {
 
 const collator = new Intl.Collator("en", { numeric: true });
 
-function labelOf(template: I3AuditTemplate, variantId: string): string {
-    if (variantId === OTHER_VARIANT) return "Other";
-    if (variantId === ANY_VARIANT) return "Any";
-    return template.variants.find((variant) => variant.id === variantId)?.label ?? variantId;
-}
-
-/**
- * Which variant a need is for: a same-size replacement is for the one they have (the one they
- * answered when asked, else the record's); any other need names none.
- */
-function needVariantLabel(template: I3AuditTemplate, row: I3AuditRow): string {
-    if (row.kind !== "held") return "—";
-    const visible = visibleFields(row, template);
-    if (!visible.has("sameSize") || row.answer.sameSize !== true) return "—";
-    const variantId = visible.has("variantId") ? row.answer.variantId : (row.held.variantId ?? "");
-    return variantId === "" ? "Unknown" : labelOf(template, variantId);
-}
-
-/** Every need on the list, sorted by template (stored order), variant, size, then member. */
+/** Every need on the list, sorted by template (stored order), size, then member. */
 function listNeeds({ templates, requests }: I3AuditNeedsInput): Need[] {
     const templateIndex = new Map(templates.map((template, index) => [template.id, index]));
 
@@ -130,7 +102,6 @@ function listNeeds({ templates, requests }: I3AuditNeedsInput): Need[] {
                 {
                     templateIndex: index,
                     template,
-                    variantLabel: needVariantLabel(template, row),
                     size,
                     memberName,
                     reason,
@@ -143,7 +114,6 @@ function listNeeds({ templates, requests }: I3AuditNeedsInput): Need[] {
     return needs.toSorted(
         (a, b) =>
             a.templateIndex - b.templateIndex ||
-            collator.compare(a.variantLabel, b.variantLabel) ||
             collator.compare(a.size, b.size) ||
             collator.compare(a.memberName, b.memberName),
     );
@@ -166,19 +136,14 @@ function listExtras({ requests }: I3AuditNeedsInput): I3AuditExtraNeed[] {
 }
 
 /**
- * The needs grouped by template (in the campaign's stored order), then variant, then size, each
+ * The needs grouped by template (in the campaign's stored order), then size, each
  * group with its count and members; and the needs not on the list.
  */
 export function buildNeedsReport(input: I3AuditNeedsInput): I3AuditNeedsReport {
     const groups: I3AuditNeedsGroup[] = [];
     for (const need of listNeeds(input)) {
         const last = groups.at(-1);
-        if (
-            last &&
-            last.templateId === need.template.id &&
-            last.variantLabel === need.variantLabel &&
-            last.size === need.size
-        ) {
+        if (last && last.templateId === need.template.id && last.size === need.size) {
             last.count++;
             last.members.push(need.memberName);
         } else {
@@ -186,7 +151,6 @@ export function buildNeedsReport(input: I3AuditNeedsInput): I3AuditNeedsReport {
                 templateId: need.template.id,
                 templateName: need.template.name,
                 category: need.template.category,
-                variantLabel: need.variantLabel,
                 size: need.size,
                 count: 1,
                 members: [need.memberName],
@@ -196,26 +160,21 @@ export function buildNeedsReport(input: I3AuditNeedsInput): I3AuditNeedsReport {
     return { groups, extras: listExtras(input) };
 }
 
-/** The template cell of a need that isn't on the list. */
-export const NOT_ON_LIST = "(not on list)";
-
 /**
  * The needs report as one CSV file: a row per need (not per group), in the report's order, then
- * the needs not on the list, with the item as the variant.
+ * the needs not on the list, with the item in the template column.
  */
 export function needsReportCsv(input: I3AuditNeedsInput): string {
-    const header = ["Template", "Variant", "Size", "Member", "Reason", "Notes"];
+    const header = ["Template", "Size", "Member", "Reason", "Notes"];
     const rows = [
         ...listNeeds(input).map((need) => [
             need.template.name,
-            need.variantLabel,
             need.size,
             need.memberName,
             need.reason,
             need.notes,
         ]),
         ...listExtras(input).map((extra) => [
-            NOT_ON_LIST,
             extra.item,
             extra.size,
             extra.memberName,

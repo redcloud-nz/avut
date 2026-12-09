@@ -23,10 +23,10 @@ const helmet: I3AuditTemplate = {
     name: "Helmet",
     variants: [
         { id: "vertex", label: "Petzl Vertex", size: null },
-        { id: "strato", label: "Petzl Strato", size: null },
+        { id: "strato", label: "Petzl Strato", size: "56" },
     ],
     requireSN: false,
-    sizeOptions: [],
+    sizeOptions: ["56"],
 };
 const gloves: I3AuditTemplate = {
     id: "gloves",
@@ -76,11 +76,10 @@ function request(
     return { memberName, heldItems, submittedData: response(data) };
 }
 
-/** The groups as `[template, variant, size, count, members]`. */
+/** The groups as `[template, size, count, members]`. */
 function groupsOf(requests: I3AuditNeedsSource[]) {
     return buildNeedsReport({ templates, requests }).groups.map((group) => [
         group.templateName,
-        group.variantLabel,
         group.size,
         group.count,
         group.members,
@@ -88,50 +87,84 @@ function groupsOf(requests: I3AuditNeedsSource[]) {
 }
 
 describe("buildNeedsReport", () => {
-    it("labels a same-size replacement by the held item's variant", () => {
+    it("counts same-size needs of different members together, whatever the variant", () => {
+        const requests = [
+            request("Bo", [held("1", "helmet", "strato")], {
+                held: { "1": replace({ sameSize: true }) },
+            }),
+            request("Ana", [held("2", "helmet", "vertex")], {
+                held: { "2": replace({ sameSize: false, size: "56" }) },
+            }),
+            request("Cy", [], {
+                missing: { helmet: missing({ has: "no", need: true, size: "56" }) },
+            }),
+        ];
+        expect(groupsOf(requests)).toEqual([["Helmet", "56", 3, ["Ana", "Bo", "Cy"]]]);
+    });
+
+    it("takes a same-size replacement's size from the held item's variant, else its description", () => {
         const requests = [
             request("Ana", [held("1", "helmet", "strato")], {
                 held: { "1": replace({ sameSize: true }) },
             }),
+            request("Bo", [held("Blundstone 991", "boots", "haix")], {
+                held: { "Blundstone 991": replace({ sameSize: true }) },
+            }),
+            request("Cy", [held("Old lid", "helmet", null)], {
+                held: { "Old lid": replace({ sameSize: true }) },
+            }),
         ];
-        expect(groupsOf(requests)).toEqual([["Helmet", "Petzl Strato", "Same as 1", 1, ["Ana"]]]);
+        expect(groupsOf(requests)).toEqual([
+            ["Helmet", "56", 1, ["Ana"]],
+            ["Helmet", "Same as Old lid", 1, ["Cy"]],
+            ["Boots", "Same as Blundstone 991", 1, ["Bo"]],
+        ]);
     });
 
-    it("falls back to the answered variant, then Unknown, for a same-size replacement", () => {
+    it("takes a same-size replacement's size from the answered variant first", () => {
         const noVariant = (id: string) => ({
             ...held(id, "helmet", null),
             problems: ["variant" as const],
         });
         const requests = [
             request("Ana", [noVariant("1")], {
-                held: { "1": replace({ sameSize: true, variantId: "vertex" }) },
+                held: { "1": replace({ sameSize: true, variantId: "strato" }) },
             }),
             request("Bo", [noVariant("2")], {
                 held: { "2": replace({ sameSize: true, variantId: OTHER_VARIANT }) },
             }),
-            request("Cy", [held("3", "helmet", null)], {
-                held: { "3": replace({ sameSize: true }) },
+            request("Cy", [noVariant("3")], {
+                held: { "3": replace({ sameSize: true, variantId: "vertex" }) },
+            }),
+            request("Di", [held("4", "helmet", "strato")], {
+                held: {
+                    "4": replace({
+                        issues: ["details", "replace"],
+                        variantId: "vertex",
+                        sameSize: true,
+                    }),
+                },
             }),
         ];
         expect(groupsOf(requests)).toEqual([
-            ["Helmet", "Other", "Same size (see notes)", 1, ["Bo"]],
-            ["Helmet", "Petzl Vertex", "Same as Petzl Vertex", 1, ["Ana"]],
-            ["Helmet", "Unknown", "Same as 3", 1, ["Cy"]],
+            ["Helmet", "56", 1, ["Ana"]],
+            ["Helmet", "Same as Petzl Vertex", 2, ["Cy", "Di"]],
+            ["Helmet", "Same size (see notes)", 1, ["Bo"]],
         ]);
     });
 
-    it("names no variant for a replacement in a different size", () => {
+    it("reads a different size as given, or No size given", () => {
         const requests = [
-            request("Ana", [held("1", "helmet", "vertex")], {
-                held: { "1": replace({ sameSize: false, size: "56" }) },
+            request("Ana", [held("1", "boots", "haix")], {
+                held: { "1": replace({ sameSize: false, size: "10" }) },
             }),
-            request("Bo", [held("2", "helmet", "vertex")], {
+            request("Bo", [held("2", "boots", "haix")], {
                 held: { "2": replace({ sameSize: false }) },
             }),
         ];
         expect(groupsOf(requests)).toEqual([
-            ["Helmet", "—", "56", 1, ["Ana"]],
-            ["Helmet", "—", "No size given", 1, ["Bo"]],
+            ["Boots", "10", 1, ["Ana"]],
+            ["Boots", "No size given", 1, ["Bo"]],
         ]);
     });
 
@@ -149,9 +182,9 @@ describe("buildNeedsReport", () => {
             }),
         ];
         expect(groupsOf(requests)).toEqual([
-            ["Gloves", "—", "M", 2, ["Ana", "Cy"]],
-            ["Gloves", "—", "No size given", 1, ["Bo"]],
-            ["Gloves", "—", "S", 1, ["Di"]],
+            ["Gloves", "M", 2, ["Ana", "Cy"]],
+            ["Gloves", "No size given", 1, ["Bo"]],
+            ["Gloves", "S", 1, ["Di"]],
         ]);
     });
 
@@ -190,27 +223,27 @@ describe("buildNeedsReport", () => {
         expect(groupsOf(requests)).toEqual([]);
     });
 
-    it("groups by template in stored order, then variant, then size, members sorted", () => {
+    it("groups by template in stored order, then size, members sorted", () => {
         const requests = [
             request("Zoe", [], {
                 missing: {
                     boots: missing({ has: "no", need: true, size: "10" }),
-                    helmet: missing({ has: "no", need: true }),
+                    helmet: missing({ has: "no", need: true, size: "56" }),
                 },
             }),
             request("Ana", [], {
                 missing: {
                     boots: missing({ has: "no", need: true, size: "9" }),
                     gloves: missing({ has: "no", need: true, size: "S" }),
-                    helmet: missing({ has: "no", need: true }),
+                    helmet: missing({ has: "no", need: true, size: "56" }),
                 },
             }),
         ];
         expect(groupsOf(requests)).toEqual([
-            ["Helmet", "—", "No size given", 2, ["Ana", "Zoe"]],
-            ["Gloves", "—", "S", 1, ["Ana"]],
-            ["Boots", "—", "9", 1, ["Ana"]],
-            ["Boots", "—", "10", 1, ["Zoe"]],
+            ["Helmet", "56", 2, ["Ana", "Zoe"]],
+            ["Gloves", "S", 1, ["Ana"]],
+            ["Boots", "9", 1, ["Ana"]],
+            ["Boots", "10", 1, ["Zoe"]],
         ]);
         expect(buildNeedsReport({ templates, requests }).groups[0]).toMatchObject({
             templateId: "helmet",
@@ -244,7 +277,7 @@ describe("buildNeedsReport", () => {
 describe("needsReportCsv", () => {
     it("writes a row per need, then the extra needs, escaping cells", () => {
         const requests = [
-            request("Smith, John", [held("1", "helmet", "vertex")], {
+            request("Smith, John", [held("1", "helmet", "strato")], {
                 held: { "1": replace({ sameSize: true, notes: 'Cracked "badly"' }) },
                 missing: { gloves: missing({ has: "no", need: true, size: "M" }) },
                 extras: [{ id: "e1", item: "=Torch", kind: "need", size: "", notes: "" }],
@@ -254,11 +287,11 @@ describe("needsReportCsv", () => {
             }),
         ];
         expect(needsReportCsv({ templates, requests }).split("\r\n")).toEqual([
-            "Template,Variant,Size,Member,Reason,Notes",
-            `Helmet,Petzl Vertex,Same as 1,"Smith, John",Replacement,"Cracked ""badly"""`,
-            "Gloves,—,M,Ana Lee,Has none,",
-            `Gloves,—,M,"Smith, John",Has none,`,
-            `(not on list),'=Torch,No size given,"Smith, John",,`,
+            "Template,Size,Member,Reason,Notes",
+            `Helmet,56,"Smith, John",Replacement,"Cracked ""badly"""`,
+            "Gloves,M,Ana Lee,Has none,",
+            `Gloves,M,"Smith, John",Has none,`,
+            `'=Torch,No size given,"Smith, John",,`,
             "",
         ]);
     });

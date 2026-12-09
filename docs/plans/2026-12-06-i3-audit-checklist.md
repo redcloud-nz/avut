@@ -199,7 +199,7 @@ i3-audit-checklist` (stop this worktree's dev server; ask the user to stop their
   - **Done when:** tests cover a Correct item (no differences), each issue, Other, a record problem
     answered on a Correct row, and a stale pre-filled serial on an un-ticked issue (no difference);
     `npm run check` passes.
-- [ ] **7. Needs report.**
+- [x] **7. Needs report.**
   - **Files:** `src/lib/i3-audit-needs.ts` (+ test).
   - **Do:** group by template (stored order) then size, via `needSize`; drop `variantLabel` from
     `I3AuditNeedsGroup`; Reason via `needReason`; CSV header `Template, Size, Member, Reason, Notes`

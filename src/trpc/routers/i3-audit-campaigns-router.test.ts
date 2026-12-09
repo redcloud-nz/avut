@@ -1250,7 +1250,6 @@ describe("i3AuditCampaignsRouter", () => {
                         templateId: T.helmet,
                         templateName: "Helmet",
                         category: "PPE",
-                        variantLabel: "—",
                         size: "M",
                         count: 2,
                         members: ["Ana Lee", "Zoe North"],
@@ -1279,11 +1278,11 @@ describe("i3AuditCampaignsRouter", () => {
             const csv = await editor().getNeedsReportCsv({ organizationId: T.org, campaignId });
 
             expect(csv.split("\r\n")).toEqual([
-                "Template,Variant,Size,Member,Reason,Notes",
-                expect.stringMatching(/^Helmet,—,M,Ana Lee,/),
-                expect.stringMatching(/^Helmet,—,M,Zoe North,/),
-                "(not on list),Head torch,No size given,Ana Lee,,",
-                "(not on list),Head torch,No size given,Zoe North,,",
+                "Template,Size,Member,Reason,Notes",
+                expect.stringMatching(/^Helmet,M,Ana Lee,/),
+                expect.stringMatching(/^Helmet,M,Zoe North,/),
+                "Head torch,No size given,Ana Lee,,",
+                "Head torch,No size given,Zoe North,,",
                 "",
             ]);
         });
