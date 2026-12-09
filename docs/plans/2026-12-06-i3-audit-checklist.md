@@ -58,8 +58,9 @@ procedures already carry `i3Template: ["update"]` and `ctx.logEvent`.
    reads only visible fields.
 9. **Existing audit data is deleted, not upgraded** (decided 2026-12-06). Audits aren't in
    production; dev and preview hold test data only. So the new shapes replace the old outright, with
-   no old-shape parsing. Before the branch DB is made (task 1), and on the preview DB before this (it held none: no audit was ever run there, checked 2026-12-09)
-   ships, delete every I3 audit record, in this order (`I3Audit` blocks the others with NoAction):
+   no old-shape parsing. Before the branch DB is made (task 1), and on the preview DB before this
+   ships (it held none: no audit was ever run there, checked 2026-12-09), delete every I3 audit
+   record, in this order (`I3Audit` blocks the others with NoAction):
    ```sql
    DELETE FROM i3_audits;
    DELETE FROM i3_audit_requests;

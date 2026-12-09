@@ -1018,13 +1018,15 @@ function I3Audit_MissingCard({
 }
 
 /**
- * Whether a row's Notes field is open: from the start when it already has notes, or once "Add a
- * note" is pressed (which also focuses it). Stays open if the notes are then cleared, so the field
- * isn't pulled away mid-edit.
+ * Whether a row's Notes field is open: once it has notes (typed while another answer showed it),
+ * or once "Add a note" is pressed (which also focuses it). It then stays open, even if the notes
+ * are cleared, so the field isn't pulled away mid-edit, and a note is never kept out of sight.
  */
 function useNoteToggle(notes: string) {
     const [open, setOpen] = useState(() => notes !== "");
     const [focus, setFocus] = useState(false);
+    // Adjusting state while rendering: a note typed under one answer stays visible under the next.
+    if (!open && notes !== "") setOpen(true);
     return {
         open,
         focus,
