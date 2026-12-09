@@ -11,21 +11,24 @@ import {
     type I3AuditLiveItem,
 } from "@/lib/i3-audit-differences";
 import { OTHER_VARIANT } from "@/lib/i3-audit-types";
-import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
-import type { I3AuditAnswerData, I3AuditHeldItem, I3AuditTemplate } from "@/lib/schemas/i3-audit";
+import { EMPTY_HELD_ANSWER, EMPTY_MISSING_ANSWER } from "@/lib/i3-audit-validate";
+import type {
+    I3AuditHeldAnswerData,
+    I3AuditHeldItem,
+    I3AuditMissingAnswerData,
+    I3AuditTemplate,
+} from "@/lib/schemas/i3-audit";
 
 const harness: I3AuditTemplate = {
     id: "harness",
     category: "Rope",
     name: "Harness",
     variants: [
-        { id: "avao", label: "Petzl Avao" },
-        { id: "falcon", label: "Petzl Falcon" },
-        { id: "nolink", label: "Unlinked variant" },
+        { id: "avao", label: "Petzl Avao", size: null },
+        { id: "falcon", label: "Petzl Falcon", size: null },
+        { id: "nolink", label: "Unlinked variant", size: null },
     ],
     requireSN: true,
-    sized: false,
-    sizeOptional: true,
     sizeOptions: [],
 };
 
@@ -35,8 +38,6 @@ const helmet: I3AuditTemplate = {
     name: "Helmet",
     variants: [],
     requireSN: false,
-    sized: true,
-    sizeOptional: true,
     sizeOptions: [],
 };
 
@@ -63,13 +64,25 @@ function held(id: number, templateId = harness.id): I3AuditHeldItem {
     };
 }
 
-const yes: I3AuditAnswerData = { ...EMPTY_ANSWER, has: "yes" };
-const no: I3AuditAnswerData = { ...EMPTY_ANSWER, has: "no", wantVariantId: "not-needed" };
+const yes: I3AuditHeldAnswerData = { ...EMPTY_HELD_ANSWER, check: "correct" };
+/** Has it, but it's a different model and serial: spread in the ones they gave. */
+const differs: I3AuditHeldAnswerData = {
+    ...EMPTY_HELD_ANSWER,
+    check: "not-right",
+    issues: ["details", "serial"],
+};
+const no: I3AuditHeldAnswerData = {
+    ...EMPTY_HELD_ANSWER,
+    check: "not-right",
+    issues: ["not-held"],
+    need: false,
+};
+const missingHas: I3AuditMissingAnswerData = { ...EMPTY_MISSING_ANSWER, has: "yes" };
 
 /** One held harness (item 1), live with the member, answered `heldAnswer`. */
 function input(
     overrides: Partial<I3AuditDiffInput> = {},
-    heldAnswer: I3AuditAnswerData = yes,
+    heldAnswer: I3AuditHeldAnswerData = yes,
 ): I3AuditDiffInput {
     return {
         templates: [harness, helmet],
@@ -95,7 +108,9 @@ function input(
 describe("diffAnswers", () => {
     it("finds nothing when the answer agrees with D4H", () => {
         expect(diffAnswers(input())).toEqual([]);
-        expect(diffAnswers(input({}, { ...yes, serial: " SN1 ", variantId: "avao" }))).toEqual([]);
+        expect(diffAnswers(input({}, { ...differs, serial: " SN1 ", variantId: "avao" }))).toEqual(
+            [],
+        );
     });
 
     describe("NotHeld", () => {
@@ -169,7 +184,7 @@ describe("diffAnswers", () => {
 
     describe("Serial", () => {
         it("queues a SetSerial task when the serial differs", () => {
-            expect(diffAnswers(input({}, { ...yes, serial: " SN2 " }))).toEqual([
+            expect(diffAnswers(input({}, { ...differs, serial: " SN2 " }))).toEqual([
                 expect.objectContaining({
                     key: "serial:1:task-serial=SN2",
                     kind: "Serial",
@@ -183,10 +198,7 @@ describe("diffAnswers", () => {
             const [difference] = diffAnswers(
                 input(
                     { live: { [harness.id]: [liveItem(1, { serial: null })] } },
-                    {
-                        ...yes,
-                        serial: "SN2",
-                    },
+                    { ...differs, serial: "SN2" },
                 ),
             );
             expect(difference).toMatchObject({
@@ -199,7 +211,7 @@ describe("diffAnswers", () => {
             const [difference] = diffAnswers(
                 input(
                     { openTasks: [{ resourceId: 1, kind: "SetSerial" }] },
-                    { ...yes, serial: "SN2" },
+                    { ...differs, serial: "SN2" },
                 ),
             );
             expect(difference).toMatchObject({ kind: "Serial", state: "queued" });
@@ -209,25 +221,25 @@ describe("diffAnswers", () => {
             const [difference] = diffAnswers(
                 input(
                     { openTasks: [{ resourceId: 1, kind: "SetVariant" }] },
-                    { ...yes, serial: "SN2" },
+                    { ...differs, serial: "SN2" },
                 ),
             );
             expect(difference).toMatchObject({ kind: "Serial", state: "selectable" });
         });
 
         it("names the serial in the key, encoded", () => {
-            const [difference] = diffAnswers(input({}, { ...yes, serial: "A:1/2" }));
+            const [difference] = diffAnswers(input({}, { ...differs, serial: "A:1/2" }));
             expect(difference.key).toBe("serial:1:task-serial=A%3A1%2F2");
         });
 
         it("ignores a blank serial", () => {
-            expect(diffAnswers(input({}, { ...yes, serial: "   " }))).toEqual([]);
+            expect(diffAnswers(input({}, { ...differs, serial: "   " }))).toEqual([]);
         });
     });
 
     describe("Variant", () => {
         it("queues a SetVariant task with the variant's D4H ids and titles", () => {
-            expect(diffAnswers(input({}, { ...yes, variantId: "falcon" }))).toEqual([
+            expect(diffAnswers(input({}, { ...differs, variantId: "falcon" }))).toEqual([
                 expect.objectContaining({
                     key: "variant:1:task-variant=1/12",
                     kind: "Variant",
@@ -248,17 +260,14 @@ describe("diffAnswers", () => {
             const [difference] = diffAnswers(
                 input(
                     { openTasks: [{ resourceId: 1, kind: "SetVariant" }] },
-                    {
-                        ...yes,
-                        variantId: "falcon",
-                    },
+                    { ...differs, variantId: "falcon" },
                 ),
             );
             expect(difference).toMatchObject({ kind: "Variant", state: "queued" });
         });
 
         it("is unavailable when the variant has no D4H record", () => {
-            const [difference] = diffAnswers(input({}, { ...yes, variantId: "nolink" }));
+            const [difference] = diffAnswers(input({}, { ...differs, variantId: "nolink" }));
             expect(difference).toMatchObject({
                 kind: "Variant",
                 fix: null,
@@ -267,13 +276,30 @@ describe("diffAnswers", () => {
             });
         });
 
-        it("ignores OTHER_VARIANT", () => {
-            expect(diffAnswers(input({}, { ...yes, variantId: OTHER_VARIANT }))).toEqual([]);
+        it("is info with no fix for a model picked as Other, quoting the notes", () => {
+            expect(
+                diffAnswers(
+                    input({}, { ...differs, variantId: OTHER_VARIANT, notes: " Edelrid Jay " }),
+                ),
+            ).toEqual([
+                {
+                    key: "variant:1",
+                    kind: "Variant",
+                    templateId: harness.id,
+                    itemId: 1,
+                    label: "#R1 Harness",
+                    detail: "D4H: Petzl Avao; they said something else: Edelrid Jay",
+                    fix: null,
+                    state: "info",
+                },
+            ]);
+            const [difference] = diffAnswers(input({}, { ...differs, variantId: OTHER_VARIANT }));
+            expect(difference.detail).toBe("D4H: Petzl Avao; they said something else");
         });
 
         it("lists a serial and a variant difference on the same item", () => {
             const differences = diffAnswers(
-                input({}, { ...yes, serial: "SN2", variantId: "falcon" }),
+                input({}, { ...differs, serial: "SN2", variantId: "falcon" }),
             );
             expect(differences.map((difference) => difference.key)).toEqual([
                 "serial:1:task-serial=SN2",
@@ -282,10 +308,99 @@ describe("diffAnswers", () => {
         });
     });
 
+    describe("the checklist", () => {
+        it("finds nothing for a Correct item, whatever stale fields it carries", () => {
+            expect(diffAnswers(input({}, { ...yes, serial: "SN2", variantId: "falcon" }))).toEqual(
+                [],
+            );
+        });
+
+        it("finds nothing for a replacement", () => {
+            expect(
+                diffAnswers(
+                    input({}, { ...yes, check: "not-right", issues: ["replace"], sameSize: true }),
+                ),
+            ).toEqual([]);
+        });
+
+        it("reads only the issue ticked: a different serial", () => {
+            const answer: I3AuditHeldAnswerData = {
+                ...yes,
+                check: "not-right",
+                issues: ["serial"],
+                serial: "SN2",
+                // Pre-filled for "different model", then un-ticked.
+                variantId: "falcon",
+            };
+            expect(diffAnswers(input({}, answer)).map(({ key }) => key)).toEqual([
+                "serial:1:task-serial=SN2",
+            ]);
+        });
+
+        it("reads only the issue ticked: a different model", () => {
+            const answer: I3AuditHeldAnswerData = {
+                ...yes,
+                check: "not-right",
+                issues: ["details"],
+                variantId: "falcon",
+                // A stale serial from an un-ticked "serial is different".
+                serial: "SN2",
+            };
+            expect(diffAnswers(input({}, answer)).map(({ key }) => key)).toEqual([
+                "variant:1:task-variant=1/12",
+            ]);
+        });
+
+        it("compares what the record was missing, answered on a Correct row", () => {
+            const differences = diffAnswers(
+                input(
+                    {
+                        snapshotHeld: [
+                            {
+                                ...held(1),
+                                serial: null,
+                                variantId: null,
+                                problems: ["serial", "variant"],
+                            },
+                        ],
+                    },
+                    { ...yes, serial: "SN2", variantId: "falcon" },
+                ),
+            );
+            expect(differences.map(({ key }) => key)).toEqual([
+                "serial:1:task-serial=SN2",
+                "variant:1:task-variant=1/12",
+            ]);
+        });
+
+        it("ignores what a missing row didn't ask", () => {
+            const differences = diffAnswers(
+                input({
+                    snapshotHeld: [],
+                    live: { [harness.id]: [], [helmet.id]: [] },
+                    answer: {
+                        held: {},
+                        missing: {
+                            [helmet.id]: { ...missingHas, serial: "H1", variantId: "falcon" },
+                        },
+                        extras: [],
+                        comments: "",
+                    },
+                }),
+            );
+            expect(differences).toEqual([
+                expect.objectContaining({
+                    key: "unrecorded:helmet:create=-/-",
+                    fix: { type: "create", variant: null, serial: null },
+                }),
+            ]);
+        });
+    });
+
     describe("Gone", () => {
         it("is info when a held item answered Yes is no longer live with the member", () => {
             expect(
-                diffAnswers(input({ live: { [harness.id]: [] } }, { ...yes, serial: "SN2" })),
+                diffAnswers(input({ live: { [harness.id]: [] } }, { ...differs, serial: "SN2" })),
             ).toEqual([
                 expect.objectContaining({
                     key: "gone:1",
@@ -299,12 +414,12 @@ describe("diffAnswers", () => {
     });
 
     describe("Unrecorded", () => {
-        const missingYes = (answer: Partial<I3AuditAnswerData> = {}) => ({
+        const missingYes = (answer: Partial<I3AuditMissingAnswerData> = {}) => ({
             snapshotHeld: [],
             live: { [harness.id]: [], [helmet.id]: [] },
             answer: {
                 held: {},
-                missing: { [harness.id]: { ...yes, ...answer } },
+                missing: { [harness.id]: { ...missingHas, ...answer } },
                 extras: [],
                 comments: "",
             },
@@ -381,7 +496,7 @@ describe("diffAnswers", () => {
                             ...base,
                             answer: {
                                 ...base.answer,
-                                missing: { [harness.id]: { ...EMPTY_ANSWER, has } },
+                                missing: { [harness.id]: { ...EMPTY_MISSING_ANSWER, has } },
                             },
                         }),
                     ),
@@ -406,7 +521,7 @@ describe("diffAnswers", () => {
                         live: { [helmet.id]: [] },
                         answer: {
                             held: { "1": no },
-                            missing: { [harness.id]: yes },
+                            missing: { [harness.id]: missingHas },
                             extras: [],
                             comments: "",
                         },
@@ -433,16 +548,15 @@ describe("diffAnswers", () => {
                 diffAnswers(
                     input(
                         { liveTemplateIds: [helmet.id], live: { [helmet.id]: [] } },
-                        { ...EMPTY_ANSWER, has: null },
+                        EMPTY_HELD_ANSWER,
                     ),
                 ),
             ).toEqual([]);
         });
     });
 
-    it("ignores unsure, unanswered, and extra rows", () => {
-        expect(diffAnswers(input({}, { ...EMPTY_ANSWER, has: "unsure" }))).toEqual([]);
-        expect(diffAnswers(input({}, { ...EMPTY_ANSWER, has: null }))).toEqual([]);
+    it("ignores unanswered and extra rows", () => {
+        expect(diffAnswers(input({}, EMPTY_HELD_ANSWER))).toEqual([]);
         const base = input();
         expect(
             diffAnswers({

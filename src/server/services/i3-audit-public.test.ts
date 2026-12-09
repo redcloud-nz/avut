@@ -7,8 +7,8 @@ import { addDays } from "date-fns";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { NOT_NEEDED, OTHER_VARIANT } from "@/lib/i3-audit-types";
-import { ANY_VARIANT, EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { OTHER_VARIANT } from "@/lib/i3-audit-types";
+import { ANY_VARIANT, EMPTY_HELD_ANSWER, EMPTY_MISSING_ANSWER } from "@/lib/i3-audit-validate";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
     I3AuditCampaignId,
@@ -47,8 +47,6 @@ const helmet: I3AuditTemplate = {
     name: "Helmet",
     variants: [],
     requireSN: false,
-    sized: true,
-    sizeOptional: true,
     sizeOptions: [],
 };
 
@@ -63,9 +61,9 @@ const heldHelmet: I3AuditHeldItem = {
     problems: [],
 };
 
-/** The pre-filled answer: the held helmet Yes, the missing gloves unanswered. */
+/** A part-filled answer: the held helmet Correct, the missing gloves unanswered. */
 const prefilled: I3AuditResponseData = {
-    held: { [heldHelmet.id]: { ...EMPTY_ANSWER, has: "yes" } },
+    held: { [heldHelmet.id]: { ...EMPTY_HELD_ANSWER, check: "correct" } },
     missing: {},
     extras: [],
     comments: "",
@@ -74,7 +72,7 @@ const prefilled: I3AuditResponseData = {
 /** A complete answer: the helmet held, no gloves and none needed. */
 const complete: I3AuditResponseData = {
     ...prefilled,
-    missing: { [gloves.id]: { ...EMPTY_ANSWER, has: "no", wantVariantId: NOT_NEEDED } },
+    missing: { [gloves.id]: { ...EMPTY_MISSING_ANSWER, has: "no", need: false } },
     comments: "All good",
 };
 
@@ -87,16 +85,15 @@ describe("isI3AuditComplete", () => {
     it("counts Not sure as answered", () => {
         const unsure: I3AuditResponseData = {
             ...prefilled,
-            held: { [heldHelmet.id]: { ...EMPTY_ANSWER, has: "unsure" } },
-            missing: { [gloves.id]: { ...EMPTY_ANSWER, has: "unsure" } },
+            missing: { [gloves.id]: { ...EMPTY_MISSING_ANSWER, has: "unsure" } },
         };
         expect(isI3AuditComplete(unsure, [helmet, gloves], [heldHelmet])).toBe(true);
     });
 
-    it("asks a No what they want", () => {
+    it("asks a No whether they need one", () => {
         const noWant: I3AuditResponseData = {
             ...prefilled,
-            missing: { [gloves.id]: { ...EMPTY_ANSWER, has: "no" } },
+            missing: { [gloves.id]: { ...EMPTY_MISSING_ANSWER, has: "no" } },
         };
         expect(isI3AuditComplete(noWant, [helmet, gloves], [heldHelmet])).toBe(false);
     });
@@ -105,25 +102,25 @@ describe("isI3AuditComplete", () => {
 describe("assertKnownI3AuditVariants", () => {
     const sizedGloves: I3AuditTemplate = {
         ...gloves,
-        variants: [{ id: "nitrile", label: "Nitrile" }],
+        variants: [{ id: "nitrile", label: "Nitrile", size: null }],
     };
     const templates = [helmet, sizedGloves];
-    const withGloves = (answer: { wantVariantId: string }): I3AuditResponseData => ({
+    const withGloves = (answer: { variantId?: string; size?: string }): I3AuditResponseData => ({
         ...complete,
-        missing: { [gloves.id]: { ...EMPTY_ANSWER, has: "no", ...answer } },
+        missing: { [gloves.id]: { ...EMPTY_MISSING_ANSWER, has: "yes", ...answer } },
     });
 
     it("accepts the template's own variants and the form's choices", () => {
-        for (const wantVariantId of ["nitrile", OTHER_VARIANT, ANY_VARIANT, NOT_NEEDED, ""]) {
+        for (const variantId of ["nitrile", OTHER_VARIANT, ANY_VARIANT, ""]) {
             expect(() =>
-                assertKnownI3AuditVariants(withGloves({ wantVariantId }), templates, [heldHelmet]),
+                assertKnownI3AuditVariants(withGloves({ variantId }), templates, [heldHelmet]),
             ).not.toThrow();
         }
     });
 
     it("refuses a variant id the template doesn't offer", () => {
         expect(() =>
-            assertKnownI3AuditVariants(withGloves({ wantVariantId: "leather" }), templates, [
+            assertKnownI3AuditVariants(withGloves({ variantId: "leather" }), templates, [
                 heldHelmet,
             ]),
         ).toThrow(ValidationError);
@@ -132,13 +129,31 @@ describe("assertKnownI3AuditVariants", () => {
                 {
                     ...complete,
                     held: {
-                        [heldHelmet.id]: { ...EMPTY_ANSWER, has: "yes", variantId: "nitrile" },
+                        [heldHelmet.id]: {
+                            ...EMPTY_HELD_ANSWER,
+                            check: "correct",
+                            variantId: "nitrile",
+                        },
                     },
                 },
                 templates,
                 [heldHelmet],
             ),
         ).toThrow(ValidationError);
+    });
+
+    it("refuses a size outside the template's size options, when it has some", () => {
+        const sizes = { ...sizedGloves, sizeOptions: ["8", "9"] };
+        expect(() =>
+            assertKnownI3AuditVariants(withGloves({ size: "9" }), [helmet, sizes], [heldHelmet]),
+        ).not.toThrow();
+        expect(() =>
+            assertKnownI3AuditVariants(withGloves({ size: "12" }), [helmet, sizes], [heldHelmet]),
+        ).toThrow(ValidationError);
+        // No options: any typed size.
+        expect(() =>
+            assertKnownI3AuditVariants(withGloves({ size: "12" }), templates, [heldHelmet]),
+        ).not.toThrow();
     });
 });
 
@@ -499,25 +514,27 @@ describe("audit by token", () => {
         });
     });
 
-    it("refuses a submit naming a variant the template doesn't offer", async () => {
+    it("drops a variant the form didn't ask for, rather than refusing it", async () => {
+        // Gloves have no variants, so "which one" is never asked: a stale id is cleared, not
+        // checked. A variant the form did ask for is checked (`assertKnownI3AuditVariants`).
         const { token, id } = await seedRequest();
         const unknown: I3AuditResponseData = {
             ...complete,
-            missing: { [gloves.id]: { ...EMPTY_ANSWER, has: "no", wantVariantId: "made-up" } },
+            missing: { [gloves.id]: { ...EMPTY_MISSING_ANSWER, has: "yes", variantId: "made-up" } },
         };
 
-        await expect(
-            submitI3AuditByToken(ctx, { slug: "acme", token }, unknown),
-        ).rejects.toBeInstanceOf(ValidationError);
-        expect((await readRequest(id)).formInstance.formStatus).toBe("Draft");
+        await submitI3AuditByToken(ctx, { slug: "acme", token }, unknown);
+
+        expect((await readRequest(id)).audit!.answers).toMatchObject({
+            missing: { [gloves.id]: { has: "yes", variantId: "" } },
+        });
     });
 
-    it('submits "Not sure" answers, and stores them', async () => {
+    it('submits a "Not sure" answer, and stores it', async () => {
         const { token, id } = await seedRequest();
         const unsure: I3AuditResponseData = {
             ...complete,
-            held: { [heldHelmet.id]: { ...EMPTY_ANSWER, has: "unsure", notes: "Lent it out" } },
-            missing: { [gloves.id]: { ...EMPTY_ANSWER, has: "unsure" } },
+            missing: { [gloves.id]: { ...EMPTY_MISSING_ANSWER, has: "unsure", notes: "Lent out" } },
         };
 
         await submitI3AuditByToken(ctx, { slug: "acme", token }, unsure);
@@ -556,19 +573,27 @@ describe("audit by token", () => {
         ).rejects.toBeInstanceOf(ConflictError);
     });
 
-    it("stores only answers to what the member was asked, Not sure included", async () => {
+    it("stores only answers to what the member was asked, hidden fields cleared", async () => {
         const { token, id } = await seedRequest();
         const padded: I3AuditResponseData = {
             held: {
-                [heldHelmet.id]: { ...EMPTY_ANSWER, has: "unsure" },
+                // Correct, with a serial and a replacement left from un-ticked issues.
+                [heldHelmet.id]: {
+                    ...EMPTY_HELD_ANSWER,
+                    check: "correct",
+                    issues: ["serial", "replace"],
+                    serial: "SN-OLD",
+                    sameSize: false,
+                    size: "L",
+                },
                 // Not one of their held items.
-                "9999": { ...EMPTY_ANSWER, has: "yes" },
+                "9999": { ...EMPTY_HELD_ANSWER, check: "correct" },
             },
             missing: {
-                [gloves.id]: { ...EMPTY_ANSWER, has: "unsure" },
+                [gloves.id]: { ...EMPTY_MISSING_ANSWER, has: "unsure", need: true, size: "9" },
                 // They hold a helmet, so it isn't missing; and a template not in the campaign.
-                [helmet.id]: { ...EMPTY_ANSWER, has: "no", wantVariantId: NOT_NEEDED },
-                "not-in-campaign": { ...EMPTY_ANSWER, has: "no", wantVariantId: NOT_NEEDED },
+                [helmet.id]: { ...EMPTY_MISSING_ANSWER, has: "no", need: false },
+                "not-in-campaign": { ...EMPTY_MISSING_ANSWER, has: "no", need: false },
             },
             extras: [
                 { id: "1", item: "Head torch", kind: "have", size: "", notes: "" },
@@ -580,8 +605,8 @@ describe("audit by token", () => {
         await submitI3AuditByToken(ctx, { slug: "acme", token }, padded);
 
         const expected: I3AuditResponseData = {
-            held: { [heldHelmet.id]: { ...EMPTY_ANSWER, has: "unsure" } },
-            missing: { [gloves.id]: { ...EMPTY_ANSWER, has: "unsure" } },
+            held: { [heldHelmet.id]: { ...EMPTY_HELD_ANSWER, check: "correct" } },
+            missing: { [gloves.id]: { ...EMPTY_MISSING_ANSWER, has: "unsure" } },
             extras: [{ id: "1", item: "Head torch", kind: "have", size: "", notes: "" }],
             comments: "All good",
         };

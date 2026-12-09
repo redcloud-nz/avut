@@ -937,6 +937,8 @@ model I3TemplateVariant {
   templateId String
   template   I3Template @relation("i3_template_variant_to_i3_template", fields: [templateId], references: [id], onDelete: Cascade)
   name       String
+  /// Free text, e.g. "12" or "XL". Null when the variant isn't sized.
+  size       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

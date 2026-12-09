@@ -4,6 +4,8 @@
  */
 "use client";
 
+import { useId } from "react";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -14,39 +16,60 @@ import { cn } from "@/lib/utils";
  * phones, with the error shown under the field.
  */
 
-/** A single-choice row of chips, e.g. Yes/No or a template's variants. */
-export function ChoiceChips({
-    label,
-    options,
-    value,
-    onChange,
-    error,
-}: {
+type ChoiceChipsProps = {
     label: string;
     options: { value: string; label: string }[];
-    value: string;
-    onChange: (value: string) => void;
     error?: string;
-}) {
+} & (
+    | { multiple?: false; value: string; onChange: (value: string) => void }
+    | { multiple: true; value: string[]; onChange: (value: string[]) => void }
+);
+
+/**
+ * A row of chips, e.g. Yes/No or a template's variants. Single choice by default; `multiple`
+ * lets any number be on at once.
+ */
+export function ChoiceChips({ label, options, error, ...choice }: ChoiceChipsProps) {
+    const errorId = useId();
+    const groupProps = {
+        variant: "outline",
+        "aria-label": label,
+        "aria-invalid": error ? true : undefined,
+        "aria-describedby": error ? errorId : undefined,
+        className: cn("flex-wrap", error && "rounded-lg ring-2 ring-destructive/60"),
+    } as const;
+    const items = options.map((option) => (
+        <ToggleGroupItem key={option.value} value={option.value} className="px-3">
+            {option.label}
+        </ToggleGroupItem>
+    ));
     return (
         <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">{label}</span>
-            <ToggleGroup
-                type="single"
-                variant="outline"
-                value={value}
-                onValueChange={onChange}
-                aria-label={label}
-                aria-invalid={error ? true : undefined}
-                className={cn("flex-wrap", error && "rounded-lg ring-2 ring-destructive/60")}
-            >
-                {options.map((option) => (
-                    <ToggleGroupItem key={option.value} value={option.value} className="px-3">
-                        {option.label}
-                    </ToggleGroupItem>
-                ))}
-            </ToggleGroup>
-            {error && <span className="text-sm text-destructive-foreground">{error}</span>}
+            {choice.multiple ? (
+                <ToggleGroup
+                    type="multiple"
+                    value={choice.value}
+                    onValueChange={choice.onChange}
+                    {...groupProps}
+                >
+                    {items}
+                </ToggleGroup>
+            ) : (
+                <ToggleGroup
+                    type="single"
+                    value={choice.value}
+                    onValueChange={choice.onChange}
+                    {...groupProps}
+                >
+                    {items}
+                </ToggleGroup>
+            )}
+            {error && (
+                <span id={errorId} className="text-sm text-destructive-foreground">
+                    {error}
+                </span>
+            )}
         </div>
     );
 }
@@ -61,6 +84,7 @@ export function TextField({
     error,
     className,
     maxLength,
+    autoFocus,
 }: {
     id: string;
     label: string;
@@ -71,6 +95,8 @@ export function TextField({
     className?: string;
     /** Match the server's limit, so a long answer is stopped here rather than refused. */
     maxLength?: number;
+    /** Focus it on mount: for a field a button has just revealed. */
+    autoFocus?: boolean;
 }) {
     return (
         <div className="flex flex-col gap-1.5">
@@ -83,6 +109,7 @@ export function TextField({
                 aria-invalid={error ? true : undefined}
                 className={className}
                 maxLength={maxLength}
+                autoFocus={autoFocus}
             />
             {error && <span className="text-sm text-destructive-foreground">{error}</span>}
         </div>

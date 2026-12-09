@@ -5,7 +5,7 @@
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { EMPTY_HELD_ANSWER } from "@/lib/i3-audit-validate";
 import { compareBundle } from "@/lib/i3-bundle-compare";
 import type { D4HAccessToken_ServerOnly } from "@/lib/schemas/d4h-access-token";
 import { I3AuditResponseData, type I3AuditTemplate } from "@/lib/schemas/i3-audit";
@@ -95,12 +95,30 @@ const glovesLine: I3BundleLine = {
 };
 
 const variants: I3AuditVariantSource[] = [
-    { id: "avao", templateId: T.harness, name: "Petzl Avao", d4h: { brandId: 1, modelId: 11 } },
-    { id: "falcon", templateId: T.harness, name: "Petzl Falcon", d4h: { brandId: 1, modelId: 12 } },
+    {
+        id: "avao",
+        templateId: T.harness,
+        name: "Petzl Avao",
+        size: null,
+        d4h: { brandId: 1, modelId: 11 },
+    },
+    {
+        id: "falcon",
+        templateId: T.harness,
+        name: "Petzl Falcon",
+        size: null,
+        d4h: { brandId: 1, modelId: 12 },
+    },
     // Fits no team: not offered.
-    { id: "astro", templateId: T.harness, name: "Petzl Astro", d4h: { brandId: 1, modelId: 13 } },
+    {
+        id: "astro",
+        templateId: T.harness,
+        name: "Petzl Astro",
+        size: null,
+        d4h: { brandId: 1, modelId: 13 },
+    },
     // No D4H record: not offered.
-    { id: "other", templateId: T.harness, name: "Other harness", d4h: null },
+    { id: "other", templateId: T.harness, name: "Other harness", size: null, d4h: null },
 ];
 const fittingVariantIds = ["avao", "falcon", "other"];
 
@@ -125,7 +143,7 @@ function snapshot(items: I3AuditIssuedItem[]) {
 }
 
 describe("buildI3AuditSnapshot", () => {
-    it("offers a template's fitting variants with D4H records, and a free size without any", () => {
+    it("offers a template's fitting variants with D4H records, and a free size without sizes", () => {
         const { templates } = snapshot([]);
 
         expect(templates).toEqual([
@@ -134,12 +152,10 @@ describe("buildI3AuditSnapshot", () => {
                 category: "Rope",
                 name: "Harness",
                 variants: [
-                    { id: "avao", label: "Petzl Avao" },
-                    { id: "falcon", label: "Petzl Falcon" },
+                    { id: "avao", label: "Petzl Avao", size: null },
+                    { id: "falcon", label: "Petzl Falcon", size: null },
                 ],
                 requireSN: true,
-                sized: false,
-                sizeOptional: true,
                 sizeOptions: [],
             },
             {
@@ -148,13 +164,59 @@ describe("buildI3AuditSnapshot", () => {
                 name: "Gloves",
                 variants: [],
                 requireSN: false,
-                sized: true,
-                sizeOptional: true,
                 sizeOptions: [],
             },
         ]);
         expect(templates[0]).not.toHaveProperty("allowOwn");
         expect(templates[0]).not.toHaveProperty("optional");
+    });
+
+    it("offers the distinct sizes of the offered variants, in list order, and requires one", () => {
+        const sizes: Record<string, string | null> = {
+            avao: "10",
+            falcon: "8",
+            // Not offered (fits no team, or no D4H record): nor is its size.
+            astro: "12",
+            other: "XL",
+        };
+        const sized: I3AuditVariantSource[] = [
+            ...variants.map((variant) => ({ ...variant, size: sizes[variant.id] })),
+            {
+                id: "avao-8",
+                templateId: T.harness,
+                name: "Petzl Avao 8",
+                size: " 8 ",
+                d4h: { brandId: 1, modelId: 14 },
+            },
+            {
+                id: "avao-any",
+                templateId: T.harness,
+                name: "Petzl Avao Any",
+                size: null,
+                d4h: { brandId: 1, modelId: 15 },
+            },
+        ];
+        const comparison = compareBundle({
+            lines: [harnessLine],
+            members,
+            items: [],
+            fittingTemplateIds: [T.harness],
+        });
+        const { templates } = buildI3AuditSnapshot({
+            columns: comparison.columns,
+            rows: comparison.rows,
+            variants: sized,
+            fittingVariantIds: [...fittingVariantIds, "avao-8", "avao-any"],
+        });
+
+        expect(templates[0].variants).toEqual([
+            { id: "avao", label: "Petzl Avao", size: "10" },
+            { id: "avao-8", label: "Petzl Avao 8", size: " 8 " },
+            { id: "avao-any", label: "Petzl Avao Any", size: null },
+            { id: "falcon", label: "Petzl Falcon", size: "8" },
+        ]);
+        // The variants' order as given (avao, falcon, avao-8), not the chips' name order.
+        expect(templates[0].sizeOptions).toEqual(["10", "8"]);
     });
 
     it("lists each counted item, matching a variant on brand and model, with its serial", () => {
@@ -281,8 +343,8 @@ describe("buildI3AuditSnapshot", () => {
         const { response } = result.find((entry) => entry.member.id === 1)!;
         expect(response).toEqual({
             held: {
-                "30": { ...EMPTY_ANSWER },
-                "31": { ...EMPTY_ANSWER },
+                "30": EMPTY_HELD_ANSWER,
+                "31": EMPTY_HELD_ANSWER,
             },
             missing: {},
             extras: [],
@@ -340,8 +402,6 @@ describe("snapshotCampaignMembers", () => {
         name: "Helmet",
         variants: [],
         requireSN: false,
-        sized: true,
-        sizeOptional: true,
         sizeOptions: [],
     };
     /** A stored template whose I3 template has since been deleted. */

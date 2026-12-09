@@ -25,6 +25,13 @@ const i3TemplateVariantSchema = z.object({
     id: I3TemplateVariantId.schema,
     templateId: z.string(),
     name: z.string().min(1).max(100),
+    /** Free text, e.g. "12" or "XL". A blank size is stored as null. */
+    size: z
+        .string()
+        .trim()
+        .max(50)
+        .nullable()
+        .transform((size) => size || null),
     d4h: z
         .object({
             brandId: z.number(),
@@ -42,6 +49,7 @@ export const I3TemplateVariant = {
 
     modifiableSchema: i3TemplateVariantSchema.pick({
         name: true,
+        size: true,
         d4h: true,
     }),
 

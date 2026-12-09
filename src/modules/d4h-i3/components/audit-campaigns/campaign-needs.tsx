@@ -29,7 +29,7 @@ import { trpc } from "@/trpc/client";
 
 /**
  * An audit campaign's needs report: what its members asked for in their submitted answers,
- * by template, variant and size, then the needs not on the list, with a CSV download of both.
+ * by template (a group row) then size, then the needs not on the list, with a CSV download of both.
  */
 export function D4HI3Module_AuditCampaignNeeds({ campaignId }: { campaignId: I3AuditCampaignId }) {
     const organization = useOrganization();
@@ -125,7 +125,6 @@ export function D4HI3Module_AuditCampaignNeeds({ campaignId }: { campaignId: I3A
                             <Table>
                                 <TableHeader>
                                     <TableRow className="hover:bg-transparent">
-                                        <TableHeadCell>Variant</TableHeadCell>
                                         <TableHeadCell>Size</TableHeadCell>
                                         <TableHeadCell className="w-24 text-center">
                                             Count
@@ -137,18 +136,15 @@ export function D4HI3Module_AuditCampaignNeeds({ campaignId }: { campaignId: I3A
                                     {templates.map((template) => (
                                         <Fragment key={template.templateId}>
                                             <TableRow className="bg-table-group hover:bg-table-group">
-                                                <TableHeadCell colSpan={4}>
+                                                <TableHeadCell colSpan={3}>
                                                     {template.templateName}
                                                 </TableHeadCell>
                                             </TableRow>
                                             {template.groups.map((group) => (
-                                                <TableRow
-                                                    key={`${group.variantLabel}\u0000${group.size}`}
-                                                >
+                                                <TableRow key={group.size}>
                                                     <TableCell className="pl-6">
-                                                        {group.variantLabel}
+                                                        {group.size}
                                                     </TableCell>
-                                                    <TableCell>{group.size}</TableCell>
                                                     <TableCell className="text-center">
                                                         {group.count}
                                                     </TableCell>

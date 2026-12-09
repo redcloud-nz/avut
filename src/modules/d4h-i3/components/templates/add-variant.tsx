@@ -55,6 +55,7 @@ export function D4HI3Module_Template_AddVariant_Dialog({ template }: { template:
         resolver: zodResolver(I3TemplateVariant.modifiableSchema),
         defaultValues: {
             name: "",
+            size: null,
             d4h: {
                 brandId: 0,
                 brandTitle: "",
@@ -144,6 +145,27 @@ export function D4HI3Module_Template_AddVariant_Dialog({ template }: { template:
                                             autoComplete="off"
                                             aria-invalid={fieldState.invalid}
                                             {...field}
+                                        />
+                                        {fieldState.error && (
+                                            <FieldError errors={[fieldState.error]} />
+                                        )}
+                                    </Field>
+                                )}
+                            />
+                            <Controller
+                                name="size"
+                                control={form.control}
+                                render={({ field, fieldState }) => (
+                                    <Field data-invalid={fieldState.invalid}>
+                                        <FieldLabel htmlFor={`${formId}-size`}>
+                                            Size (optional)
+                                        </FieldLabel>
+                                        <Input
+                                            id={`${formId}-size`}
+                                            autoComplete="off"
+                                            aria-invalid={fieldState.invalid}
+                                            {...field}
+                                            value={field.value ?? ""}
                                         />
                                         {fieldState.error && (
                                             <FieldError errors={[fieldState.error]} />

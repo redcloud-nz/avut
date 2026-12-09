@@ -6,7 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotConfiguredError } from "@/lib/errors";
-import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { EMPTY_HELD_ANSWER, EMPTY_MISSING_ANSWER } from "@/lib/i3-audit-validate";
 import { Roles, type Permissions, type Role } from "@/lib/permissions";
 import type { D4HEquipmentListItem } from "@/lib/schemas/d4h/equipment-item";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
@@ -496,10 +496,8 @@ describe("i3AuditCampaignsRouter", () => {
             id: T.helmet,
             category: "PPE",
             name: "Helmet",
-            variants: [{ id: T.helmetVariant, label: "Petzl Vertex" }],
+            variants: [{ id: T.helmetVariant, label: "Petzl Vertex", size: null }],
             requireSN: false,
-            sized: false,
-            sizeOptional: true,
             sizeOptions: [],
         };
         const heldItem: I3AuditHeldItem = {
@@ -511,7 +509,7 @@ describe("i3AuditCampaignsRouter", () => {
             problems: [],
         };
         const draft: I3AuditResponseData = {
-            held: { "1": { ...EMPTY_ANSWER, has: "yes" } },
+            held: { "1": { ...EMPTY_HELD_ANSWER, check: "correct" } },
             missing: {},
             extras: [],
             comments: "",
@@ -1119,20 +1117,18 @@ describe("i3AuditCampaignsRouter", () => {
             id: T.helmet,
             category: "PPE",
             name: "Helmet",
-            variants: [{ id: T.helmetVariant, label: "Petzl Vertex" }],
+            variants: [{ id: T.helmetVariant, label: "Petzl Vertex", size: null }],
             requireSN: false,
-            sized: true,
-            sizeOptional: true,
             sizeOptions: [],
         };
-        /** Has none, wants a Petzl Vertex in M. */
+        /** Has none, needs one in M. */
         const needsOne: I3AuditResponseData = {
             held: {},
             missing: {
                 [T.helmet]: {
-                    ...EMPTY_ANSWER,
+                    ...EMPTY_MISSING_ANSWER,
                     has: "no",
-                    wantVariantId: T.helmetVariant,
+                    need: true,
                     size: "M",
                 },
             },
@@ -1141,7 +1137,7 @@ describe("i3AuditCampaignsRouter", () => {
         };
         const needsNothing: I3AuditResponseData = {
             held: {},
-            missing: { [T.helmet]: { ...EMPTY_ANSWER, has: "yes" } },
+            missing: { [T.helmet]: { ...EMPTY_MISSING_ANSWER, has: "yes" } },
             extras: [],
             comments: "",
         };
@@ -1254,7 +1250,6 @@ describe("i3AuditCampaignsRouter", () => {
                         templateId: T.helmet,
                         templateName: "Helmet",
                         category: "PPE",
-                        variantLabel: "Petzl Vertex",
                         size: "M",
                         count: 2,
                         members: ["Ana Lee", "Zoe North"],
@@ -1283,11 +1278,11 @@ describe("i3AuditCampaignsRouter", () => {
             const csv = await editor().getNeedsReportCsv({ organizationId: T.org, campaignId });
 
             expect(csv.split("\r\n")).toEqual([
-                "Template,Variant,Size,Member,Reason,Notes",
-                expect.stringMatching(/^Helmet,Petzl Vertex,M,Ana Lee,/),
-                expect.stringMatching(/^Helmet,Petzl Vertex,M,Zoe North,/),
-                "(not on list),Head torch,No size given,Ana Lee,,",
-                "(not on list),Head torch,No size given,Zoe North,,",
+                "Template,Size,Member,Reason,Notes",
+                expect.stringMatching(/^Helmet,M,Ana Lee,/),
+                expect.stringMatching(/^Helmet,M,Zoe North,/),
+                "Head torch,No size given,Ana Lee,Not on the list,",
+                "Head torch,No size given,Zoe North,Not on the list,",
                 "",
             ]);
         });

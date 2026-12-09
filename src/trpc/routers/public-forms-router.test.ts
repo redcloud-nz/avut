@@ -7,8 +7,7 @@ import { checkBotId } from "botid/server";
 import { addDays } from "date-fns";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NOT_NEEDED } from "@/lib/i3-audit-types";
-import { EMPTY_ANSWER } from "@/lib/i3-audit-validate";
+import { EMPTY_MISSING_ANSWER } from "@/lib/i3-audit-validate";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import {
     I3AuditCampaignId,
@@ -37,15 +36,13 @@ const gloves: I3AuditTemplate = {
     name: "Gloves",
     variants: [],
     requireSN: false,
-    sized: true,
-    sizeOptional: true,
     sizeOptions: [],
 };
 
 const unanswered: I3AuditResponseData = { held: {}, missing: {}, extras: [], comments: "" };
 const complete: I3AuditResponseData = {
     ...unanswered,
-    missing: { [gloves.id]: { ...EMPTY_ANSWER, has: "no", wantVariantId: NOT_NEEDED } },
+    missing: { [gloves.id]: { ...EMPTY_MISSING_ANSWER, has: "no", need: false } },
 };
 
 describe("publicFormsRouter audit", () => {

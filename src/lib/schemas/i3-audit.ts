@@ -137,6 +137,8 @@ function cappedRecord<T extends z.ZodType>(value: T, max: number) {
 export const I3AuditVariant = z.object({
     id: z.string(),
     label: z.string(),
+    /** The variant's size, when it has one. */
+    size: z.string().nullable(),
 });
 
 export type I3AuditVariant = z.infer<typeof I3AuditVariant>;
@@ -150,10 +152,7 @@ export const I3AuditTemplate = z.object({
     variants: z.array(I3AuditVariant),
     /** Whether an item of this template must have a serial number. */
     requireSN: z.boolean(),
-    /** The sizes to pick from for a new one; free text when `sized` and empty. */
-    sized: z.boolean(),
-    /** The member may leave the size blank (templates don't record sizes yet). */
-    sizeOptional: z.boolean().optional(),
+    /** The sizes to pick from for a new one: its offered variants' sizes. Free text when empty. */
     sizeOptions: z.array(z.string()),
     /** Shown in a free-text size field, e.g. "EU size". */
     sizeHint: z.string().optional(),
@@ -184,28 +183,66 @@ export type I3AuditHeldItem = z.infer<typeof I3AuditHeldItem>;
 // The member's answer: a `FormInstance`'s `formData`, and an `I3Audit`'s `answers`
 
 /**
- * The member's answer for one held item or one missing template. `has` is Yes, No, Not sure, or
- * not yet answered. Not sure asks nothing more, and is neither a need nor a held item. The demo's
- * "Using my own" isn't offered (decision 4), so a save carrying it is refused.
+ * What's not right with a held item. `not-held`: they don't have it. `details`: it's a different
+ * model or size (offered only when the template has variants). `serial`: the serial is different.
+ * `replace`: it needs replacing.
  */
-export const I3AuditAnswerData = z.object({
-    has: z.enum(["yes", "no", "unsure"]).nullable(),
-    /** has = yes: the serial, when the record lacks one (or none is recorded). */
+export const I3AuditIssue = z.enum(["not-held", "details", "serial", "replace"]);
+
+export type I3AuditIssue = z.infer<typeof I3AuditIssue>;
+
+/** A held item's issues: no duplicates, and "I don't have it" excludes the others. */
+const issuesSchema = z
+    .array(I3AuditIssue)
+    .max(I3AuditIssue.options.length)
+    .refine((issues) => new Set(issues).size === issues.length, "An issue is listed twice.")
+    .refine(
+        (issues) => !issues.includes("not-held") || issues.length === 1,
+        '"I don\'t have it" goes alone.',
+    );
+
+/**
+ * The answer for an item D4H records as issued to the member: Correct, or Something's not right
+ * with its issues. A field means something only when `visibleFields` lists it; submit clears the
+ * rest.
+ */
+export const I3AuditHeldAnswerData = z.object({
+    check: z.enum(["correct", "not-right"]).nullable(),
+    /** check = not-right: what's not right. */
+    issues: issuesSchema,
+    /** The serial the record lacks, or the different serial (`serial` issue). */
     serial: z.string().max(I3_AUDIT_SERIAL_MAX),
-    /** has = yes: the variant they hold, when the record doesn't say (or none is recorded). */
+    /** The variant the record lacks, or the different one (`details` issue), or `other`. */
     variantId: idSchema,
-    /** has = yes: they asked for a replacement. */
-    replace: z.boolean(),
-    /** replace: the same variant again, or a different one. */
-    replaceWith: z.enum(["same", "different"]).nullable(),
-    /** The variant they want (replace = different, or has = no), or `NOT_NEEDED` when has = no. */
-    wantVariantId: idSchema,
-    /** The size of the one they want, when the template is sized. */
+    /** `not-held`: whether they need one. */
+    need: z.boolean().nullable(),
+    /** `replace`: the same size again, or a different one. */
+    sameSize: z.boolean().nullable(),
+    /** The size wanted: a need, or a replacement in a different size. */
     size: z.string().max(I3_AUDIT_SIZE_MAX),
     notes: z.string().max(I3_AUDIT_NOTES_MAX),
 });
 
-export type I3AuditAnswerData = z.infer<typeof I3AuditAnswerData>;
+export type I3AuditHeldAnswerData = z.infer<typeof I3AuditHeldAnswerData>;
+
+/**
+ * The answer for a bundle template D4H records nothing of: I have one, I don't have one, or Not
+ * sure. A field means something only when `visibleFields` lists it; submit clears the rest.
+ */
+export const I3AuditMissingAnswerData = z.object({
+    has: z.enum(["yes", "no", "unsure"]).nullable(),
+    /** has = yes: its serial, when the template requires one. */
+    serial: z.string().max(I3_AUDIT_SERIAL_MAX),
+    /** has = yes: which one they have (`other`, or `any` for a template with no variants). */
+    variantId: idSchema,
+    /** has = no: whether they need one. */
+    need: z.boolean().nullable(),
+    /** need: the size wanted. */
+    size: z.string().max(I3_AUDIT_SIZE_MAX),
+    notes: z.string().max(I3_AUDIT_NOTES_MAX),
+});
+
+export type I3AuditMissingAnswerData = z.infer<typeof I3AuditMissingAnswerData>;
 
 /** Something the member has or needs that isn't on the list. */
 export const I3AuditExtraItem = z.object({
@@ -221,9 +258,9 @@ export type I3AuditExtraItem = z.infer<typeof I3AuditExtraItem>;
 /** A member's whole answer, as saved and submitted. */
 export const I3AuditResponseData = z.object({
     /** Keyed by held item id (the D4H item id). */
-    held: cappedRecord(I3AuditAnswerData, I3_AUDIT_ANSWERS_MAX),
+    held: cappedRecord(I3AuditHeldAnswerData, I3_AUDIT_ANSWERS_MAX),
     /** Keyed by template id, for the bundle's templates D4H records nothing of. */
-    missing: cappedRecord(I3AuditAnswerData, I3_AUDIT_ANSWERS_MAX),
+    missing: cappedRecord(I3AuditMissingAnswerData, I3_AUDIT_ANSWERS_MAX),
     extras: z.array(I3AuditExtraItem).max(I3_AUDIT_EXTRAS_MAX),
     comments: z.string().max(I3_AUDIT_COMMENTS_MAX),
 });

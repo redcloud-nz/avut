@@ -7,7 +7,7 @@
  * The shapes the I3 audit member form reads and produces. An I3 audit walks one member through
  * an I3 bundle in two parts: the items D4H records as issued to them (do they still have each
  * one, and does its record need fixing?), and the bundle's items D4H has nothing for (do they
- * have one anyway?). Either way they can ask for a new one, in a chosen variant. The demo
+ * have one anyway?). Either way they can ask for a new one, in their size. The demo
  * (`/forms/<org slug>/d4h-i3-self-audit/demo`) fills these from sample data; the emailed
  * per-member form fills them from the bundle and D4H.
  *
@@ -17,7 +17,8 @@
  */
 
 import type {
-    I3AuditAnswerData,
+    I3AuditHeldAnswerData,
+    I3AuditMissingAnswerData,
     I3AuditResponseData,
     I3AuditTemplate as I3AuditTemplateData,
 } from "@/lib/schemas/i3-audit";
@@ -49,14 +50,14 @@ export type HaveAnswer = YesNo | "unsure" | "own";
 
 /** The variant id the member picks when none of the template's variants fits. */
 export const OTHER_VARIANT = "other";
-/** The "want" choice of a member who has none and doesn't need one. */
-export const NOT_NEEDED = "not-needed";
 
 /**
- * The member's answer for one held item or one missing template. `has` adds the demo's "own":
- * they use their own instead, so nothing more is asked and nothing is needed.
+ * The member's answer for one missing template. `has` adds the demo's "own": they use their own
+ * instead, so nothing more is asked and nothing is needed.
  */
-export type I3AuditAnswer = Omit<I3AuditAnswerData, "has"> & { has: HaveAnswer | null };
+export type I3AuditMissingAnswer = Omit<I3AuditMissingAnswerData, "has"> & {
+    has: HaveAnswer | null;
+};
 
 /** An item the team is considering buying, to gauge interest (not an I3 template yet). */
 export type I3AuditProposal = {
@@ -88,8 +89,8 @@ export type I3AuditProposalAnswer = {
 
 export type I3AuditResponse = Omit<I3AuditResponseData, "held" | "missing"> & {
     /** Keyed by held item id for the first part, by template id for the second. */
-    held: Record<string, I3AuditAnswer>;
-    missing: Record<string, I3AuditAnswer>;
+    held: Record<string, I3AuditHeldAnswerData>;
+    missing: Record<string, I3AuditMissingAnswer>;
     /** Demo only. Keyed by proposal id. */
     proposals?: Record<string, I3AuditProposalAnswer>;
 };

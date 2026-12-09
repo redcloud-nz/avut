@@ -7,13 +7,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
     OTHER_VARIANT,
-    type I3AuditAnswer,
     type I3AuditHeldItem,
     type I3AuditProposal,
     type I3AuditResponse,
     type I3AuditTemplate,
 } from "@/lib/i3-audit-types";
-import { ANY_VARIANT, wantsOne } from "@/lib/i3-audit-validate";
+import {
+    ANY_VARIANT,
+    issuesOf,
+    needReason,
+    needSize,
+    NO_SIZE,
+    visibleFields,
+    type I3AuditRow,
+} from "@/lib/i3-audit-validate";
 
 function variantLabel(template: I3AuditTemplate, variantId: string, notes: string): string {
     if (variantId === OTHER_VARIANT) return notes.trim() ? `Other: ${notes.trim()}` : "Other";
@@ -28,7 +35,88 @@ export function heldDescription(held: I3AuditHeldItem, template: I3AuditTemplate
         : held.description;
 }
 
-const HAS_LABELS = { yes: "Yes", no: "No", unsure: "Not sure", own: "Uses their own" } as const;
+const HAS_LABELS = {
+    yes: "Has one",
+    no: "Doesn't have one",
+    unsure: "Not sure",
+    own: "Uses their own",
+} as const;
+
+/** A row's answer in a word or two: Correct or Not right for a held item, else whether they have one. */
+function answerLabel(row: I3AuditRow, own: boolean): string {
+    if (own) return HAS_LABELS.own;
+    const answer = row.kind === "held" ? row.answer.check : row.answer.has;
+    switch (answer) {
+        // An admin can also read a form that hasn't been submitted.
+        case null:
+            return "Not answered";
+        case "correct":
+            return "Correct";
+        case "not-right":
+            return "Not right";
+        default:
+            return HAS_LABELS[answer];
+    }
+}
+
+/**
+ * What a row's answer says beyond its label: what they have, what's not right with it, whether
+ * they need one, and their notes. A draft can hold fields its row no longer asks, so only the
+ * asked ones are read.
+ */
+function answerDetails(row: I3AuditRow, template: I3AuditTemplate): string[] {
+    const { answer } = row;
+    const visible = visibleFields(row, template);
+    const variantId = visible.has("variantId") ? answer.variantId : "";
+    const serial = visible.has("serial") ? answer.serial.trim() : "";
+    const notes = answer.notes.trim();
+    // "Other" is labelled with the notes.
+    const notesShown = variantId === OTHER_VARIANT;
+    const need =
+        visible.has("need") && answer.need !== null
+            ? answer.need
+                ? "Needs one"
+                : "Doesn't need one"
+            : null;
+
+    if (row.kind === "missing") {
+        return [
+            variantId && variantLabel(template, variantId, notes),
+            serial && `S/N ${serial}`,
+            need,
+            !notesShown && notes,
+        ].filter((detail): detail is string => typeof detail === "string" && detail !== "");
+    }
+
+    const { held } = row;
+    const issues = issuesOf(row.answer, template);
+    // A variant or serial is either what the record lacked, or a different one (an issue).
+    const differentModel = issues.includes("details");
+    const differentSerial = issues.includes("serial");
+    const recordSerial = differentSerial ? held.serial : serial || held.serial;
+    return [
+        variantId && !differentModel
+            ? variantLabel(template, variantId, notes)
+            : heldDescription(held, template),
+        recordSerial && `S/N ${recordSerial}`,
+        ...issues.map((issue) => {
+            switch (issue) {
+                case "not-held":
+                    return ["Doesn't have it", need?.toLowerCase()].filter(Boolean).join(", ");
+                case "details":
+                    // A draft can tick "different model" before picking one.
+                    return variantId === ""
+                        ? "Different model"
+                        : `Different model: ${variantLabel(template, variantId, notes)}`;
+                case "serial":
+                    return `Different serial: ${serial || "—"}`;
+                case "replace":
+                    return "Needs replacing";
+            }
+        }),
+        !notesShown && notes,
+    ].filter((detail): detail is string => typeof detail === "string" && detail !== "");
+}
 
 const INTEREST_LABELS = { yes: "Yes", no: "No", unsure: "Not sure" } as const;
 
@@ -54,41 +142,39 @@ export function I3Audit_Summary({
 }) {
     const templateById = new Map(templates.map((template) => [template.id, template]));
 
-    type Row = {
-        template: I3AuditTemplate;
-        answer: I3AuditAnswer;
-        held: I3AuditHeldItem | null;
-    };
+    // The demo's "Using my own" is read as answered, asking and needing nothing more.
+    type Row = { template: I3AuditTemplate; row: I3AuditRow; own: boolean };
     const rows: Row[] = [
         ...heldItems.flatMap((held) => {
             const template = templateById.get(held.templateId);
             const answer = response.held[held.id];
-            return template && answer ? [{ template, answer, held }] : [];
+            return template && answer
+                ? [{ template, row: { kind: "held" as const, held, answer }, own: false }]
+                : [];
         }),
-        ...Object.entries(response.missing).flatMap(([templateId, answer]) => {
+        ...Object.entries(response.missing).flatMap(([templateId, { has, ...answer }]) => {
             const template = templateById.get(templateId);
-            return template ? [{ template, answer, held: null }] : [];
+            if (!template) return [];
+            const own = has === "own";
+            const row = { kind: "missing" as const, answer: { ...answer, has: own ? null : has } };
+            return [{ template, row, own }];
         }),
     ];
 
     const needs = [
-        ...rows
-            .filter(({ answer }) => wantsOne(answer))
-            .map(({ template, answer, held }) => {
-                const variantId =
-                    answer.has === "yes" && answer.replaceWith === "same"
-                        ? (held?.variantId ?? answer.variantId)
-                        : answer.wantVariantId;
-                return [
-                    template.name,
-                    variantLabel(template, variantId, answer.notes),
-                    answer.size || "—",
-                    answer.has === "yes" ? "Replacement" : "Doesn't have",
-                ];
-            }),
+        ...rows.flatMap(({ template, row }) => {
+            const reason = needReason(row, template);
+            const size = needSize(row, template);
+            if (reason === null || size === null) return [];
+            return [[template.name, size === NO_SIZE ? "—" : size, reason]];
+        }),
         ...response.extras
             .filter((extra) => extra.kind === "need")
-            .map((extra) => [extra.item, extra.notes || "—", extra.size || "—", "Not on the list"]),
+            .map((extra) => [
+                extra.item,
+                extra.size.trim() || "—",
+                ["Not on the list", extra.notes.trim()].filter(Boolean).join(" · "),
+            ]),
     ];
 
     // Every item they were asked about, in the list's order.
@@ -100,31 +186,16 @@ export function I3Audit_Summary({
                     (templateOrder.get(a.template.id) ?? 0) -
                     (templateOrder.get(b.template.id) ?? 0),
             )
-            .map(({ template, answer, held }) => {
-                const notes = answer.notes.trim();
-                // "Other" is labelled with the notes, here or under Needs.
-                const notesShown =
-                    answer.variantId === OTHER_VARIANT || answer.wantVariantId === OTHER_VARIANT;
-                const details = [
-                    answer.variantId
-                        ? variantLabel(template, answer.variantId, notes)
-                        : held && heldDescription(held, template),
-                    (answer.serial.trim() || held?.serial) &&
-                        `S/N ${answer.serial.trim() || held?.serial}`,
-                    !notesShown && notes,
-                ].filter(Boolean);
-                return [
-                    template.name,
-                    // An admin can also read a form that hasn't been submitted.
-                    answer.has === null ? "Not answered" : HAS_LABELS[answer.has],
-                    details.join(" · ") || "—",
-                ];
-            }),
+            .map(({ template, row, own }) => [
+                template.name,
+                answerLabel(row, own),
+                answerDetails(row, template).join(" · ") || "—",
+            ]),
         ...response.extras
             .filter((extra) => extra.kind === "have")
             .map((extra) => [
                 extra.item,
-                "Yes",
+                HAS_LABELS.yes,
                 ["Not on the list", extra.notes.trim()].filter(Boolean).join(" · "),
             ]),
     ];
@@ -145,13 +216,13 @@ export function I3Audit_Summary({
             <SummaryTable
                 title="Equipment"
                 empty="No items to check."
-                headings={["Item", "Has", "Details"]}
+                headings={["Item", "Answer", "Details"]}
                 rows={equipment}
             />
             <SummaryTable
                 title="Needs"
                 empty="Nothing needed."
-                headings={["Item", "Which", "Size", "Why"]}
+                headings={["Item", "Size", "Why"]}
                 rows={needs}
             />
             {proposals.length > 0 && (
