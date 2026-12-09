@@ -607,7 +607,8 @@ describe("audits", () => {
                         template(A.radio, "Radio", [
                             { id: A.radioVariant, label: "Motorola DP4400", size: null },
                         ]),
-                        template(A.torch, "Torch"),
+                        // Asks its serial, so the torch John says he has keeps "T-1".
+                        { ...template(A.torch, "Torch"), requireSN: true },
                     ],
                 },
             });

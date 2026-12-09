@@ -7,13 +7,15 @@
  * An I3 audit's differences from D4H: where the member's submitted answer disagrees with
  * what D4H records as issued to them now, and how each could be fixed. Pure: the caller reads the
  * live comparison, open tasks and permissions. See decisions 4–6 of
- * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`.
+ * `docs/plans/2026-11-28-self-audit-needs-and-fixes.md`, and decision 7 of
+ * `docs/plans/2026-12-06-i3-audit-checklist.md`. Reads only the fields each row asked
+ * (`visibleFields`), so a value left over from an un-ticked issue says nothing.
  */
 
 import * as z from "zod";
 
 import { OTHER_VARIANT } from "@/lib/i3-audit-types";
-import { ANY_VARIANT, holds } from "@/lib/i3-audit-validate";
+import { ANY_VARIANT, holds, visibleFields } from "@/lib/i3-audit-validate";
 import type { D4HTaskKind } from "@/lib/schemas/d4h-task";
 import type { D4HEquipmentListItem } from "@/lib/schemas/d4h/equipment-item";
 import {
@@ -302,7 +304,8 @@ export function diffAnswers(input: I3AuditDiffInput): I3AuditDifference[] {
             if (!heldAnswer) continue;
             const itemId = Number(held.id);
             const liveItem = liveById.get(itemId);
-            const has = holds({ kind: "held", held, answer: heldAnswer }, template);
+            const row = { kind: "held", held, answer: heldAnswer } as const;
+            const has = holds(row, template);
 
             if (has === "no") {
                 // Already gone from the member (moved, deleted, LOST): nothing to fix.
@@ -354,7 +357,8 @@ export function diffAnswers(input: I3AuditDiffInput): I3AuditDifference[] {
                 continue;
             }
 
-            const serial = heldAnswer.serial.trim();
+            const visible = visibleFields(row, template);
+            const serial = visible.has("serial") ? heldAnswer.serial.trim() : "";
             const liveSerial = (liveItem.serial ?? "").trim();
             if (serial !== "" && serial !== liveSerial) {
                 differences.push(
@@ -372,8 +376,21 @@ export function diffAnswers(input: I3AuditDiffInput): I3AuditDifference[] {
                 );
             }
 
-            const variantId = heldAnswer.variantId;
-            if (isRealVariant(variantId)) {
+            const variantId = visible.has("variantId") ? heldAnswer.variantId : "";
+            if (variantId === OTHER_VARIANT) {
+                // A model that isn't on the list: nothing to set it to, so information only.
+                const notes = heldAnswer.notes.trim();
+                differences.push({
+                    key: `variant:${itemId}`,
+                    kind: "Variant",
+                    templateId: template.id,
+                    itemId,
+                    label: itemLabel(liveItem),
+                    detail: `D4H: ${brandModel(liveItem)}; they said something else${notes === "" ? "" : `: ${notes}`}`,
+                    fix: null,
+                    state: "info",
+                });
+            } else if (isRealVariant(variantId)) {
                 const said = variantD4H[variantId];
                 const matches =
                     said !== undefined &&
@@ -416,12 +433,12 @@ export function diffAnswers(input: I3AuditDiffInput): I3AuditDifference[] {
 
         // Counted by D4H kind, so once a created item appears this converges and drops out.
         if (missingAnswer?.has === "yes" && (live[template.id]?.length ?? 0) === 0) {
-            const serial = missingAnswer.serial.trim();
+            const visible = visibleFields({ kind: "missing", answer: missingAnswer }, template);
+            const serial = visible.has("serial") ? missingAnswer.serial.trim() : "";
+            const variantId = visible.has("variantId") ? missingAnswer.variantId : "";
             const fix: I3AuditFix = {
                 type: "create",
-                variant: isRealVariant(missingAnswer.variantId)
-                    ? (variantD4H[missingAnswer.variantId] ?? null)
-                    : null,
+                variant: isRealVariant(variantId) ? (variantD4H[variantId] ?? null) : null,
                 serial: serial === "" ? null : serial,
             };
             const base = {

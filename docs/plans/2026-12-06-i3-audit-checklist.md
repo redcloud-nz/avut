@@ -190,7 +190,7 @@ i3-audit-checklist` (stop this worktree's dev server; ask the user to stop their
 
 ### Group C — differences and needs
 
-- [ ] **6. Differences.**
+- [x] **6. Differences.**
   - **Files:** `src/lib/i3-audit-differences.ts` (+ test).
   - **Do:** Serial when the serial was asked (record problem, `serial` issue, or a missing row) and
     differs; Variant when the variant was asked and differs; Other per decision 7; NotHeld from

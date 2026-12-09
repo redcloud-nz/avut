@@ -276,8 +276,25 @@ describe("diffAnswers", () => {
             });
         });
 
-        it("ignores OTHER_VARIANT", () => {
-            expect(diffAnswers(input({}, { ...differs, variantId: OTHER_VARIANT }))).toEqual([]);
+        it("is info with no fix for a model picked as Other, quoting the notes", () => {
+            expect(
+                diffAnswers(
+                    input({}, { ...differs, variantId: OTHER_VARIANT, notes: " Edelrid Jay " }),
+                ),
+            ).toEqual([
+                {
+                    key: "variant:1",
+                    kind: "Variant",
+                    templateId: harness.id,
+                    itemId: 1,
+                    label: "#R1 Harness",
+                    detail: "D4H: Petzl Avao; they said something else: Edelrid Jay",
+                    fix: null,
+                    state: "info",
+                },
+            ]);
+            const [difference] = diffAnswers(input({}, { ...differs, variantId: OTHER_VARIANT }));
+            expect(difference.detail).toBe("D4H: Petzl Avao; they said something else");
         });
 
         it("lists a serial and a variant difference on the same item", () => {
@@ -287,6 +304,95 @@ describe("diffAnswers", () => {
             expect(differences.map((difference) => difference.key)).toEqual([
                 "serial:1:task-serial=SN2",
                 "variant:1:task-variant=1/12",
+            ]);
+        });
+    });
+
+    describe("the checklist", () => {
+        it("finds nothing for a Correct item, whatever stale fields it carries", () => {
+            expect(diffAnswers(input({}, { ...yes, serial: "SN2", variantId: "falcon" }))).toEqual(
+                [],
+            );
+        });
+
+        it("finds nothing for a replacement", () => {
+            expect(
+                diffAnswers(
+                    input({}, { ...yes, check: "not-right", issues: ["replace"], sameSize: true }),
+                ),
+            ).toEqual([]);
+        });
+
+        it("reads only the issue ticked: a different serial", () => {
+            const answer: I3AuditHeldAnswerData = {
+                ...yes,
+                check: "not-right",
+                issues: ["serial"],
+                serial: "SN2",
+                // Pre-filled for "different model", then un-ticked.
+                variantId: "falcon",
+            };
+            expect(diffAnswers(input({}, answer)).map(({ key }) => key)).toEqual([
+                "serial:1:task-serial=SN2",
+            ]);
+        });
+
+        it("reads only the issue ticked: a different model", () => {
+            const answer: I3AuditHeldAnswerData = {
+                ...yes,
+                check: "not-right",
+                issues: ["details"],
+                variantId: "falcon",
+                // A stale serial from an un-ticked "serial is different".
+                serial: "SN2",
+            };
+            expect(diffAnswers(input({}, answer)).map(({ key }) => key)).toEqual([
+                "variant:1:task-variant=1/12",
+            ]);
+        });
+
+        it("compares what the record was missing, answered on a Correct row", () => {
+            const differences = diffAnswers(
+                input(
+                    {
+                        snapshotHeld: [
+                            {
+                                ...held(1),
+                                serial: null,
+                                variantId: null,
+                                problems: ["serial", "variant"],
+                            },
+                        ],
+                    },
+                    { ...yes, serial: "SN2", variantId: "falcon" },
+                ),
+            );
+            expect(differences.map(({ key }) => key)).toEqual([
+                "serial:1:task-serial=SN2",
+                "variant:1:task-variant=1/12",
+            ]);
+        });
+
+        it("ignores what a missing row didn't ask", () => {
+            const differences = diffAnswers(
+                input({
+                    snapshotHeld: [],
+                    live: { [harness.id]: [], [helmet.id]: [] },
+                    answer: {
+                        held: {},
+                        missing: {
+                            [helmet.id]: { ...missingHas, serial: "H1", variantId: "falcon" },
+                        },
+                        extras: [],
+                        comments: "",
+                    },
+                }),
+            );
+            expect(differences).toEqual([
+                expect.objectContaining({
+                    key: "unrecorded:helmet:create=-/-",
+                    fix: { type: "create", variant: null, serial: null },
+                }),
             ]);
         });
     });
