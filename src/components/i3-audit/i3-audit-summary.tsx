@@ -104,7 +104,10 @@ function answerDetails(row: I3AuditRow, template: I3AuditTemplate): string[] {
                 case "not-held":
                     return ["Doesn't have it", need?.toLowerCase()].filter(Boolean).join(", ");
                 case "details":
-                    return `Different model: ${variantLabel(template, variantId, notes)}`;
+                    // A draft can tick "different model" before picking one.
+                    return variantId === ""
+                        ? "Different model"
+                        : `Different model: ${variantLabel(template, variantId, notes)}`;
                 case "serial":
                     return `Different serial: ${serial || "—"}`;
                 case "replace":

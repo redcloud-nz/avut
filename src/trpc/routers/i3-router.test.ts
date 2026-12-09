@@ -255,7 +255,7 @@ describe("i3Router.deleteTemplate / recoverTemplate", () => {
     });
 });
 
-describe("i3Router.createTemplateVariant / updateTemplateVariant", () => {
+describe("i3Router.updateTemplate / createTemplateVariant / updateTemplateVariant", () => {
     const T = { org: OrganizationId.create(), template: I3TemplateId.create(), user: nanoId16() };
     const db = createMockPrisma();
 
@@ -346,6 +346,19 @@ describe("i3Router.createTemplateVariant / updateTemplateVariant", () => {
 
         expect(updated.size).toBe("L");
         expect(updated.d4h).toBeNull();
+    });
+
+    it("updates a template with no D4H link", async () => {
+        const { updated } = await makeCaller().updateTemplate({
+            organizationId: T.org,
+            templateId: T.template,
+            update: { name: "Boots", description: "Work boots", d4h: null },
+        });
+
+        expect(updated.description).toBe("Work boots");
+        expect(updated.d4h).toBeNull();
+        const row = await db.i3Template.findUnique({ where: { id: T.template } });
+        expect(row?.description).toBe("Work boots");
     });
 });
 

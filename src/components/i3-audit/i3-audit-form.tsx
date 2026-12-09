@@ -777,6 +777,9 @@ function I3Audit_HeldCard({
                                 }
                                 aria-label={wording.isRight}
                                 aria-invalid={errors.check ? true : undefined}
+                                aria-describedby={
+                                    errors.check ? `${idPrefix}-check-error` : undefined
+                                }
                                 className={cn(
                                     errors.check && "rounded-lg ring-2 ring-destructive/60",
                                 )}
@@ -791,37 +794,27 @@ function I3Audit_HeldCard({
                         </div>
                     </div>
                     {errors.check && (
-                        <span className="text-sm text-destructive-foreground">{errors.check}</span>
+                        <span
+                            id={`${idPrefix}-check-error`}
+                            className="text-sm text-destructive-foreground"
+                        >
+                            {errors.check}
+                        </span>
                     )}
                 </div>
 
                 {visible.has("issues") && (
-                    <div className="flex flex-col gap-1.5">
-                        <span className="text-sm font-medium">What&apos;s not right?</span>
-                        <ToggleGroup
-                            type="multiple"
-                            variant="outline"
-                            value={answer.issues}
-                            onValueChange={(next) => setIssues(next as I3AuditIssue[])}
-                            aria-label="What's not right?"
-                            aria-invalid={errors.issues ? true : undefined}
-                            className={cn(
-                                "flex-wrap",
-                                errors.issues && "rounded-lg ring-2 ring-destructive/60",
-                            )}
-                        >
-                            {offeredIssues(template).map((issue) => (
-                                <ToggleGroupItem key={issue} value={issue} className="px-3">
-                                    {issueLabels[issue]}
-                                </ToggleGroupItem>
-                            ))}
-                        </ToggleGroup>
-                        {errors.issues && (
-                            <span className="text-sm text-destructive-foreground">
-                                {errors.issues}
-                            </span>
-                        )}
-                    </div>
+                    <ChoiceChips
+                        multiple
+                        label="What's not right?"
+                        options={offeredIssues(template).map((issue) => ({
+                            value: issue,
+                            label: issueLabels[issue],
+                        }))}
+                        value={answer.issues}
+                        onChange={(next) => setIssues(next as I3AuditIssue[])}
+                        error={errors.issues}
+                    />
                 )}
 
                 <I3Audit_NeedFields

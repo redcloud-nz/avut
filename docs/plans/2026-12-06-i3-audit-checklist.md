@@ -245,11 +245,15 @@ Variant dialogs would change.
 
 ## Review notes
 
-- Group A: `needVariantLabel` (`i3-audit-needs.ts`) and the summary's Needs both copy `needSize`'s same-size branch. Task 7 drops the needs one; task 8 drops the summary's variant column (Item, Size, Why), so no copy remains. Check both are gone.
-- Group A: delete the unused `export { NO_SIZE }` re-export in `i3-audit-needs.ts`.
+- Group A: `needVariantLabel` (`i3-audit-needs.ts`) and the summary's Needs both copy `needSize`'s same-size branch. Task 7 drops the needs one; task 8 drops the summary's variant column (Item, Size, Why), so no copy remains. Check both are gone. — done in tasks 7 and 8
+- Group A: delete the unused `export { NO_SIZE }` re-export in `i3-audit-needs.ts`. — done in task 7
 - ~~Group A: make `I3AuditTemplate.sizeOptional` a required `z.boolean()`.~~ Done another way at the visual checkpoint: the field is gone, replaced by `comesInSizes` and `sizeRequired` (`i3-audit-validate.ts`).
-- Group A: add an "updates a template with no D4H link" test beside the variant one in `i3-router.test.ts`.
-- Group B: Notes on a Correct row unmounts mid-edit when cleared (seed `noteOpen` from `answer.notes !== ""`, drop that term from `showNotes`); focus the notes field after "Add a note".
-- Group B: prefill `variantId`/`serial` from D4H only when the field is empty, so re-ticking an issue keeps what they typed.
-- Group B: a `multiple` mode for `ChoiceChips` in place of the hand-rolled "What's not right?" group; link chip-group errors with `aria-describedby` (in `ChoiceChips` too).
-- Group B: comment the demo's `sharedPrefix`/`sizeOf` as twins of `commonVariantPrefix`/`chipText`.
+- Group A: add an "updates a template with no D4H link" test beside the variant one in `i3-router.test.ts`. — done in review-notes commit
+- Group B: Notes on a Correct row unmounts mid-edit when cleared (seed `noteOpen` from `answer.notes !== ""`, drop that term from `showNotes`); focus the notes field after "Add a note". — done in cb260fba
+- Group B: prefill `variantId`/`serial` from D4H only when the field is empty, so re-ticking an issue keeps what they typed. — done in cb260fba
+- Group B: a `multiple` mode for `ChoiceChips` in place of the hand-rolled "What's not right?" group; link chip-group errors with `aria-describedby` (in `ChoiceChips` too). — done in review-notes commit
+- Group B: comment the demo's `sharedPrefix`/`sizeOf` as twins of `commonVariantPrefix`/`chipText`. — done in cb260fba
+- Group D: `content/help/d4h-i3/audits.mdx` says "templates without sizes ask none"; per decision 11 only templates with no variants ask none (variants without recorded sizes ask an optional typed size). Reword. — done in review-notes commit
+- Group D: the `audits.mdx` rewrite dropped still-true text: Send/Resend "(in a Member campaign)", an officer "can't take over an audit they've submitted", an archived campaign "can be restored later", the pencil renames the campaign, a New Audit "can't be changed once you submit", Submitted shows "answers and differences". Put it back beside the new paragraphs. — done in review-notes commit
+- Group D: `audits.mdx` "Its summary's Needs card" reads as Submitted's; say "An audit's answers end with a Needs card: Item, Size and Why." Add a clause for items D4H has nothing for (I have one / I don't have one / Not sure). — done in review-notes commit
+- Group D: `i3-audit-summary.tsx` shows "Different model: Any" on a draft with "different model" ticked but no variant picked; show "Different model" alone when `variantId` is empty. — done in review-notes commit
