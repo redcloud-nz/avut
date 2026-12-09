@@ -219,7 +219,7 @@ i3-audit-checklist` (stop this worktree's dev server; ask the user to stop their
     and the demo only render the summary.)
   - **Done when:** an audit page, a campaign member's answers and a campaign Needs page show the new
     answers; `npm run check` passes.
-- [ ] **9. Help cards.** `mechanical`
+- [x] **9. Help cards.** `mechanical`
   - **Files:** `content/help/d4h-i3/audits.mdx`, and the templates card in `content/help/d4h-i3.mdx`
     if it lists a variant's fields.
   - **Do:** describe the checklist, what Something's not right leads to, and needs by size; add
