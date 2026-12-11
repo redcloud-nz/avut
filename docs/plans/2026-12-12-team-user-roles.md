@@ -128,7 +128,7 @@ when granting access, and on each existing user's row.
   - **Done when:** the pencil edits a user's roles from `/teams/[slug]/admin/users`, and
     reopening it shows the new roles; `npm run check` passes.
 
-- [ ] **6. Roles in the Add dialog, and the help card** `visual`
+- [x] **6. Roles in the Add dialog, and the help card** `visual` (feat(team-users): choose organisation roles in the Add to Team dialog)
   - **Files:** `src/modules/team-admin/components/add-to-team.tsx`, `content/help/team-admin.mdx`
   - **Do:** Follow `docs/patterns/mutation-dialog.md`. Each section becomes a react-hook-form
     form wrapped in `FormProvider`.
@@ -168,8 +168,8 @@ the Add dialog and the Users list would change.
 
 ## Review notes
 
-- (task 2) `add-to-team.tsx` grant `onError` invalidates only `listGrantableUsers`; a grant that
-  succeeded before a failed `setRoles` also leaves `listTeamUsers` (and the rest of
-  `grantCaches`) stale. Invalidate `teamUsersEffects.grantTeamAccess`'s set there too.
+- [x] (task 2, fixed in task 6) `add-to-team.tsx` grant `onError` invalidates only `listGrantableUsers`; a grant that
+      succeeded before a failed `setRoles` also leaves `listTeamUsers` (and the rest of
+      `grantCaches`) stale. Invalidate `teamUsersEffects.grantTeamAccess`'s set there too.
 - (task 3) Rewrap `resendTeamInvitation`'s docblock in `invitations-router.ts`; one line runs
   far past the others.
