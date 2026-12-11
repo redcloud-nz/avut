@@ -25,7 +25,7 @@ export interface SessionAccess {
  * so locked too, approved or not; in org scope no session is foreign.
  *
  * UI only: the org procedures still accept writes to a foreign session, as team scope has no
- * server-side team context yet (#528).
+ * server-side team context yet.
  */
 export function useSessionAccess(
     session: Pick<SkillCheckSession, "status" | "teamId">,

@@ -122,6 +122,15 @@ describe("invitations.getLanding", () => {
         await invite(T.accepted, "existing@example.com", "accepted");
         await invite(T.rejected, "existing@example.com", "rejected");
         await invite(T.canceled, "existing@example.com", "canceled");
+        // Invited as `member`, given `skills-reporter` since.
+        await db.organizationUser.create({
+            data: {
+                id: OrganizationUserId.create(),
+                organizationId: T.org,
+                userId: T.existing,
+                role: "member,skills-reporter",
+            },
+        });
     });
 
     function anonymous() {
@@ -173,6 +182,23 @@ describe("invitations.getLanding", () => {
         });
 
         expect(result).toMatchObject({ viewer: { kind: "recipient" } });
+    });
+
+    // #528: whether "Open <org>" can be offered follows their roles now, not the invited role.
+    it("tells the recipient whether their current roles let them open the org", async () => {
+        const asExisting = invitationsRouter.createCaller(
+            createAuthenticatedMockContext({
+                user: { id: T.existing, email: "existing@example.com" },
+                prisma: db,
+            }),
+        );
+
+        await expect(asExisting.getLanding({ invitationId: T.accepted })).resolves.toMatchObject({
+            viewer: { kind: "recipient", canOpenOrganization: true },
+        });
+        await expect(
+            signedInAs("existing@example.com").getLanding({ invitationId: T.accepted }),
+        ).resolves.toMatchObject({ viewer: { kind: "recipient", canOpenOrganization: false } });
     });
 
     it("identifies a viewer signed in as somebody else", async () => {

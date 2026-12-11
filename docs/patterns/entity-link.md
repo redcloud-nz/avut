@@ -41,6 +41,10 @@ directly:
 system admins can open. On an org-scoped page use `OrgUserLink`, which goes to the user's page in
 the current organization's admin (`/orgs/[slug]/admin/users/[user_id]`).
 
+`PersonLink` and `TeamLink` link to org admin pages, which only a caller with `organization:
+["view"]` can open (#528). For anyone else (`member`, `i3-editor`, `skills-assessor` on their own)
+they render the name unlinked, so a team-scope page can pass them a ref without checking first. `OrgUserLink` (org admin users page) doesn't check: its one caller, `TeamUsersList`, only links when `linkPeople` says so.
+
 The D4H wrappers have a few quirks of their own:
 
 - Their `Ref`s are nested picks of the D4H records (`owner: {id}` is the team, a model's

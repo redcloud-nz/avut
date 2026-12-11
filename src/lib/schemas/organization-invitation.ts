@@ -72,8 +72,12 @@ export const InvitationLandingData = {
             hasAccount: z.boolean(),
             viewer: z.discriminatedUnion("kind", [
                 z.object({ kind: z.literal("anonymous") }),
-                /** Signed in as the address the invitation was sent to. */
-                z.object({ kind: z.literal("recipient") }),
+                /**
+                 * Signed in as the address the invitation was sent to. `canOpenOrganization`:
+                 * whether their current membership lets them into the org scope (#528); `false`
+                 * while they aren't a member.
+                 */
+                z.object({ kind: z.literal("recipient"), canOpenOrganization: z.boolean() }),
                 /** Signed in as somebody else. */
                 z.object({ kind: z.literal("other"), email: z.string() }),
             ]),

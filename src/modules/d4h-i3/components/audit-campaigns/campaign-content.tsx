@@ -170,7 +170,7 @@ export function D4HI3Module_AuditCampaign_Content({
     const mayUpdate = useHasPermission({ i3Audit: ["update"] });
     const mayDelete = useHasPermission({ i3Audit: ["delete"] });
     const maySend = useHasPermission({ i3Audit: ["send"] });
-    // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
+    // `TeamLink` leads to the org admin team page; without org view it renders plain text itself.
     const canViewTeam = useHasPermission({ team: ["view"] });
 
     const { data: campaign } = useSuspenseQuery(

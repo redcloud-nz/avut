@@ -77,10 +77,11 @@ export const Roles = {
         roleGrant: ["skills-assessor"],
         skillPackageSubscription: ["view"],
     }),
+    // No `organization: ["view"]`, like `i3-editor` and `skills-assessor`: their work is in team
+    // scope, so the role alone doesn't let a member into the org scope (#528).
     member: ac.newRole({
         ...memberAc.statements,
         d4hEquipment: ["view"],
-        organization: ["view"],
         organizationNote: ["view", "create"],
         person: ["view"],
         skillPackageSubscription: ["view"],
@@ -95,9 +96,10 @@ export const Roles = {
         i3Template: ["view"],
         // Paired with `person: ["view"]` — the user↔person link procedures require both.
         member: ["view"],
-        organization: ["view"],
         organizationNote: ["view", "create"],
         person: ["view"],
+        // Team names on the I3 pages link to the team page (#528, #630).
+        team: ["view"],
     }),
     // The I3 module's admin role: everything `i3-editor` can do (audits included), plus managing
     // I3 templates and bundles — creation, editing and deletion (incl. trash/restore/purge).
@@ -112,9 +114,10 @@ export const Roles = {
         organization: ["view"],
         organizationNote: ["view", "create"],
         person: ["view"],
+        // Team names on the I3 pages link to the team page (#528, #630).
+        team: ["view"],
     }),
     "skills-assessor": ac.newRole({
-        organization: ["view"],
         organizationNote: ["view", "create"],
         skillPackageSubscription: ["view"],
         // Recording a check — in a session or standalone — means picking the assessee and
@@ -232,4 +235,13 @@ export function hasAnyRoleWithPermissions(
     if (Object.keys(requested).length === 0) return true;
 
     return roles.some((role) => Roles[role].authorize(requested).success);
+}
+
+/**
+ * Whether these roles let a member into the org scope (`/orgs/[slug]`): `organization: ["view"]`
+ * (#528). `requireOrganization` is the gate; everything that decides whether to send someone
+ * there (the switcher, the dashboard, post-sign-in, invitations) asks this.
+ */
+export function canOpenOrganizationScope(roles: Role[]): boolean {
+    return hasAnyRoleWithPermissions(roles, { organization: ["view"] });
 }

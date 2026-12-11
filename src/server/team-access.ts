@@ -38,7 +38,8 @@ export interface TeamAccess {
  * The grant is checked here, on entry, and nowhere else. Beyond the team itself, team pages read
  * through the ordinary organization procedures (`teams.listTeamMemberships`, …) with the team's
  * `organizationId` and `teamId`, and those are checked by the caller's org permissions. So the
- * grant isn't a data boundary until team-only users' org-wide permissions are narrowed (#528).
+ * grant isn't a data boundary: a team-only user is kept out of the org scope's pages (#528,
+ * `requireOrganization`), but the org procedures would still answer them for other teams.
  *
  * Cached per request on the slug alone, like `requireOrganization`. Round trips: the session and
  * the team (`"use cache"`, cross-request) concurrently, then settings and roles (both

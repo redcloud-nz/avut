@@ -8,7 +8,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { safeRedirectPath } from "@/lib/auth-redirect";
-import { route } from "@/lib/routes";
 import { getEntryControl } from "@/server/entry-control";
 
 export async function GET(request: NextRequest) {
@@ -20,12 +19,9 @@ export async function GET(request: NextRequest) {
         return NextResponse.redirect(new URL(redirectPath, request.url));
     }
 
-    // No explicit destination: proceed straight to the org for a single-org account, otherwise
-    // land on the personal dashboard to pick one.
+    // No explicit destination: proceed straight to the caller's one org or team, otherwise land
+    // on the personal dashboard to pick one.
     const entryControl = await getEntryControl();
-    const destination =
-        entryControl.status === "Proceed"
-            ? route("/orgs/[slug]", { slug: entryControl.slug })
-            : "/user";
+    const destination = entryControl.status === "Proceed" ? entryControl.href : "/user";
     return NextResponse.redirect(new URL(destination, request.url));
 }

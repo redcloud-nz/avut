@@ -7,6 +7,7 @@ import * as z from "zod";
 
 import { TRPCError } from "@trpc/server";
 
+import { canOpenOrganizationScope, parseStoredRoles } from "@/lib/permissions";
 import {
     InvitationId,
     InvitationLandingData,
@@ -226,10 +227,28 @@ export const invitationsRouter = createTrpcRouter({
             })();
 
             const viewerEmail = ctx.auth?.user.email.toLowerCase();
+            const recipientId = ctx.auth && viewerEmail === email ? ctx.auth.user.id : null;
+            // The recipient's roles as they are now, not as invited: they may have changed since.
+            const membership = recipientId
+                ? await ctx.prisma.organizationUser.findUnique({
+                      where: {
+                          organizationId_userId: {
+                              organizationId: invitation.organizationId,
+                              userId: recipientId,
+                          },
+                      },
+                      select: { role: true },
+                  })
+                : null;
             const viewer = !viewerEmail
                 ? ({ kind: "anonymous" } as const)
-                : viewerEmail === email
-                  ? ({ kind: "recipient" } as const)
+                : recipientId
+                  ? ({
+                        kind: "recipient",
+                        canOpenOrganization:
+                            membership != null &&
+                            canOpenOrganizationScope(parseStoredRoles(membership.role)),
+                    } as const)
                   : ({ kind: "other", email: viewerEmail } as const);
 
             const account = await ctx.prisma.user.findUnique({

@@ -35,7 +35,7 @@ import { D4HI3Module_CreateAuditCampaign_Dialog } from "./create-campaign-dialog
 export function D4HI3Module_AuditCampaignList({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
     const canCreate = useHasPermission({ i3Audit: ["create"] });
-    // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
+    // `TeamLink` leads to the org admin team page; without org view it renders plain text itself.
     const canViewTeam = useHasPermission({ team: ["view"] });
 
     const { data: i3AuditCampaigns } = useSuspenseQuery(
