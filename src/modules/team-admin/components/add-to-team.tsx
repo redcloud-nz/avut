@@ -214,7 +214,12 @@ function Invite_Section({ team, onDone }: { team: TeamData; onDone: () => void }
             return;
         }
         setError(null);
-        mutation.mutate({ organizationId: organization.id, teamId: team.id, email: parsed.data });
+        mutation.mutate({
+            organizationId: organization.id,
+            teamId: team.id,
+            email: parsed.data,
+            roles: ["member"],
+        });
     }
 
     return (

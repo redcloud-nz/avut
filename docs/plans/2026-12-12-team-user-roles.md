@@ -87,7 +87,7 @@ when granting access, and on each existing user's row.
     empty set for a non-owner (refused, no grant), a stored covered role (`admin,member`) sent
     back as its form defaults (no write); `npm run check` passes.
 
-- [ ] **3. Roles on team invitations**
+- [x] **3. Roles on team invitations** (feat(invitations): invite to a team with chosen organisation roles)
   - **Files:** `src/trpc/routers/invitations-router.ts`, `src/trpc/routers/invitations-router.test.ts`,
     `src/modules/team-admin/components/add-to-team.tsx` (call site only)
   - **Do:** `createTeamInvitation` takes `roles: OrganizationRole.assignmentSchema` and invites
