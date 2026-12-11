@@ -38,6 +38,7 @@ Each function does a full navigation afterward (`signIn`/`signOut` follow the sa
    | --- | --- | --- |
    | org-admin, skill-track, skill-package-builder, d4h-i3, system-admin | `delivered+admin-test@resend.dev` (global admin; Admin, Skills Admin, I3 Admin, Skills Author) | `christchurch-cdem` |
    | notes (org) | `owner@demo.avut.nz` (see `avut-doc-screenshots` for the password) | `demo`. Notes is off in `christchurch-cdem` |
+   | team scope as a team-only role (no org view since #528: the org 404s, sign-in lands in the team) | sign in as the admin test account, then impersonate Test Person 4 (`delivered+test4@resend.dev`, `IapIWScOw1M7ocy3`; `member`, `skills-assessor`), whose one grant is `nzrt10` | `christchurch-cdem` |
    | user-dashboard, user-notes, user settings | any account | — |
    | d4h, and D4H I3 parts that read D4H | needs a personal D4H token; the admin test account has none, so only the no-token state is testable | — |
 
@@ -50,6 +51,7 @@ bash .claude/skills/avut-test-in-browser/test-data.sh orgs                    # 
 bash .claude/skills/avut-test-in-browser/test-data.sh users    --org demo     # emails, ids, org roles (to impersonate)
 bash .claude/skills/avut-test-in-browser/test-data.sh sessions --org demo     # latest skill check sessions, with check counts
 bash .claude/skills/avut-test-in-browser/test-data.sh teams    --org demo
+bash .claude/skills/avut-test-in-browser/test-data.sh grants   --org christchurch-cdem   # team grants, with the holders' org roles
 ```
 
 `--org` is optional. If you need a lookup it doesn't have, add a kind to the script rather than reaching for `psql`.
