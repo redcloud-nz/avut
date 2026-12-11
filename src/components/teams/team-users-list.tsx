@@ -14,6 +14,7 @@ import { Saratoga, type SaratogaBreadcrumb } from "@/components/blocks/saratoga"
 import { OrgUserLink } from "@/components/entity-links/org-user-link";
 import { ObjectIcons } from "@/components/icons";
 import { InvitationExpiry } from "@/components/invitations/invitation-expiry";
+import { OrganizationRoles_UpdateMemberRoles_Dialog } from "@/components/organization-roles/update-member-roles";
 import { Protect } from "@/components/protect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,8 @@ type Row = { id: string; grant?: TeamUserData; invitation?: OrganizationInvitati
 
 /**
  * A team's Users page: the users granted access to the team (`TeamUser`), with **Grant Access**
- * and a revoke button on each row, for team admin (`/teams/[slug]/admin/users`). Owns the `?action=grant-access` and
+ * and an edit-roles and a revoke button on each row, for team admin (`/teams/[slug]/admin/users`).
+ * Owns the `?action=grant-access`, `?action=update-roles&userId=…` and
  * `?action=revoke-access&userId=…` params for its dialogs.
  *
  * With `invitations`, the team's pending invitations go on a second tab, each with the menu
@@ -71,7 +73,7 @@ export function Teams_TeamUsers_List({
 
     const [action, setAction] = useQueryState(
         "action",
-        parseAsStringLiteral(["grant-access", "revoke-access"] as const),
+        parseAsStringLiteral(["grant-access", "update-roles", "revoke-access"] as const),
     );
     const [userId, setUserId] = useQueryState("userId", parseAsString);
 
@@ -84,16 +86,16 @@ export function Teams_TeamUsers_List({
 
     const grantButtonRef = useRef<HTMLButtonElement>(null);
     // Always mounted, unlike the grant button (absent on an archived team or without
-    // `member: ["update"]`), so revoke's focus has somewhere to land.
+    // `member: ["update"]`), so the row dialogs' focus has somewhere to land.
     const titleRef = useRef<HTMLHeadingElement>(null);
-    const revokeGrant = grants.find((grant) => grant.userId === userId) ?? null;
-    const revokeIsSelf = revokeGrant != null && revokeGrant.userId === currentUser?.id;
+    const activeGrant = grants.find((grant) => grant.userId === userId) ?? null;
+    const revokeIsSelf = activeGrant != null && activeGrant.userId === currentUser?.id;
 
-    function openRevoke(id: string) {
+    function openRowAction(next: "update-roles" | "revoke-access", id: string) {
         void setUserId(id, { history: "push" });
-        void setAction("revoke-access", { history: "push" });
+        void setAction(next, { history: "push" });
     }
-    function closeRevoke() {
+    function closeRowAction() {
         void setAction(null, { history: "replace" });
         void setUserId(null, { history: "replace" });
     }
@@ -147,14 +149,24 @@ export function Teams_TeamUsers_List({
                     rowAction={({ grant, invitation }) =>
                         grant ? (
                             <Protect permissions={{ member: ["update"] }}>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={`Revoke access for ${grant.user.name}`}
-                                    onClick={() => openRevoke(grant.userId)}
-                                >
-                                    <ObjectIcons.Delete />
-                                </Button>
+                                <span className="flex">
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`Edit roles for ${grant.user.name}`}
+                                        onClick={() => openRowAction("update-roles", grant.userId)}
+                                    >
+                                        <ObjectIcons.Edit />
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`Revoke access for ${grant.user.name}`}
+                                        onClick={() => openRowAction("revoke-access", grant.userId)}
+                                    >
+                                        <ObjectIcons.Delete />
+                                    </Button>
+                                </span>
                             </Protect>
                         ) : (
                             invitation && invitations?.menu(invitation)
@@ -251,16 +263,29 @@ export function Teams_TeamUsers_List({
                     })
                 }
             />
-            {revokeGrant && (
-                <Teams_RevokeTeamAccess_Dialog
-                    team={team}
-                    grant={revokeGrant}
-                    returnFocusRef={titleRef}
-                    isSelf={revokeIsSelf}
-                    onRevoked={revokeIsSelf ? onSelfRevoked : undefined}
-                    open={action === "revoke-access"}
-                    onOpenChange={(open) => (open ? undefined : closeRevoke())}
-                />
+            {activeGrant && (
+                <>
+                    <OrganizationRoles_UpdateMemberRoles_Dialog
+                        member={{
+                            userId: activeGrant.userId,
+                            name: activeGrant.user.name,
+                            roles: activeGrant.roles,
+                            isOwner: activeGrant.isOwner,
+                        }}
+                        returnFocusRef={titleRef}
+                        open={action === "update-roles"}
+                        onOpenChange={(open) => (open ? undefined : closeRowAction())}
+                    />
+                    <Teams_RevokeTeamAccess_Dialog
+                        team={team}
+                        grant={activeGrant}
+                        returnFocusRef={titleRef}
+                        isSelf={revokeIsSelf}
+                        onRevoked={revokeIsSelf ? onSelfRevoked : undefined}
+                        open={action === "revoke-access"}
+                        onOpenChange={(open) => (open ? undefined : closeRowAction())}
+                    />
+                </>
             )}
         </>
     );

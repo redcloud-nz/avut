@@ -117,7 +117,7 @@ when granting access, and on each existing user's row.
     `OrganizationRole.formDefaults`/`hasOwnerRole`). No behaviour change on the org user page.
   - **Done when:** org Admin → Users → a user → pencil still edits roles; `npm run check` passes.
 
-- [ ] **5. Pencil on each team user row** `visual`
+- [x] **5. Pencil on each team user row** `visual` (feat(team-users): edit a team user's organisation roles from their row)
   - **Files:** `src/components/teams/team-users-list.tsx`, its test if it has one
   - **Do:** Beside the revoke button on each Users row, a pencil (`ObjectIcons.Edit` or whatever
     `RecordCardEditButton` uses; `aria-label="Edit roles for <name>"`) inside the same
