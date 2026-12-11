@@ -40,7 +40,7 @@ when granting access, and on each existing user's row.
 
 ### Review group A — data layer
 
-- [ ] **1. Roles on team user rows**
+- [x] **1. Roles on team user rows** (feat(team-users): carry organisation roles on team user rows)
   - **Files:** `src/lib/schemas/team-user.ts`, `src/server/services/team-users.ts`,
     `src/server/services/team-users.test.ts`
   - **Do:** Add `roles: OrganizationRole[]` and `isOwner: boolean` to both
