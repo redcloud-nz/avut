@@ -105,7 +105,7 @@ when granting access, and on each existing user's row.
 
 ### Review group B — UI (visual checkpoint at the end)
 
-- [ ] **4. Shared Update User Roles dialog** `mechanical`
+- [x] **4. Shared Update User Roles dialog** `mechanical` (feat(organization-roles): extract a shared Update User Roles dialog)
   - **Files:** new `src/components/organization-roles/update-member-roles.tsx`,
     `src/modules/org-admin/components/users/update-user.tsx`
   - **Do:** Extract the dialog content of `AdminModule_UpdateUser_Dialog` into a controlled
@@ -167,3 +167,9 @@ the Add dialog and the Users list would change.
 ## Parked
 
 ## Review notes
+
+- (task 2) `add-to-team.tsx` grant `onError` invalidates only `listGrantableUsers`; a grant that
+  succeeded before a failed `setRoles` also leaves `listTeamUsers` (and the rest of
+  `grantCaches`) stale. Invalidate `teamUsersEffects.grantTeamAccess`'s set there too.
+- (task 3) Rewrap `resendTeamInvitation`'s docblock in `invitations-router.ts`; one line runs
+  far past the others.
