@@ -146,6 +146,8 @@ export function Teams_TeamUsers_List({
                     id="team-users"
                     noun="users"
                     records={[...users, ...pending]}
+                    // A user's row has a pencil and a revoke button.
+                    rowActionIcons={2}
                     rowAction={({ grant, invitation }) =>
                         grant ? (
                             <Protect permissions={{ member: ["update"] }}>
