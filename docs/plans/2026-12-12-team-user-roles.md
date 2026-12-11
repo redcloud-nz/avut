@@ -54,7 +54,7 @@ when granting access, and on each existing user's row.
   - **Done when:** service tests cover `roles`/`isOwner` for a plain member, a multi-role member
     and an owner, in both lists; `npm run check` passes.
 
-- [ ] **2. One role-setting service; roles on grant**
+- [x] **2. One role-setting service; roles on grant** (feat(team-users): set organisation roles when granting team access)
   - **Files:** new `src/server/services/organization-members.ts` (+ `.test.ts`),
     `src/trpc/routers/organizations-router.ts`, `src/trpc/routers/team-users-router.ts`,
     `src/trpc/routers/team-users-router.test.ts`, `src/client/team-users-effects.ts`,

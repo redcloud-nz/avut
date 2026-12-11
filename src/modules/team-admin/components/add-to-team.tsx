@@ -8,7 +8,7 @@ import { FormEvent, RefObject, useId, useState } from "react";
 import { toast } from "sonner";
 import * as z from "zod";
 
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
 import { invitationsEffects } from "@/client/invitations-effects";
 import { teamUsersEffects } from "@/client/team-users-effects";
@@ -104,11 +104,17 @@ function GrantAccess_Section({ team, onDone }: { team: TeamData; onDone: () => v
         trpc.teamUsers.listGrantableUsers.queryOptions(ids),
     );
     const [userId, setUserId] = useState<UserId | null>(null);
+    const queryClient = useQueryClient();
 
     const mutation = useMutation(
         trpc.teamUsers.grantTeamAccess.mutationOptions({
             meta: { effects: teamUsersEffects.grantTeamAccess },
             onError(error) {
+                // A role change that fails after the grant leaves the grant made, so the user
+                // may no longer be grantable.
+                void queryClient.invalidateQueries(
+                    trpc.teamUsers.listGrantableUsers.queryFilter(ids),
+                );
                 console.error("Failed to grant team access:", error);
                 toast.error(`Failed to grant team access: ${error.message}`);
             },

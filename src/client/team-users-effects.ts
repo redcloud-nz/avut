@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
+import { setMemberRolesEffects } from "@/client/organizations-effects";
 import { trpc } from "@/trpc/client";
 import { createEffects, invalidate } from "@/trpc/mutation-effector";
 
@@ -41,6 +42,10 @@ function grantCaches(vars: { organizationId: string; teamId: string; userId: str
  * Passed as `meta.effects` on the corresponding `useMutation` call — see `useMutationEffector`.
  */
 export const teamUsersEffects = createEffects<"teamUsers">()({
-    grantTeamAccess: (vars) => grantCaches(vars),
+    // With roles, the grant may also have replaced the member's roles.
+    grantTeamAccess: (vars) => [
+        ...grantCaches(vars),
+        ...(vars.roles ? setMemberRolesEffects(vars) : []),
+    ],
     revokeTeamAccess: (vars) => grantCaches(vars),
 });
