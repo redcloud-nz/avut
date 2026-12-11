@@ -277,9 +277,9 @@ export const invitationsRouter = createTrpcRouter({
 
     /**
      * Sends one of a team's pending invitations again, keeping its roles. An unexpired one keeps
-     * its id and gets a fresh expiry. One past its expiry is replaced: Better Auth treats an expired invitation as
-     * gone, so a new one is sent first (with the same checks as a new invite), and only then is
-     * the old one cancelled, so a refused send leaves it as it was.
+     * its id and gets a fresh expiry. One past its expiry is replaced: Better Auth treats an
+     * expired invitation as gone, so a new one is sent first (with the same checks as a new
+     * invite), and only then is the old one cancelled, so a refused send leaves it as it was.
      * @throws TRPCError(NOT_FOUND) if it isn't a pending invitation for this team.
      * @throws TRPCError(CONFLICT) if the team isn't Active, or (for an expired invitation) the
      * address has since joined the organization or been sent another invitation.

@@ -171,5 +171,8 @@ the Add dialog and the Users list would change.
 - [x] (task 2, fixed in task 6) `add-to-team.tsx` grant `onError` invalidates only `listGrantableUsers`; a grant that
       succeeded before a failed `setRoles` also leaves `listTeamUsers` (and the rest of
       `grantCaches`) stale. Invalidate `teamUsersEffects.grantTeamAccess`'s set there too.
-- (task 3) Rewrap `resendTeamInvitation`'s docblock in `invitations-router.ts`; one line runs
-  far past the others.
+- [x] (task 4) `update-user.tsx`: pass `aria-expanded={action === "update"}` (and
+      `aria-haspopup="dialog"`) to `RecordCardEditButton`, restoring its hotkey guard so ⌥E while
+      open doesn't push a second `?action=update`.
+- [x] (task 3) Rewrap `resendTeamInvitation`'s docblock in `invitations-router.ts`; one line runs
+      far past the others.

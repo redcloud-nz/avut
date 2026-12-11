@@ -40,6 +40,9 @@ export function AdminModule_UpdateUser_Dialog({
                 label="Edit user roles"
                 category="Users"
                 primary={primary}
+                // What `DialogTrigger` used to set: the hotkey skips its click while it's open.
+                aria-haspopup="dialog"
+                aria-expanded={action === "update"}
                 onClick={() => handleOpenChange(true)}
             />
             <OrganizationRoles_UpdateMemberRoles_Dialog
