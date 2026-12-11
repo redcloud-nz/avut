@@ -7,7 +7,12 @@ import "server-only";
 import { forbidden, notFound } from "next/navigation";
 import { cache } from "react";
 
-import { hasAnyRoleWithPermissions, Permissions, Role } from "@/lib/permissions";
+import {
+    canOpenOrganizationScope,
+    hasAnyRoleWithPermissions,
+    Permissions,
+    Role,
+} from "@/lib/permissions";
 import { OrganizationData } from "@/lib/schemas/organization";
 import { OrganizationSettings } from "@/lib/schemas/organization-settings";
 
@@ -51,7 +56,7 @@ export const requireOrganization = cache(async (slug: string): Promise<Organizat
         getOrganizationUserRoles(organization.id, session.user.id),
     ]);
 
-    if (!hasAnyRoleWithPermissions(roles, { organization: ["view"] })) return notFound();
+    if (!canOpenOrganizationScope(roles)) return notFound();
 
     return { session, organization, settings, roles };
 });

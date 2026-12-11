@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
-import { hasAnyRoleWithPermissions, type Role } from "./permissions";
+import { canOpenOrganizationScope, type Role } from "./permissions";
 import type { OrganizationId } from "./schemas/organization";
 import type { TeamId } from "./schemas/team";
 
@@ -42,7 +42,7 @@ export function groupTeamsByOrganization<M extends MembershipLike, G extends Tea
         groups.set(membership.organization.id, {
             organization: membership.organization,
             membership,
-            canOpen: hasAnyRoleWithPermissions(membership.roles, { organization: ["view"] }),
+            canOpen: canOpenOrganizationScope(membership.roles),
             teams: [],
         });
     }

@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { ConflictError, NotFoundError } from "@/lib/errors";
-import { hasAnyRoleWithPermissions, parseStoredRoles } from "@/lib/permissions";
+import { canOpenOrganizationScope, parseStoredRoles } from "@/lib/permissions";
 import { type LogAction, type LogObjectType } from "@/lib/schemas/log-entry";
 import { OrganizationData, OrganizationId } from "@/lib/schemas/organization";
 import { InvitationId, OrganizationInvitationData } from "@/lib/schemas/organization-invitation";
@@ -224,11 +224,8 @@ export const userRouter = createTrpcRouter({
 
             return {
                 organizationSlug: invitation.organization.slug,
-                canOpenOrganization: hasAnyRoleWithPermissions(
+                canOpenOrganization: canOpenOrganizationScope(
                     parseStoredRoles(invitation.role ?? ""),
-                    {
-                        organization: ["view"],
-                    },
                 ),
             };
         }),

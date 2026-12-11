@@ -25,7 +25,7 @@ vi.mock("@/trpc/client", () => ({
     trpc: { teams: { listTeamMemberships: { queryOptions: vi.fn(() => ({})) } } },
 }));
 vi.mock("@/hooks/use-organization", () => ({
-    useOrganization: () => ({ id: "org", slug: "acme" }),
+    useOrganization: () => ({ id: "org", slug: "acme", roles: ["admin"] }),
 }));
 vi.mock("@/hooks/use-has-permission", () => ({ useHasPermission: () => state.canDelete }));
 vi.mock("@/components/protect", () => ({ Protect: () => null }));

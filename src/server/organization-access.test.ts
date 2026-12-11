@@ -112,15 +112,14 @@ describe("requireOrganizationWith", () => {
         ).resolves.toBeDefined();
     });
 
-    // `requireOrganization` checks `organization:view` on its own; the requested permissions are
-    // checked as asked, without it folded in.
+    // `requireOrganization` checks `organization:view` on its own (`canOpenOrganizationScope`);
+    // the requested permissions are checked as asked, without it folded in.
     it("checks exactly the permissions asked for, without adding organization:view", async () => {
         asRoles(["admin"]);
 
         await requireOrganizationWith("acme", { person: ["update"] });
 
         expect(mocks.hasAnyRoleWithPermissions.mock.calls).toEqual([
-            [["admin"], { organization: ["view"] }],
             [["admin"], { person: ["update"] }],
         ]);
     });

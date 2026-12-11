@@ -74,7 +74,8 @@ export const InvitationLandingData = {
                 z.object({ kind: z.literal("anonymous") }),
                 /**
                  * Signed in as the address the invitation was sent to. `canOpenOrganization`:
-                 * whether the invitation's role lets them into the org scope (#528).
+                 * whether their current membership lets them into the org scope (#528); `false`
+                 * while they aren't a member.
                  */
                 z.object({ kind: z.literal("recipient"), canOpenOrganization: z.boolean() }),
                 /** Signed in as somebody else. */

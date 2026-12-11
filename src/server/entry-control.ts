@@ -8,7 +8,7 @@ import "server-only";
 
 import type { Route } from "next";
 
-import { hasAnyRoleWithPermissions, parseStoredRoles } from "@/lib/permissions";
+import { canOpenOrganizationScope, parseStoredRoles } from "@/lib/permissions";
 import { route } from "@/lib/routes";
 import prisma from "@/server/prisma";
 import { requireSession } from "@/server/session";
@@ -56,9 +56,7 @@ export async function getEntryControl(): Promise<EntryControl> {
 
     if (hasPendingInvitation) return { status: "Select" };
 
-    const openable = memberships.filter((m) =>
-        hasAnyRoleWithPermissions(parseStoredRoles(m.role), { organization: ["view"] }),
-    );
+    const openable = memberships.filter((m) => canOpenOrganizationScope(parseStoredRoles(m.role)));
     const openableIds = new Set(openable.map((m) => m.organization.id));
     const teamsOnly = teamGrants.filter((g) => !openableIds.has(g.team.organizationId));
 

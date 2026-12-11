@@ -236,3 +236,12 @@ export function hasAnyRoleWithPermissions(
 
     return roles.some((role) => Roles[role].authorize(requested).success);
 }
+
+/**
+ * Whether these roles let a member into the org scope (`/orgs/[slug]`): `organization: ["view"]`
+ * (#528). `requireOrganization` is the gate; everything that decides whether to send someone
+ * there (the switcher, the dashboard, post-sign-in, invitations) asks this.
+ */
+export function canOpenOrganizationScope(roles: Role[]): boolean {
+    return hasAnyRoleWithPermissions(roles, { organization: ["view"] });
+}
