@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { TRPCError } from "@trpc/server";
 
-import { hasAnyRoleWithPermissions, type Role } from "@/lib/permissions";
+import { hasAnyRoleWithPermissions, type Permissions, type Role } from "@/lib/permissions";
 import { LogEntryId, LogEntryObjectId, LogObjectType } from "@/lib/schemas/log-entry";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { OrganizationNoteId } from "@/lib/schemas/organization-note";
@@ -100,12 +100,17 @@ describe("history.listObjectHistory", () => {
     });
 
     /** A caller holding exactly `role`, authorized by the real role definition. */
-    function makeCaller(role: Role) {
+    /** A caller holding `role`, less any permission on the `without` statement. */
+    function makeCaller(role: Role, without?: keyof Permissions) {
         return historyRouter.createCaller({
             ...createAuthenticatedMockContext({ user: { id: T.user }, prisma: db }),
             hasPermission: async (_organizationId, required) =>
                 assertHasPermissionResult(
-                    { success: hasAnyRoleWithPermissions([role], required) },
+                    {
+                        success:
+                            !(without && required[without]?.length) &&
+                            hasAnyRoleWithPermissions([role], required),
+                    },
                     required,
                 ),
         });
@@ -289,8 +294,9 @@ describe("history.listObjectHistory", () => {
         );
     });
 
+    // Every role with person:view has team:view too, so one is taken away.
     it("leaves out TeamMembership and Team for a caller without team:view", async () => {
-        await makeCaller("i3-editor").listObjectHistory(personInput);
+        await makeCaller("i3-editor", "team").listObjectHistory(personInput);
 
         const relatedTypes = lastRelatedTypes();
         expect(relatedTypes).not.toContain("TeamMembership");

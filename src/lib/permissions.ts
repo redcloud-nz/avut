@@ -98,6 +98,8 @@ export const Roles = {
         member: ["view"],
         organizationNote: ["view", "create"],
         person: ["view"],
+        // Team names on the I3 pages link to the team page (#528, #630).
+        team: ["view"],
     }),
     // The I3 module's admin role: everything `i3-editor` can do (audits included), plus managing
     // I3 templates and bundles — creation, editing and deletion (incl. trash/restore/purge).
@@ -112,6 +114,8 @@ export const Roles = {
         organization: ["view"],
         organizationNote: ["view", "create"],
         person: ["view"],
+        // Team names on the I3 pages link to the team page (#528, #630).
+        team: ["view"],
     }),
     "skills-assessor": ac.newRole({
         organizationNote: ["view", "create"],

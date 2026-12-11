@@ -96,11 +96,11 @@ describe("requireOrganizationWith", () => {
     });
 
     it("denies when the permissions are only covered by a union of roles, not by any single one", async () => {
-        // `i3-admin` holds i3Item:issue, `skills-reporter` holds team:view — neither holds both.
+        // `i3-admin` holds i3Item:issue, `skills-reporter` holds skillCheck:view — neither holds both.
         asRoles(["i3-admin", "skills-reporter"]);
 
         await expect(
-            requireOrganizationWith("acme", { i3Item: ["issue"], team: ["view"] }),
+            requireOrganizationWith("acme", { i3Item: ["issue"], skillCheck: ["view"] }),
         ).rejects.toThrow("NEXT_FORBIDDEN");
     });
 

@@ -78,6 +78,11 @@ describe("Roles", () => {
         expect(can("member", { i3Audit: ["view"] })).toBe(false);
     });
 
+    // So team names on the I3 pages can link to the team page (#528, #630).
+    it.each(["i3-editor", "i3-admin"] as const)("%s can view teams", (role) => {
+        expect(can(role, { team: ["view"] })).toBe(true);
+    });
+
     describe("i3-editor", () => {
         // getLinkedPerson / listPersonLinks / getLinkedUser all require both halves.
         it("can read the user↔person link", () => {
