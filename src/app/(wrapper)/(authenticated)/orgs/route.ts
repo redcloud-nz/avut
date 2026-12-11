@@ -7,7 +7,6 @@
 
 import { redirect } from "next/navigation";
 
-import { route } from "@/lib/routes";
 import { getEntryControl } from "@/server/entry-control";
 
 export async function GET() {
@@ -16,7 +15,7 @@ export async function GET() {
     const entryControl = await getEntryControl();
 
     if (entryControl.status === "Proceed") {
-        redirect(route("/orgs/[slug]", { slug: entryControl.slug }));
+        redirect(entryControl.href);
     }
 
     redirect("/user");

@@ -20,11 +20,17 @@ function can(role: keyof typeof Roles, permissions: Permissions): boolean {
 }
 
 describe("Roles", () => {
-    // `organization: ["view"]` lets a role into the org scope. Every role keeps it until the
-    // scope narrows (#528), which takes it from `member` and `skills-assessor` and updates
-    // this test.
-    it.each(roles)("%s can view the organization", (role) => {
-        expect(can(role, { organization: ["view"] })).toBe(true);
+    // `organization: ["view"]` lets a role into the org scope (#528). The roles whose work is
+    // all in team scope don't have it.
+    it("lets only the roles with org-level work into the org scope", () => {
+        expect(roles.filter((role) => can(role, { organization: ["view"] }))).toEqual([
+            "owner",
+            "admin",
+            "i3-admin",
+            "skills-admin",
+            "skills-author",
+            "skills-reporter",
+        ]);
     });
 
     // A member may hold only a module role (e.g. `i3-editor`), so every role — not just the

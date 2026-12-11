@@ -7,6 +7,7 @@ import * as z from "zod";
 
 import { TRPCError } from "@trpc/server";
 
+import { hasAnyRoleWithPermissions, parseStoredRoles } from "@/lib/permissions";
 import {
     InvitationId,
     InvitationLandingData,
@@ -221,7 +222,13 @@ export const invitationsRouter = createTrpcRouter({
             const viewer = !viewerEmail
                 ? ({ kind: "anonymous" } as const)
                 : viewerEmail === email
-                  ? ({ kind: "recipient" } as const)
+                  ? ({
+                        kind: "recipient",
+                        canOpenOrganization: hasAnyRoleWithPermissions(
+                            parseStoredRoles(invitation.role ?? ""),
+                            { organization: ["view"] },
+                        ),
+                    } as const)
                   : ({ kind: "other", email: viewerEmail } as const);
 
             const account = await ctx.prisma.user.findUnique({

@@ -6,12 +6,17 @@
 
 import "server-only";
 
+import type { Route } from "next";
+
+import { hasAnyRoleWithPermissions, parseStoredRoles } from "@/lib/permissions";
+import { route } from "@/lib/routes";
 import prisma from "@/server/prisma";
 import { requireSession } from "@/server/session";
 
 export interface EntryControlProceed {
     status: "Proceed";
-    slug: string;
+    /** The one place the caller can go: an org's scope root, or a team's. */
+    href: Route;
 }
 
 export interface EntryControlSelect {
@@ -21,20 +26,26 @@ export interface EntryControlSelect {
 export type EntryControl = EntryControlProceed | EntryControlSelect;
 
 /**
- * The single-org shortcut for landing pages (post-sign-in, `/orgs`) — never called by `/user`
- * itself, which always renders the dashboard (fetching its own data over tRPC) so it's a real
- * destination rather than a bounce.
+ * The single-destination shortcut for landing pages (post-sign-in, `/orgs`) — never called by
+ * `/user` itself, which always renders the dashboard (fetching its own data over tRPC) so it's a
+ * real destination rather than a bounce.
+ *
+ * The caller's destinations are the orgs they can open (`organization: ["view"]`, #528) and their
+ * teams in orgs they can't, which is what the scope switcher offers as links. With exactly one and
+ * no pending invitation, proceed straight there; otherwise land on the dashboard to pick one.
  */
 export async function getEntryControl(): Promise<EntryControl> {
     const session = await requireSession();
 
-    const [memberships, hasPendingInvitation] = await Promise.all([
-        // `take: 2` is enough to distinguish "exactly one" from "more than one" without a
-        // separate count query, and the only field either caller needs is the slug.
+    const [memberships, teamGrants, hasPendingInvitation] = await Promise.all([
         prisma.organizationUser.findMany({
             where: { userId: session.user.id },
-            take: 2,
-            select: { organization: { select: { slug: true } } },
+            select: { role: true, organization: { select: { id: true, slug: true } } },
+        }),
+        // The same grants the switcher lists (`TeamUsers.listForCaller`): slugged, Active teams.
+        prisma.teamUser.findMany({
+            where: { userId: session.user.id, team: { slug: { not: null }, status: "Active" } },
+            select: { team: { select: { slug: true, organizationId: true } } },
         }),
         prisma.organizationInvitation
             .count({
@@ -43,10 +54,22 @@ export async function getEntryControl(): Promise<EntryControl> {
             .then((count) => count > 0),
     ]);
 
-    if (memberships.length == 1 && !hasPendingInvitation) {
-        // User only has one organization and no pending invitations, proceed directly to that org
-        return { status: "Proceed", slug: memberships[0].organization.slug };
-    }
+    if (hasPendingInvitation) return { status: "Select" };
 
-    return { status: "Select" };
+    const openable = memberships.filter((m) =>
+        hasAnyRoleWithPermissions(parseStoredRoles(m.role), { organization: ["view"] }),
+    );
+    const openableIds = new Set(openable.map((m) => m.organization.id));
+    const teamsOnly = teamGrants.filter((g) => !openableIds.has(g.team.organizationId));
+
+    const destinations: Route[] = [
+        ...openable.map((m) => route("/orgs/[slug]", { slug: m.organization.slug })),
+        ...teamsOnly.flatMap(({ team: { slug } }) =>
+            slug ? [route("/teams/[slug]", { slug })] : [],
+        ),
+    ];
+
+    return destinations.length === 1
+        ? { status: "Proceed", href: destinations[0] }
+        : { status: "Select" };
 }

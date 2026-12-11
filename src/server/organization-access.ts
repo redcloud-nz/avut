@@ -4,7 +4,7 @@
  */
 import "server-only";
 
-import { forbidden } from "next/navigation";
+import { forbidden, notFound } from "next/navigation";
 import { cache } from "react";
 
 import { hasAnyRoleWithPermissions, Permissions, Role } from "@/lib/permissions";
@@ -25,9 +25,15 @@ export interface OrganizationAccess {
 }
 
 /**
- * Resolve an organization by slug, verifying that the current user is signed in and a
- * member of it (a non-member gets not-found). Returns the session, organization, settings
- * and the caller's roles so callers need only one call.
+ * The org scope's **entry gate**: resolve an organization by slug, verifying that the current
+ * user is signed in, a member of it, and holds `organization: ["view"]` there (#528). Anyone
+ * else gets not-found, as team scope's `requireTeam` does: a member whose roles are all team
+ * work (`member`, `i3-editor`, `skills-assessor`) uses their teams instead. Returns the session,
+ * organization, settings and the caller's roles so callers need only one call.
+ *
+ * The org layout and every org page call it, so it gates the scope's pages. It isn't a data
+ * boundary: the org procedures check the caller's org roles, not this, because team pages call
+ * them too.
  *
  * Cached per request on the slug alone — deliberately not parameterised by permissions,
  * because React `cache` keys by argument identity and a fresh object literal per call
@@ -45,6 +51,8 @@ export const requireOrganization = cache(async (slug: string): Promise<Organizat
         getOrganizationUserRoles(organization.id, session.user.id),
     ]);
 
+    if (!hasAnyRoleWithPermissions(roles, { organization: ["view"] })) return notFound();
+
     return { session, organization, settings, roles };
 });
 
@@ -53,14 +61,13 @@ export const requireOrganization = cache(async (slug: string): Promise<Organizat
  *
  * Evaluated in memory against the roles `requireOrganization` already loaded — the same
  * approach as `hasPermission` in `@/server/trpc-context` — rather than a second round trip
- * through Better Auth's `hasPermission`. As with `organizationProcedure`, only `permissions`
- * is checked: `organization:view` is not added, since it means "can enter the org scope", not
- * "is a member" (#523).
+ * through Better Auth's `hasPermission`. `organization: ["view"]` needn't be part of
+ * `permissions`: `requireOrganization` has already checked it.
  *
  * Denial raises Next's `forbidden()` interrupt rather than throwing: a thrown error would reach
  * the client error boundary with its class dropped and, in production, its message replaced, so
- * the reason would never be shown. A non-member never gets this far — `requireOrganization`
- * already responds with not-found.
+ * the reason would never be shown. A non-member, or a member without `organization: ["view"]`,
+ * never gets this far — `requireOrganization` already responds with not-found.
  */
 export async function requireOrganizationWith(
     slug: string,

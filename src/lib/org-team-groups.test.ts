@@ -30,7 +30,7 @@ const membership = (organization: typeof zulu, roles: Role[]) => ({ roles, organ
 describe("groupTeamsByOrganization", () => {
     it("nests each grant under its org and orders orgs by name", () => {
         const groups = groupTeamsByOrganization(
-            [membership(zulu, ["member"]), membership(alpha, ["admin"])],
+            [membership(zulu, ["skills-reporter"]), membership(alpha, ["admin"])],
             [
                 { organization: alpha, team: team("Rescue") },
                 { organization: zulu, team: team("Alpine") },
@@ -64,6 +64,15 @@ describe("groupTeamsByOrganization", () => {
 
     it("marks an org whose roles lack organization view as not openable", () => {
         const [group] = groupTeamsByOrganization([membership(zulu, [])], []);
+
+        expect(group.canOpen).toBe(false);
+    });
+
+    it("doesn't let a team-only role open the org (#528)", () => {
+        const [group] = groupTeamsByOrganization(
+            [membership(zulu, ["member", "skills-assessor", "i3-editor"])],
+            [],
+        );
 
         expect(group.canOpen).toBe(false);
     });

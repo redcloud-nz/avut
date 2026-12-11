@@ -77,10 +77,11 @@ export const Roles = {
         roleGrant: ["skills-assessor"],
         skillPackageSubscription: ["view"],
     }),
+    // No `organization: ["view"]`, like `i3-editor` and `skills-assessor`: their work is in team
+    // scope, so the role alone doesn't let a member into the org scope (#528).
     member: ac.newRole({
         ...memberAc.statements,
         d4hEquipment: ["view"],
-        organization: ["view"],
         organizationNote: ["view", "create"],
         person: ["view"],
         skillPackageSubscription: ["view"],
@@ -95,7 +96,6 @@ export const Roles = {
         i3Template: ["view"],
         // Paired with `person: ["view"]` — the user↔person link procedures require both.
         member: ["view"],
-        organization: ["view"],
         organizationNote: ["view", "create"],
         person: ["view"],
     }),
@@ -114,7 +114,6 @@ export const Roles = {
         person: ["view"],
     }),
     "skills-assessor": ac.newRole({
-        organization: ["view"],
         organizationNote: ["view", "create"],
         skillPackageSubscription: ["view"],
         // Recording a check — in a session or standalone — means picking the assessee and
