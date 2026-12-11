@@ -9,6 +9,7 @@ import { TRPCError } from "@trpc/server";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { ConflictError, NotFoundError } from "@/lib/errors";
+import { canOpenOrganizationScope, parseStoredRoles } from "@/lib/permissions";
 import { type LogAction, type LogObjectType } from "@/lib/schemas/log-entry";
 import { OrganizationData, OrganizationId } from "@/lib/schemas/organization";
 import { InvitationId, OrganizationInvitationData } from "@/lib/schemas/organization-invitation";
@@ -132,13 +133,15 @@ export const userRouter = createTrpcRouter({
      *
      * @param ctx The authenticated context.
      * @param input The invitation to accept.
-     * @returns The joined organization's slug, so the caller can navigate into it.
+     * @returns The joined organization's slug, and whether the invitation's role lets the caller
+     *   open its scope (`organization: ["view"]`, #528), so the caller knows whether to navigate
+     *   into it or to their dashboard.
      * @throws TRPCError(NOT_FOUND) if the invitation is not pending, has expired, or is addressed
      *   to someone else.
      */
     acceptInvitation: authenticatedProcedure
         .input(z.object({ invitationId: InvitationId.schema }))
-        .output(z.object({ organizationSlug: z.string() }))
+        .output(z.object({ organizationSlug: z.string(), canOpenOrganization: z.boolean() }))
         .mutation(async ({ ctx, input }) => {
             const invitation = await findOwnPendingInvitation(ctx, input.invitationId);
 
@@ -219,7 +222,12 @@ export const userRouter = createTrpcRouter({
                 description: `Accepted invitation to join ${invitation.organization.name} (${invitation.organizationId}).`,
             });
 
-            return { organizationSlug: invitation.organization.slug };
+            return {
+                organizationSlug: invitation.organization.slug,
+                canOpenOrganization: canOpenOrganizationScope(
+                    parseStoredRoles(invitation.role ?? ""),
+                ),
+            };
         }),
 
     /**

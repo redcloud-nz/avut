@@ -89,7 +89,7 @@ export function D4HI3Module_AuditList({ teamId }: { teamId?: TeamId }) {
 function SubmittedAudits({ teamId }: { teamId?: TeamId }) {
     const organization = useOrganization();
     const { formatDateTime } = usePreferences();
-    // `TeamLink` leads to the org admin team page, which the I3 roles can't open.
+    // `TeamLink` leads to the org admin team page; without org view it renders plain text itself.
     const canViewTeam = useHasPermission({ team: ["view"] });
 
     const { data: audits } = useSuspenseQuery(
