@@ -34,16 +34,10 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { DialogBoundary } from "@/components/ui/dialog-boundary";
-import {
-    Field,
-    FieldDescription,
-    FieldError,
-    FieldGroup,
-    FieldLabel,
-    FieldSeparator,
-} from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ObjectName } from "@/components/ui/typography";
 import { useOrganization } from "@/hooks/use-organization";
 import { useReturnFocus } from "@/hooks/use-return-focus";
@@ -92,11 +86,19 @@ function AddToTeam_Body({ team, onDone }: { team: TeamData; onDone: () => void }
     return (
         <>
             <DialogBody>
-                <FieldGroup>
-                    <GrantAccess_Section team={team} onDone={onDone} />
-                    <FieldSeparator>or</FieldSeparator>
-                    <Invite_Section team={team} onDone={onDone} />
-                </FieldGroup>
+                {/* One section at a time, since each has its own set of role checkboxes. */}
+                <Tabs defaultValue="grant">
+                    <TabsList variant="line" className="mb-4">
+                        <TabsTrigger value="grant">In the organisation</TabsTrigger>
+                        <TabsTrigger value="invite">Someone new</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="grant">
+                        <GrantAccess_Section team={team} onDone={onDone} />
+                    </TabsContent>
+                    <TabsContent value="invite">
+                        <Invite_Section team={team} onDone={onDone} />
+                    </TabsContent>
+                </Tabs>
             </DialogBody>
             <DialogFooter>
                 <DialogCloseButton variant="outline">Cancel</DialogCloseButton>
@@ -186,9 +188,7 @@ function GrantAccess_Section({ team, onDone }: { team: TeamData; onDone: () => v
             <form id={formId} onSubmit={handleSubmit}>
                 <FieldGroup>
                     <Field>
-                        <FieldLabel htmlFor={`${formId}-user`}>
-                            Someone in the organisation
-                        </FieldLabel>
+                        <FieldLabel htmlFor={`${formId}-user`}>User</FieldLabel>
                         <div className="flex gap-2">
                             <SearchableSelect
                                 id={`${formId}-user`}
@@ -301,7 +301,7 @@ function Invite_Section({ team, onDone }: { team: TeamData; onDone: () => void }
                         control={form.control}
                         render={({ field, fieldState }) => (
                             <Field data-invalid={fieldState.invalid}>
-                                <FieldLabel htmlFor={`${formId}-email`}>Someone new</FieldLabel>
+                                <FieldLabel htmlFor={`${formId}-email`}>Email address</FieldLabel>
                                 <div className="flex gap-2">
                                     <Input
                                         id={`${formId}-email`}
