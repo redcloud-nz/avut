@@ -108,7 +108,7 @@ export const settingsRouter = createTrpcRouter({
                         update.patch.defaultServer === undefined ||
                         D4HServerCode.selectableSchema.safeParse(update.patch.defaultServer)
                             .success,
-                    { message: "Choose a D4H server", path: ["patch", "defaultServer"] },
+                    { error: "Choose a D4H server", path: ["patch", "defaultServer"] },
                 ),
             }),
         )

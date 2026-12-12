@@ -479,18 +479,23 @@ async function linkD4H(
         },
     });
 
-    // `demoD4HMembers[i]` is `PERSONNEL_NAMES[i]`, the same order as the memberships.
+    // `demoD4HMembers[i]` is `PERSONNEL_NAMES[i]`, the same order as the memberships. A RETIRED
+    // member stays unlinked: sync reads only OPERATIONAL + NON_OPERATIONAL members, so a real link
+    // never links one, and a linked one would show as "archive" in the first sync preview.
     await prisma.teamMembership_D4H.createMany({
-        data: team.membershipIds.map((teamMembershipId, i) => {
+        data: team.membershipIds.flatMap((teamMembershipId, i) => {
             const member = demoD4HMembers[i];
-            return {
-                teamMembershipId,
-                d4hMemberId: member.id,
-                d4hStatus: member.status,
-                d4hPosition: member.position,
-                d4hRef: member.ref,
-                d4hRoleId: member.role.id,
-            };
+            if (member.status === "RETIRED") return [];
+            return [
+                {
+                    teamMembershipId,
+                    d4hMemberId: member.id,
+                    d4hStatus: member.status,
+                    d4hPosition: member.position,
+                    d4hRef: member.ref,
+                    d4hRoleId: member.role.id,
+                },
+            ];
         }),
     });
 
@@ -507,7 +512,7 @@ async function linkD4H(
         `  D4H (fake "demo" server): org token "Demo D4H" + personal token for ${DEMO_OWNER_EMAIL}; ` +
             `org linked to "${DEMO_D4H_ORGANISATION.title}" (${DEMO_D4H_ORGANISATION.id}), ` +
             `team to "${DEMO_D4H_TEAM.title}" (${DEMO_D4H_TEAM.id}), ` +
-            `${team.membershipIds.length} D4H memberships; ${DEMO_OWNER_EMAIL} granted team access`,
+            `${demoD4HMembers.filter((m) => m.status !== "RETIRED").length} D4H memberships (retired members stay unlinked); ${DEMO_OWNER_EMAIL} granted team access`,
     );
 }
 
