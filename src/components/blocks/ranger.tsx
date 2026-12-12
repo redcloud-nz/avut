@@ -131,6 +131,8 @@ type RangerListProps<TRecord> = {
     rowLink?: (record: TRecord) => RangerRowLink | null;
     /** A control for the end of a row (a ⋮ menu or an icon button), in place of its chevron. */
     rowAction?: (record: TRecord) => ReactNode;
+    /** How many icon buttons `rowAction` holds, to size the row-end cell. Default 1. */
+    rowActionIcons?: 1 | 2;
     tabs?: RangerTab<TRecord>[];
     /** The `value` of the tab to open on. Default the first. */
     defaultTab?: string;
@@ -159,6 +161,7 @@ function RangerList<TRecord extends { id: string | number }>({
     columns: allColumns,
     rowLink,
     rowAction,
+    rowActionIcons = 1,
     tabs = [],
     defaultTab = tabs[0]?.value,
     emptyMessage,
@@ -194,8 +197,9 @@ function RangerList<TRecord extends { id: string | number }>({
     const isShown = (column: RangerColumn<TRecord>) =>
         !column.optional || (columnChoices[column.id] ?? column.optional === "shown");
     const shownColumns = columns.filter(isShown);
-    /** Whether rows end with a cell for the chevron or `rowAction`. */
-    const hasRowEnd = !!rowLink || !!rowAction;
+    /** The width of the cell rows end with, for the chevron or `rowAction`; `null` for none. */
+    const rowEnd = rowLink || rowAction ? ROW_END_WIDTHS[rowAction ? rowActionIcons : 1] : null;
+    const hasRowEnd = rowEnd !== null;
 
     function matchesIn(inTab: RangerTab<TRecord> | undefined) {
         const tabRecords = inTab ? records.filter(inTab.filter) : records;
@@ -318,7 +322,7 @@ function RangerList<TRecord extends { id: string | number }>({
                                 } as CSSProperties
                             }
                         >
-                            <RangerHeader columns={shownColumns} hasRowEnd={hasRowEnd} />
+                            <RangerHeader columns={shownColumns} rowEnd={rowEnd} />
                             <TableBody
                                 ref={bodyRef}
                                 {...bodyHandlers}
@@ -333,7 +337,7 @@ function RangerList<TRecord extends { id: string | number }>({
                                         columns={columns}
                                         isShown={isShown}
                                         link={rowLink?.(record)}
-                                        hasRowEnd={hasRowEnd}
+                                        rowEnd={rowEnd}
                                         action={rowAction?.(record)}
                                     />
                                 ))}
@@ -394,12 +398,15 @@ function RangerList<TRecord extends { id: string | number }>({
     );
 }
 
+/** The row-end cell's width, by how many icon buttons it holds. */
+const ROW_END_WIDTHS = { 1: "w-9", 2: "w-18" } as const;
+
 function RangerHeader<TRecord>({
     columns,
-    hasRowEnd,
+    rowEnd,
 }: {
     columns: RangerColumn<TRecord>[];
-    hasRowEnd: boolean;
+    rowEnd: string | null;
 }) {
     const totalWidth = columns.reduce((total, { width = 1 }) => total + width, 0);
 
@@ -420,7 +427,7 @@ function RangerHeader<TRecord>({
                         {header}
                     </TableHeadCell>
                 ))}
-                {hasRowEnd && <TableHeadCell className="w-9" />}
+                {rowEnd && <TableHeadCell className={rowEnd} />}
             </TableRow>
         </TableHeader>
     );
@@ -432,7 +439,7 @@ function RangerRow<TRecord>({
     columns,
     isShown,
     link,
-    hasRowEnd,
+    rowEnd,
     action,
 }: {
     record: TRecord;
@@ -441,7 +448,7 @@ function RangerRow<TRecord>({
     isShown: (column: RangerColumn<TRecord>) => boolean;
     /** `null` when this row has no page, `undefined` when the list has no row links. */
     link: RangerRowLink | null | undefined;
-    hasRowEnd: boolean;
+    rowEnd: string | null;
     action: ReactNode;
 }) {
     const queryClient = useQueryClient();
@@ -516,9 +523,14 @@ function RangerRow<TRecord>({
                     {column.cell(record)}
                 </TableCell>
             ))}
-            {hasRowEnd && (
+            {rowEnd && (
                 <TableCell
-                    className={cn(CELL_CLASS, "w-9 text-muted-foreground", action ? "p-0" : "pr-3")}
+                    className={cn(
+                        CELL_CLASS,
+                        rowEnd,
+                        "text-muted-foreground",
+                        action ? "p-0" : "pr-3",
+                    )}
                 >
                     {action || (link && <ChevronRightIcon aria-hidden className="size-4" />)}
                 </TableCell>

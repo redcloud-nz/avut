@@ -131,15 +131,22 @@ export const invitationsRouter = createTrpcRouter({
 
     /**
      * Brings someone into a team from team admin (#614). Someone who isn't a member of the
-     * organization is invited to join it with the `member` role, and accepting grants them
-     * access to the team (`userRouter.acceptInvitation`). A member is granted access straight
-     * away and emailed to say so, since Better Auth won't invite an existing member.
+     * organization is invited to join it with `roles`, and accepting grants them access to the
+     * team (`userRouter.acceptInvitation`). A member is granted access straight away and emailed
+     * to say so, since Better Auth won't invite an existing member; their roles are left as they
+     * are (`roles` is ignored), so a default never replaces roles they already hold.
      * @throws TRPCError(NOT_FOUND) if the team isn't in the organization.
      * @throws TRPCError(CONFLICT) if the team isn't Active, the address already has a pending
      * invitation, the member's account is closed, or they already have access.
      */
     createTeamInvitation: organizationProcedure({ member: ["update"] })
-        .input(z.object({ teamId: TeamId.schema, email: z.email() }))
+        .input(
+            z.object({
+                teamId: TeamId.schema,
+                email: z.email(),
+                roles: OrganizationRole.assignmentSchema,
+            }),
+        )
         .output(
             z.discriminatedUnion("kind", [
                 z.object({ kind: z.literal("granted"), emailSent: z.boolean() }),
@@ -165,6 +172,7 @@ export const invitationsRouter = createTrpcRouter({
                 organizationId: ctx.organizationId,
                 teamId: input.teamId,
                 email,
+                roles: input.roles,
                 resend: false,
             });
 
@@ -173,7 +181,7 @@ export const invitationsRouter = createTrpcRouter({
                 objectType: "OrganizationInvitation",
                 objectId: invitation.id,
                 changes: [],
-                description: `Invited ${email} to join the team as Member`,
+                description: `Invited ${email} to join the team as ${OrganizationRole.serialize(input.roles)}`,
                 refs: teamRefs(input.teamId),
             });
 
@@ -287,10 +295,10 @@ export const invitationsRouter = createTrpcRouter({
         }),
 
     /**
-     * Sends one of a team's pending invitations again. An unexpired one keeps its id and gets a
-     * fresh expiry. One past its expiry is replaced: Better Auth treats an expired invitation as
-     * gone, so a new one is sent first (with the same checks as a new invite), and only then is
-     * the old one cancelled, so a refused send leaves it as it was.
+     * Sends one of a team's pending invitations again, keeping its roles. An unexpired one keeps
+     * its id and gets a fresh expiry. One past its expiry is replaced: Better Auth treats an
+     * expired invitation as gone, so a new one is sent first (with the same checks as a new
+     * invite), and only then is the old one cancelled, so a refused send leaves it as it was.
      * @throws TRPCError(NOT_FOUND) if it isn't a pending invitation for this team.
      * @throws TRPCError(CONFLICT) if the team isn't Active, or (for an expired invitation) the
      * address has since joined the organization or been sent another invitation.
@@ -305,6 +313,9 @@ export const invitationsRouter = createTrpcRouter({
                 input.invitationId,
             );
             const headers = await ctx.getHeaders();
+            // An invitation with no recognisable role falls back to Member, as resending did before.
+            const stored = OrganizationRole.parseStored(invitation.role ?? "");
+            const roles: OrganizationRole[] = stored.length > 0 ? stored : ["member"];
 
             if (invitation.expiresAt.getTime() > Date.now()) {
                 await TeamInvitations.requireActiveTeam(ctx, input.teamId);
@@ -313,6 +324,7 @@ export const invitationsRouter = createTrpcRouter({
                     organizationId: ctx.organizationId,
                     teamId: input.teamId,
                     email: invitation.email,
+                    roles,
                     resend: true,
                 });
                 await ctx.logEvent({
@@ -343,6 +355,7 @@ export const invitationsRouter = createTrpcRouter({
                 organizationId: ctx.organizationId,
                 teamId: input.teamId,
                 email: invitation.email,
+                roles,
                 resend: false,
             });
             await ctx.logEvent({
@@ -350,7 +363,7 @@ export const invitationsRouter = createTrpcRouter({
                 objectType: "OrganizationInvitation",
                 objectId: sent.id,
                 changes: [],
-                description: `Invited ${invitation.email} to join the team again, replacing expired invitation ${invitation.id}`,
+                description: `Invited ${invitation.email} to join the team again, as ${OrganizationRole.serialize(roles)}, replacing expired invitation ${invitation.id}`,
                 refs: teamRefs(input.teamId),
             });
 
@@ -496,7 +509,7 @@ function teamRefs(teamId: TeamId): LogEntryRef[] {
 }
 
 /**
- * Invite `email` to the organization as a `member`, naming the team whose access accepting it
+ * Invite `email` to the organization with `roles`, naming the team whose access accepting it
  * grants (`teamId` is an `additionalField` in `src/server/auth.ts`). With `resend`, refreshes the
  * address's pending invitation instead.
  */
@@ -505,13 +518,14 @@ async function sendTeamInvitation(args: {
     organizationId: string;
     teamId: TeamId;
     email: string;
+    roles: OrganizationRole[];
     resend: boolean;
 }): Promise<{ id: string }> {
     return await auth.api.createInvitation({
         headers: args.headers,
         body: {
             email: args.email,
-            role: "member",
+            role: args.roles,
             organizationId: args.organizationId,
             teamId: args.teamId,
             resend: args.resend,

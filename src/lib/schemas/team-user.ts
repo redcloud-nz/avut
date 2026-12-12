@@ -9,6 +9,7 @@ import { nanoId16 } from "../id";
 import { recordStatusSchema, zodNanoId16 } from "../validation";
 
 import { OrganizationId } from "./organization";
+import { OrganizationRole } from "./organization-role";
 import { TeamId, TeamRef } from "./team";
 import { UserData, UserId } from "./user";
 
@@ -21,12 +22,20 @@ export const TeamUserId = {
 export type TeamUserId = string & z.BRAND<"TeamUserId">;
 
 export const TeamUserData = {
-    /** A member of the organization who can be granted access to a team. */
-    grantableUserSchema: UserData.schema.pick({ id: true, name: true, email: true }),
+    /**
+     * A member of the organization who can be granted access to a team, with their organization
+     * roles: `roles` as a role form starts from (`OrganizationRole.formDefaults`, so no `owner`),
+     * and `isOwner` separately.
+     */
+    grantableUserSchema: UserData.schema.pick({ id: true, name: true, email: true }).extend({
+        roles: OrganizationRole.roleSetSchema,
+        isOwner: z.boolean(),
+    }),
 
     /**
-     * A row of a team's access grants: the granted user, and whether they're also on the
-     * team's roster (read-only; the roster is reached through `OrganizationUser.personId`).
+     * A row of a team's access grants: the granted user, their organization roles (as
+     * `grantableUserSchema` carries them), and whether they're also on the team's roster
+     * (read-only; the roster is reached through `OrganizationUser.personId`).
      */
     teamGrantSchema: z.object({
         id: TeamUserId.schema,
@@ -34,6 +43,8 @@ export const TeamUserData = {
         userId: UserId.schema,
         createdAt: z.iso.datetime(),
         user: UserData.schema.pick({ id: true, name: true, email: true, image: true }),
+        roles: OrganizationRole.roleSetSchema,
+        isOwner: z.boolean(),
         onRoster: z.boolean(),
     }),
 

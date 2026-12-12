@@ -7,11 +7,27 @@ import { trpc } from "@/trpc/client";
 import { createEffects, invalidate } from "@/trpc/mutation-effector";
 
 /**
+ * Team user rows carry each user's organization roles, so any role change touches the
+ * organization's team user lists, on every team.
+ */
+function teamUserListEffects(vars: { organizationId: string }) {
+    return [
+        invalidate(
+            trpc.teamUsers.listTeamUsers.queryFilter({ organizationId: vars.organizationId }),
+        ),
+        invalidate(
+            trpc.teamUsers.listGrantableUsers.queryFilter({ organizationId: vars.organizationId }),
+        ),
+    ];
+}
+
+/**
  * A single-role grant/revoke (`grantMemberRole`/`revokeMemberRole`) changes the member's roles
  * as `setOrganizationMemberRole` does, and also who can be picked as a session assessor.
  */
 function memberRoleGrantEffects(vars: { organizationId: string; userId: string }) {
     return [
+        ...teamUserListEffects(vars),
         invalidate(
             trpc.organizations.listMembersForRoleGrant.queryFilter({
                 organizationId: vars.organizationId,
@@ -29,6 +45,24 @@ function memberRoleGrantEffects(vars: { organizationId: string; userId: string }
                 organizationId: vars.organizationId,
             }),
         ),
+    ];
+}
+
+/**
+ * Replacing a member's roles (`setOrganizationMemberRole`, or `teamUsers.grantTeamAccess` with
+ * roles) changes the member lists, the user's page, the team user rows, and who can be picked
+ * as a session assessor. It also changes the caller's own roles when they edit themselves (an
+ * admin can, from a team user row).
+ */
+export function setMemberRolesEffects(vars: { organizationId: string; userId: string }) {
+    return [
+        invalidate(
+            trpc.organizations.getOrganizationAsAdmin.queryFilter({
+                organizationId: vars.organizationId,
+            }),
+        ),
+        invalidate(trpc.organizations.listOrganizations.queryFilter()),
+        ...memberRoleGrantEffects(vars),
     ];
 }
 
@@ -64,6 +98,7 @@ export const organizationsEffects = createEffects<"organizations">()({
     createOrganization: () => [invalidate(trpc.organizations.listOrganizations.queryFilter())],
     grantMemberRole: (vars) => memberRoleGrantEffects(vars),
     makeOwner: (vars) => [
+        ...teamUserListEffects(vars),
         invalidate(
             trpc.organizations.getOrganizationAsAdmin.queryFilter({
                 organizationId: vars.organizationId,
@@ -113,6 +148,7 @@ export const organizationsEffects = createEffects<"organizations">()({
         ),
     ],
     removeOwner: (vars) => [
+        ...teamUserListEffects(vars),
         invalidate(
             trpc.organizations.getOrganizationAsAdmin.queryFilter({
                 organizationId: vars.organizationId,
@@ -130,21 +166,5 @@ export const organizationsEffects = createEffects<"organizations">()({
         ),
     ],
     revokeMemberRole: (vars) => memberRoleGrantEffects(vars),
-    setOrganizationMemberRole: (vars) => [
-        invalidate(
-            trpc.organizations.getOrganizationAsAdmin.queryFilter({
-                organizationId: vars.organizationId,
-            }),
-        ),
-        invalidate(trpc.organizations.listOrganizations.queryFilter()),
-        invalidate(trpc.users.getUser.queryFilter({ userId: vars.userId })),
-        invalidate(
-            trpc.organizations.listMembers.queryFilter({ organizationId: vars.organizationId }),
-        ),
-        invalidate(
-            trpc.organizations.listMembersForRoleGrant.queryFilter({
-                organizationId: vars.organizationId,
-            }),
-        ),
-    ],
+    setOrganizationMemberRole: (vars) => setMemberRolesEffects(vars),
 });

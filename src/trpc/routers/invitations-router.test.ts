@@ -756,18 +756,30 @@ describe("invitations team invitations", () => {
                 userId: T.granted,
             },
         });
-        for (const [id, email, teamId, expiresAt] of [
-            [T.teamPending, "teamwide@example.com", T.team, new Date(Date.now() + DAY)],
-            [T.orgPending, "orgwide@example.com", null, new Date(Date.now() + DAY)],
-            [T.expired, "expired@example.com", T.team, new Date(Date.now() - DAY)],
-            [T.otherTeam, "alpine@example.com", T.archivedTeam, new Date(Date.now() + DAY)],
+        for (const [id, email, teamId, expiresAt, role] of [
+            [T.teamPending, "teamwide@example.com", T.team, new Date(Date.now() + DAY), "member"],
+            [T.orgPending, "orgwide@example.com", null, new Date(Date.now() + DAY), "member"],
+            [
+                T.expired,
+                "expired@example.com",
+                T.team,
+                new Date(Date.now() - DAY),
+                "member,skills-assessor",
+            ],
+            [
+                T.otherTeam,
+                "alpine@example.com",
+                T.archivedTeam,
+                new Date(Date.now() + DAY),
+                "member",
+            ],
         ] as const) {
             await db.organizationInvitation.create({
                 data: {
                     id,
                     organizationId: T.org,
                     email,
-                    role: "member",
+                    role,
                     teamId,
                     status: "pending",
                     expiresAt,
@@ -790,7 +802,7 @@ describe("invitations team invitations", () => {
     }
 
     describe("createTeamInvitation", () => {
-        it("invites a newcomer as a member, naming the team, and logs it against the team", async () => {
+        it("invites a newcomer with the chosen roles, naming the team, and logs it against the team", async () => {
             const id = InvitationId.create();
             createInvitationMock.mockResolvedValue({ id, email: "newcomer@example.com" });
 
@@ -798,6 +810,7 @@ describe("invitations team invitations", () => {
                 organizationId: T.org,
                 teamId: T.team,
                 email: "Newcomer@Example.com",
+                roles: ["member", "skills-assessor"],
             });
 
             expect(result).toEqual({ kind: "invited", email: "newcomer@example.com" });
@@ -805,7 +818,7 @@ describe("invitations team invitations", () => {
                 expect.objectContaining({
                     body: {
                         email: "newcomer@example.com",
-                        role: "member",
+                        role: ["member", "skills-assessor"],
                         organizationId: T.org,
                         teamId: T.team,
                         resend: false,
@@ -813,18 +826,24 @@ describe("invitations team invitations", () => {
                 }),
             );
             const [entry] = await db.logEntry.findMany({ where: { objectId: id } });
-            expect(entry).toMatchObject({ action: "Create", objectType: "OrganizationInvitation" });
+            expect(entry).toMatchObject({
+                action: "Create",
+                objectType: "OrganizationInvitation",
+                description:
+                    "Invited newcomer@example.com to join the team as member,skills-assessor",
+            });
             const refs = await db.logEntryObject.findMany({
                 where: { logEntryId: entry.id, role: "context" },
             });
             expect(refs.map((ref) => ref.objectId)).toEqual([T.team]);
         });
 
-        it("grants an existing member access directly and emails them", async () => {
+        it("grants an existing member access directly and emails them, leaving their roles", async () => {
             const result = await caller().createTeamInvitation({
                 organizationId: T.org,
                 teamId: T.team,
                 email: "member@example.com",
+                roles: ["skills-admin"],
             });
 
             expect(result).toEqual({ kind: "granted", emailSent: true });
@@ -834,6 +853,11 @@ describe("invitations team invitations", () => {
                     where: { teamId_userId: { teamId: T.team, userId: T.member } },
                 }),
             ).not.toBeNull();
+            expect(
+                await db.organizationUser.findFirst({
+                    where: { organizationId: T.org, userId: T.member },
+                }),
+            ).toMatchObject({ role: "member" });
             expect(sendEmail).toHaveBeenCalledWith(
                 expect.objectContaining({
                     to: "member@example.com",
@@ -848,6 +872,7 @@ describe("invitations team invitations", () => {
                     organizationId: T.org,
                     teamId: T.team,
                     email: "granted@example.com",
+                    roles: ["member"],
                 }),
             ).rejects.toMatchObject({ code: "CONFLICT" });
             expect(sendEmail).not.toHaveBeenCalled();
@@ -859,6 +884,7 @@ describe("invitations team invitations", () => {
                     organizationId: T.org,
                     teamId: T.team,
                     email: "closed@example.com",
+                    roles: ["member"],
                 }),
             ).rejects.toMatchObject({ code: "CONFLICT" });
         });
@@ -868,7 +894,12 @@ describe("invitations team invitations", () => {
             ["the organization", "orgwide@example.com", /organisation admin/],
         ])("refuses an address with a pending invitation to %s", async (_, email, message) => {
             await expect(
-                caller().createTeamInvitation({ organizationId: T.org, teamId: T.team, email }),
+                caller().createTeamInvitation({
+                    organizationId: T.org,
+                    teamId: T.team,
+                    email,
+                    roles: ["member"],
+                }),
             ).rejects.toMatchObject({ code: "CONFLICT", message: expect.stringMatching(message) });
             expect(createInvitationMock).not.toHaveBeenCalled();
         });
@@ -881,6 +912,7 @@ describe("invitations team invitations", () => {
                     organizationId: T.org,
                     teamId: T.team,
                     email: "expired@example.com",
+                    roles: ["member"],
                 }),
             ).resolves.toMatchObject({ kind: "invited" });
         });
@@ -891,6 +923,7 @@ describe("invitations team invitations", () => {
                     organizationId: T.org,
                     teamId: T.archivedTeam,
                     email: "someone@example.com",
+                    roles: ["member"],
                 }),
             ).rejects.toMatchObject({ code: "CONFLICT" });
         });
@@ -901,6 +934,7 @@ describe("invitations team invitations", () => {
                     organizationId: T.org,
                     teamId: T.team,
                     email: "someone@example.com",
+                    roles: ["member"],
                 }),
             ).rejects.toMatchObject({ code: "FORBIDDEN" });
         });
@@ -943,6 +977,7 @@ describe("invitations team invitations", () => {
                 expect.objectContaining({
                     body: expect.objectContaining({
                         email: "teamwide@example.com",
+                        role: ["member"],
                         teamId: T.team,
                         resend: true,
                     }),
@@ -950,8 +985,9 @@ describe("invitations team invitations", () => {
             );
         });
 
-        it("replaces an expired invitation with a new one", async () => {
-            createInvitationMock.mockResolvedValue({ id: InvitationId.create() });
+        it("replaces an expired invitation with a new one, keeping its roles", async () => {
+            const replacement = InvitationId.create();
+            createInvitationMock.mockResolvedValue({ id: replacement });
 
             await caller().resendTeamInvitation({
                 organizationId: T.org,
@@ -960,7 +996,12 @@ describe("invitations team invitations", () => {
             });
 
             expect(createInvitationMock).toHaveBeenCalledWith(
-                expect.objectContaining({ body: expect.objectContaining({ resend: false }) }),
+                expect.objectContaining({
+                    body: expect.objectContaining({
+                        role: ["member", "skills-assessor"],
+                        resend: false,
+                    }),
+                }),
             );
             expect(cancelInvitationMock).toHaveBeenCalledWith(
                 expect.objectContaining({ body: { invitationId: T.expired } }),
@@ -973,6 +1014,12 @@ describe("invitations team invitations", () => {
                 where: { objectId: T.expired, action: "Revoke" },
             });
             expect(revoked).toHaveLength(1);
+            const [created] = await db.logEntry.findMany({
+                where: { objectId: replacement, action: "Create" },
+            });
+            expect(created.description).toBe(
+                `Invited expired@example.com to join the team again, as member,skills-assessor, replacing expired invitation ${T.expired}`,
+            );
         });
 
         it("keeps an expired invitation when the send is refused", async () => {
