@@ -122,11 +122,8 @@ describe("getD4HFetchClient", () => {
     });
 
     describe("demo server", () => {
-        const originalVercelEnv = process.env.VERCEL_ENV;
-
         afterEach(() => {
-            if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV;
-            else process.env.VERCEL_ENV = originalVercelEnv;
+            vi.unstubAllEnvs();
         });
 
         function makeToken(serverCode: D4HAccessToken_ServerOnly["serverCode"]) {
@@ -142,26 +139,51 @@ describe("getD4HFetchClient", () => {
             } satisfies D4HAccessToken_ServerOnly;
         }
 
-        it("refuses a demo token on the production deployment", () => {
-            process.env.VERCEL_ENV = "production";
+        const refusal =
+            "Demo token uses the demo D4H server, which is only available in development and preview.";
 
-            expect(() => getD4HFetchClient(makeToken("demo"))).toThrow(
-                "Demo token uses the demo D4H server, which is not available in production.",
-            );
+        it("refuses a demo token on the production deployment", () => {
+            vi.stubEnv("VERCEL_ENV", "production");
+
+            expect(() => getD4HFetchClient(makeToken("demo"))).toThrow(refusal);
         });
 
-        it.each([undefined, "preview", "development"])(
+        it("refuses a demo token under next start with no VERCEL_ENV", () => {
+            vi.stubEnv("VERCEL_ENV", undefined);
+            vi.stubEnv("NODE_ENV", "production");
+
+            expect(() => getD4HFetchClient(makeToken("demo"))).toThrow(refusal);
+        });
+
+        it("refuses a demo token for an unknown VERCEL_ENV", () => {
+            vi.stubEnv("VERCEL_ENV", "staging");
+            vi.stubEnv("NODE_ENV", "development");
+
+            expect(() => getD4HFetchClient(makeToken("demo"))).toThrow(refusal);
+        });
+
+        it.each(["preview", "development"])(
             "gives a demo token a client when VERCEL_ENV is %s",
             (vercelEnv) => {
-                if (vercelEnv === undefined) delete process.env.VERCEL_ENV;
-                else process.env.VERCEL_ENV = vercelEnv;
+                vi.stubEnv("VERCEL_ENV", vercelEnv);
+                vi.stubEnv("NODE_ENV", "production");
+
+                expect(() => getD4HFetchClient(makeToken("demo"))).not.toThrow();
+            },
+        );
+
+        it.each(["development", "test"])(
+            "gives a demo token a client with no VERCEL_ENV when NODE_ENV is %s",
+            (nodeEnv) => {
+                vi.stubEnv("VERCEL_ENV", undefined);
+                vi.stubEnv("NODE_ENV", nodeEnv);
 
                 expect(() => getD4HFetchClient(makeToken("demo"))).not.toThrow();
             },
         );
 
         it("gives a real server's token a client in production", () => {
-            process.env.VERCEL_ENV = "production";
+            vi.stubEnv("VERCEL_ENV", "production");
 
             expect(() => getD4HFetchClient(makeToken("ap"))).not.toThrow();
         });

@@ -8,6 +8,7 @@
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useId } from "react";
 import { Controller, useForm } from "react-hook-form";
+import * as z from "zod";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -32,14 +33,18 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { D4HSelectableServerList } from "@/lib/d4h-servers";
+import { D4HSelectableServerList, D4HServerCode } from "@/lib/d4h-servers";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { OrganizationSettings } from "@/lib/schemas/organization-settings";
 
 import { useOrganizationSettingsMutation } from "./use-organization-settings-mutation";
 
-const defaultServerFormSchema = OrganizationSettings.schema.shape.integrations.shape.d4h.pick({
-    defaultServer: true,
+/**
+ * Only a selectable server passes, so a stored `demo` fails inline rather than saving. The input
+ * side takes any stored code (piped into the selectable one), since the form opens on the stored value.
+ */
+const defaultServerFormSchema = z.object({
+    defaultServer: D4HServerCode.schema.pipe(D4HServerCode.selectableSchema),
 });
 
 /**

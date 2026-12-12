@@ -38,6 +38,16 @@ export type D4HListResponse = {
     totalSize: number;
 };
 
+/**
+ * Whether the demo D4H server may answer here: on a Vercel preview or development deployment, or,
+ * with no `VERCEL_ENV`, under `next dev` or Vitest. Anything else, production included, is refused.
+ */
+function demoD4HAllowed(): boolean {
+    const vercelEnv = env.VERCEL_ENV;
+    if (vercelEnv !== undefined) return vercelEnv === "preview" || vercelEnv === "development";
+    return env.NODE_ENV === "development" || env.NODE_ENV === "test";
+}
+
 /** The HTTP methods a read-only token may send. */
 const READ_ONLY_METHODS = new Set(["GET", "HEAD"]);
 
@@ -51,15 +61,16 @@ const READ_ONLY_METHODS = new Set(["GET", "HEAD"]);
  * is a local literal rather than an entry in `src/trpc/messages.ts`: `src/server` can't depend on
  * `src/trpc/`.
  *
- * A `demo` token (AVUT's dev-only fake D4H) throws on the production deployment, decided the way
- * `sendEmail` decides (`VERCEL_ENV`), with no override: the fake must never answer there.
- * Elsewhere its requests go to `demoD4HFetch`, which answers them from the demo fixtures without
- * leaving the process.
+ * A `demo` token (AVUT's dev-only fake D4H) fails closed: it gets a client only where the
+ * environment is positively not production (`demoD4HAllowed`), and throws everywhere else, with
+ * no override. That covers `next start` on a machine with no `VERCEL_ENV`, as well as the
+ * production deployment. Where it's allowed, its requests go to `demoD4HFetch`, which answers
+ * them from the demo fixtures without leaving the process.
  */
 export const getD4HFetchClient = cache((token: D4HAccessToken_ServerOnly) => {
-    if (token.serverCode === "demo" && env.VERCEL_ENV === "production") {
+    if (token.serverCode === "demo" && !demoD4HAllowed()) {
         throw new Error(
-            `${token.label} uses the demo D4H server, which is not available in production.`,
+            `${token.label} uses the demo D4H server, which is only available in development and preview.`,
         );
     }
 

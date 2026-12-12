@@ -1,3 +1,8 @@
+/*
+ *  Copyright (c) 2026 A.V.U.T. Project.
+ *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
+ */
+
 /** The fictional demo personnel, shared by the demo seed and the demo D4H server. */
 
 export const EMAIL_DOMAIN = "demo.avut.nz";
