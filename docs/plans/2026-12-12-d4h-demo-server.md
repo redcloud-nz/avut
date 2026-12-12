@@ -110,7 +110,7 @@ These come from an inventory of every caller; the plan review found none missing
   - **Do:** Move `PERSONNEL_NAMES`, `emailLocalPart` and `EMAIL_DOMAIN` from the seed into the new module, exported, and import them in the seed. No change in behaviour.
   - **Done when:** The seed's people are unchanged (same names, emails and order), and `npm run check` passes.
 
-- [ ] **Task 3: D4H fixtures**
+- [x] **Task 3: D4H fixtures** — `feat(demo): add the demo D4H fixtures`
   - **Files:** `src/lib/demo/d4h/*.ts` (new: ids, organisation/team/whoami, members, catalogue, equipment, activities and attendance), `src/lib/demo/d4h/fixtures.test.ts`.
   - **Do:** Write the fixtures, shaped to `src/lib/schemas/d4h/`:
     - **Whoami:** Harriet's member in team `9100`, with READ/UPDATE/CREATE on equipment and members.
