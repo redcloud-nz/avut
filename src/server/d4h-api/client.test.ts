@@ -120,6 +120,52 @@ describe("getD4HFetchClient", () => {
             expect(fetchMock.mock.calls[0][0].method).toBe("POST");
         });
     });
+
+    describe("demo server", () => {
+        const originalVercelEnv = process.env.VERCEL_ENV;
+
+        afterEach(() => {
+            if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV;
+            else process.env.VERCEL_ENV = originalVercelEnv;
+        });
+
+        function makeToken(serverCode: D4HAccessToken_ServerOnly["serverCode"]) {
+            return {
+                id: ProviderCredentialId.create(),
+                organizationId: null,
+                userId: null,
+                label: "Demo token",
+                access: "ReadWrite",
+                serverCode,
+                token: "demo-token",
+                metadata: { d4HTeams: [], d4HOrganisations: [] },
+            } satisfies D4HAccessToken_ServerOnly;
+        }
+
+        it("refuses a demo token on the production deployment", () => {
+            process.env.VERCEL_ENV = "production";
+
+            expect(() => getD4HFetchClient(makeToken("demo"))).toThrow(
+                "Demo token uses the demo D4H server, which is not available in production.",
+            );
+        });
+
+        it.each([undefined, "preview", "development"])(
+            "gives a demo token a client when VERCEL_ENV is %s",
+            (vercelEnv) => {
+                if (vercelEnv === undefined) delete process.env.VERCEL_ENV;
+                else process.env.VERCEL_ENV = vercelEnv;
+
+                expect(() => getD4HFetchClient(makeToken("demo"))).not.toThrow();
+            },
+        );
+
+        it("gives a real server's token a client in production", () => {
+            process.env.VERCEL_ENV = "production";
+
+            expect(() => getD4HFetchClient(makeToken("ap"))).not.toThrow();
+        });
+    });
 });
 
 describe("fetchD4HMember", () => {

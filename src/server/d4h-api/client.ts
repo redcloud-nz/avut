@@ -11,6 +11,7 @@ import { cache } from "react";
 import * as z from "zod";
 
 import { getD4HServer } from "@/lib/d4h-servers";
+import { env } from "@/lib/env";
 import { ForbiddenError } from "@/lib/errors";
 import { D4HAccessToken_ServerOnly } from "@/lib/schemas/d4h-access-token";
 import { D4HAccessTokenMetadata } from "@/lib/schemas/d4h-provider-metadata";
@@ -48,8 +49,17 @@ const READ_ONLY_METHODS = new Set(["GET", "HEAD"]);
  * leaves AVUT (failing closed, so an unknown access level is treated as read only). Its message
  * is a local literal rather than an entry in `src/trpc/messages.ts`: `src/server` can't depend on
  * `src/trpc/`.
+ *
+ * A `demo` token (AVUT's dev-only fake D4H) throws on the production deployment, decided the way
+ * `sendEmail` decides (`VERCEL_ENV`), with no override: the fake must never answer there.
  */
 export const getD4HFetchClient = cache((token: D4HAccessToken_ServerOnly) => {
+    if (token.serverCode === "demo" && env.VERCEL_ENV === "production") {
+        throw new Error(
+            `${token.label} uses the demo D4H server, which is not available in production.`,
+        );
+    }
+
     const server = getD4HServer(token.serverCode)!;
 
     const fetchClient = createFetchClient<paths>({

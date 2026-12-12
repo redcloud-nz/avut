@@ -32,7 +32,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { D4HServerList } from "@/lib/d4h-servers";
+import { D4HSelectableServerList } from "@/lib/d4h-servers";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { OrganizationSettings } from "@/lib/schemas/organization-settings";
 
@@ -134,7 +134,7 @@ export function OrganizationSettings_UpdateD4HDefaultServer_Dialog({
                                                 <SelectValue placeholder="Select a server" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {D4HServerList.map((server) => (
+                                                {D4HSelectableServerList.map((server) => (
                                                     <SelectItem
                                                         key={server.code}
                                                         value={server.code}

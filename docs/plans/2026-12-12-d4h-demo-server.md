@@ -85,7 +85,7 @@ These come from an inventory of every caller; the plan review found none missing
 
 ### Review group A: data layer
 
-- [ ] **Task 1: `demo` server code, not selectable, fails closed in production**
+- [x] **Task 1: `demo` server code, not selectable, fails closed in production** — `feat(d4h): add the dev-only demo server code`
   - **Files:**
     - `src/lib/d4h-servers.ts`
     - `src/trpc/routers/d4h-access-tokens-router.ts`
