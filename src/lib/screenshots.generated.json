@@ -2,20 +2,20 @@
   "d4h-i3/issue-add-item": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/issue-add-item.webp",
-      "width": 508,
-      "height": 428
+      "width": 448,
+      "height": 366
     },
-    "alt": "The Add Issued Item dialog with its Template list open, offering RT Boots, Standard Helmet, RT Overalls and RT Jacket, above the Variant and Serial Number fields.",
-    "capturedAt": "2026-10-25T19:56:15.220Z"
+    "alt": "The Add Issued Item dialog with its Template list open, offering Helmet, Headlamp, Hi-Vis Vest, Handheld Radio and First Aid Kit, over the Variant and Serial Number fields.",
+    "capturedAt": "2026-12-12T20:58:43.721Z"
   },
   "d4h-i3/issue-drafts": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/issue-drafts.webp",
       "width": 1280,
-      "height": 230
+      "height": 210
     },
-    "alt": "The Issue Items page listing one draft form, for Toby Winslow, with 3 items.",
-    "capturedAt": "2026-10-25T19:56:10.200Z"
+    "alt": "The Issue Items page on its Drafts tab, with New at the top right, listing one draft form, for Toby Winslow, with 3 items.",
+    "capturedAt": "2026-12-12T20:58:40.115Z"
   },
   "d4h-i3/issue-form": {
     "light": {
@@ -23,8 +23,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A draft Issue Items form: the issuer, the recipient Toby Winslow of Erehwon Response Team, three items with their variants, a Comments box and Submit.",
-    "capturedAt": "2026-10-25T19:56:12.182Z"
+    "alt": "A draft Issue Items form: Issued to Toby Winslow, recorded by Demo Owner, three items (a helmet, a headlamp and a radio with its serial number) each with edit and remove buttons, a Comments box, and Submit.",
+    "capturedAt": "2026-12-12T20:58:41.849Z"
   },
   "d4h-i3/return-form": {
     "light": {
@@ -32,17 +32,17 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A draft Return Items form for Douglas Renshaw, listing his issued items with Gloves, Hi Vis Traffic Vest and Knee Pads ticked.",
-    "capturedAt": "2026-10-25T19:56:18.174Z"
+    "alt": "A draft Return Items form: Returned by Douglas Renshaw, recorded by Demo Owner, his two issued items listed with the helmet ticked, a comment, and Submit.",
+    "capturedAt": "2026-12-12T20:59:26.887Z"
   },
   "d4h-i3/return-item-dialog": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/return-item-dialog.webp",
-      "width": 508,
-      "height": 455
+      "width": 448,
+      "height": 396
     },
-    "alt": "The Return dialog for a helmet, showing who returned it and who received it, an optional Comments box, and Return.",
-    "capturedAt": "2026-10-25T19:56:20.406Z"
+    "alt": "The Return dialog for a helmet: it queues a D4H task to retire the item, shows who returned it and who recorded it, an optional Comments box, and Cancel and Return.",
+    "capturedAt": "2026-12-12T20:59:46.408Z"
   },
   "d4h/item-page": {
     "light": {
@@ -50,8 +50,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A D4H equipment item's page in AVUT: its ref, team, type, category, brand, model, serial number, status and holder, with the Actions menu open showing Edit and Return.",
-    "capturedAt": "2026-10-25T19:56:22.732Z"
+    "alt": "A D4H equipment item's page in a team space: the D4H Item card with its ref, team, type, category, brand, model, serial number, D4H status and holder, a pencil to edit it, and the I3 card on the right with a Return button.",
+    "capturedAt": "2026-12-12T20:55:30.110Z"
   },
   "getting-started/forgot-password": {
     "light": {
@@ -83,11 +83,11 @@
   "getting-started/scope-switcher": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/getting-started/scope-switcher.webp",
-      "width": 247,
-      "height": 48
+      "width": 255,
+      "height": 169
     },
-    "alt": "The scope switcher at the top of the sidebar, showing the current organisation, Erehwon CDEM, with a building icon and an up-down chevron on the right",
-    "capturedAt": "2026-11-20T06:09:55.087Z"
+    "alt": "The scope switcher at the top of the sidebar, opened: the organisation Erehwon CDEM with its team Erehwon Response Team indented below it, then Personal Account.",
+    "capturedAt": "2026-12-12T20:53:15.207Z"
   },
   "getting-started/sign-in": {
     "light": {
@@ -98,14 +98,23 @@
     "alt": "The AVUT sign-in screen: email and password fields with a \"Forgot password?\" link and a Remember me checkbox, and GitHub and Google social sign-in buttons below",
     "capturedAt": "2026-11-20T06:09:56.466Z"
   },
+  "getting-started/team-add": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/getting-started/team-add.webp",
+      "width": 512,
+      "height": 768
+    },
+    "alt": "The Add to Team dialog on its In the organisation tab: Demo Skills Admin picked as the user, a Grant Access button, and that user's organisation roles as checkboxes to change on the way in.",
+    "capturedAt": "2026-12-12T20:53:28.189Z"
+  },
   "getting-started/user-menu": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/getting-started/user-menu.webp",
-      "width": 247,
-      "height": 48
+      "width": 224,
+      "height": 264
     },
-    "alt": "The user menu button in the sidebar footer, unopened: an avatar with the signed-in user's name and email and an up-down chevron on the right",
-    "capturedAt": "2026-11-20T06:09:58.213Z"
+    "alt": "The user menu opened from the navbar: the signed-in user's name and email, User Settings with Account, Organisations, D4H and Preferences, then What's new and Sign Out.",
+    "capturedAt": "2026-12-12T20:53:13.029Z"
   },
   "getting-started/verify-email": {
     "light": {
