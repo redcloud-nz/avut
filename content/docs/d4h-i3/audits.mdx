@@ -48,7 +48,13 @@ anyone.
 The campaign's page counts its members by where they've got to: **Not
 started**, **In progress** and **Submitted**, plus **Needs attention** (a
 member with no email, or whose email failed) and **Withdrawn**, when there are
-any. Each member's row shows when their link was sent, opened and submitted.
+any. Choose a count to list only those members, and again to list everyone.
+Each member's row shows their status and their **Last Activity**.
+
+<Screenshot
+  id="d4h-i3/audit-campaign"
+  caption="An Officer campaign: its card, the Results card, and its members by status."
+/>
 
 In a **Member** campaign, **Send**, on the right, emails a link to every member
 who hasn't had one yet, after telling you how many that is. Add more members
@@ -59,15 +65,19 @@ A member's menu (⋮) has:
 - **View**, their answers so far.
 - **Audit** (in an Officer campaign) or **Fill in for them** (in a Member
   campaign), which opens their form for you to answer. Filling in for a member
-  stops their emailed link, and keeps what they'd answered.
+  stops their emailed link, and keeps what they'd answered. If another officer
+  is partway through it, **Take over** moves it to you and keeps their answers.
 - **Send** or **Resend**, in a Member campaign, which emails them a new link.
   Resending also hands a form you'd filled in for them back to the member.
 - **Remove**. A member who was never emailed and hasn't answered anything is
   taken off the campaign. Anyone else is **withdrawn**, and their answers are
   kept. **Re-add** puts a withdrawn member back.
 
-You can't take over an audit a member has submitted. If you disagree with it,
-do a [standalone audit](#auditing-one-member).
+In an Officer campaign, a submitted audit can still be corrected while the
+campaign is active: **Change answers**, on the audit's page, opens it again, and
+submitting it again replaces the answers. You can't take over an audit a member
+has submitted. If you disagree with it, do a
+[standalone audit](#auditing-one-member).
 
 ### Archiving and deleting
 
@@ -80,24 +90,36 @@ deleted.
 ## Answering an audit
 
 The form is the same whether a member fills it in from their link or an officer
-fills it in for them.
+fills it in for them. A member's form speaks to them ("I have one"); an
+officer's speaks about the member ("They have one"). It has three parts.
 
-**Items our records show as issued** lists each item D4H has issued to the
-member, with its brand, model and serial number. Answer each one:
+**1. What D4H says they have** lists each item D4H has issued to the member,
+with its brand, model and serial number. Answer each one **Correct** or
+**Something's not right**, which asks what: **They don't have it**, **It's a
+different model or size**, **The serial is different**, or **It needs
+replacing**. A replacement asks whether they need the same size or a different
+one. If D4H's record has no serial number, or no brand or model, a correct item
+asks for it.
 
-- **Correct**, or
-- **Something's not right**, which asks what: they don't have it, it's a
-  different model or size, it has a different serial number, or it needs
-  replacing. A replacement asks whether they need the same size or a different
-  one.
+<Screenshot
+  id="d4h-i3/audit-form"
+  caption="An officer filling in a member's audit: one item needs replacing, with a note."
+/>
 
-**Items on the kit list** that D4H doesn't show them as having are answered
-**I have one**, **I don't have one** or **Not sure**. Saying they need one asks
-for a size, picked from the template's variant sizes, or typed in if none are
-recorded. A template with no variants asks no size.
+**2. What items they should have** lists the bundle's items D4H doesn't show
+them as having. Answer each **They have one**, **They don't have one** or **Not
+sure**. Having one asks which, and its serial number if the template needs one.
+Not having one asks whether they need one, and if so its **Size**, picked from
+the template's variant sizes. If its variants have no sizes recorded, the size
+is typed in, under **Size (optional)**. A template with no variants asks no
+size.
 
-Any answer can have a note, under **Add a note**. The form saves as it goes, and
-can be submitted once every item is answered.
+**3. Anything else** is for team gear they have that isn't listed, or something
+else they need: **Add an item** for each, then any **Other comments**.
+
+Any item can have a note, under **Add a note**. The form saves as it goes, and
+the bar at the bottom counts the items answered. It can be submitted once every
+item is answered.
 
 ## Results
 
@@ -105,24 +127,36 @@ The campaign's **Results** card, on the right, has two reports.
 
 ### Differences from D4H
 
-**Differences from D4H** lists every answer that disagrees with D4H: an item
-they don't have, a different serial number or model, an item they have that
-D4H doesn't record. Some are for information only. Tick the fixes you want and
-choose **Apply fixes**:
+**Differences from D4H** lists, member by member, every answer that disagrees
+with D4H: an item they don't have, a different serial number or model, an item
+they have that D4H doesn't record. Each shows the fix it would make, and some
+are for information only. Members whose answers all match D4H are grouped under
+**Match D4H** at the bottom. Tick the fixes you want for a member and choose
+their **Apply selected**:
 
 - an item they don't have is marked **Lost** in D4H,
 - an item they have that D4H doesn't record is created in D4H, and
 - a different serial number or model is queued as a [D4H task](/docs/d4h#tasks),
   since D4H's API can't change it.
 
+<Screenshot
+  id="d4h-i3/audit-differences"
+  caption="Differences from D4H, with the fix each answer would make."
+/>
+
 A fix that's already queued, or that your D4H token can't make, can't be ticked.
 
 ### Needs Report
 
 **Needs Report** counts what members need, by template and size, with who needs
-each and why. **Download CSV** saves it as a spreadsheet, with a row for each
-need: Template, Size, Member, Reason and Notes. An item a member needs that
-isn't on the bundle reads "Not on the list".
+each. **Download CSV** saves it as a spreadsheet, with a row for each need:
+Template, Size, Member, Reason and Notes. An item a member needs that isn't on
+the bundle reads "Not on the list".
+
+<Screenshot
+  id="d4h-i3/audit-needs"
+  caption="The Needs Report: each item's sizes and who needs them."
+/>
 
 ## Auditing one member
 

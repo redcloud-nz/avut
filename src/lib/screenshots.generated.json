@@ -1,4 +1,40 @@
 {
+  "d4h-i3/audit-campaign": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/audit-campaign.webp",
+      "width": 1280,
+      "height": 800
+    },
+    "alt": "An Officer audit campaign's page: its Audit Campaign card with name, team, bundle, who audits and status, the Results card with Needs Report and Differences from D4H, and its Members with counts for Not started, In progress and Submitted above a searchable table of members.",
+    "capturedAt": "2026-12-12T21:02:48.738Z"
+  },
+  "d4h-i3/audit-differences": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/audit-differences.webp",
+      "width": 1280,
+      "height": 800
+    },
+    "alt": "Differences from D4H, member by member: each answer that disagrees with D4H with a checkbox, a badge such as Not in D4H, Doesn't have it or Serial, and the fix it would make, such as Create in D4H, Mark LOST in D4H or Queue task, with an Apply selected button for each member.",
+    "capturedAt": "2026-12-12T21:02:52.275Z"
+  },
+  "d4h-i3/audit-form": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/audit-form.webp",
+      "width": 1280,
+      "height": 800
+    },
+    "alt": "An officer's audit form, section 1, What D4H says they have: a radio and a headlamp marked Correct, and a helmet marked Something's not right, with It needs replacing and The same size chosen and a note, above a bar counting 4 of 4 answered with Submit audit.",
+    "capturedAt": "2026-12-12T21:02:50.494Z"
+  },
+  "d4h-i3/audit-needs": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/audit-needs.webp",
+      "width": 1280,
+      "height": 410
+    },
+    "alt": "The Needs Report with Download CSV: headlamps, helmets and hi-vis vests needed, each by size with a count and the members who need them.",
+    "capturedAt": "2026-12-12T21:02:53.719Z"
+  },
   "d4h-i3/issue-add-item": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/issue-add-item.webp",
