@@ -28,6 +28,7 @@ import {
     type D4HCredentialRef,
 } from "@/server/d4h-access-token";
 
+import { demoD4HFetch } from "./demo/fetch";
 import type { paths } from "./schema";
 
 export type D4HListResponse = {
@@ -52,6 +53,8 @@ const READ_ONLY_METHODS = new Set(["GET", "HEAD"]);
  *
  * A `demo` token (AVUT's dev-only fake D4H) throws on the production deployment, decided the way
  * `sendEmail` decides (`VERCEL_ENV`), with no override: the fake must never answer there.
+ * Elsewhere its requests go to `demoD4HFetch`, which answers them from the demo fixtures without
+ * leaving the process.
  */
 export const getD4HFetchClient = cache((token: D4HAccessToken_ServerOnly) => {
     if (token.serverCode === "demo" && env.VERCEL_ENV === "production") {
@@ -64,6 +67,7 @@ export const getD4HFetchClient = cache((token: D4HAccessToken_ServerOnly) => {
 
     const fetchClient = createFetchClient<paths>({
         baseUrl: server.apiUrl,
+        ...(token.serverCode === "demo" ? { fetch: demoD4HFetch } : {}),
     });
     fetchClient.use({
         async onRequest({ request }) {

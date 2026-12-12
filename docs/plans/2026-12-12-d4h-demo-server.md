@@ -138,7 +138,7 @@ These come from an inventory of every caller; the plan review found none missing
     - Whoami plus the organisation feed `D4HProviderMetadata`.
   - **Done when:** The tests pass and `npm run check` passes.
 
-- [ ] **Task 4: `demoD4HFetch`, wired into the client**
+- [x] **Task 4: `demoD4HFetch`, wired into the client** — `feat(d4h): answer demo tokens from the fake D4H server`
   - **Files:** `src/server/d4h-api/demo/fetch.ts`, `src/server/d4h-api/demo/fetch.test.ts`, `src/server/d4h-api/client.ts`.
   - **Do:**
     - `demoD4HFetch(input, init?)` builds a `Request`, routes on method and path, applies the filters with the meanings in the table, and answers with a JSON `Response` (a proper `statusText` too).
