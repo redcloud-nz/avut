@@ -24,13 +24,24 @@
  * It also reads the newest "What's new" version from `.content-collections/generated`,
  * which `next dev`, `next build` and `next typegen` create — run one of those first in
  * a fresh checkout.
+ *
+ * The org and its team are linked to the dev-only fake D4H server (`demo` server code,
+ * fixtures in `src/lib/demo/d4h/`), whose tokens it stores encrypted with
+ * `DB_ENCRYPTION_SECRET` from `.env.local`.
  */
 
 import "dotenv/config";
 
 import { hashPassword } from "better-auth/crypto";
+import { addYears } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
+import { demoD4HMembers } from "@/lib/demo/d4h/members";
+import {
+    DEMO_D4H_ORGANISATION,
+    DEMO_D4H_TEAM,
+    demoD4HProviderMetadata,
+} from "@/lib/demo/d4h/organisation";
 import { EMAIL_DOMAIN, emailLocalPart, PERSONNEL_NAMES } from "@/lib/demo/personnel";
 // eslint-disable-next-line avut/ids-via-schemas -- the credential Account row has no schema of its own; it mirrors the ID better-auth generates
 import { nanoId16 } from "@/lib/id";
@@ -39,19 +50,25 @@ import { OrganizationNoteId } from "@/lib/schemas/organization-note";
 import { OrganizationSettings } from "@/lib/schemas/organization-settings";
 import { OrganizationUserId } from "@/lib/schemas/organization-user";
 import { PersonId } from "@/lib/schemas/person";
+import { ProviderCredentialId } from "@/lib/schemas/provider-credential";
 import { SkillCheckId } from "@/lib/schemas/skill-check";
 import { SkillCheckSessionId } from "@/lib/schemas/skill-check-session";
 import { SkillPackageSubscriptionId } from "@/lib/schemas/skill-package-subscription";
 import { TeamId } from "@/lib/schemas/team";
 import { TeamMembershipId } from "@/lib/schemas/team-membership";
+import { TeamUserId } from "@/lib/schemas/team-user";
 import { UserId } from "@/lib/schemas/user";
 import { UserNoteId } from "@/lib/schemas/user-note";
 import { getNewestUpdateVersion } from "@/lib/updates";
+import { encryptValue } from "@/server/encrypt-value";
 import prisma from "@/server/prisma";
 
 const DEMO_SLUG = "demo";
 const DEMO_ORG_NAME = "Erehwon CDEM";
 const DEMO_TEAM_NAME = "Erehwon Response Team";
+/** The team scope root: `/teams/erehwon-response`. */
+const DEMO_TEAM_SLUG = "erehwon-response";
+const DEMO_OWNER_EMAIL = `owner@${EMAIL_DOMAIN}`;
 const DEMO_PASSWORD = process.env.DEMO_SEED_PASSWORD ?? "erehwon-demo";
 
 /** The organisation whose published packages the demo org subscribes to. */
@@ -196,11 +213,21 @@ async function wipe() {
     if (count) console.log(`  removed ${count} existing demo user(s)`);
 }
 
-async function createOrg(): Promise<string> {
+/**
+ * Create the demo org and its settings. `d4hTokenId` is the org's demo D4H token, which
+ * `linkD4H` creates once the logins exist; the settings only hold its id.
+ */
+async function createOrg(d4hTokenId: string): Promise<string> {
     const organizationId = OrganizationId.create();
     const settings = OrganizationSettings.default();
     settings.modules["skill-track"].enabled = true;
     settings.modules.notes.enabled = true;
+    settings.integrations.d4h.enabled = true;
+    settings.integrations.d4h.syncToken = d4hTokenId;
+    settings.modules.d4h.enabled = true;
+    settings.modules["d4h-i3"].enabled = true;
+    settings.modules["d4h-nag"].enabled = true;
+    settings.modules["d4h-nag"].d4hTokenId = d4hTokenId;
 
     const configRows = Object.entries(OrganizationSettings.flatten(settings)).map(
         ([key, value]) => ({
@@ -262,7 +289,7 @@ async function createUsers(
 
     const logins: { email: string; name: string; role: string; personName: string | null }[] = [
         {
-            email: `owner@${EMAIL_DOMAIN}`,
+            email: DEMO_OWNER_EMAIL,
             name: "Demo Owner",
             role: "owner",
             personName: "Harriet Blackwood",
@@ -316,7 +343,16 @@ async function createUsers(
     return userIdByEmail;
 }
 
-async function createPeopleAndTeam(organizationId: string, personnel: PersonSpec[]) {
+interface SeedTeam {
+    id: string;
+    /** `membershipIds[i]` is `personnel[i]`'s membership. */
+    membershipIds: string[];
+}
+
+async function createPeopleAndTeam(
+    organizationId: string,
+    personnel: PersonSpec[],
+): Promise<SeedTeam> {
     await prisma.person.createMany({
         data: personnel.map((p) => ({
             id: p.id,
@@ -333,19 +369,134 @@ async function createPeopleAndTeam(organizationId: string, personnel: PersonSpec
             id: teamId,
             organizationId,
             name: DEMO_TEAM_NAME,
+            slug: DEMO_TEAM_SLUG,
             description: "Erehwon's volunteer response team.",
         },
     });
 
+    const membershipIds = personnel.map(() => TeamMembershipId.create());
     await prisma.teamMembership.createMany({
-        data: personnel.map((p) => ({
-            id: TeamMembershipId.create(),
+        data: personnel.map((p, i) => ({
+            id: membershipIds[i],
             organizationId,
             teamId,
             personId: p.id,
         })),
     });
-    console.log(`  ${personnel.length} personnel, all in team "${DEMO_TEAM_NAME}"`);
+    console.log(
+        `  ${personnel.length} personnel, all in team "${DEMO_TEAM_NAME}" (/teams/${DEMO_TEAM_SLUG})`,
+    );
+    return { id: teamId, membershipIds };
+}
+
+/** The demo tokens' value. Not a secret: the fake D4H server accepts any token. */
+const DEMO_D4H_TOKEN_VALUE = "demo-token";
+
+/**
+ * Link the demo org and team to the fake D4H server (`src/server/d4h-api/demo/`): an org token
+ * and a personal token for owner@, both on the `demo` server, then the org and team links and a
+ * D4H membership per person. Every cached field comes from the fixtures, so the cards agree with
+ * what the fake answers.
+ */
+async function linkD4H(
+    organizationId: string,
+    orgTokenId: string,
+    team: SeedTeam,
+    userIdByEmail: Map<string, string>,
+) {
+    const secret = process.env.DB_ENCRYPTION_SECRET;
+    if (!secret) {
+        throw new Error("DB_ENCRYPTION_SECRET is not set; the demo D4H tokens can't be stored.");
+    }
+    const ownerUserId = userIdByEmail.get(DEMO_OWNER_EMAIL)!;
+    const now = new Date();
+
+    const tokenData = {
+        provider: "D4H",
+        organizationId,
+        access: "ReadWrite",
+        // What the access-token router stores after a whoami answers 200.
+        status: "OK",
+        expiresAt: addYears(now, 10),
+        metadata: demoD4HProviderMetadata() as Prisma.InputJsonValue,
+    } as const;
+    await prisma.providerCredential.createMany({
+        data: [
+            {
+                ...tokenData,
+                id: orgTokenId,
+                userId: null,
+                label: "Demo D4H",
+                token: encryptValue(DEMO_D4H_TOKEN_VALUE, secret),
+            },
+            {
+                ...tokenData,
+                id: ProviderCredentialId.create(),
+                userId: ownerUserId,
+                label: "Personal token for Demo Owner",
+                token: encryptValue(DEMO_D4H_TOKEN_VALUE, secret),
+            },
+        ],
+    });
+
+    await prisma.organization_D4H.create({
+        data: {
+            organizationId,
+            serverCode: "demo",
+            d4hOrganisationId: DEMO_D4H_ORGANISATION.id,
+            d4hOrganisationName: DEMO_D4H_ORGANISATION.title,
+            d4hTimezone: DEMO_D4H_ORGANISATION.timezone,
+            d4hCurrency: DEMO_D4H_ORGANISATION.currency,
+            d4hReportingStartDay: DEMO_D4H_ORGANISATION.reportingStartDay,
+            d4hReportingStartMonth: DEMO_D4H_ORGANISATION.reportingStartMonth,
+            syncTokenId: orgTokenId,
+            lastSyncedAt: now,
+        },
+    });
+
+    await prisma.team_D4H.create({
+        data: {
+            teamId: team.id,
+            d4hTeamId: DEMO_D4H_TEAM.id,
+            d4hTeamName: DEMO_D4H_TEAM.title,
+            d4hServerCode: "demo",
+            d4hOrganisationId: DEMO_D4H_ORGANISATION.id,
+            d4hTimezone: DEMO_D4H_TEAM.timezone,
+            linkTokenId: orgTokenId,
+            lastSyncedAt: now,
+        },
+    });
+
+    // `demoD4HMembers[i]` is `PERSONNEL_NAMES[i]`, the same order as the memberships.
+    await prisma.teamMembership_D4H.createMany({
+        data: team.membershipIds.map((teamMembershipId, i) => {
+            const member = demoD4HMembers[i];
+            return {
+                teamMembershipId,
+                d4hMemberId: member.id,
+                d4hStatus: member.status,
+                d4hPosition: member.position,
+                d4hRef: member.ref,
+                d4hRoleId: member.role.id,
+            };
+        }),
+    });
+
+    await prisma.teamUser.create({
+        data: {
+            id: TeamUserId.create(),
+            organizationId,
+            teamId: team.id,
+            userId: ownerUserId,
+        },
+    });
+
+    console.log(
+        `  D4H (fake "demo" server): org token "Demo D4H" + personal token for ${DEMO_OWNER_EMAIL}; ` +
+            `org linked to "${DEMO_D4H_ORGANISATION.title}" (${DEMO_D4H_ORGANISATION.id}), ` +
+            `team to "${DEMO_D4H_TEAM.title}" (${DEMO_D4H_TEAM.id}), ` +
+            `${team.membershipIds.length} D4H memberships; ${DEMO_OWNER_EMAIL} granted team access`,
+    );
 }
 
 interface SeedSkillGroup {
@@ -665,11 +816,13 @@ async function main() {
     await wipe();
 
     console.log("Building demo org…");
-    const organizationId = await createOrg();
+    const orgD4HTokenId = ProviderCredentialId.create();
+    const organizationId = await createOrg(orgD4HTokenId);
 
     const personnel = buildPersonnel();
-    await createPeopleAndTeam(organizationId, personnel);
+    const team = await createPeopleAndTeam(organizationId, personnel);
     const userIdByEmail = await createUsers(organizationId, personnel);
+    await linkD4H(organizationId, orgD4HTokenId, team, userIdByEmail);
 
     const groups = await subscribeToPackages(organizationId);
     await createSessions(organizationId, personnel, groups);

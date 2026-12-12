@@ -153,7 +153,7 @@ These come from an inventory of every caller; the plan review found none missing
 
 ### Review group B: seed and docs
 
-- [ ] **Task 5: the seed links the demo org to the fake D4H**
+- [x] **Task 5: the seed links the demo org to the fake D4H** — `feat(demo): link the demo org to the fake D4H server`
   - **Files:** `src/server/encrypt-value.ts` (new), `src/server/encrypt.ts`, `eslint.config.mjs`, `prisma/seed-demo.ts`.
   - **Do:**
     - Move the encryption functions, as in Decisions.
