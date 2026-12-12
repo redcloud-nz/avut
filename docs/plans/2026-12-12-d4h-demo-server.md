@@ -198,3 +198,9 @@ None user-facing (dev only). The milestone's D4H screenshots (#565) can be taken
 ## Parked
 
 (none yet)
+
+## Review notes
+
+- Group A: make the production guard in `getD4HFetchClient` truly fail closed. Allow `demo` only when the environment is positively not production: `VERCEL_ENV` is `preview`/`development`, or `VERCEL_ENV` is unset and `NODE_ENV` is `development`/`test`. Throw otherwise. Update the docblock and the tests (`next start` with no `VERCEL_ENV` must throw).
+- Group A: in `update-d4h-default-server.tsx`, build the form schema as `z.object({ defaultServer: D4HServerCode.selectableSchema })`, so a stored `demo` fails inline.
+- Group A: `src/lib/demo/personnel.ts` is missing the MIT copyright header.
