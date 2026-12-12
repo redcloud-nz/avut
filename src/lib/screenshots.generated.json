@@ -149,8 +149,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The First Aid package's History, listing changes to the package, its groups and its skills, with an update to the Burns skill expanded to show its old and new description and frequency.",
-    "capturedAt": "2026-10-25T19:14:38.473Z"
+    "alt": "The First Aid package's History, listing changes to its skills, with an update to the Burns skill expanded to show its old and new description and frequency.",
+    "capturedAt": "2026-12-12T20:50:18.428Z"
   },
   "skill-package-builder/package-page": {
     "light": {
@@ -158,8 +158,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The First Aid package in the Skill Package Builder: its details, its groups and skills, and the package menu open with History, Export .json, Archive, Publish and Delete.",
-    "capturedAt": "2026-10-25T19:14:36.112Z"
+    "alt": "The First Aid package in the Skill Package Builder: its details card with a pencil and menu, its groups and skills, and the Publishing card on the right.",
+    "capturedAt": "2026-12-12T20:50:15.511Z"
   },
   "skill-track/checks-list": {
     "light": {
