@@ -17,22 +17,23 @@ has it.
 Each link on the Admin page opens one area. You only see the links your roles
 allow.
 
+- **[D4H Access Tokens](/docs/admin/organization#d4h-access-tokens)** — the
+  organisation's own D4H tokens, for features that run with no one signed in.
+- **[Organisation](/docs/admin/organization)** — the organisation's name and
+  slug, and its D4H link.
+- **[Organisation Settings](/docs/admin/organization#organisation-settings)** —
+  which modules and integrations are on, how long the Rubbish bin keeps things,
+  and how person records link to accounts.
 - **[Personnel](/docs/admin/personnel)** — a person record for everyone your
   organisation tracks, with or without a login. See
   [Users vs Personnel](/docs/admin/user-vs-person) for how the two connect.
 - **[Teams](/docs/admin/teams)** — groupings of personnel, used across other
   modules, and optionally kept in sync with D4H.
 - **[Users](/docs/admin/users)** — the accounts that can sign in to your
-  organisation, and the roles each one holds.
-- **[Invitations](/docs/admin/invitations)** — invite someone to sign in, and
-  track the invitations you've sent.
-- **[Organisation](/docs/admin/organization)** — the organisation's name and
-  slug, and its D4H link.
-- **[Organisation Settings](/docs/admin/organization#organisation-settings)** —
-  which modules and integrations are on, how long the Rubbish bin keeps things,
-  and how person records link to accounts.
-- **[Rubbish](/docs/admin/rubbish-bin)** — deleted personnel, teams,
-  memberships, I3 templates and skill packages, until they're purged.
+  organisation and the roles each one holds, with the
+  [invitations](/docs/admin/invitations) you've sent on a tab of their own.
+- **[Rubbish](/docs/admin/rubbish-bin)** — deleted records, such as personnel,
+  teams and I3 templates, until they're purged.
 
 ## Roles
 
@@ -44,15 +45,21 @@ already includes changes nothing.
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | **Owner**           | Everything an admin can do, plus managing other owners and deleting the organisation.                                               |
 | **Admin**           | Manage personnel, teams, users, invitations and settings, and edit items and work tasks in [D4H](/docs/d4h).                        |
-| **Member**          | Everyday access: view the organisation, its personnel and teams, read notes and add their own.                                      |
-| **I3 Editor**       | Issue and return items in [D4H I3](/docs/d4h-i3), and edit items and work tasks in [D4H](/docs/d4h).                                |
-| **I3 Admin**        | Everything an I3 Editor can do, plus create, change and delete I3 templates.                                                        |
+| **Member**          | Everyday access: view personnel and teams, read notes and add their own.                                                            |
+| **I3 Editor**       | Issue and return items and run audits in [D4H I3](/docs/d4h-i3), and edit items and work tasks in [D4H](/docs/d4h).                 |
+| **I3 Admin**        | Everything an I3 Editor can do, plus create, change and delete I3 templates and bundles.                                            |
 | **Skills Assessor** | Run [Skill Track](/docs/skill-track) sessions and record skill checks.                                                              |
 | **Skills Reporter** | View Skill Track checks, sessions and reports, without changing them.                                                               |
 | **Skills Admin**    | Everything a Skills Assessor and Skills Reporter can do, plus approve, reopen and delete sessions, and subscribe to skill packages. |
 | **Skills Author**   | Write skill packages in the [Skill Package Builder](/docs/skill-package-builder).                                                   |
 
 A module's roles are only offered while that module is turned on.
+
+**Member**, **Skills Assessor** and **I3 Editor** are for people whose work is
+in a [team space](/docs/getting-started/team-spaces). Held on their own, they
+don't open the organisation's own pages: someone with only those roles works
+in the teams they've been given access to. Every other role opens the
+organisation.
 
 **Owner** isn't picked with the other roles. An existing owner grants it with
 **Make owner** on a user's page, and takes it away with **Remove owner** — see
