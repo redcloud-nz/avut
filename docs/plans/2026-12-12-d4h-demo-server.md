@@ -162,13 +162,14 @@ These come from an inventory of every caller; the plan review found none missing
     - Don't run the seed.
   - **Done when:** `npm run check` passes.
 
-- [ ] **Task 6: the seed adds I3 templates, Nag rules and the owner's I3 role**
+- [x] **Task 6: the seed adds I3 templates, Nag rules and the owner's I3 role** — `feat(demo): seed I3 templates, Nag rules and the owner's I3 role`
   - **Files:** `prisma/seed-demo.ts`.
   - **Do:**
     - Make the owner login `owner,i3-admin`.
     - Add a few `I3Template` + `I3Template_D4H` rows, with a variant or two, from the fixture category and kind ids. Follow how the I3 router creates them; ids come from their schemas.
     - Add one or two `D4HNagRule` rows for the team, whose look-ahead reaches the `REQUESTED` exercises.
   - **Done when:** `npm run check` passes, and the user has run `npm run seed:demo` (with permission) and it completes.
+  - **Pending:** the user hasn't run `npm run seed:demo` yet.
 
 - [ ] **Task 7: docs say D4H pages are shot in the demo org** · `mechanical`
   - **Files:** `.claude/skills/avut-doc-screenshots/SKILL.md` (and its reference files that mention D4H), `.claude/skills/avut-test-in-browser/SKILL.md` (the D4H rows of its account table), `AGENTS.md` → D4H Integration (one bullet).

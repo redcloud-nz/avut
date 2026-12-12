@@ -36,6 +36,14 @@ import { hashPassword } from "better-auth/crypto";
 import { addYears } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
+import { latestSlot } from "@/lib/d4h-nag-schedule";
+import {
+    demoD4HEquipmentBrands,
+    demoD4HEquipmentKinds,
+    demoD4HEquipmentModels,
+    DemoD4HKindIds,
+    DemoD4HModelIds,
+} from "@/lib/demo/d4h/catalogue";
 import { demoD4HMembers } from "@/lib/demo/d4h/members";
 import {
     DEMO_D4H_ORGANISATION,
@@ -45,6 +53,9 @@ import {
 import { EMAIL_DOMAIN, emailLocalPart, PERSONNEL_NAMES } from "@/lib/demo/personnel";
 // eslint-disable-next-line avut/ids-via-schemas -- the credential Account row has no schema of its own; it mirrors the ID better-auth generates
 import { nanoId16 } from "@/lib/id";
+import { D4HNagRuleData, D4HNagRuleId } from "@/lib/schemas/d4h-nag";
+import { I3Template, I3TemplateId, type I3BrandModelRule } from "@/lib/schemas/i3-template";
+import { I3TemplateVariant, I3TemplateVariantId } from "@/lib/schemas/i3-template-variant";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { OrganizationNoteId } from "@/lib/schemas/organization-note";
 import { OrganizationSettings } from "@/lib/schemas/organization-settings";
@@ -291,7 +302,8 @@ async function createUsers(
         {
             email: DEMO_OWNER_EMAIL,
             name: "Demo Owner",
-            role: "owner",
+            // `owner` alone has no I3 permissions; the demo org's D4H I3 pages need them.
+            role: "owner,i3-admin",
             personName: "Harriet Blackwood",
         },
         {
@@ -497,6 +509,182 @@ async function linkD4H(
             `team to "${DEMO_D4H_TEAM.title}" (${DEMO_D4H_TEAM.id}), ` +
             `${team.membershipIds.length} D4H memberships; ${DEMO_OWNER_EMAIL} granted team access`,
     );
+}
+
+const kindById = new Map(demoD4HEquipmentKinds.map((kind) => [kind.id, kind]));
+const brandById = new Map(demoD4HEquipmentBrands.map((brand) => [brand.id, brand]));
+const modelById = new Map(demoD4HEquipmentModels.map((model) => [model.id, model]));
+
+/** The variant's D4H brand and model, from the fixture model and its brand. */
+function variantD4H(modelId: number) {
+    const model = modelById.get(modelId)!;
+    const brand = brandById.get(model.brand.id)!;
+    return {
+        brandId: brand.id,
+        brandTitle: brand.title,
+        modelId: model.id,
+        modelTitle: model.title,
+    };
+}
+
+/**
+ * The demo I3 templates, each on a team-owned fixture kind so the Issue form offers it for the
+ * demo team. `variants` hold fixture models.
+ */
+const I3_TEMPLATES: {
+    name: string;
+    description: string;
+    kindId: number;
+    requireSN: boolean;
+    brandModelRule: I3BrandModelRule;
+    variants: { name: string; size: string | null; modelId: number | null }[];
+}[] = [
+    {
+        name: "Helmet",
+        description: "Rescue helmet, issued to every operational member.",
+        kindId: DemoD4HKindIds.helmet,
+        requireSN: false,
+        brandModelRule: "Optional",
+        variants: [
+            { name: "Vertex Best (M)", size: "M", modelId: DemoD4HModelIds.vertexBest },
+            { name: "Vertex Best (L)", size: "L", modelId: DemoD4HModelIds.vertexBest },
+        ],
+    },
+    {
+        name: "Headlamp",
+        description: "Head torch for night operations.",
+        kindId: DemoD4HKindIds.headlamp,
+        requireSN: false,
+        brandModelRule: "Required",
+        variants: [{ name: "Tikka", size: null, modelId: DemoD4HModelIds.tikka }],
+    },
+    {
+        name: "Hi-Vis Vest",
+        description: "Team hi-vis vest.",
+        kindId: DemoD4HKindIds.hiVisVest,
+        requireSN: false,
+        brandModelRule: "None",
+        variants: [],
+    },
+    {
+        name: "Handheld Radio",
+        description: "Personal radio, tracked by serial number.",
+        kindId: DemoD4HKindIds.radio,
+        requireSN: true,
+        brandModelRule: "Required",
+        variants: [{ name: "DP4400e", size: null, modelId: DemoD4HModelIds.dp4400e }],
+    },
+    {
+        name: "First Aid Kit",
+        description: "Personal first aid kit.",
+        kindId: DemoD4HKindIds.firstAidKit,
+        requireSN: false,
+        brandModelRule: "Optional",
+        variants: [{ name: "Workplace Kit", size: null, modelId: DemoD4HModelIds.workplaceKit }],
+    },
+];
+
+/**
+ * The I3 templates and their variants, built as the I3 router's `createTemplate` and
+ * `createTemplateVariant` build them, with their D4H category, kind, brand and model from the
+ * fixture catalogue.
+ */
+async function createI3Templates(organizationId: string) {
+    let variantCount = 0;
+    for (const spec of I3_TEMPLATES) {
+        const kind = kindById.get(spec.kindId)!;
+        const create = I3Template.modifiableSchema.parse({
+            name: spec.name,
+            description: spec.description,
+            d4h: {
+                categoryId: kind.category.id,
+                categoryTitle: kind.category.title,
+                kindId: kind.id,
+                kindTitle: kind.title,
+                outputRefFormat: "{{team.prefix}} {{kind.title}} {{member.ref}}",
+                requireSN: spec.requireSN,
+                brandModelRule: spec.brandModelRule,
+            },
+        });
+        const templateId = I3TemplateId.create();
+        await prisma.i3Template.create({
+            data: {
+                id: templateId,
+                organizationId,
+                name: create.name,
+                description: create.description,
+                d4h: create.d4h ? { create: { ...create.d4h } } : undefined,
+            },
+        });
+
+        for (const variant of spec.variants) {
+            const variantCreate = I3TemplateVariant.modifiableSchema.parse({
+                name: variant.name,
+                size: variant.size,
+                d4h: variant.modelId == null ? null : variantD4H(variant.modelId),
+            });
+            await prisma.i3TemplateVariant.create({
+                data: {
+                    id: I3TemplateVariantId.create(),
+                    templateId,
+                    name: variantCreate.name,
+                    size: variantCreate.size,
+                    d4h: variantCreate.d4h ? { create: { ...variantCreate.d4h } } : undefined,
+                },
+            });
+            variantCount++;
+        }
+    }
+    console.log(`  ${I3_TEMPLATES.length} I3 templates, ${variantCount} variants`);
+}
+
+/**
+ * Attendance reminder rules for the demo team. The fake places the next `REQUESTED` exercise
+ * (EX-06) on day +3 at 18:30 from whenever it's asked, so it's at most ~91 hours away from any
+ * run: both look-aheads reach it on whichever weekday the rule fires.
+ */
+const NAG_RULES = [
+    {
+        weekday: 1, // Monday
+        hour: 9,
+        lookAheadHours: 168,
+        message: "Please confirm whether you can make this week's exercises.",
+        enabled: true,
+    },
+    {
+        weekday: 4, // Thursday
+        hour: 18,
+        lookAheadHours: 96,
+        message: "",
+        enabled: true,
+    },
+];
+
+/**
+ * The D4H Nag rules, built as `D4HNag.createRule` builds them: `lastScheduledFor` starts at the
+ * rule's latest slot, so a slot that has already passed never fires.
+ */
+async function createNagRules(organizationId: string, teamId: string, ownerUserId: string) {
+    const timeZone = OrganizationSettings.default().general.timeZone;
+    const now = new Date();
+    await prisma.d4HNagRule.createMany({
+        data: NAG_RULES.map((spec) => {
+            const rule = D4HNagRuleData.createSchema.parse({ ...spec, teamId });
+            return {
+                id: D4HNagRuleId.create(),
+                organizationId,
+                teamId,
+                weekday: rule.weekday,
+                hour: rule.hour,
+                lookAheadHours: rule.lookAheadHours,
+                message: rule.message,
+                enabled: rule.enabled,
+                lastScheduledFor: latestSlot(rule, timeZone, now),
+                createdById: ownerUserId,
+            };
+        }),
+    });
+    console.log(`  ${NAG_RULES.length} D4H Nag rules for "${DEMO_TEAM_NAME}"`);
 }
 
 interface SeedSkillGroup {
@@ -823,6 +1011,8 @@ async function main() {
     const team = await createPeopleAndTeam(organizationId, personnel);
     const userIdByEmail = await createUsers(organizationId, personnel);
     await linkD4H(organizationId, orgD4HTokenId, team, userIdByEmail);
+    await createI3Templates(organizationId);
+    await createNagRules(organizationId, team.id, userIdByEmail.get(DEMO_OWNER_EMAIL)!);
 
     const groups = await subscribeToPackages(organizationId);
     await createSessions(organizationId, personnel, groups);
