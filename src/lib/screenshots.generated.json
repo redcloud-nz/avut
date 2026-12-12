@@ -168,7 +168,7 @@
       "height": 900
     },
     "alt": "Skill Track: recording a Light Rescue training night session, assessing by person",
-    "capturedAt": "2026-11-20T06:10:02.284Z"
+    "capturedAt": "2026-12-12T21:50:19.105Z"
   },
   "notes/note-editing": {
     "light": {
@@ -290,11 +290,11 @@
   "skill-track/session-also-checked-by": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/skill-track/session-also-checked-by.webp",
-      "width": 660,
-      "height": 280
+      "width": 664,
+      "height": 272
     },
     "alt": "Recording rows where several say 'Also checked by Douglas Renshaw' with his result under the skill's name.",
-    "capturedAt": "2026-11-20T06:10:26.123Z"
+    "capturedAt": "2026-12-12T21:49:49.650Z"
   },
   "skill-track/session-by-person": {
     "light": {
@@ -302,8 +302,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "Assess by Person: the session's personnel listed on the left with one selected, and their skills on the right in Package · Group sections, each with Fail, Pass and More buttons, the recorded result circled.",
-    "capturedAt": "2026-11-20T06:10:29.685Z"
+    "alt": "Assess by Person: the session's personnel listed on the left with one selected, and their skills on the right in Package · Group sections, each with Fail, Pass and More buttons, the recorded result circled, and some marked Also checked by another assessor.",
+    "capturedAt": "2026-12-12T21:49:44.971Z"
   },
   "skill-track/session-by-person-phone": {
     "light": {
@@ -312,7 +312,7 @@
       "height": 844
     },
     "alt": "Assess by Person on a phone: a Person dropdown above the selected person's skills to record.",
-    "capturedAt": "2026-11-20T06:10:27.646Z"
+    "capturedAt": "2026-12-12T21:49:53.660Z"
   },
   "skill-track/session-by-skill": {
     "light": {
@@ -320,8 +320,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "Assess by Skill: the session's skills listed on the left with one selected, and every person in the session on the right, each with Fail, Pass and More buttons, the recorded result circled.",
-    "capturedAt": "2026-11-20T06:10:33.446Z"
+    "alt": "Assess by Skill: the session's skills listed on the left by Package · Group with one selected, and every person in the session on the right, each with Fail, Pass and More buttons, the recorded result circled.",
+    "capturedAt": "2026-12-12T21:49:47.632Z"
   },
   "skill-track/session-by-skill-phone": {
     "light": {
@@ -330,7 +330,7 @@
       "height": 844
     },
     "alt": "Assess by Skill on a phone: a Skill dropdown above everyone in the session to record.",
-    "capturedAt": "2026-11-20T06:10:31.686Z"
+    "capturedAt": "2026-12-12T21:49:55.681Z"
   },
   "skill-track/session-page": {
     "light": {
@@ -366,7 +366,7 @@
       "height": 800
     },
     "alt": "The Recording Options sheet: Recording Mode (By Person or By Skill), Skill Order (Alphabetical or By Package/Group), and Configure Session links for Personnel, Skills and Assessors.",
-    "capturedAt": "2026-11-20T06:10:40.048Z"
+    "capturedAt": "2026-12-12T21:49:51.528Z"
   },
   "skill-track/session-resolve-conflict": {
     "light": {
