@@ -177,7 +177,7 @@
       "height": 800
     },
     "alt": "A note being edited: an editable title, Cancel and Save buttons at the top right, and a formatting toolbar along the bottom.",
-    "capturedAt": "2026-11-20T06:10:03.906Z"
+    "capturedAt": "2026-12-12T21:04:11.570Z"
   },
   "notes/notes-list": {
     "light": {
@@ -185,8 +185,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Notes page: a sortable list of notes with a New note button on the left, and the open note on the right with its pencil and menu buttons.",
-    "capturedAt": "2026-11-20T06:10:05.943Z"
+    "alt": "The Notes page: a list of notes sorted by Last updated with a New note button on the left, and the open note on the right with its pencil and menu buttons.",
+    "capturedAt": "2026-12-12T21:04:09.142Z"
   },
   "skill-package-builder/history": {
     "light": {
@@ -212,8 +212,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Skill Checks page: a Filters card with Person, Skill, Session, Assessor, Result and Date filters, above a table of checks with each one's assessee, skill, result, session, date and assessor.",
-    "capturedAt": "2026-11-20T06:10:08.213Z"
+    "alt": "The Skill Checks page: a Filters card with Person, Skill, Session, Assessor, Result and Date filters, above a table of checks with each one's assessee, skill, result, session, date and assessor, and Add Check at the top right.",
+    "capturedAt": "2026-12-12T21:13:01.513Z"
   },
   "skill-track/create-session": {
     "light": {
@@ -221,8 +221,8 @@
       "width": 448,
       "height": 596
     },
-    "alt": "The New Session dialog: a Name field showing the suggested session number, a Team select set to No team (whole organisation), a When section with All day and Multiple days switches above today's date and the organisation's time zone, and a Notes field.",
-    "capturedAt": "2026-11-20T06:10:10.277Z"
+    "alt": "The New Session dialog: a Name field showing the suggested session number, a Team select set to No team (whole organisation) with a note that everyone in a chosen team is added to the session's personnel, a When section with All day and Multiple days switches above today's date and the organisation's time zone, and a Notes field.",
+    "capturedAt": "2026-12-12T21:15:05.650Z"
   },
   "skill-track/package-page": {
     "light": {
@@ -230,8 +230,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A subscribed package's page: its Skill Package card with ID, name and publisher, its Subscription card, Skills and Subscribers counts, then its Contents, each skill group listing its skills with a Required badge.",
-    "capturedAt": "2026-11-20T06:10:12.353Z"
+    "alt": "A subscribed package's page: its Skill Package card with ID, name and publisher, its Subscription card with a menu, Skills and Subscribers counts, then its Contents, each skill group listing its skills with a Required badge.",
+    "capturedAt": "2026-12-12T21:14:12.749Z"
   },
   "skill-track/report-matrix": {
     "light": {
@@ -239,8 +239,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Personnel x Skill Matrix report: skills down the left, people across the top with rotated name headers, and a colored status icon in every cell",
-    "capturedAt": "2026-11-20T06:10:18.695Z"
+    "alt": "The Personnel x Skill Matrix report for Erehwon Response Team: a summary line of current, expired, not competent and not assessed counts, skills down the left grouped by package and skill group, people across the top with rotated name headers, and a coloured status icon in every cell.",
+    "capturedAt": "2026-12-12T21:16:09.699Z"
   },
   "skill-track/report-matrix-cell": {
     "light": {
@@ -249,7 +249,7 @@
       "height": 168
     },
     "alt": "The popover from clicking a matrix cell: the recorded result, when it was assessed and when it expires with relative dates, the assessor, and the note left with the check",
-    "capturedAt": "2026-11-20T06:10:14.146Z"
+    "capturedAt": "2026-12-12T21:16:52.090Z"
   },
   "skill-track/report-matrix-skill": {
     "light": {
@@ -258,7 +258,7 @@
       "height": 108
     },
     "alt": "The popover from clicking a skill name in the matrix: the skill's name, its description, and how often it needs reassessing",
-    "capturedAt": "2026-11-20T06:10:15.952Z"
+    "capturedAt": "2026-12-12T21:16:54.004Z"
   },
   "skill-track/report-person": {
     "light": {
@@ -267,7 +267,7 @@
       "height": 800
     },
     "alt": "The Personnel Competency report for one person: a summary line counting current, expired, not competent and not assessed skills, then a table of every subscribed skill with its status and last-checked date, grouped by package and skill group",
-    "capturedAt": "2026-11-20T06:10:20.705Z"
+    "capturedAt": "2026-12-12T21:17:24.142Z"
   },
   "skill-track/report-skill": {
     "light": {
@@ -275,8 +275,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Skill Coverage report for one skill: every person listed with their status and last-checked date, sorted with Not Competent and Expired above Current",
-    "capturedAt": "2026-11-20T06:10:22.798Z"
+    "alt": "The Skill Coverage report for one skill: every person listed with their status and last-checked date, sorted with Not Competent and Expired above Not Assessed and Current",
+    "capturedAt": "2026-12-12T21:17:52.942Z"
   },
   "skill-track/report-team": {
     "light": {
@@ -284,8 +284,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Team Competency report: one row per skill with a stacked coverage bar and the percentage of the team currently competent, grouped by package and skill group",
-    "capturedAt": "2026-11-20T06:10:24.401Z"
+    "alt": "The Team Competency report for Erehwon Response Team: one row per skill with a stacked coverage bar and the percentage of the team currently competent, grouped by package and skill group, with Change scope at the top right.",
+    "capturedAt": "2026-12-12T21:15:45.091Z"
   },
   "skill-track/session-also-checked-by": {
     "light": {
@@ -338,8 +338,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A draft session's page: its Session card with name, when it runs, team and notes on the left, and tiles for its personnel, skills, assessors, skill checks and conflicts on the right, with Record and a menu in the header.",
-    "capturedAt": "2026-11-20T06:10:35.413Z"
+    "alt": "A draft session's page: its Session card with ID, name, when it runs, its team and notes, a pencil and menu, and on the right the Record and Review cards above tiles for its personnel, skills, assessors, skill checks and conflicts.",
+    "capturedAt": "2026-12-12T21:10:23.178Z"
   },
   "skill-track/session-personnel": {
     "light": {
@@ -348,16 +348,16 @@
       "height": 768
     },
     "alt": "The Change personnel dialog, listing the Erehwon Response Team with 18 of 32 personnel ticked, and Cancel and Save buttons.",
-    "capturedAt": "2026-11-20T06:10:36.976Z"
+    "capturedAt": "2026-12-12T21:07:26.683Z"
   },
   "skill-track/session-record-menu": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/skill-track/session-record-menu.webp",
-      "width": 368,
-      "height": 300
+      "width": 354,
+      "height": 352
     },
-    "alt": "The Record menu open in the session header, offering By Person and By Skill, with the session's tiles behind it.",
-    "capturedAt": "2026-11-20T06:10:38.696Z"
+    "alt": "The Record card, with Record by person and Record by skill, and the Review card, with Review, from the right of a session's page.",
+    "capturedAt": "2026-12-12T21:05:44.222Z"
   },
   "skill-track/session-recording-options": {
     "light": {
@@ -372,10 +372,10 @@
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/skill-track/session-resolve-conflict.webp",
       "width": 672,
-      "height": 274
+      "height": 318
     },
-    "alt": "The dialog for resolving a conflict: two assessors' checks of the same person and skill side by side, one picked, with an Exclude all option and Cancel and Save buttons.",
-    "capturedAt": "2026-11-20T06:10:41.408Z"
+    "alt": "The dialog for resolving a conflict: two assessors' checks of the same person and skill side by side, each with its date and note, one picked, with an Exclude all option and Cancel and Save buttons.",
+    "capturedAt": "2026-12-12T21:11:07.853Z"
   },
   "skill-track/session-review": {
     "light": {
@@ -383,8 +383,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A session's review page: Unique checks, Personnel, Skills and Coverage tiles, and a Conflicts card with six conflicts resolved and three still to resolve.",
-    "capturedAt": "2026-11-20T06:10:43.406Z"
+    "alt": "A session's review page: Unique checks, Personnel, Skills and Coverage tiles, Approve disabled at the top right, and a Conflicts card listing nine unresolved conflicts, each with a Resolve button.",
+    "capturedAt": "2026-12-12T21:11:05.736Z"
   },
   "skill-track/session-skills": {
     "light": {
@@ -393,7 +393,7 @@
       "height": 768
     },
     "alt": "The Change skills dialog, with every skill ticked in the Light Rescue · Search Techniques and Light Rescue · Ladders sections, each section showing how many of its skills are selected, and Cancel and Save buttons.",
-    "capturedAt": "2026-11-20T06:10:45.334Z"
+    "capturedAt": "2026-12-12T21:07:24.534Z"
   },
   "skill-track/skill-page": {
     "light": {
@@ -401,8 +401,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A skill's page: its Skill card with ID, name, package, group, frequency, tags and the Required and Included flags, and tiles linking to Skill Coverage and Recent checks.",
-    "capturedAt": "2026-11-20T06:10:47.358Z"
+    "alt": "A skill's page: its Skill card with ID, name, description, package, group, frequency, tags and the Required and Included flags, and tiles on the right linking to Skill Coverage and Recent checks.",
+    "capturedAt": "2026-12-12T21:13:47.941Z"
   },
   "skill-track/skills-list": {
     "light": {
@@ -410,7 +410,7 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Skills page: a searchable table of every subscribed skill with its group, package and frequency.",
-    "capturedAt": "2026-11-20T06:10:49.179Z"
+    "alt": "The Skills page: a searchable table of every subscribed skill with its group, package, frequency and tags.",
+    "capturedAt": "2026-12-12T21:13:24.618Z"
   }
 }
