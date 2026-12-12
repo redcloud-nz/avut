@@ -1,0 +1,136 @@
+---
+title: Audits
+description: Checking the kit members hold against D4H, in campaigns and one at a time, and fixing what's out of step.
+section: d4h-i3
+order: 40
+keyTerms: ["ppe-template", "d4h"]
+---
+
+# Audits
+
+An **audit** checks the kit one member holds against what D4H says they hold,
+and against a [bundle](/docs/d4h-i3/bundles): each issued item is confirmed or
+corrected, and anything on the kit list they don't have is noted as a need.
+
+An **audit campaign** audits a whole team against one bundle. Either each
+member does their own, from a link emailed to them, or an equipment officer
+does them in AVUT. An officer can also audit one member on their own, outside a
+campaign.
+
+Audits are under **D4H I3** › **Audit Campaigns** and **Audits**, in your
+organisation and in each [team's space](/docs/getting-started/team-spaces). A
+team's pages show only that team's campaigns and audits, and a campaign started
+there is for that team.
+
+You need the **I3 Editor** or **I3 Admin** role, and your own
+[D4H access token](/docs/account#d4h-access-token) to start a campaign or an
+audit, add members, send a campaign, or see and fix differences from D4H.
+
+## Starting a campaign
+
+**New Campaign**, on **Audit Campaigns**, asks for:
+
+- the **Team**, one linked to a D4H team your token can reach,
+- the **Bundle** to check them against,
+- **Who does the audit?**:
+  - **Member**: each member is emailed their own form when you send it to them.
+  - **Officer**: equipment officers fill in each member's form in AVUT, and
+    nobody is emailed.
+- an optional **Name**. Left blank, it's named after the bundle and the month.
+  Change it later with the pencil on the campaign's card.
+
+The campaign is live as soon as it's created. Add the team's members to it with
+**Add members**, beside its **Members** list. Adding members never emails
+anyone.
+
+## Running a campaign
+
+The campaign's page counts its members by where they've got to: **Not
+started**, **In progress** and **Submitted**, plus **Needs attention** (a
+member with no email, or whose email failed) and **Withdrawn**, when there are
+any. Each member's row shows when their link was sent, opened and submitted.
+
+In a **Member** campaign, **Send**, on the right, emails a link to every member
+who hasn't had one yet, after telling you how many that is. Add more members
+later and **Send** again to reach just them.
+
+A member's menu (⋮) has:
+
+- **View**, their answers so far.
+- **Audit** (in an Officer campaign) or **Fill in for them** (in a Member
+  campaign), which opens their form for you to answer. Filling in for a member
+  stops their emailed link, and keeps what they'd answered.
+- **Send** or **Resend**, in a Member campaign, which emails them a new link.
+  Resending also hands a form you'd filled in for them back to the member.
+- **Remove**. A member who was never emailed and hasn't answered anything is
+  taken off the campaign. Anyone else is **withdrawn**, and their answers are
+  kept. **Re-add** puts a withdrawn member back.
+
+You can't take over an audit a member has submitted. If you disagree with it,
+do a [standalone audit](#auditing-one-member).
+
+### Archiving and deleting
+
+The campaign card's menu (⋮) has **Archive**, which closes the campaign to new
+answers (and stops its links working, in a Member campaign), and **Delete**,
+which moves it to the [Rubbish bin](/docs/admin/rubbish-bin). **Restore**
+reopens an archived campaign. A campaign that has submitted audits can't be
+deleted.
+
+## Answering an audit
+
+The form is the same whether a member fills it in from their link or an officer
+fills it in for them.
+
+**Items our records show as issued** lists each item D4H has issued to the
+member, with its brand, model and serial number. Answer each one:
+
+- **Correct**, or
+- **Something's not right**, which asks what: they don't have it, it's a
+  different model or size, it has a different serial number, or it needs
+  replacing. A replacement asks whether they need the same size or a different
+  one.
+
+**Items on the kit list** that D4H doesn't show them as having are answered
+**I have one**, **I don't have one** or **Not sure**. Saying they need one asks
+for a size, picked from the template's variant sizes, or typed in if none are
+recorded. A template with no variants asks no size.
+
+Any answer can have a note, under **Add a note**. The form saves as it goes, and
+can be submitted once every item is answered.
+
+## Results
+
+The campaign's **Results** card, on the right, has two reports.
+
+### Differences from D4H
+
+**Differences from D4H** lists every answer that disagrees with D4H: an item
+they don't have, a different serial number or model, an item they have that
+D4H doesn't record. Some are for information only. Tick the fixes you want and
+choose **Apply fixes**:
+
+- an item they don't have is marked **Lost** in D4H,
+- an item they have that D4H doesn't record is created in D4H, and
+- a different serial number or model is queued as a [D4H task](/docs/d4h#tasks),
+  since D4H's API can't change it.
+
+A fix that's already queued, or that your D4H token can't make, can't be ticked.
+
+### Needs Report
+
+**Needs Report** counts what members need, by template and size, with who needs
+each and why. **Download CSV** saves it as a spreadsheet, with a row for each
+need: Template, Size, Member, Reason and Notes. An item a member needs that
+isn't on the bundle reads "Not on the list".
+
+## Auditing one member
+
+**New Audit**, on **Audits**, audits one member outside a campaign: pick the
+team (fixed, in a team's space), the member and the bundle to check them
+against. It's saved as you go, under the
+**Drafts** tab, which only you see, and can't be changed once you submit it.
+
+**Submitted** lists every submitted audit, from campaigns and on their own.
+Open one to see its answers, its differences from D4H, and a **Needs** card
+listing each item needed, its size and why.
