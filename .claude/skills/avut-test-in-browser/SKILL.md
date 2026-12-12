@@ -40,7 +40,7 @@ Each function does a full navigation afterward (`signIn`/`signOut` follow the sa
    | notes (org) | `owner@demo.avut.nz` (see `avut-doc-screenshots` for the password) | `demo`. Notes is off in `christchurch-cdem` |
    | team scope as a team-only role (no org view since #528: the org 404s, sign-in lands in the team) | sign in as the admin test account, then impersonate Test Person 4 (`delivered+test4@resend.dev`, `IapIWScOw1M7ocy3`; `member`, `skills-assessor`), whose one grant is `nzrt10` | `christchurch-cdem` |
    | user-dashboard, user-notes, user settings | any account | — |
-   | d4h, and D4H I3 parts that read D4H | needs a personal D4H token; the admin test account has none, so only the no-token state is testable | — |
+   | d4h, d4h-i3, kit checks, attendance (D4H-backed pages) | `owner@demo.avut.nz` (`owner,i3-admin`; password as in `avut-doc-screenshots`), against the fake D4H server; team scope is `/teams/erehwon-response`. A real org, with the user driving, only when the fake can't show something | `demo` |
 
    Don't add the admin test account to `demo` or switch more modules on there: it's the seeded org the docs screenshots are taken from.
 

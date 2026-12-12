@@ -39,6 +39,7 @@ in MDX → verify → clean up.
 | Password | `erehwon-demo` (the `DEMO_SEED_PASSWORD` default in `prisma/seed-demo.ts`) |
 | Skill catalogue | The demo org authors no package of its own — it **subscribes** to the three published packages owned by `nzrt-sg`: `NZRT Foundation`, `Light Rescue`, `Flood Response` (13 groups, 84 skills) |
 | Sessions | 15 monthly "… Training Night" sessions, oldest ~14 months back, each covering 3 rotating skill groups. All but the newest are **Approved**, with one assessor each. The newest (this month's) is a partly filled **Draft** with a second assessor, Aroha Te Whata: signed in as `assessor@` its recording pages show **Also checked by**, and its review page has a few **Conflicts** — that's the hero shot |
+| D4H | The D4H, D4H I3 and Nag pages, kit checks and attendance are shot here as `owner@demo.avut.nz` (`owner,i3-admin`), against the fake D4H server (fixtures in `src/lib/demo/d4h/`; kit codes EK-001…EK-042). Team scope: `/teams/erehwon-response`. Use a real org, with the user driving, only when the fake can't show something |
 | Notes | The Notes module is on, with three org notes (by owner@ and assessor@) and one personal note on owner@'s account |
 
 Personnel are synthetic (`@demo.avut.nz`), so there is nothing to redact. **Never** shoot the other

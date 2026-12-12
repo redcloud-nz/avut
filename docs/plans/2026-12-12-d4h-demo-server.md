@@ -171,7 +171,7 @@ These come from an inventory of every caller; the plan review found none missing
   - **Done when:** `npm run check` passes, and the user has run `npm run seed:demo` (with permission) and it completes.
   - **Pending:** the user hasn't run `npm run seed:demo` yet.
 
-- [ ] **Task 7: docs say D4H pages are shot in the demo org** · `mechanical`
+- [x] **Task 7: docs say D4H pages are shot in the demo org** · `mechanical`
   - **Files:** `.claude/skills/avut-doc-screenshots/SKILL.md` (and its reference files that mention D4H), `.claude/skills/avut-test-in-browser/SKILL.md` (the D4H rows of its account table), `AGENTS.md` → D4H Integration (one bullet).
   - **Do:**
     - The skills: D4H, D4H I3, kit check and attendance pages are tested and shot in the `demo` org as `owner@demo.avut.nz` against the fake D4H. The team scope is `/teams/erehwon-response`. A real org, with the user driving, only when the fake can't show something.
