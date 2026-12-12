@@ -324,10 +324,15 @@ const config = [
   {
     // Every server module carries the `server-only` marker, so a client component that reaches one
     // fails the build. Exempt: tests (Vitest mocks the marker anyway), `.d.ts` files, and
-    // `prisma.ts`, which `prisma/seed-demo.ts` imports from `tsx` outside Next, where the marker
-    // would throw.
+    // `prisma.ts` and `encrypt-value.ts`, which `prisma/seed-demo.ts` imports from `tsx` outside
+    // Next, where the marker would throw.
     files: ["src/server/**/*.{ts,tsx}"],
-    ignores: ["src/server/**/*.test.{ts,tsx}", "src/server/**/*.d.ts", "src/server/prisma.ts"],
+    ignores: [
+      "src/server/**/*.test.{ts,tsx}",
+      "src/server/**/*.d.ts",
+      "src/server/prisma.ts",
+      "src/server/encrypt-value.ts",
+    ],
     plugins: { avut },
     rules: {
       "avut/require-server-only": "error",

@@ -196,6 +196,7 @@ Create record IDs with `<Model>Id.create()` from the model's schema file in `src
 - D4H API client: `src/server/d4h-api/client.ts` — use `getD4HFetchClient(token)` (note the capital `H`)
 - The client is server-only; it takes a `D4HAccessToken_ServerOnly`. It lives in `src/server`, whose modules must import `server-only` (lint), so a client import fails the build
 - Cached D4H fetches use the standard Next.js 16 `"use cache"` directive with `cacheLife` + `cacheTag`
+- The `demo` org talks to a dev-only fake D4H server: fixtures live in `src/lib/demo/d4h/` and its router in `src/server/d4h-api/demo/`. A new D4H endpoint the app calls needs a route and a fixture there
 - D4H resource schemas validated with Zod live in `src/lib/schemas/d4h/`
 
 ## Internal URLs

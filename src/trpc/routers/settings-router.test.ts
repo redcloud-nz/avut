@@ -262,6 +262,27 @@ describe("settings organization settings", () => {
         ).rejects.toBeTruthy();
     });
 
+    it("rejects the dev-only demo server as the D4H default server", async () => {
+        await expect(
+            asSiteAdmin().updateOrganizationSettingsSlice({
+                organizationId: T.bareOrg,
+                update: { slice: "integrations.d4h", patch: { defaultServer: "demo" } },
+            }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+        const settings = await asSiteAdmin().getOrganizationSettings({ organizationId: T.bareOrg });
+        expect(settings.integrations.d4h.defaultServer).not.toBe("demo");
+    });
+
+    it("accepts a real server as the D4H default server", async () => {
+        const result = await asSiteAdmin().updateOrganizationSettingsSlice({
+            organizationId: T.bareOrg,
+            update: { slice: "integrations.d4h", patch: { defaultServer: "eu" } },
+        });
+
+        expect(result.integrations.d4h.defaultServer).toBe("eu");
+    });
+
     it("rejects an unknown slice", async () => {
         await expect(
             asSiteAdmin().updateOrganizationSettingsSlice({
