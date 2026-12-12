@@ -31,6 +31,7 @@ import "dotenv/config";
 import { hashPassword } from "better-auth/crypto";
 
 import { Prisma } from "@/generated/prisma/client";
+import { EMAIL_DOMAIN, emailLocalPart, PERSONNEL_NAMES } from "@/lib/demo/personnel";
 // eslint-disable-next-line avut/ids-via-schemas -- the credential Account row has no schema of its own; it mirrors the ID better-auth generates
 import { nanoId16 } from "@/lib/id";
 import { OrganizationId } from "@/lib/schemas/organization";
@@ -51,7 +52,6 @@ import prisma from "@/server/prisma";
 const DEMO_SLUG = "demo";
 const DEMO_ORG_NAME = "Erehwon CDEM";
 const DEMO_TEAM_NAME = "Erehwon Response Team";
-const EMAIL_DOMAIN = "demo.avut.nz";
 const DEMO_PASSWORD = process.env.DEMO_SEED_PASSWORD ?? "erehwon-demo";
 
 /** The organisation whose published packages the demo org subscribes to. */
@@ -125,47 +125,6 @@ function sessionDate(monthsAgo: number): Date {
 
 // --- Fictional personnel -----------------------------------------------------
 
-/**
- * 32 responders — a mix of English, New Zealand and European names, so the roster
- * looks like a real CDEM team rather than a generated grid. Written out literally
- * rather than assembled from name pools: the pairings stay plausible, and the list
- * is stable without depending on the PRNG.
- */
-const PERSONNEL_NAMES = [
-    "Harriet Blackwood",
-    "Aroha Te Whata",
-    "Douglas Renshaw",
-    "Lukas Brandt",
-    "Oliver Pennington",
-    "Rewi Panapa",
-    "Sofia Marchetti",
-    "Rosie Fairbairn",
-    "Mereana Kingi",
-    "Anneke de Vries",
-    "Callum Hartley",
-    "Tama Ropata",
-    "Mateusz Kowalczyk",
-    "Imogen Radcliffe",
-    "Kahurangi Waititi",
-    "Camille Fourcade",
-    "Toby Winslow",
-    "Manaia Tukaki",
-    "Jonas Lindqvist",
-    "Eleanor Whitcombe",
-    "Hine Paraone",
-    "Marek Dvorak",
-    "George Ashworth",
-    "Rangi Ngawaka",
-    "Ines Oliveira",
-    "Freya Milburn",
-    "Anaru Heremaia",
-    "Katarina Novak",
-    "Martha Sedgwick",
-    "Moana Rahui",
-    "Pieter Janssen",
-    "Wiremu Tahau",
-] as const;
-
 /** Indices into `PERSONNEL_NAMES` who assess. One of them runs each session. */
 const ASSESSOR_INDICES = [0, 1, 2, 3];
 
@@ -189,18 +148,6 @@ interface PersonSpec {
     isAssessor: boolean;
     /** Stopped attending `DRIFT_MONTHS` ago — see `DRIFTED_INDICES`. */
     hasDrifted: boolean;
-}
-
-/** `Aroha Te Whata` -> `aroha.tewhata` — diacritics stripped, surname spaces closed up. */
-function emailLocalPart(name: string): string {
-    const [first, ...rest] = name.split(" ");
-    const ascii = (s: string) =>
-        s
-            .normalize("NFD")
-            .replace(/[̀-ͯ]/g, "") // combining diacritical marks
-            .replace(/[^a-zA-Z]/g, "")
-            .toLowerCase();
-    return `${ascii(first)}.${ascii(rest.join(""))}`;
 }
 
 function buildPersonnel(): PersonSpec[] {

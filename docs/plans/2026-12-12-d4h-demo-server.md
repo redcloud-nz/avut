@@ -105,7 +105,7 @@ These come from an inventory of every caller; the plan review found none missing
     - Tests show `getD4HFetchClient` throws for a demo token with `VERCEL_ENV=production`, and not otherwise.
     - `npm run check` passes.
 
-- [ ] **Task 2: share the demo personnel** · `mechanical`
+- [x] **Task 2: share the demo personnel** · `mechanical` — `refactor(demo): share the demo personnel with the seed`
   - **Files:** `src/lib/demo/personnel.ts` (new), `prisma/seed-demo.ts`.
   - **Do:** Move `PERSONNEL_NAMES`, `emailLocalPart` and `EMAIL_DOMAIN` from the seed into the new module, exported, and import them in the seed. No change in behaviour.
   - **Done when:** The seed's people are unchanged (same names, emails and order), and `npm run check` passes.
