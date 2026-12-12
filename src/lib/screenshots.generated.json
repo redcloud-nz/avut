@@ -412,5 +412,14 @@
     },
     "alt": "The Skills page: a searchable table of every subscribed skill with its group, package, frequency and tags.",
     "capturedAt": "2026-12-12T21:13:24.618Z"
+  },
+  "skill-track/team-report": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/skill-track/team-report.webp",
+      "width": 1280,
+      "height": 800
+    },
+    "alt": "Erehwon Response Team's space with its sidebar open, showing Dashboard, Admin, D4H, D4H I3 and Skill Track with Packages, Skills, Checks, Sessions and Reports, and the Team Competency report pinned to the team, with no Change scope button.",
+    "capturedAt": "2026-12-12T21:18:44.049Z"
   }
 }
