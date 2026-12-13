@@ -1,45 +1,11 @@
-/*
-  Warnings:
-
-  - You are about to drop the `self_audit_campaigns` table. If the table is not empty, all the data it contains will be lost.
-  - You are about to drop the `self_audit_requests` table. If the table is not empty, all the data it contains will be lost.
-
-*/
 -- CreateEnum
 CREATE TYPE "I3Auditor" AS ENUM ('Member', 'Officer');
 
 -- CreateEnum
 CREATE TYPE "I3AuditDeliveryStatus" AS ENUM ('Unsent', 'Pending', 'Sent', 'Failed', 'NoEmail');
 
--- DropForeignKey
-ALTER TABLE "self_audit_campaigns" DROP CONSTRAINT "self_audit_campaigns_bundleId_fkey";
-
--- DropForeignKey
-ALTER TABLE "self_audit_campaigns" DROP CONSTRAINT "self_audit_campaigns_organizationId_fkey";
-
--- DropForeignKey
-ALTER TABLE "self_audit_campaigns" DROP CONSTRAINT "self_audit_campaigns_sentById_fkey";
-
--- DropForeignKey
-ALTER TABLE "self_audit_campaigns" DROP CONSTRAINT "self_audit_campaigns_teamId_fkey";
-
--- DropForeignKey
-ALTER TABLE "self_audit_requests" DROP CONSTRAINT "self_audit_requests_campaignId_fkey";
-
--- DropForeignKey
-ALTER TABLE "self_audit_requests" DROP CONSTRAINT "self_audit_requests_formInstanceId_fkey";
-
--- DropForeignKey
-ALTER TABLE "self_audit_requests" DROP CONSTRAINT "self_audit_requests_organizationId_fkey";
-
--- DropTable
-DROP TABLE "self_audit_campaigns";
-
--- DropTable
-DROP TABLE "self_audit_requests";
-
--- DropEnum
-DROP TYPE "SelfAuditDeliveryStatus";
+-- AlterTable
+ALTER TABLE "i3_template_variants" ADD COLUMN     "size" TEXT;
 
 -- CreateTable
 CREATE TABLE "i3_audit_campaigns" (
@@ -50,12 +16,9 @@ CREATE TABLE "i3_audit_campaigns" (
     "d4hTeamId" INTEGER NOT NULL,
     "d4hTeamName" TEXT NOT NULL,
     "bundleId" TEXT,
-    "bundleName" TEXT NOT NULL,
     "templates" JSONB NOT NULL,
     "auditor" "I3Auditor" NOT NULL DEFAULT 'Member',
     "status" "RecordStatus" NOT NULL DEFAULT 'Active',
-    "sentAt" TIMESTAMP(3),
-    "sentById" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -75,6 +38,7 @@ CREATE TABLE "i3_audit_requests" (
     "expiresAt" TIMESTAMP(3),
     "deliveryStatus" "I3AuditDeliveryStatus" NOT NULL,
     "sentAt" TIMESTAMP(3),
+    "sentById" TEXT,
     "openedAt" TIMESTAMP(3),
     "withdrawnAt" TIMESTAMP(3),
     "formInstanceId" TEXT NOT NULL,
@@ -92,12 +56,10 @@ CREATE TABLE "i3_audits" (
     "d4hTeamId" INTEGER NOT NULL,
     "d4hTeamName" TEXT NOT NULL,
     "campaignId" TEXT,
-    "campaignName" TEXT,
     "requestId" TEXT,
     "d4hMemberId" INTEGER NOT NULL,
     "memberName" TEXT NOT NULL,
     "bundleId" TEXT,
-    "bundleName" TEXT NOT NULL,
     "templates" JSONB NOT NULL,
     "heldItems" JSONB NOT NULL,
     "answers" JSONB NOT NULL,
@@ -154,13 +116,13 @@ ALTER TABLE "i3_audit_campaigns" ADD CONSTRAINT "i3_audit_campaigns_teamId_fkey"
 ALTER TABLE "i3_audit_campaigns" ADD CONSTRAINT "i3_audit_campaigns_bundleId_fkey" FOREIGN KEY ("bundleId") REFERENCES "i3_bundles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "i3_audit_campaigns" ADD CONSTRAINT "i3_audit_campaigns_sentById_fkey" FOREIGN KEY ("sentById") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "i3_audit_requests" ADD CONSTRAINT "i3_audit_requests_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "i3_audit_requests" ADD CONSTRAINT "i3_audit_requests_campaignId_fkey" FOREIGN KEY ("campaignId") REFERENCES "i3_audit_campaigns"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "i3_audit_requests" ADD CONSTRAINT "i3_audit_requests_sentById_fkey" FOREIGN KEY ("sentById") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "i3_audit_requests" ADD CONSTRAINT "i3_audit_requests_formInstanceId_fkey" FOREIGN KEY ("formInstanceId") REFERENCES "form_instances"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -172,10 +134,10 @@ ALTER TABLE "i3_audits" ADD CONSTRAINT "i3_audits_organizationId_fkey" FOREIGN K
 ALTER TABLE "i3_audits" ADD CONSTRAINT "i3_audits_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "teams"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "i3_audits" ADD CONSTRAINT "i3_audits_campaignId_fkey" FOREIGN KEY ("campaignId") REFERENCES "i3_audit_campaigns"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "i3_audits" ADD CONSTRAINT "i3_audits_campaignId_fkey" FOREIGN KEY ("campaignId") REFERENCES "i3_audit_campaigns"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "i3_audits" ADD CONSTRAINT "i3_audits_requestId_fkey" FOREIGN KEY ("requestId") REFERENCES "i3_audit_requests"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "i3_audits" ADD CONSTRAINT "i3_audits_requestId_fkey" FOREIGN KEY ("requestId") REFERENCES "i3_audit_requests"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "i3_audits" ADD CONSTRAINT "i3_audits_bundleId_fkey" FOREIGN KEY ("bundleId") REFERENCES "i3_bundles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
