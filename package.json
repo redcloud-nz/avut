@@ -5,8 +5,8 @@
   "nz.avut": {
     "displayName": "AVUT",
     "repositoryUrl": "https://github.com/redcloud-nz/avut",
-    "version": "0.13.2",
-    "versionName": "Nucula"
+    "version": "0.14",
+    "versionName": "Diomede"
   },
   "scripts": {
     "dev": "bash scripts/dev.sh",
