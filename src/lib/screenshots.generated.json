@@ -1,21 +1,57 @@
 {
+  "d4h-i3/audit-campaign": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/audit-campaign.webp",
+      "width": 1280,
+      "height": 800
+    },
+    "alt": "An Officer audit campaign's page: its Audit Campaign card with name, team, bundle, who audits and status, the Results card with Needs Report and Differences from D4H, and its Members with counts for Not started, In progress and Submitted above a searchable table of members.",
+    "capturedAt": "2026-12-12T21:02:48.738Z"
+  },
+  "d4h-i3/audit-differences": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/audit-differences.webp",
+      "width": 1280,
+      "height": 800
+    },
+    "alt": "Differences from D4H, member by member: each answer that disagrees with D4H with a checkbox, a badge such as Not in D4H, Doesn't have it or Serial, and the fix it would make, such as Create in D4H, Mark LOST in D4H or Queue task, with an Apply selected button for each member.",
+    "capturedAt": "2026-12-12T21:02:52.275Z"
+  },
+  "d4h-i3/audit-form": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/audit-form.webp",
+      "width": 1280,
+      "height": 800
+    },
+    "alt": "An officer's audit form, section 1, What D4H says they have: a radio and a headlamp marked Correct, and a helmet marked Something's not right, with It needs replacing and The same size chosen and a note, above a bar counting 4 of 4 answered with Submit audit.",
+    "capturedAt": "2026-12-12T21:02:50.494Z"
+  },
+  "d4h-i3/audit-needs": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/audit-needs.webp",
+      "width": 1280,
+      "height": 410
+    },
+    "alt": "The Needs Report with Download CSV: headlamps, helmets and hi-vis vests needed, each by size with a count and the members who need them.",
+    "capturedAt": "2026-12-12T21:02:53.719Z"
+  },
   "d4h-i3/issue-add-item": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/issue-add-item.webp",
-      "width": 508,
-      "height": 428
+      "width": 448,
+      "height": 366
     },
-    "alt": "The Add Issued Item dialog with its Template list open, offering RT Boots, Standard Helmet, RT Overalls and RT Jacket, above the Variant and Serial Number fields.",
-    "capturedAt": "2026-10-25T19:56:15.220Z"
+    "alt": "The Add Issued Item dialog with its Template list open, offering Helmet, Headlamp, Hi-Vis Vest, Handheld Radio and First Aid Kit, over the Variant and Serial Number fields.",
+    "capturedAt": "2026-12-12T20:58:43.721Z"
   },
   "d4h-i3/issue-drafts": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/issue-drafts.webp",
       "width": 1280,
-      "height": 230
+      "height": 210
     },
-    "alt": "The Issue Items page listing one draft form, for Toby Winslow, with 3 items.",
-    "capturedAt": "2026-10-25T19:56:10.200Z"
+    "alt": "The Issue Items page on its Drafts tab, with New at the top right, listing one draft form, for Toby Winslow, with 3 items.",
+    "capturedAt": "2026-12-12T20:58:40.115Z"
   },
   "d4h-i3/issue-form": {
     "light": {
@@ -23,8 +59,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A draft Issue Items form: the issuer, the recipient Toby Winslow of Erehwon Response Team, three items with their variants, a Comments box and Submit.",
-    "capturedAt": "2026-10-25T19:56:12.182Z"
+    "alt": "A draft Issue Items form: Issued to Toby Winslow, recorded by Demo Owner, three items (a helmet, a headlamp and a radio with its serial number) each with edit and remove buttons, a Comments box, and Submit.",
+    "capturedAt": "2026-12-12T20:58:41.849Z"
   },
   "d4h-i3/return-form": {
     "light": {
@@ -32,17 +68,17 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A draft Return Items form for Douglas Renshaw, listing his issued items with Gloves, Hi Vis Traffic Vest and Knee Pads ticked.",
-    "capturedAt": "2026-10-25T19:56:18.174Z"
+    "alt": "A draft Return Items form: Returned by Douglas Renshaw, recorded by Demo Owner, his two issued items listed with the helmet ticked, a comment, and Submit.",
+    "capturedAt": "2026-12-12T20:59:26.887Z"
   },
   "d4h-i3/return-item-dialog": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/d4h-i3/return-item-dialog.webp",
-      "width": 508,
-      "height": 455
+      "width": 448,
+      "height": 396
     },
-    "alt": "The Return dialog for a helmet, showing who returned it and who received it, an optional Comments box, and Return.",
-    "capturedAt": "2026-10-25T19:56:20.406Z"
+    "alt": "The Return dialog for a helmet: it queues a D4H task to retire the item, shows who returned it and who recorded it, an optional Comments box, and Cancel and Return.",
+    "capturedAt": "2026-12-12T20:59:46.408Z"
   },
   "d4h/item-page": {
     "light": {
@@ -50,8 +86,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A D4H equipment item's page in AVUT: its ref, team, type, category, brand, model, serial number, status and holder, with the Actions menu open showing Edit and Return.",
-    "capturedAt": "2026-10-25T19:56:22.732Z"
+    "alt": "A D4H equipment item's page in a team space: the D4H Item card with its ref, team, type, category, brand, model, serial number, D4H status and holder, a pencil to edit it, and the I3 card on the right with a Return button.",
+    "capturedAt": "2026-12-12T20:55:30.110Z"
   },
   "getting-started/forgot-password": {
     "light": {
@@ -83,11 +119,11 @@
   "getting-started/scope-switcher": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/getting-started/scope-switcher.webp",
-      "width": 247,
-      "height": 48
+      "width": 255,
+      "height": 169
     },
-    "alt": "The scope switcher at the top of the sidebar, showing the current organisation, Erehwon CDEM, with a building icon and an up-down chevron on the right",
-    "capturedAt": "2026-11-20T06:09:55.087Z"
+    "alt": "The scope switcher at the top of the sidebar, opened: the organisation Erehwon CDEM with its team Erehwon Response Team indented below it, then Personal Account.",
+    "capturedAt": "2026-12-12T20:53:15.207Z"
   },
   "getting-started/sign-in": {
     "light": {
@@ -98,14 +134,23 @@
     "alt": "The AVUT sign-in screen: email and password fields with a \"Forgot password?\" link and a Remember me checkbox, and GitHub and Google social sign-in buttons below",
     "capturedAt": "2026-11-20T06:09:56.466Z"
   },
+  "getting-started/team-add": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/getting-started/team-add.webp",
+      "width": 512,
+      "height": 768
+    },
+    "alt": "The Add to Team dialog on its In the organisation tab: Demo Skills Admin picked as the user, a Grant Access button, and that user's organisation roles as checkboxes to change on the way in.",
+    "capturedAt": "2026-12-12T20:53:28.189Z"
+  },
   "getting-started/user-menu": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/getting-started/user-menu.webp",
-      "width": 247,
-      "height": 48
+      "width": 224,
+      "height": 264
     },
-    "alt": "The user menu button in the sidebar footer, unopened: an avatar with the signed-in user's name and email and an up-down chevron on the right",
-    "capturedAt": "2026-11-20T06:09:58.213Z"
+    "alt": "The user menu opened from the navbar: the signed-in user's name and email, User Settings with Account, Organisations, D4H and Preferences, then What's new and Sign Out.",
+    "capturedAt": "2026-12-12T20:53:13.029Z"
   },
   "getting-started/verify-email": {
     "light": {
@@ -123,7 +168,7 @@
       "height": 900
     },
     "alt": "Skill Track: recording a Light Rescue training night session, assessing by person",
-    "capturedAt": "2026-11-20T06:10:02.284Z"
+    "capturedAt": "2026-12-12T21:50:19.105Z"
   },
   "notes/note-editing": {
     "light": {
@@ -132,7 +177,7 @@
       "height": 800
     },
     "alt": "A note being edited: an editable title, Cancel and Save buttons at the top right, and a formatting toolbar along the bottom.",
-    "capturedAt": "2026-11-20T06:10:03.906Z"
+    "capturedAt": "2026-12-12T21:04:11.570Z"
   },
   "notes/notes-list": {
     "light": {
@@ -140,8 +185,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Notes page: a sortable list of notes with a New note button on the left, and the open note on the right with its pencil and menu buttons.",
-    "capturedAt": "2026-11-20T06:10:05.943Z"
+    "alt": "The Notes page: a list of notes sorted by Last updated with a New note button on the left, and the open note on the right with its pencil and menu buttons.",
+    "capturedAt": "2026-12-12T21:04:09.142Z"
   },
   "skill-package-builder/history": {
     "light": {
@@ -149,8 +194,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The First Aid package's History, listing changes to the package, its groups and its skills, with an update to the Burns skill expanded to show its old and new description and frequency.",
-    "capturedAt": "2026-10-25T19:14:38.473Z"
+    "alt": "The First Aid package's History, listing changes to its skills, with an update to the Burns skill expanded to show its old and new description and frequency.",
+    "capturedAt": "2026-12-12T20:50:18.428Z"
   },
   "skill-package-builder/package-page": {
     "light": {
@@ -158,8 +203,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The First Aid package in the Skill Package Builder: its details, its groups and skills, and the package menu open with History, Export .json, Archive, Publish and Delete.",
-    "capturedAt": "2026-10-25T19:14:36.112Z"
+    "alt": "The First Aid package in the Skill Package Builder: its details card with a pencil and menu, its groups and skills, and the Publishing card on the right.",
+    "capturedAt": "2026-12-12T20:50:15.511Z"
   },
   "skill-track/checks-list": {
     "light": {
@@ -167,8 +212,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Skill Checks page: a Filters card with Person, Skill, Session, Assessor, Result and Date filters, above a table of checks with each one's assessee, skill, result, session, date and assessor.",
-    "capturedAt": "2026-11-20T06:10:08.213Z"
+    "alt": "The Skill Checks page: a Filters card with Person, Skill, Session, Assessor, Result and Date filters, above a table of checks with each one's assessee, skill, result, session, date and assessor, and Add Check at the top right.",
+    "capturedAt": "2026-12-12T21:13:01.513Z"
   },
   "skill-track/create-session": {
     "light": {
@@ -176,8 +221,8 @@
       "width": 448,
       "height": 596
     },
-    "alt": "The New Session dialog: a Name field showing the suggested session number, a Team select set to No team (whole organisation), a When section with All day and Multiple days switches above today's date and the organisation's time zone, and a Notes field.",
-    "capturedAt": "2026-11-20T06:10:10.277Z"
+    "alt": "The New Session dialog: a Name field showing the suggested session number, a Team select set to No team (whole organisation) with a note that everyone in a chosen team is added to the session's personnel, a When section with All day and Multiple days switches above today's date and the organisation's time zone, and a Notes field.",
+    "capturedAt": "2026-12-12T21:15:05.650Z"
   },
   "skill-track/package-page": {
     "light": {
@@ -185,8 +230,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A subscribed package's page: its Skill Package card with ID, name and publisher, its Subscription card, Skills and Subscribers counts, then its Contents, each skill group listing its skills with a Required badge.",
-    "capturedAt": "2026-11-20T06:10:12.353Z"
+    "alt": "A subscribed package's page: its Skill Package card with ID, name and publisher, its Subscription card with a menu, Skills and Subscribers counts, then its Contents, each skill group listing its skills with a Required badge.",
+    "capturedAt": "2026-12-12T21:14:12.749Z"
   },
   "skill-track/report-matrix": {
     "light": {
@@ -194,8 +239,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Personnel x Skill Matrix report: skills down the left, people across the top with rotated name headers, and a colored status icon in every cell",
-    "capturedAt": "2026-11-20T06:10:18.695Z"
+    "alt": "The Personnel x Skill Matrix report for Erehwon Response Team: a summary line of current, expired, not competent and not assessed counts, skills down the left grouped by package and skill group, people across the top with rotated name headers, and a coloured status icon in every cell.",
+    "capturedAt": "2026-12-12T21:16:09.699Z"
   },
   "skill-track/report-matrix-cell": {
     "light": {
@@ -204,7 +249,7 @@
       "height": 168
     },
     "alt": "The popover from clicking a matrix cell: the recorded result, when it was assessed and when it expires with relative dates, the assessor, and the note left with the check",
-    "capturedAt": "2026-11-20T06:10:14.146Z"
+    "capturedAt": "2026-12-12T21:16:52.090Z"
   },
   "skill-track/report-matrix-skill": {
     "light": {
@@ -213,7 +258,7 @@
       "height": 108
     },
     "alt": "The popover from clicking a skill name in the matrix: the skill's name, its description, and how often it needs reassessing",
-    "capturedAt": "2026-11-20T06:10:15.952Z"
+    "capturedAt": "2026-12-12T21:16:54.004Z"
   },
   "skill-track/report-person": {
     "light": {
@@ -222,7 +267,7 @@
       "height": 800
     },
     "alt": "The Personnel Competency report for one person: a summary line counting current, expired, not competent and not assessed skills, then a table of every subscribed skill with its status and last-checked date, grouped by package and skill group",
-    "capturedAt": "2026-11-20T06:10:20.705Z"
+    "capturedAt": "2026-12-12T21:17:24.142Z"
   },
   "skill-track/report-skill": {
     "light": {
@@ -230,8 +275,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Skill Coverage report for one skill: every person listed with their status and last-checked date, sorted with Not Competent and Expired above Current",
-    "capturedAt": "2026-11-20T06:10:22.798Z"
+    "alt": "The Skill Coverage report for one skill: every person listed with their status and last-checked date, sorted with Not Competent and Expired above Not Assessed and Current",
+    "capturedAt": "2026-12-12T21:17:52.942Z"
   },
   "skill-track/report-team": {
     "light": {
@@ -239,17 +284,17 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Team Competency report: one row per skill with a stacked coverage bar and the percentage of the team currently competent, grouped by package and skill group",
-    "capturedAt": "2026-11-20T06:10:24.401Z"
+    "alt": "The Team Competency report for Erehwon Response Team: one row per skill with a stacked coverage bar and the percentage of the team currently competent, grouped by package and skill group, with Change scope at the top right.",
+    "capturedAt": "2026-12-12T21:15:45.091Z"
   },
   "skill-track/session-also-checked-by": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/skill-track/session-also-checked-by.webp",
-      "width": 660,
-      "height": 280
+      "width": 664,
+      "height": 272
     },
     "alt": "Recording rows where several say 'Also checked by Douglas Renshaw' with his result under the skill's name.",
-    "capturedAt": "2026-11-20T06:10:26.123Z"
+    "capturedAt": "2026-12-12T21:49:49.650Z"
   },
   "skill-track/session-by-person": {
     "light": {
@@ -257,8 +302,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "Assess by Person: the session's personnel listed on the left with one selected, and their skills on the right in Package · Group sections, each with Fail, Pass and More buttons, the recorded result circled.",
-    "capturedAt": "2026-11-20T06:10:29.685Z"
+    "alt": "Assess by Person: the session's personnel listed on the left with one selected, and their skills on the right in Package · Group sections, each with Fail, Pass and More buttons, the recorded result circled, and some marked Also checked by another assessor.",
+    "capturedAt": "2026-12-12T21:49:44.971Z"
   },
   "skill-track/session-by-person-phone": {
     "light": {
@@ -267,7 +312,7 @@
       "height": 844
     },
     "alt": "Assess by Person on a phone: a Person dropdown above the selected person's skills to record.",
-    "capturedAt": "2026-11-20T06:10:27.646Z"
+    "capturedAt": "2026-12-12T21:49:53.660Z"
   },
   "skill-track/session-by-skill": {
     "light": {
@@ -275,8 +320,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "Assess by Skill: the session's skills listed on the left with one selected, and every person in the session on the right, each with Fail, Pass and More buttons, the recorded result circled.",
-    "capturedAt": "2026-11-20T06:10:33.446Z"
+    "alt": "Assess by Skill: the session's skills listed on the left by Package · Group with one selected, and every person in the session on the right, each with Fail, Pass and More buttons, the recorded result circled.",
+    "capturedAt": "2026-12-12T21:49:47.632Z"
   },
   "skill-track/session-by-skill-phone": {
     "light": {
@@ -285,7 +330,7 @@
       "height": 844
     },
     "alt": "Assess by Skill on a phone: a Skill dropdown above everyone in the session to record.",
-    "capturedAt": "2026-11-20T06:10:31.686Z"
+    "capturedAt": "2026-12-12T21:49:55.681Z"
   },
   "skill-track/session-page": {
     "light": {
@@ -293,8 +338,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A draft session's page: its Session card with name, when it runs, team and notes on the left, and tiles for its personnel, skills, assessors, skill checks and conflicts on the right, with Record and a menu in the header.",
-    "capturedAt": "2026-11-20T06:10:35.413Z"
+    "alt": "A draft session's page: its Session card with ID, name, when it runs, its team and notes, a pencil and menu, and on the right the Record and Review cards above tiles for its personnel, skills, assessors, skill checks and conflicts.",
+    "capturedAt": "2026-12-12T21:10:23.178Z"
   },
   "skill-track/session-personnel": {
     "light": {
@@ -303,16 +348,16 @@
       "height": 768
     },
     "alt": "The Change personnel dialog, listing the Erehwon Response Team with 18 of 32 personnel ticked, and Cancel and Save buttons.",
-    "capturedAt": "2026-11-20T06:10:36.976Z"
+    "capturedAt": "2026-12-12T21:07:26.683Z"
   },
   "skill-track/session-record-menu": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/skill-track/session-record-menu.webp",
-      "width": 368,
-      "height": 300
+      "width": 354,
+      "height": 352
     },
-    "alt": "The Record menu open in the session header, offering By Person and By Skill, with the session's tiles behind it.",
-    "capturedAt": "2026-11-20T06:10:38.696Z"
+    "alt": "The Record card, with Record by person and Record by skill, and the Review card, with Review, from the right of a session's page.",
+    "capturedAt": "2026-12-12T21:05:44.222Z"
   },
   "skill-track/session-recording-options": {
     "light": {
@@ -321,16 +366,16 @@
       "height": 800
     },
     "alt": "The Recording Options sheet: Recording Mode (By Person or By Skill), Skill Order (Alphabetical or By Package/Group), and Configure Session links for Personnel, Skills and Assessors.",
-    "capturedAt": "2026-11-20T06:10:40.048Z"
+    "capturedAt": "2026-12-12T21:49:51.528Z"
   },
   "skill-track/session-resolve-conflict": {
     "light": {
       "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/skill-track/session-resolve-conflict.webp",
       "width": 672,
-      "height": 274
+      "height": 318
     },
-    "alt": "The dialog for resolving a conflict: two assessors' checks of the same person and skill side by side, one picked, with an Exclude all option and Cancel and Save buttons.",
-    "capturedAt": "2026-11-20T06:10:41.408Z"
+    "alt": "The dialog for resolving a conflict: two assessors' checks of the same person and skill side by side, each with its date and note, one picked, with an Exclude all option and Cancel and Save buttons.",
+    "capturedAt": "2026-12-12T21:11:07.853Z"
   },
   "skill-track/session-review": {
     "light": {
@@ -338,8 +383,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A session's review page: Unique checks, Personnel, Skills and Coverage tiles, and a Conflicts card with six conflicts resolved and three still to resolve.",
-    "capturedAt": "2026-11-20T06:10:43.406Z"
+    "alt": "A session's review page: Unique checks, Personnel, Skills and Coverage tiles, Approve disabled at the top right, and a Conflicts card listing nine unresolved conflicts, each with a Resolve button.",
+    "capturedAt": "2026-12-12T21:11:05.736Z"
   },
   "skill-track/session-skills": {
     "light": {
@@ -348,7 +393,7 @@
       "height": 768
     },
     "alt": "The Change skills dialog, with every skill ticked in the Light Rescue · Search Techniques and Light Rescue · Ladders sections, each section showing how many of its skills are selected, and Cancel and Save buttons.",
-    "capturedAt": "2026-11-20T06:10:45.334Z"
+    "capturedAt": "2026-12-12T21:07:24.534Z"
   },
   "skill-track/skill-page": {
     "light": {
@@ -356,8 +401,8 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "A skill's page: its Skill card with ID, name, package, group, frequency, tags and the Required and Included flags, and tiles linking to Skill Coverage and Recent checks.",
-    "capturedAt": "2026-11-20T06:10:47.358Z"
+    "alt": "A skill's page: its Skill card with ID, name, description, package, group, frequency, tags and the Required and Included flags, and tiles on the right linking to Skill Coverage and Recent checks.",
+    "capturedAt": "2026-12-12T21:13:47.941Z"
   },
   "skill-track/skills-list": {
     "light": {
@@ -365,7 +410,16 @@
       "width": 1280,
       "height": 800
     },
-    "alt": "The Skills page: a searchable table of every subscribed skill with its group, package and frequency.",
-    "capturedAt": "2026-11-20T06:10:49.179Z"
+    "alt": "The Skills page: a searchable table of every subscribed skill with its group, package, frequency and tags.",
+    "capturedAt": "2026-12-12T21:13:24.618Z"
+  },
+  "skill-track/team-report": {
+    "light": {
+      "url": "https://2uhipdajnjs0teia.public.blob.vercel-storage.com/docs-screenshots/skill-track/team-report.webp",
+      "width": 1280,
+      "height": 800
+    },
+    "alt": "Erehwon Response Team's space with its sidebar open, showing Dashboard, Admin, D4H, D4H I3 and Skill Track with Packages, Skills, Checks, Sessions and Reports, and the Team Competency report pinned to the team, with no Change scope button.",
+    "capturedAt": "2026-12-12T21:18:44.049Z"
   }
 }

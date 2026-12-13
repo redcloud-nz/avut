@@ -12,6 +12,10 @@ The D4H module shows data from **D4H** inside AVUT, so you can look up teams,
 members and equipment without switching tools. Most of it is for looking up;
 the exceptions are editing an item and working through D4H tasks.
 
+It's in two places: your organisation's **D4H**, which covers every D4H team you
+can see, and the **D4H** in each [team space](/docs/getting-started/team-spaces)
+linked to a D4H team, which covers just that team.
+
 ## Requirements
 
 D4H uses **your own personal D4H access token**, not one shared by the
@@ -21,46 +25,64 @@ account settings under **D4H**.
 The organisation also needs the **D4H Integration** and the D4H module turned on
 in [Organisation Settings](/docs/admin/organization#integrations).
 
-## Teams and members
+## In the organisation
 
-- **Teams** lists the D4H teams you can see. A team's page links to its
-  **Members**.
-- **Members** asks you to pick a team, then lists that team's members. Use
-  **Change team** to see another team's. A member's page shows the equipment
-  issued to them. An item opened from there keeps the member in its
+The organisation's D4H page links to:
+
+- **Teams**, the D4H teams your token can see. The **AVUT Team** column shows
+  the AVUT team each one is [linked to](/docs/admin/teams#linking-a-team-to-d4h),
+  and opens that team's D4H. A team's members and their equipment are there.
+- **Equipment Categories** and **Equipment Brands**, across every team. See
+  [Equipment](#equipment).
+- **Tasks**, every open D4H task. See [Tasks](#tasks).
+
+## In a team
+
+A team linked to D4H has its own **D4H** in its space's sidebar, covering just
+that team:
+
+- **Members** lists the team's members in D4H. A member's page shows the
+  equipment issued to them. An item opened from there keeps the member in its
   breadcrumbs, so you can step back to them.
+- **Equipment Categories** and **Equipment Brands** show only this team's
+  items.
+- **Tasks** lists the open D4H tasks for this team's items.
+
+To link a team to D4H, or see which D4H team it follows, go to its
+[Team Admin](/docs/getting-started/team-spaces#team).
 
 ## Equipment
 
-Equipment is organised two ways in D4H, and both cover every team you can see.
-Each list has an **Owner** column for the team or organisation each record
-belongs to.
+Equipment is organised two ways in D4H. Each list has an **Owner** column for
+the team or organisation each record belongs to. Click anywhere on a row to
+open it.
 
 - **Equipment Categories** — a category's page lists its **types**, and a type's
-  page lists its items in every team, with who holds each one.
+  page lists its items, with the team and who holds each one.
 - **Equipment Brands** — a brand's page lists its models, and a model's page
-  lists its items in every team, with who holds each one.
+  lists its items, with the team and who holds each one.
 
-Every team, member, item, category, type, brand and model name links to its
-page, here and in [D4H I3](/docs/d4h-i3).
+In the organisation these cover every team you can see; in a team, only that
+team's items. Every member, item, category, type, brand and model name links to
+its page, here and in [D4H I3](/docs/d4h-i3).
 
 ### Open in D4H
 
-The page for a team, member, category, type, brand, model or item has an
-**Open in D4H** button, which opens the same record in D4H itself, in a new
-tab.
+The page for a member, category, type, brand, model or item has an **Open in
+D4H** button, which opens the same record in D4H itself, in a new tab.
 
 ### Item page
 
-An item's page shows one piece of equipment: its details, its **Parents** and
-**Contents**, and any open D4H tasks for it. The **Actions** menu has:
+An item's page, in its team's D4H, shows one piece of equipment: its details,
+its **Parents** and **Contents**, and any open D4H tasks for it.
 
-- **Edit**, which changes the item in D4H: its status, whether it's critical or
+- The card's pencil edits the item in D4H: its status, whether it's critical or
   monitored, its barcode and its notes.
-- **Return**, when [D4H I3](/docs/d4h-i3/returning#returning-a-single-item) is
-  turned on and the item is issued to someone.
+- **Return**, on the right, returns it, when
+  [D4H I3](/docs/d4h-i3/returning#returning-a-single-item) is turned on and the
+  item is issued to someone.
 
-<Screenshot id="d4h/item-page" caption="An item's page, with its Actions menu open." />
+<Screenshot id="d4h/item-page" caption="An item's page, with the Return button on the right." />
 
 An item with a return waiting to be applied in D4H shows a **Returned** badge.
 
@@ -77,6 +99,6 @@ checking, for one that no longer applies.
 ## Roles
 
 Members, and anyone with the Admin or an I3 role, can look up teams, members
-and equipment. Editing
-items and **Tasks** need the Owner, Admin, I3 Editor or I3 Admin role. **Edit** also needs
-your own D4H account to be able to update equipment in the item's team.
+and equipment. Editing items and **Tasks** need the Owner, Admin, I3 Editor or
+I3 Admin role. Editing also needs your own D4H account to be able to update
+equipment in the item's team.

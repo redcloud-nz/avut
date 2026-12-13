@@ -17,41 +17,88 @@ organisation's **Admin**.
 
 A team has a space once an owner or admin gives it a **slug** in
 [Admin › Teams](/docs/admin/teams#slug-and-access). You can open it once you've
-been given **access** to it, on the team's **Access** card. Being an admin, or
-being a member of the team, doesn't give access on its own.
+been given **access** to it: on the team's **Users** list, or by accepting an
+invitation to the team. Being an admin, or being a member of the team, doesn't
+give access on its own.
 
-The teams you have access to are listed under **Teams** in the
-[scope switcher](/docs/getting-started/controls#scope-switcher) at the top of the
-sidebar. If you belong to more than one organisation, each team's organisation
-is named beside it.
+The teams you have access to are listed in the
+[scope switcher](/docs/getting-started/controls#scope-switcher) at the top of
+the sidebar, indented under their organisation.
+
+Some roles only let you into a team's space, not the organisation's own pages:
+**Member**, **Skills Assessor** and **I3 Editor**, held on their own, don't open
+the organisation. If those are all you hold, your organisation shows in the
+scope switcher as a label without a link, and signing in takes you straight to
+your team (or to your dashboard, if you have more than one).
 
 ## The team's dashboard
 
-A team's space opens on its dashboard:
+A team's space opens on its dashboard, with a few numbers for each area you can
+use. Each one links to the page it counts.
 
-- **Members**: the active people on the team.
-- **About**: its organisation and description.
-- **D4H**: the D4H team it's linked to, and that team's server. This only shows
-  when your organisation uses D4H.
+- **Admin**: the team's **Members**, its **Users**, and its **Pending
+  Invitations**.
+- **D4H**: the linked D4H team's **Open Tasks**. This shows only for a team
+  linked to D4H, and only once you've added your own
+  [D4H access token](/docs/account#d4h-access-token).
+- **Skill Track**: the team's skill check sessions.
+
+The sidebar lists the team's other areas: [D4H](/docs/d4h#in-a-team),
+[D4H I3](/docs/d4h-i3#in-a-team),
+[D4H Attendance Reminders](/docs/d4h-nag#in-a-team) and
+[Skill Track](/docs/skill-track#in-a-team), when your organisation uses them.
 
 ## Team Admin
 
-**Admin**, at the top of the team space's sidebar, is where people with access look after
-the team.
+**Admin**, at the top of the team space's sidebar, is where people with access
+look after the team. Its page links to **Team**, **Members** and **Users**, each
+shown only when you can use it.
 
-- The **Team** card shows its name, slug and description. Change them with
-  **Edit**, from the card's pencil or the **Actions** menu. You can change the
-  slug, which moves the space to the new address, but not clear it, since a
-  team needs a slug to have a space.
-- **Access** lists who can use the space. Grant access with **+**, and revoke
-  it from a user's row. If you revoke your own, you're warned first, then taken
-  out of the space.
-- **Linked D4H Team** shows the D4H team it follows, once it's linked. With the
-  D4H integration on, link the team, sync its members or unlink it from the
-  **Actions** menu, the same way as in
-  [Admin › Teams](/docs/admin/teams#linking-a-team-to-d4h).
-- **Members** lists the team's members. **New Member** adds someone, and the
-  remove button on a row takes them off.
+### Team
+
+The **Team** card shows its name, slug and description. Change them with the
+card's pencil. You can change the slug, which moves the space to the new
+address, but not clear it, since a team needs a slug to have a space.
+
+With the D4H integration on, **Link to D4H team** links the team to a team in
+D4H, the same way as in
+[Admin › Teams](/docs/admin/teams#linking-a-team-to-d4h). The **Linked D4H
+Team** card then shows it, with a button to sync its members, and **Unlink from
+D4H** in its menu (⋮).
+
+**Related** counts the team's active personnel and the users with access.
+
+### Members
+
+**Members** lists the people on the team. **New Member** adds someone, and the
+remove button on a row takes them off.
+
+### Users
+
+**Users** lists who can use the space. A **Team member** badge marks a user
+whose person is on the team. On a row, the pencil changes that user's roles in
+the organisation (see [Roles](/docs/admin#roles)), and the revoke button takes
+their access away. If you revoke your own, you're warned first, then taken out
+of the space.
+
+**Add** brings someone in, on one of two tabs:
+
+- **In the organisation**: pick a user who's already in the organisation,
+  change their roles if you need to, and choose **Grant Access**.
+- **Someone new**: type an email address, tick the roles they'll have, and
+  choose **Send Invitation**. They join the organisation with those roles, and
+  get access to this team, once they accept. If the address already belongs to
+  someone in the organisation, they get access straight away, keep the roles
+  they have, and are emailed to say so.
+
+<Screenshot
+  id="getting-started/team-add"
+  caption="Add, on the In the organisation tab: pick the user, check their roles, then Grant Access."
+/>
+
+The **Invitations** tab lists the invitations sent from here that haven't been
+answered. An expired one is marked **Expired**. A row's menu (⋮) has **Resend**,
+which sends a fresh invitation, and **Revoke**.
 
 What you can change still follows your roles in the organisation, the same as
 in Admin › Teams. Archiving or deleting the team, and clearing its slug, are

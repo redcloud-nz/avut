@@ -8,7 +8,7 @@ keyTerms: ["d4h"]
 
 # Returning items
 
-**Return** records equipment a member hands back. D4H can't retire an item
+**Return Items** records equipment a member hands back. D4H can't retire an item
 through its API, so a return doesn't change D4H by itself. Instead, each
 returned item gets a [D4H task](/docs/d4h#tasks) to retire it, for someone to
 finish in D4H.
@@ -31,14 +31,16 @@ stands. An item that no task was queued for, because it was
 ## Filling in the form
 
 Pick the member handing the items back under **Returned by**, typing to search
-by name or team. You're recorded under **Recorded by**. Their issued items are
+by name (or by team, when the list holds more than one). You're recorded under **Recorded by**. In a
+[team's space](/docs/getting-started/team-spaces), the form offers only that
+team's members. Their issued items are
 listed by type, each with its ref, and its brand, model and serial number under
 it. Items already returned, and waiting for their task to be finished in D4H,
 aren't listed.
 
 <Screenshot
   id="d4h-i3/return-form"
-  caption="A draft Return form, with three of the member's items ticked."
+  caption="A draft Return form, with one of the member's two items ticked."
 />
 
 Tick each item they're handing back. Picking a different member clears the
@@ -75,7 +77,7 @@ emailed, and the draft stays so you can fix it. Otherwise the form moves to
 ## Returning a single item
 
 To return one item without a form, open its [item page](/docs/d4h#item-page) and
-choose **Return** from the **Actions** menu. The dialog shows who holds the item
+choose **Return**, on the right. The dialog shows who holds the item
 under **Returned by** and you under **Recorded by**, with optional comments.
 
 <Screenshot id="d4h-i3/return-item-dialog" caption="Returning one item from its page." />
