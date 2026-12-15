@@ -4,9 +4,9 @@
  */
 "use client";
 
-import { createContext, ReactNode, useContext, useMemo } from "react";
+import { createContext, ReactNode, use, useContext, useEffect, useMemo } from "react";
 
-import { useSuspenseQueries } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
 
 import { enabledInSettings, isModuleUsable, type ModuleFlagState } from "@/lib/module-flags";
 import type { OrganizationModuleId } from "@/lib/modules";
@@ -15,51 +15,119 @@ import { OrganizationData, OrganizationId } from "@/lib/schemas/organization";
 import { OrganizationSettings } from "@/lib/schemas/organization-settings";
 import { trpc } from "@/trpc/client";
 
-interface OrganizationIdentity {
-    organizationId: OrganizationId;
+/** What the org scope's provider resolves: the org, its settings and the current user's roles in it. */
+export interface OrganizationContextData {
+    organization: OrganizationData;
+    settings: OrganizationSettings;
+    roles: Role[];
     /** Environment-level module availability, resolved server-side (fixed per deployment). */
     moduleFlags: ModuleFlagState;
 }
 
-const OrganizationContext = createContext<OrganizationIdentity | null>(null);
+const OrganizationContext = createContext<Promise<OrganizationContextData> | null>(null);
 
 /**
- * Provides the org-scoped subtree just enough to key its own queries: the organization id and
- * the (unfetched, env-computed) module flags. `useOrganization` does the actual data reads via
- * `useSuspenseQueries`, so this carries no fetched data itself — a caller that already has the
- * full organization/settings/roles (`requireOrganization`) should seed the query cache directly
- * (`queryClient.setQueryData`) rather than pass them through here as props.
+ * The promises an `OrganizationProvider` has written to the cache. Each is applied at most once:
+ * with `cacheComponents`, Next keeps recently visited routes in `<Activity>`, and a hidden route's
+ * effects re-run on re-show with the same props. Re-applying that old promise would overwrite
+ * whatever a mutation wrote since (the org settings effect writes the cache directly).
+ */
+const appliedPromises = new WeakSet<Promise<OrganizationContextData>>();
+
+/**
+ * Provides the org scope to its subtree, as a promise of its data.
+ *
+ * The org layout doesn't await anything: it hands down the unresolved promise (what
+ * `requireOrganization` loaded for its membership check), and only the components that call
+ * `useOrganization()` suspend on it. The provider itself never waits. The team layout, which
+ * still awaits `requireTeam`, passes an already-resolved promise.
+ *
+ * Every reader of the org's three query keys (`getOrganization`, `getOrganizationSettings`,
+ * `getMyRoles`) must go through `useOrganization()`, or run after a `useOrganization()` call above
+ * it: the keys are seeded per reader with `initialData`, and a plain read that creates the key
+ * empty first during server rendering leaves nothing for the seed to fill.
  *
  * Rendered independently in more than one subtree is expected and fine — e.g. the org layout's
- * own consumers and the sidebar's `OrgSidebar_Modules` (portalled in via `SidebarPortal`, see
- * `components/nav/sidebar-portal.tsx`) both key their queries identically, so they share one
- * cache entry per query rather than each fetching their own copy.
+ * own consumers and the sidebar's `OrgSidebar_Modules` (the `menu` of the layout's `ScopeShell`)
+ * key their queries identically, so they share one cache entry per query.
+ *
+ * `initialData` does nothing once a key exists, so every promise the provider gets is also
+ * applied separately: when it resolves, its values are written to the three keys of the org it
+ * resolves to, unless a newer promise has arrived by then. That covers a new promise from a
+ * `router.refresh()` re-rendering the layout, and the first promise of a remount that finds the
+ * keys still cached (re-entering an org visited a few minutes ago): that's how a change made
+ * elsewhere reaches the cache. On a first load the write only repeats what `initialData` seeded,
+ * and it runs in an effect, after hydration. A rejected one is ignored: the readers of that
+ * promise throw it themselves. Each promise is applied at most once, so a route Next restores from
+ * `<Activity>` doesn't write its old values over newer ones.
  */
 export function OrganizationProvider({
     children,
-    organizationId,
-    moduleFlags,
-}: OrganizationIdentity & { children: ReactNode }) {
-    const identity = useMemo(
-        () => ({ organizationId, moduleFlags }),
-        [organizationId, moduleFlags],
-    );
+    context,
+}: {
+    context: Promise<OrganizationContextData>;
+    children: ReactNode;
+}) {
+    const queryClient = useQueryClient();
+    useEffect(() => {
+        if (appliedPromises.has(context)) return;
 
-    return <OrganizationContext.Provider value={identity}>{children}</OrganizationContext.Provider>;
+        let superseded = false;
+        context.then(
+            (c) => {
+                if (superseded || appliedPromises.has(context)) return;
+                appliedPromises.add(context);
+                const organizationId = c.organization.id;
+                queryClient.setQueryData(
+                    trpc.organizations.getOrganization.queryOptions({ organizationId }).queryKey,
+                    c.organization,
+                );
+                queryClient.setQueryData(
+                    trpc.settings.getOrganizationSettings.queryOptions({ organizationId }).queryKey,
+                    c.settings,
+                );
+                queryClient.setQueryData(
+                    trpc.organizations.getMyRoles.queryOptions({ organizationId }).queryKey,
+                    c.roles,
+                );
+            },
+            () => {},
+        );
+        return () => {
+            superseded = true;
+        };
+    }, [context, queryClient]);
+
+    return <OrganizationContext.Provider value={context}>{children}</OrganizationContext.Provider>;
 }
 
 export function useOrganization(): OrganizationClient {
-    const identity = useContext(OrganizationContext);
-    if (!identity) {
+    const contextPromise = useContext(OrganizationContext);
+    if (!contextPromise) {
         throw new Error("useOrganization must be used within an OrganizationProvider");
     }
-    const { organizationId, moduleFlags } = identity;
+    const context = use(contextPromise);
+    const organizationId: OrganizationId = context.organization.id;
+    const { moduleFlags } = context;
 
+    // The promise's values are `initialData`, not the return value: the data lands in the query
+    // cache under the usual keys, ready without a fetch, and the mutation effects that write or
+    // invalidate these keys (org update, settings, own roles) still update every reader.
+    // `initialData` only applies when the key isn't cached yet, so a later write wins.
     const [{ data: organization }, { data: settings }, { data: roles }] = useSuspenseQueries({
         queries: [
-            trpc.organizations.getOrganization.queryOptions({ organizationId }),
-            trpc.settings.getOrganizationSettings.queryOptions({ organizationId }),
-            trpc.organizations.getMyRoles.queryOptions({ organizationId }),
+            {
+                ...trpc.organizations.getOrganization.queryOptions({ organizationId }),
+                initialData: context.organization,
+            },
+            {
+                ...trpc.settings.getOrganizationSettings.queryOptions({ organizationId }),
+                initialData: context.settings,
+            },
+            {
+                ...trpc.organizations.getMyRoles.queryOptions({ organizationId }),
+                initialData: context.roles,
+            },
         ],
     });
 

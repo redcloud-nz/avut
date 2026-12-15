@@ -14,6 +14,7 @@ interface D4HTeamMemberSelectProps {
     value: { id: number; teamId: number; name: string };
     onChange: (value: { id: number; teamId: number; name: string }) => void;
     organizationId: OrganizationId;
+    teamId?: number;
     id?: string;
     placeholder?: string;
     "aria-invalid"?: boolean;
@@ -24,6 +25,7 @@ interface D4HTeamMemberSelectProps {
  * tokens reach. With more than one team, each member shows their team, and the search matches it.
  *
  * @param organizationId - The ID of the organization to fetch teams and members for.
+ * @param teamId - Offer only this D4H team's members; omit for every team's.
  * @param value - The currently selected member (`id` 0 for none).
  * @param onChange - Called with the selected member's id, team id and name.
  */
@@ -31,6 +33,7 @@ export function D4HTeamMemberSelect({
     value,
     onChange,
     organizationId,
+    teamId,
     id,
     placeholder = "Select a person",
     "aria-invalid": ariaInvalid,
@@ -43,7 +46,10 @@ export function D4HTeamMemberSelect({
     });
 
     const teamTitles = new Map(teams.map((team) => [team.id, team.title]));
-    const listedMembers = members.filter((member) => teamTitles.has(member.team.id));
+    const listedMembers = members.filter(
+        (member) =>
+            teamTitles.has(member.team.id) && (teamId === undefined || member.team.id === teamId),
+    );
     const showTeams = new Set(listedMembers.map((member) => member.team.id)).size > 1;
 
     const options = listedMembers
@@ -90,7 +96,7 @@ export function D4HTeamMemberSelect({
             options={options}
             valueLabel={valueLabel}
             placeholder={placeholder}
-            searchPlaceholder="Search by name or team..."
+            searchPlaceholder={showTeams ? "Search by name or team..." : "Search by name..."}
             emptyMessage="No one matches."
             aria-invalid={ariaInvalid}
         />

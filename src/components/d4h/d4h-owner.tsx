@@ -8,21 +8,17 @@ import { D4HTeamLink } from "@/components/entity-links/d4h-team-link";
 /**
  * The D4H team or organisation that owns a catalogue record.
  *
- * - `full` (default): the owner, then its kind in muted text. A Team owner links to its page when
- *   `linkable` is true; an Organisation has none.
+ * - `full` (default): the owner, then its kind in muted text. A Team owner renders through
+ *   `D4HTeamLink`, which links it only in its own team's scope; an Organisation has no page.
  * - `compact`: the owner's title alone, in muted text and never a link, for select options and
  *   triggers.
- *
- * Pass `linkable={false}` for a Team the token can't reach, which has no page to link to.
  */
 export function D4HOwner({
     owner,
     variant = "full",
-    linkable = true,
 }: {
     owner: { id: number; title: string; resourceType: "Team" | "Organisation" };
     variant?: "full" | "compact";
-    linkable?: boolean;
 }) {
     if (variant === "compact") {
         return <span className="text-muted-foreground">{owner.title}</span>;
@@ -30,7 +26,7 @@ export function D4HOwner({
 
     return (
         <>
-            {owner.resourceType === "Team" && linkable ? (
+            {owner.resourceType === "Team" ? (
                 <D4HTeamLink team={{ id: owner.id, resourceType: "Team", title: owner.title }} />
             ) : (
                 <span>{owner.title}</span>

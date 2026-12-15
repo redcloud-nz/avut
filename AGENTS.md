@@ -139,6 +139,7 @@ Mutations declare their cache side-effects once via `meta: { effects: ... }` (`s
 See the pattern docs for the full shapes, code, and rationale — read the relevant one before writing a new page or mutation dialog rather than inferring the pattern from a neighboring file, since these are exactly the details easy to get subtly wrong (and where they've drifted before):
 
 - [`docs/patterns/detail-page-data-fetching.md`](docs/patterns/detail-page-data-fetching.md) — `page.tsx`/`<entity>-content.tsx` split, `fetchQuery` vs `prefetch`+`HydrateClient`, `useSuspenseQuery`
+- [`docs/patterns/detail-page-actions.md`](docs/patterns/detail-page-actions.md) — where a detail page's actions go: the record card's pencil and ⋮ (`RecordCardEditButton`, `RecordCardMenu`), action cards in the secondary column (`ActionsCard`), hidden-not-disabled, which card owns the hotkeys
 - [`docs/patterns/mutation-dialog.md`](docs/patterns/mutation-dialog.md) — create/update/delete/confirm dialogs driven by a `?action=` search param via nuqs (`NuqsAdapter`, `useQueryState` + `parseAsStringLiteral`, `history` push-on-open/replace-on-close, controlled `…_Dialog` components)
 
 ## Permissions
@@ -195,6 +196,7 @@ Create record IDs with `<Model>Id.create()` from the model's schema file in `src
 - D4H API client: `src/server/d4h-api/client.ts` — use `getD4HFetchClient(token)` (note the capital `H`)
 - The client is server-only; it takes a `D4HAccessToken_ServerOnly`. It lives in `src/server`, whose modules must import `server-only` (lint), so a client import fails the build
 - Cached D4H fetches use the standard Next.js 16 `"use cache"` directive with `cacheLife` + `cacheTag`
+- The `demo` org talks to a dev-only fake D4H server: fixtures live in `src/lib/demo/d4h/` and its router in `src/server/d4h-api/demo/`. A new D4H endpoint the app calls needs a route and a fixture there
 - D4H resource schemas validated with Zod live in `src/lib/schemas/d4h/`
 
 ## Internal URLs
@@ -226,26 +228,26 @@ Reusable layout systems in `src/components/blocks/`:
 
 | Block      | Purpose                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Std`      | Outer page shell — `Std.SidebarInset`, `Std.Navbar` (breadcrumbs), `Std.ScrollContainer`, `Std.IndexPage`, `Std.Breadcrumbs`                                                                                                                                                                                                                                                          |
-| `Saratoga` | Content layout within the shell — `Saratoga.Root`, `Saratoga.Header`, `Saratoga.Title`, `Saratoga.Actions`, `Saratoga.Columns`/`.Column`                                                                                                                                                                                                                                              |
+| `Std`      | Outer page shell — `Std.SidebarInset` (rendered once per scope by `ScopeShell`, with `AppNavbar` above its `<Suspense>`), `Std.ScrollContainer` (rendered by `page.tsx`), `Std.IndexPage`                                                                                                                                                                                             |
+| `Saratoga` | Content layout within the shell — `Saratoga.Root`, `Saratoga.Breadcrumbs`, `Saratoga.Header`, `Saratoga.Title`, `Saratoga.Actions`, `Saratoga.Columns`/`.Column`                                                                                                                                                                                                                      |
+| `Ranger`   | Short list of records for finding and opening one — `Ranger.List`: search, tabs, optional columns, arrow keys, no sorting or paging. Use `Kaga` when a table needs those. See [`docs/patterns/ranger-list.md`](docs/patterns/ranger-list.md)                                                                                                                                          |
 | `Kaga`     | Data table system wrapping TanStack Table — `Kaga.Table`, `Kaga.TableToolbar`, `Kaga.TablePagination`, `Kaga.defineColumns`, `Kaga.filterFns`                                                                                                                                                                                                                                         |
 | `Argus`    | Centered card layout for auth/form pages                                                                                                                                                                                                                                                                                                                                              |
 | `Eagle`    | JSON diff/parse comparison display (used in dev/import tooling)                                                                                                                                                                                                                                                                                                                       |
-| `Glorious` | Full-height matrix table — `Glorious.Root`, `Glorious.Header`/`.Title`/`.Subtitle`/`.Actions`, `Glorious.ScrollFrame`, `Glorious.Table`, `Glorious.TableHeader`, `Glorious.GroupSection` (collapsible sticky `<tbody>`)                                                                                                                                                               |
+| `Glorious` | Full-height matrix table — `Glorious.Root`, `Glorious.Header`/`.Breadcrumbs`/`.Title`/`.Subtitle`/`.Actions`, `Glorious.ScrollFrame`, `Glorious.Table`, `Glorious.TableHeader`, `Glorious.GroupSection` (collapsible sticky `<tbody>`)                                                                                                                                                |
 | `Hermes`   | Master-detail layout under the navbar, in place of `Std.ScrollContainer` — `Hermes.Root` (render from the route's `layout.tsx`; picks the active pane from `useSelectedLayoutSegment()`), `Hermes.List`, `Hermes.Detail`, `Hermes.Placeholder`. Both panes at `md`+, only the active one below. `Hermes.Detail` crossfades on record change, so the record route has no `loading.tsx` |
 
-Typical page layout — shell in `page.tsx`, content in the client component:
+Typical page layout. Each scope root's layout (`orgs/[slug]`, `teams/[slug]`, `user`, `system`) renders the frame through `ScopeShell` (`src/components/nav/scope-shell.tsx`): the sidebar (scope switcher, the scope's menu, version button), the one navbar (`AppNavbar`: ☰, logo, notifications, theme, user menu, Help) and `Std.SidebarInset`, so a page renders none of them. `page.tsx` renders `Std.ScrollContainer` around the client component, and the page's breadcrumb trail sits **in the page**, above its title:
 
 ```tsx
 // page.tsx
-<Std.SidebarInset>
-    <Std.Navbar breadcrumbs={[...]} />
+<HydrateClient>
     <Std.ScrollContainer>
         <ClientComponent />
     </Std.ScrollContainer>
-</Std.SidebarInset>
+</HydrateClient>
 
-// client component — list page
+// client component — a list at its module's top level, so no trail
 <Saratoga.Root>
     <Saratoga.Header>
         <Saratoga.Title>Title</Saratoga.Title>
@@ -259,13 +261,29 @@ Typical page layout — shell in `page.tsx`, content in the client component:
 </Saratoga.Root>
 ```
 
-For detail pages use `Saratoga.Columns` with `<Saratoga.Column slot="main">` and `slot="secondary"` (2/3 + 1/3 responsive grid). Index pages (nav-list only, no client component) wrap their content in `Std.IndexPage`, which supplies its own logo/title header — `title` is a **required** prop.
+**The trail** (`Saratoga.Breadcrumbs`, items `SaratogaBreadcrumb = { label, href: Route }`) shows the **record hierarchy** above the page, every crumb a link labelled with the heading of the page it links to ("Skill Check Sessions", not "Sessions"). It leaves out the module (the sidebar already shows it) and the page itself (its `<h1>` names it). A page at its module's top level (a module root, or a module list like Personnel, Sessions or Teams) has no trail; below that, trails are short: a person shows `Personnel`, a person's History `Personnel › Aaron Gray`, a session's By Person page `Skill Check Sessions › Session #2`. An ancestor with no page to link to is dropped. Exceptions to the rule are decided case by case and listed in the plan; so far Notes, whose note pages keep a "Notes" crumb as the way back to the list on phones, I3 form instances, whose crumb reads "I3 Forms" rather than repeating the "Issue Items"/"Return Items" title, and Skill Package Builder's group and skill pages, which keep a `Groups`/`Skills` crumb linking to the package's Contents page (`packageBreadcrumbs()` in the module's `lib/`; its `Skill Packages` crumb is the ordinary list crumb, the module's index doubling as its list). With the parents in the trail, the `<h1>` says what the page is: a History page is "Team History" (not "<name> — History"). Where the trail is built depends on who renders the page's root:
+
+| Page shape                                                                     | Where the trail goes                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Content component owns `Saratoga.Root` (detail pages)                          | The content component renders `<Saratoga.Breadcrumbs items={[…]} />` first inside `Saratoga.Root`, built from the data it reads (a record's name on its History page).                                                                                                          |
+| List component owns `Saratoga.Root`, `page.tsx` knows the trail                | A top-level list has none. Otherwise the list takes `breadcrumbs?: SaratogaBreadcrumb[]` and renders `{breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}`; `page.tsx` passes the static trail. A list that reads the record its trail names builds the trail itself. |
+| History page (`ObjectHistory`)                                                 | Pass `breadcrumbs` to `ObjectHistory`, ending with the record itself.                                                                                                                                                                                                           |
+| `Glorious` matrix                                                              | `<Glorious.Breadcrumbs items={…} />` first inside `Glorious.Header`, before `Glorious.Title`, in every branch that renders a header. No `Std.ScrollContainer`: Glorious is full height.                                                                                         |
+| `Hermes` (notes)                                                               | In the detail pane only, from `notesBreadcrumbs()` (`src/components/notes/notes-breadcrumbs.ts`). The list pane and the index route have none. No `Std.ScrollContainer`.                                                                                                        |
+| `Std.IndexPage`                                                                | None. No trail and no on-page logo: the navbar carries the logo, and the sidebar is the way back up.                                                                                                                                                                            |
+| No Saratoga or Glorious header (a bare `Card`)                                 | `<Saratoga.Breadcrumbs items={…} className="mb-2" />` directly above the content, inside `Std.ScrollContainer`.                                                                                                                                                                 |
+| Playground pages                                                               | None.                                                                                                                                                                                                                                                                           |
+| The content needs a `Std.ScrollContainer` `className` that depends on its data | `page.tsx` renders a plain `Std.ScrollContainer`; the content renders its own wrapper for that branch (e.g. `<div className="flex min-h-full flex-col">` in place of `className="flex"`).                                                                                       |
+
+Converting an existing page to this shape, case by case with before/after code, is in [`docs/patterns/detail-page-data-fetching.md` → Page shell](docs/patterns/detail-page-data-fetching.md#page-shell-scrollcontainer-and-the-trail).
+
+For detail pages use `Saratoga.Columns` with `<Saratoga.Column slot="main">` and `slot="secondary"` (2/3 + 1/3 responsive grid). Index pages (nav-list only, no client component) wrap their content in `Std.IndexPage` inside `Std.ScrollContainer`; it renders `title` (a **required** prop) above the links.
 
 `Saratoga.Root` is a fixed `max-w-5xl`; it has no width variants. Constrain narrower content with `className` on a case-by-case basis.
 
 ## Entity Links
 
-Render an entity's name as a link to its detail page with the wrappers in `src/components/entity-links/` (`PersonLink`, `TeamLink`, `TeamMembershipLink`, `UserLink`), not a bare `<Link>` — see [`docs/patterns/entity-link.md`](docs/patterns/entity-link.md) for the prop-typing convention (intersect the entity's `Ref` schema, don't hand-roll the shape) and how to add a new entity type.
+Render an entity's name as a link to its detail page with the wrappers in `src/components/entity-links/` (`PersonLink`, `TeamLink`, `UserLink`), not a bare `<Link>` — see [`docs/patterns/entity-link.md`](docs/patterns/entity-link.md) for the prop-typing convention (intersect the entity's `Ref` schema, don't hand-roll the shape) and how to add a new entity type.
 
 ## Scope roots and modules
 
@@ -274,7 +292,7 @@ The app has four real scope roots, each with its own sidebar and module set: **o
 `src/lib/modules.ts` is the single source of truth for all four — module ids, labels, icons, route segments, and hrefs all come from the `Modules` registry there. Update it when adding a module; don't hardcode module paths elsewhere. A module's UI code lives in `src/modules/<module-id>/` (see [Modules](#modules)).
 
 - A module's route segment can differ from its id — `skill-track` is the id _and_ segment, but don't assume they always match; read `segment` from the registry. The org-scoped `org-admin` and system-scoped `system-admin` modules both use segment `"admin"` — they don't collide because each scope's module lookup is scoped to its own `ModuleScope`
-- An org module can also live in team scope: it keeps its `OrganizationModuleId` and declares a `team` entry (`TeamScopeEntry`: an optional `segment` and `href(teamSlug)`), and is still enabled by its one org settings key. Team-only modules are `TeamModuleDef`s (`scope: "team"`, always on); `team-admin` (`/teams/[slug]/admin`) is the first. Like every team page it writes through the org procedures with the team's ids, not team-scope procedures. `teamModules` is derived from both
+- An org module can also live in team scope: it keeps its `OrganizationModuleId` and declares a `team` entry (`TeamScopeEntry`: an optional `segment` and `href(teamSlug)`), and is still enabled by its one org settings key. Team-only modules are `TeamModuleDef`s (`scope: "team"`, always on); `team-admin` (`/teams/[slug]/admin`) is the first. The org modules with a `team` entry are `skill-track`, `d4h`, `d4h-i3` and `d4h-nag`. Like every team page it writes through the org procedures with the team's ids, not team-scope procedures. `teamModules` is derived from both
 - A component used in both the org and team scopes builds its links with `scopedRoute(ref, { organization, team }, params)` (`src/lib/scoped-routes.ts`), or `useScopedRoute()` (`src/hooks/use-scoped-route.ts`) to bind it to `useCurrentScope()`. Both roots name their param `[slug]`, so both patterns stay typed routes
 - Only org-scoped modules are gated by org settings (`OrganizationSettings.modules`, keyed by `OrganizationModuleId`); `org-admin` is `alwaysOn`, as are all user and system modules
 - Only org modules with an `href` appear in the org nav switcher and dashboard (`orgModules`), which is why `forms` is absent from those

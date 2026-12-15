@@ -410,6 +410,7 @@ describe("userRouter invitations", () => {
         await db.organizationInvitation.create({
             data: {
                 ...base,
+                role: "member,skills-reporter",
                 id: T.naming,
                 email: "naming-caller@example.com",
                 personId: T.namedPerson,
@@ -488,7 +489,8 @@ describe("userRouter invitations", () => {
 
         const result = await user().acceptInvitation({ invitationId: T.pending });
 
-        expect(result).toEqual({ organizationSlug: "invite-org" });
+        // A `member` invitation doesn't let them into the org scope (#528).
+        expect(result).toEqual({ organizationSlug: "invite-org", canOpenOrganization: false });
         expect(acceptInvitationMock).toHaveBeenCalledWith(
             expect.objectContaining({ body: { invitationId: T.pending } }),
         );
@@ -520,7 +522,9 @@ describe("userRouter invitations", () => {
     it("links the invitation's named person onto the new membership", async () => {
         acceptInvitationMock.mockResolvedValueOnce({ member: { id: T.namingMembership } });
 
-        await namingCallerUser().acceptInvitation({ invitationId: T.naming });
+        const result = await namingCallerUser().acceptInvitation({ invitationId: T.naming });
+        // `skills-reporter` has organization view, so they can go straight into the org.
+        expect(result.canOpenOrganization).toBe(true);
 
         const membership = await db.organizationUser.findFirst({
             where: { id: T.namingMembership },
@@ -671,13 +675,19 @@ describe("userRouter.acceptInvitation team access", () => {
     }
 
     it("creates no grant for an invitation without a team", async () => {
-        await expect(accept(T.noTeam)).resolves.toEqual({ organizationSlug: "team-org" });
+        await expect(accept(T.noTeam)).resolves.toEqual({
+            organizationSlug: "team-org",
+            canOpenOrganization: false,
+        });
 
         expect(await db.teamUser.findMany({ where: { userId: T.caller } })).toHaveLength(0);
     });
 
     it("grants access to the invitation's Active team and logs it", async () => {
-        await expect(accept(T.toActive)).resolves.toEqual({ organizationSlug: "team-org" });
+        await expect(accept(T.toActive)).resolves.toEqual({
+            organizationSlug: "team-org",
+            canOpenOrganization: false,
+        });
 
         const grant = await db.teamUser.findUnique({
             where: { teamId_userId: { teamId: T.activeTeam, userId: T.caller } },
@@ -696,7 +706,10 @@ describe("userRouter.acceptInvitation team access", () => {
     });
 
     it("skips the grant for an archived team and still accepts", async () => {
-        await expect(accept(T.toArchived)).resolves.toEqual({ organizationSlug: "team-org" });
+        await expect(accept(T.toArchived)).resolves.toEqual({
+            organizationSlug: "team-org",
+            canOpenOrganization: false,
+        });
 
         expect(
             await db.teamUser.findUnique({
@@ -709,7 +722,10 @@ describe("userRouter.acceptInvitation team access", () => {
         vi.spyOn(db.teamUser, "findUnique").mockRejectedValueOnce(new Error("boom"));
         const errorSpy = vi.spyOn(console, "error").mockImplementationOnce(() => {});
 
-        await expect(accept(T.toThrowing)).resolves.toEqual({ organizationSlug: "team-org" });
+        await expect(accept(T.toThrowing)).resolves.toEqual({
+            organizationSlug: "team-org",
+            canOpenOrganization: false,
+        });
 
         expect(errorSpy).toHaveBeenCalledWith(
             expect.stringContaining(`Team(${T.throwingTeam})`),

@@ -5,93 +5,27 @@
 "use client";
 
 import { notFound } from "next/navigation";
-import { useState, type ReactNode } from "react";
 import * as R from "remeda";
 
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 
+import { Ranger } from "@/components/blocks/ranger";
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
 import { D4HEquipmentBrandLink } from "@/components/entity-links/d4h-equipment-brand-link";
 import { D4HEquipmentItemLink } from "@/components/entity-links/d4h-equipment-item-link";
 import { D4HEquipmentModelLink } from "@/components/entity-links/d4h-equipment-model-link";
 import { D4HEquipmentTypeLink } from "@/components/entity-links/d4h-equipment-type-link";
 import { D4HMemberLink } from "@/components/entity-links/d4h-member-link";
-import { DropdownMenuTriggerIcon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import {
-    DropdownMenu,
-    DropdownMenuCheckboxItem,
-    DropdownMenuContent,
-    DropdownMenuGroup,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Empty, EmptyDescription } from "@/components/ui/empty";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHeadCell,
-    TableHeader,
-    TablePanel,
-    TableRow,
-} from "@/components/ui/table";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
+import { useTeamSlug } from "@/hooks/use-team";
+import { bestQuality, checkItemQuality, qualityRulesForTemplate } from "@/lib/i3-item-quality";
 import { route } from "@/lib/routes";
 import { D4HEquipmentStatus } from "@/lib/schemas/d4h/equipment-item";
 import { D4HI3Module_ItemQuality_Badge } from "@/modules/d4h-i3/components/item-quality-badge";
 import { D4HI3Module_ReturnedBadge } from "@/modules/d4h-i3/components/returned-badge";
-import {
-    bestQuality,
-    checkItemQuality,
-    qualityRulesForTemplate,
-} from "@/modules/d4h-i3/lib/item-quality";
-import { trpc, type RouterOutput } from "@/trpc/client";
-
-/** The optional columns, in the order the Show Columns menu lists them. */
-const OPTIONAL_COLUMNS = [
-    { key: "brand", label: "Brand" },
-    { key: "model", label: "Model" },
-    { key: "serial", label: "Serial Number" },
-    { key: "expiry", label: "Expiry Date" },
-    { key: "notes", label: "Notes" },
-    { key: "status", label: "D4H Status" },
-] as const;
-
-type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["key"];
-
-type IssuedItem = RouterOutput["d4hApi"]["listTeamIssuedEquipment"][number];
-
-function optionalCell(
-    item: IssuedItem,
-    column: OptionalColumn,
-    formatDate: (date: string) => string,
-): ReactNode {
-    switch (column) {
-        case "brand": {
-            const { brand } = item;
-            if (brand.id == null || !brand.title) return brand.title || "—";
-            return <D4HEquipmentBrandLink brand={{ id: brand.id, title: brand.title }} />;
-        }
-        case "model": {
-            const { model } = item;
-            if (model?.id == null || !model.title) return model?.title || "—";
-            return <D4HEquipmentModelLink model={{ id: model.id, title: model.title }} />;
-        }
-        case "serial":
-            return item.serial;
-        case "expiry":
-            return item.dateExpires ? formatDate(item.dateExpires) : null;
-        case "notes":
-            return item.notes;
-        case "status":
-            return D4HEquipmentStatus.label(item.status);
-    }
-}
+import { trpc } from "@/trpc/client";
 
 /** "3 incomplete · 2 don't match", or a pass line when nothing is flagged. */
 function qualitySummary(incompleteCount: number, mismatchCount: number): string {
@@ -105,10 +39,10 @@ function qualitySummary(incompleteCount: number, mismatchCount: number): string 
 }
 
 /**
- * The items of one equipment type issued to one D4H team's members, one row per item sorted by
- * holder, with a Returned badge on items waiting for their Retire task to be applied. For a user
- * who can read I3 templates, items are also judged against the type's Active templates: a Check
- * column flags incomplete and non-matching records, with a count and an "only flagged" filter.
+ * The items of one equipment type issued to the members of a team's linked D4H team, one row per
+ * item sorted by holder, with a Returned badge on items waiting for their Retire task to be
+ * applied. For a user who can read I3 templates, items are also judged against the type's Active
+ * templates: a Check column flags incomplete and non-matching records, with a count and a Flagged tab.
  */
 export function D4HI3Module_IssuedType_Content({
     teamId,
@@ -118,17 +52,8 @@ export function D4HI3Module_IssuedType_Content({
     typeId: number;
 }) {
     const organization = useOrganization();
-    const { slug } = organization;
+    const teamSlug = useTeamSlug();
     const { formatDate } = usePreferences();
-
-    const [showColumns, setShowColumns] = useState<Record<OptionalColumn, boolean>>({
-        brand: true,
-        model: true,
-        serial: false,
-        expiry: false,
-        notes: false,
-        status: true,
-    });
 
     const { data: teams } = useSuspenseQuery(
         trpc.d4hApi.listAccessibleTeams.queryOptions({ organizationId: organization.id }),
@@ -170,11 +95,10 @@ export function D4HI3Module_IssuedType_Content({
         : [];
     const hasRules = rules.length > 0;
 
-    const [onlyFlagged, setOnlyFlagged] = useState(false);
-
     const rows = R.pipe(
         items.filter((item) => item.kind.id === typeId),
         R.map((item) => ({
+            id: item.id,
             item,
             holderName: item.holder.name ?? `Member #${item.holder.id}`,
             // Any one of the type's templates may be how the item was issued, so it takes the
@@ -193,156 +117,152 @@ export function D4HI3Module_IssuedType_Content({
     const judgedCount = rows.filter((row) => row.quality !== null).length;
     const incompleteCount = rows.filter((row) => row.quality?.state === "incomplete").length;
     const mismatchCount = rows.filter((row) => row.quality?.state === "mismatch").length;
-    const filterFlagged = hasRules && onlyFlagged;
-    const visibleRows = filterFlagged
-        ? rows.filter((row) => row.quality !== null && row.quality.state !== "ok")
-        : rows;
-
-    const visibleColumns = OPTIONAL_COLUMNS.filter((column) => showColumns[column.key]);
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
-                    { label: "D4H I3", href: route("/orgs/[slug]/d4h-i3", { slug }) },
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                items={[
                     {
                         label: "Issued Types",
-                        href: route("/orgs/[slug]/d4h-i3/issued-types", { slug }),
+                        href: route("/teams/[slug]/d4h-i3/issued-types", { slug: teamSlug }),
                     },
-                    {
-                        label: team.title,
-                        href: route("/orgs/[slug]/d4h-i3/teams/[d4h_team_id]/issued-types", {
-                            slug,
-                            d4h_team_id: String(teamId),
-                        }),
-                    },
-                    { label: kind.title },
                 ]}
             />
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>{kind.title}</Saratoga.Title>
-                        <Saratoga.Actions>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" size="icon" aria-label="Actions">
-                                        <DropdownMenuTriggerIcon />
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent size="sm" align="end">
-                                    <DropdownMenuGroup>
-                                        <DropdownMenuLabel>Show Columns</DropdownMenuLabel>
-                                        {OPTIONAL_COLUMNS.map((column) => (
-                                            <DropdownMenuCheckboxItem
-                                                key={column.key}
-                                                checked={showColumns[column.key]}
-                                                onCheckedChange={(checked) =>
-                                                    setShowColumns((prev) => ({
-                                                        ...prev,
-                                                        [column.key]: checked,
-                                                    }))
-                                                }
-                                            >
-                                                {column.label}
-                                            </DropdownMenuCheckboxItem>
-                                        ))}
-                                    </DropdownMenuGroup>
-                                    {hasRules && (
-                                        <>
-                                            <DropdownMenuSeparator />
-                                            <DropdownMenuGroup>
-                                                <DropdownMenuCheckboxItem
-                                                    checked={onlyFlagged}
-                                                    onCheckedChange={setOnlyFlagged}
-                                                >
-                                                    Only show flagged items
-                                                </DropdownMenuCheckboxItem>
-                                            </DropdownMenuGroup>
-                                        </>
-                                    )}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </Saratoga.Actions>
-                    </Saratoga.Header>
-                    <p className="text-muted-foreground text-sm">
-                        D4H Type: <D4HEquipmentTypeLink type={kind} />
-                    </p>
-                    {hasRules && judgedCount > 0 && (
-                        <p className="text-sm">{qualitySummary(incompleteCount, mismatchCount)}</p>
-                    )}
-                    {visibleRows.length === 0 ? (
-                        <Empty>
-                            <EmptyDescription>
-                                {filterFlagged && rows.length > 0
-                                    ? "No flagged items."
-                                    : `No ${kind.title} is issued to members of ${team.title}.`}
-                            </EmptyDescription>
-                        </Empty>
-                    ) : (
-                        <TablePanel>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow className="hover:bg-transparent">
-                                        <TableHeadCell>Ref</TableHeadCell>
-                                        <TableHeadCell>Issued To</TableHeadCell>
-                                        {hasRules && <TableHeadCell>Check</TableHeadCell>}
-                                        {visibleColumns.map((column) => (
-                                            <TableHeadCell
-                                                key={column.key}
-                                                className="hidden lg:table-cell"
-                                            >
-                                                {column.label}
-                                            </TableHeadCell>
-                                        ))}
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {visibleRows.map(({ item, quality }) => (
-                                        <TableRow key={item.id}>
-                                            <TableCell>
-                                                <D4HEquipmentItemLink item={item} />
-                                                {returnedIds.has(item.id) && (
-                                                    <>
-                                                        {" "}
-                                                        <D4HI3Module_ReturnedBadge />
-                                                    </>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <D4HMemberLink
-                                                    member={{
-                                                        ...item.holder,
-                                                        owner: { id: teamId },
-                                                    }}
-                                                />
-                                            </TableCell>
-                                            {hasRules && (
-                                                <TableCell>
-                                                    {quality && (
-                                                        <D4HI3Module_ItemQuality_Badge
-                                                            result={quality}
-                                                            item={item}
-                                                        />
-                                                    )}
-                                                </TableCell>
-                                            )}
-                                            {visibleColumns.map((column) => (
-                                                <TableCell
-                                                    key={column.key}
-                                                    className="hidden lg:table-cell"
-                                                >
-                                                    {optionalCell(item, column.key, formatDate)}
-                                                </TableCell>
-                                            ))}
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </TablePanel>
-                    )}
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+            <Saratoga.Header>
+                <Saratoga.Title>{kind.title}</Saratoga.Title>
+            </Saratoga.Header>
+            <p className="text-muted-foreground text-sm">
+                D4H Type: <D4HEquipmentTypeLink type={kind} />
+            </p>
+            {hasRules && judgedCount > 0 && (
+                <p className="text-sm">{qualitySummary(incompleteCount, mismatchCount)}</p>
+            )}
+            <Ranger.List
+                id="issued-type-items"
+                noun="issued items"
+                records={rows}
+                emptyMessage={`No ${kind.title} is issued to members.`}
+                tabs={
+                    hasRules
+                        ? [
+                              {
+                                  value: "all",
+                                  label: "All",
+                                  noun: "issued items",
+                                  filter: () => true,
+                              },
+                              {
+                                  value: "flagged",
+                                  label: "Flagged",
+                                  noun: "flagged items",
+                                  filter: ({ quality }) =>
+                                      quality !== null && quality.state !== "ok",
+                              },
+                          ]
+                        : undefined
+                }
+                columns={[
+                    {
+                        id: "ref",
+                        header: "Ref",
+                        cell: ({ item }) => (
+                            <span className="whitespace-normal">
+                                <D4HEquipmentItemLink item={item} />
+                                {returnedIds.has(item.id) && (
+                                    <>
+                                        {" "}
+                                        <D4HI3Module_ReturnedBadge />
+                                    </>
+                                )}
+                            </span>
+                        ),
+                        search: ({ item }) => item.ref,
+                        width: 1.5,
+                    },
+                    {
+                        id: "holder",
+                        header: "Issued To",
+                        cell: ({ item }) => (
+                            <D4HMemberLink member={{ ...item.holder, owner: { id: teamId } }} />
+                        ),
+                        search: ({ holderName }) => holderName,
+                        stacked: true,
+                        width: 1.5,
+                    },
+                    ...(hasRules
+                        ? [
+                              {
+                                  id: "check",
+                                  header: "Check",
+                                  cell: ({ item, quality }: (typeof rows)[number]) =>
+                                      quality && (
+                                          <D4HI3Module_ItemQuality_Badge
+                                              result={quality}
+                                              item={item}
+                                          />
+                                      ),
+                                  stacked: true,
+                                  width: 1.5,
+                              },
+                          ]
+                        : []),
+                    {
+                        id: "brand",
+                        header: "Brand",
+                        cell: ({ item: { brand } }) =>
+                            brand.id == null || !brand.title ? (
+                                brand.title || "—"
+                            ) : (
+                                <D4HEquipmentBrandLink
+                                    brand={{ id: brand.id, title: brand.title }}
+                                />
+                            ),
+                        search: ({ item }) => item.brand.title,
+                        optional: "shown",
+                    },
+                    {
+                        id: "model",
+                        header: "Model",
+                        cell: ({ item: { model } }) =>
+                            model?.id == null || !model.title ? (
+                                model?.title || "—"
+                            ) : (
+                                <D4HEquipmentModelLink
+                                    model={{ id: model.id, title: model.title }}
+                                />
+                            ),
+                        search: ({ item }) => item.model?.title,
+                        optional: "shown",
+                    },
+                    {
+                        id: "serial",
+                        header: "Serial Number",
+                        cell: ({ item }) => item.serial,
+                        search: ({ item }) => item.serial,
+                        optional: "hidden",
+                        width: 1.25,
+                    },
+                    {
+                        id: "expiry",
+                        header: "Expiry Date",
+                        cell: ({ item }) => item.dateExpires && formatDate(item.dateExpires),
+                        optional: "hidden",
+                    },
+                    {
+                        id: "notes",
+                        header: "Notes",
+                        cell: ({ item }) => <span className="whitespace-normal">{item.notes}</span>,
+                        width: 2,
+                        optional: "hidden",
+                    },
+                    {
+                        id: "status",
+                        header: "D4H Status",
+                        cell: ({ item }) => D4HEquipmentStatus.label(item.status),
+                        optional: "shown",
+                    },
+                ]}
+            />
+        </Saratoga.Root>
     );
 }

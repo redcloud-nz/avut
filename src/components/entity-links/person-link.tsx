@@ -6,17 +6,24 @@
 "use client";
 
 import { useOrganization } from "@/hooks/use-organization";
+import { canOpenOrganizationScope } from "@/lib/permissions";
 import { route } from "@/lib/routes";
-import { PersonData, PersonRef } from "@/lib/schemas/person";
+import { PersonRef } from "@/lib/schemas/person";
 
 import { EntityLink } from "./entity-link";
 
 export type PersonLinkProps = {
-    person: PersonRef & Partial<Pick<PersonData, "email">>;
+    person: PersonRef;
 };
 
+/**
+ * The person's name, linked to its org admin page. Plain text for a caller who can't open the org
+ * scope (team-only roles, #528), since the link would 404 for them.
+ */
 export function PersonLink({ person }: PersonLinkProps) {
-    const organization = useOrganization();
+    const { roles, ...organization } = useOrganization();
+
+    if (!canOpenOrganizationScope(roles)) return <>{person.name}</>;
 
     return (
         <EntityLink
@@ -25,9 +32,6 @@ export function PersonLink({ person }: PersonLinkProps) {
                 person_id: person.id,
             })}
             title={person.name}
-            type="Person"
-        >
-            {person.email && <span className="text-muted-foreground">{person.email}</span>}
-        </EntityLink>
+        />
     );
 }

@@ -7,8 +7,7 @@
 
 import { AVUTLogo } from "@/components/art/avut-logo";
 import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
-import { route } from "@/lib/routes";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { SkillPackageBuilder_Packages_List } from "@/modules/skill-package-builder/components/packages-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
@@ -27,16 +26,7 @@ export default async function SkillPackageBuilder_Index_Page(
 
     return (
         <HydrateClient>
-            <>
-                <Std.Navbar
-                    breadcrumbs={[
-                        {
-                            label: "Skill Package Builder",
-                            href: route("/orgs/[slug]/skill-package-builder", { slug }),
-                        },
-                    ]}
-                    actions={<HelpButton id="skill-package-builder" />}
-                />
+            <DrilldownTransition>
                 <Std.ScrollContainer>
                     <div className="flex flex-col items-center my-4 gap-4">
                         <AVUTLogo />
@@ -44,7 +34,7 @@ export default async function SkillPackageBuilder_Index_Page(
                     </div>
                     <SkillPackageBuilder_Packages_List organization={organization} />
                 </Std.ScrollContainer>
-            </>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

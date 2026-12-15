@@ -6,6 +6,8 @@
 
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 
+import { useQuery } from "@tanstack/react-query";
+
 import { D4HEquipmentCategoryLink } from "@/components/entity-links/d4h-equipment-category-link";
 import { D4HEquipmentTypeLink } from "@/components/entity-links/d4h-equipment-type-link";
 import { I3TemplateLink } from "@/components/entity-links/i3-template-link";
@@ -24,10 +26,15 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { useCurrentScope } from "@/hooks/use-current-scope";
 import { useHasPermission } from "@/hooks/use-has-permission";
+import { useOrganization } from "@/hooks/use-organization";
 import type { Permissions } from "@/lib/permissions";
+import { D4HEquipmentCategory } from "@/lib/schemas/d4h/equipment-category";
+import { D4HEquipmentKind } from "@/lib/schemas/d4h/equipment-kind";
 import { I3Bundle, I3BundleLine } from "@/lib/schemas/i3-bundle";
 import { cn } from "@/lib/utils";
+import { trpc } from "@/trpc/client";
 
 import { D4HI3Module_AddBundleTemplates_Dialog } from "./add-bundle-templates";
 import { D4HI3Module_RemoveBundleTemplate_Dialog } from "./remove-bundle-template";
@@ -37,16 +44,36 @@ const UPDATE_PERMISSION = { i3Bundle: ["update"] } as const satisfies Permission
 /**
  * A bundle's lines, one row each with its category in the first column. `lines` arrive sorted by
  * category title, category id, then template name, with lines that have no D4H type last.
+ * `readOnly` (team scope) leaves out every control.
  */
 export function D4HI3Module_Bundle_Lines({
     bundle,
     lines,
+    readOnly = false,
 }: {
     bundle: I3Bundle;
     lines: I3BundleLine[];
+    readOnly?: boolean;
 }) {
+    const organization = useOrganization();
     const canUpdate = useHasPermission(UPDATE_PERMISSION);
-    const editable = bundle.status !== "Deleted" && canUpdate;
+    const editable = !readOnly && bundle.status !== "Deleted" && canUpdate;
+
+    // Only team scope needs the owners: the links drop a record another D4H team owns. Not
+    // suspending, so a D4H failure (or no token) leaves them out rather than blanking the lines.
+    const ownerQueryOpts = { enabled: useCurrentScope()?.scope === "team" };
+    const { data: categories } = useQuery(
+        trpc.d4hApi.listEquipmentCategories.queryOptions(
+            { organizationId: organization.id },
+            ownerQueryOpts,
+        ),
+    );
+    const { data: kinds } = useQuery(
+        trpc.d4hApi.listEquipmentKinds.queryOptions(
+            { organizationId: organization.id },
+            ownerQueryOpts,
+        ),
+    );
 
     const [action, setAction] = useQueryState(
         "action",
@@ -110,6 +137,15 @@ export function D4HI3Module_Bundle_Lines({
                                 <BundleLineRow
                                     key={line.template.id}
                                     line={line}
+                                    categoryOwner={
+                                        categories?.find(
+                                            (c) => c.id === line.template.d4h?.categoryId,
+                                        )?.owner
+                                    }
+                                    kindOwner={
+                                        kinds?.find((k) => k.id === line.template.d4h?.kindId)
+                                            ?.owner
+                                    }
                                     editable={editable}
                                     onRemove={() => openRemove(line.template.id)}
                                 />
@@ -134,10 +170,14 @@ export function D4HI3Module_Bundle_Lines({
 
 function BundleLineRow({
     line,
+    categoryOwner,
+    kindOwner,
     editable,
     onRemove,
 }: {
     line: I3BundleLine;
+    categoryOwner: D4HEquipmentCategory["owner"] | undefined;
+    kindOwner: D4HEquipmentKind["owner"] | undefined;
     editable: boolean;
     onRemove: () => void;
 }) {
@@ -153,6 +193,7 @@ function BundleLineRow({
                         category={{
                             id: template.d4h.categoryId,
                             title: template.d4h.categoryTitle,
+                            owner: categoryOwner,
                         }}
                     />
                 ) : (
@@ -169,7 +210,11 @@ function BundleLineRow({
             <TableCell className={cn((deleted || noType) && "opacity-60")}>
                 {template.d4h ? (
                     <D4HEquipmentTypeLink
-                        type={{ id: template.d4h.kindId, title: template.d4h.kindTitle }}
+                        type={{
+                            id: template.d4h.kindId,
+                            title: template.d4h.kindTitle,
+                            owner: kindOwner,
+                        }}
                     />
                 ) : (
                     "—"

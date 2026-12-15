@@ -14,6 +14,7 @@
 import { ChevronDownIcon } from "lucide-react";
 import { ComponentProps, ReactNode, useState } from "react";
 
+import { Saratoga, type SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { cn } from "@/lib/utils";
 
 function GloriousRoot({ children, className, ...props }: ComponentProps<"main">) {
@@ -30,7 +31,8 @@ function GloriousRoot({ children, className, ...props }: ComponentProps<"main">)
 
 /**
  * Grid header, laid out like the shadcn `CardHeader`: title and subtitle stack in
- * column 1, `GloriousActions` pins to column 2 spanning both rows so it stays beside
+ * column 1 (each pins itself there, so a trail before the title can't push it into column 2
+ * when there are no actions), `GloriousActions` pins to column 2 spanning both rows so it stays beside
  * the title at every width instead of wrapping. Title/Subtitle/Actions must be direct
  * children (no wrapper element) for the grid placement to work.
  */
@@ -49,11 +51,26 @@ function GloriousHeader({ children, className, ...props }: ComponentProps<"heade
     );
 }
 
+/**
+ * The page's breadcrumb trail (ancestors only), the same component as `Saratoga.Breadcrumbs`.
+ * Place it inside `Glorious.Header`, before `Glorious.Title`: it takes the first row of the
+ * title column, beside `Glorious.Actions`.
+ */
+function GloriousBreadcrumbs({
+    items,
+    className,
+}: {
+    items: SaratogaBreadcrumb[];
+    className?: string;
+}) {
+    return <Saratoga.Breadcrumbs items={items} className={cn("col-start-1", className)} />;
+}
+
 function GloriousTitle({ children, className, ...props }: ComponentProps<"h1">) {
     return (
         <h1
             data-component="GloriousTitle"
-            className={cn("text-lg font-semibold", className)}
+            className={cn("col-start-1 text-lg font-semibold", className)}
             {...props}
         >
             {children}
@@ -68,7 +85,7 @@ function GloriousSubtitle({ children, className, ...props }: ComponentProps<"div
     return (
         <div
             data-component="GloriousSubtitle"
-            className={cn("text-sm text-muted-foreground", className)}
+            className={cn("col-start-1 text-sm text-muted-foreground", className)}
             {...props}
         >
             {children}
@@ -187,6 +204,7 @@ function GloriousGroupSection({
 export const Glorious = {
     Root: GloriousRoot,
     Header: GloriousHeader,
+    Breadcrumbs: GloriousBreadcrumbs,
     Title: GloriousTitle,
     Subtitle: GloriousSubtitle,
     Actions: GloriousActions,

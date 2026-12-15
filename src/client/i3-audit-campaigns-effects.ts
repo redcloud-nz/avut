@@ -1,0 +1,194 @@
+/*
+ *  Copyright (c) 2026 A.V.U.T. Project.
+ *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
+ */
+
+import type { QueryClient } from "@tanstack/react-query";
+
+import { workingCopyQuery } from "@/client/i3-audit-answers";
+import type { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
+import { trpc, type RouterInput } from "@/trpc/client";
+import { createEffects, invalidate, write } from "@/trpc/mutation-effector";
+
+/**
+ * The list's counts, the campaign's members, and who's left to add, after a member change. Who's
+ * left to add is a D4H read, so it's only marked stale: the add dialog closes on success, and its
+ * picker reads afresh when next opened, rather than D4H being read again as it closes.
+ */
+function campaignChanged(organizationId: string, campaignId: I3AuditCampaignId) {
+    return [
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        invalidate(
+            trpc.i3AuditCampaigns.listAddableMembers.queryFilter({ organizationId, campaignId }),
+            { refetch: false },
+        ),
+    ];
+}
+
+/**
+ * A member was withdrawn or removed, or perhaps re-added: whether an officer can fill in their form
+ * changes, whether their audit's fixes can be applied, and whether the campaign's differences
+ * include them.
+ */
+function memberAuditsChanged(organizationId: string, campaignId: I3AuditCampaignId) {
+    return [
+        invalidate(trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId })),
+        invalidate(trpc.i3Audits.getAudit.queryFilter({ organizationId })),
+        invalidate(
+            trpc.i3Audits.listCampaignDifferences.queryFilter({ organizationId, campaignId }),
+        ),
+    ];
+}
+
+/**
+ * The campaign's name or status changed: its forms and audits carry both, and their fixes follow
+ * its status.
+ */
+function campaignAuditsChanged(organizationId: string) {
+    return [
+        invalidate(trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId })),
+        invalidate(trpc.i3Audits.getAudit.queryFilter({ organizationId })),
+        invalidate(trpc.i3Audits.listAudits.queryFilter({ organizationId })),
+    ];
+}
+
+/**
+ * An officer took or saved a member's form. Only the campaign page's member dialog reads its
+ * answers, and it isn't open then: they're marked stale, and read afresh when it next opens.
+ */
+function requestAnswersChanged(organizationId: string, requestId: string) {
+    return invalidate(
+        trpc.i3AuditCampaigns.getRequestAnswers.queryFilter({ organizationId, requestId }),
+        { refetch: false },
+    );
+}
+
+/**
+ * Cache effects for `i3AuditCampaigns` router mutations, keyed by procedure name.
+ *
+ * Passed as `meta.effects` on the corresponding `useMutation` call — see `useMutationEffector`.
+ */
+export const i3AuditCampaignsEffects = createEffects<"i3AuditCampaigns">()({
+    addMembers: ({ organizationId }, { campaignId }) => [
+        ...campaignChanged(organizationId, campaignId),
+        ...memberAuditsChanged(organizationId, campaignId),
+    ],
+    // Leaves the default (Active) list; the page shows its new status.
+    archiveCampaign: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        ...campaignAuditsChanged(organizationId),
+    ],
+    // The returned form is all of `getRequestForm`, and the officer starts from its answers. The
+    // member's status changes, and who's changing their audit.
+    claimRequest: ({ organizationId, requestId }, form) => [
+        write(trpc.i3AuditCampaigns.getRequestForm.queryKey({ organizationId, requestId }), form),
+        write(workingCopyQuery(form.officer?.id, requestId).queryKey, null),
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(
+            trpc.i3AuditCampaigns.getCampaign.queryFilter({
+                organizationId,
+                campaignId: form.campaign.id,
+            }),
+        ),
+        requestAnswersChanged(organizationId, requestId),
+        invalidate(trpc.i3Audits.getAudit.queryFilter({ organizationId })),
+    ],
+    // The new campaign joins the list. Its page isn't cached yet, but any entry for it is refetched.
+    createCampaign: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+    ],
+    // Gone from the list, and into the Rubbish bin; its page navigates away (`meta.navigates`). One
+    // with audits can't be deleted.
+    deleteCampaign: ({ organizationId }, { campaignId }) => [
+        ...campaignChanged(organizationId, campaignId),
+        invalidate(trpc.trash.listTrash.queryFilter({ organizationId })),
+    ],
+    // The member's request is deleted, or they're withdrawn: their link dies and they become
+    // re-addable.
+    removeRequest: ({ organizationId }, { campaignId }) => [
+        ...campaignChanged(organizationId, campaignId),
+        ...memberAuditsChanged(organizationId, campaignId),
+    ],
+    // The request's delivery changes, and with it the campaign's counts.
+    // Whether a member can still change their answers depends on their link.
+    resendRequest: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        invalidate(trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId })),
+        invalidate(trpc.i3Audits.getAudit.pathFilter()),
+    ],
+    restoreCampaign: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        ...campaignAuditsChanged(organizationId),
+    ],
+    // The form being filled in doesn't read its answers back (`useWorkingCopy`).
+    saveRequestForm: ({ organizationId, requestId }) => [
+        invalidate(
+            trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId, requestId }),
+            { refetch: false },
+        ),
+        requestAnswersChanged(organizationId, requestId),
+    ],
+    // The delivery of every member sent theirs changes, and with it the campaign's counts and
+    // whether their form has a live link.
+    sendCampaign: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        invalidate(trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId })),
+    ],
+    // A new audit, or new answers to one: everything that reads the campaign's answers. The form is
+    // written too: its page navigates away (`meta.navigates`), and a return mustn't find the Draft.
+    submitRequestForm: ({ organizationId, requestId }, { auditId, campaignId }) => [
+        write(
+            trpc.i3AuditCampaigns.getRequestForm.queryKey({ organizationId, requestId }),
+            (old) =>
+                old && {
+                    ...old,
+                    formStatus: "Submitted",
+                    audit: { id: auditId, auditor: "Officer" as const },
+                },
+        ),
+        invalidate(trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId, requestId })),
+        invalidate(
+            trpc.i3AuditCampaigns.getRequestAnswers.queryFilter({ organizationId, requestId }),
+        ),
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        invalidate(
+            trpc.i3AuditCampaigns.getNeedsReport.queryFilter({ organizationId, campaignId }),
+        ),
+        invalidate(trpc.i3Audits.getAudit.queryFilter({ organizationId })),
+        invalidate(trpc.i3Audits.listAudits.queryFilter({ organizationId })),
+        invalidate(trpc.i3Audits.listAuditDifferences.queryFilter({ organizationId })),
+        invalidate(
+            trpc.i3Audits.listCampaignDifferences.queryFilter({ organizationId, campaignId }),
+        ),
+    ],
+    // Its name shows on its own pages, the list, its audits and its members' forms.
+    updateCampaign: ({ organizationId }, { campaignId }) => [
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.getCampaign.queryFilter({ organizationId, campaignId })),
+        ...campaignAuditsChanged(organizationId),
+    ],
+});
+
+/**
+ * After a save or submit was refused: read the form as it is now, even if the officer has left its
+ * page. Resolves with what's cached then, which is the old form if the read failed.
+ */
+export async function refetchRequestForm(
+    client: QueryClient,
+    { organizationId, requestId }: RouterInput["i3AuditCampaigns"]["getRequestForm"],
+) {
+    await client.invalidateQueries({
+        ...trpc.i3AuditCampaigns.getRequestForm.queryFilter({ organizationId, requestId }),
+        refetchType: "all",
+    });
+    return client.getQueryData(
+        trpc.i3AuditCampaigns.getRequestForm.queryKey({ organizationId, requestId }),
+    );
+}

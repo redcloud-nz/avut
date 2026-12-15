@@ -12,6 +12,7 @@ import * as R from "remeda";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Glorious } from "@/components/blocks/glorious";
+import type { SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { DropdownMenuTriggerIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,8 +54,14 @@ const headCell =
 
 export function SkillTrack_SkillCoverageReport({
     syntheticChecksEnabled,
+    breadcrumbs,
+    team,
 }: {
     syntheticChecksEnabled: boolean;
+    /** The page's ancestors, shown above the title. */
+    breadcrumbs?: SaratogaBreadcrumb[];
+    /** Fix the report to this team (team scope): the skill dialog offers no team filter. */
+    team?: { id: TeamId; name: string };
 }) {
     const [skillParam] = useQueryState("skill");
     const parsedSkillId = skillParam ? SkillId.schema.safeParse(skillParam) : undefined;
@@ -65,9 +72,14 @@ export function SkillTrack_SkillCoverageReport({
         return (
             <Glorious.Root className="mx-auto w-full max-w-4xl">
                 <Glorious.Header>
+                    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
                     <Glorious.Title>Skill Coverage Report</Glorious.Title>
                     <Glorious.Actions>
-                        <SkillTrack_SkillScopeDialog forceOpen label="Select a skill" />
+                        <SkillTrack_SkillScopeDialog
+                            forceOpen
+                            label="Select a skill"
+                            hideTeamSelect={!!team}
+                        />
                     </Glorious.Actions>
                 </Glorious.Header>
                 <Empty>
@@ -79,23 +91,39 @@ export function SkillTrack_SkillCoverageReport({
         );
     }
 
+    if (team) {
+        return (
+            <SkillCoverageReportView
+                skillId={parsedSkillId.data}
+                teamId={team.id}
+                scopeLabel={team.name}
+                fixedTeam
+                syntheticChecksEnabled={syntheticChecksEnabled}
+                breadcrumbs={breadcrumbs}
+            />
+        );
+    }
+
     return (
-        <SkillCoverageReportView
+        <OrgSkillCoverageReportView
             skillId={parsedSkillId.data}
             syntheticChecksEnabled={syntheticChecksEnabled}
+            breadcrumbs={breadcrumbs}
         />
     );
 }
 
-function SkillCoverageReportView({
+/** Resolves `?team=` (absent = whole organisation) to the scope, labelled from the team list. */
+function OrgSkillCoverageReportView({
     skillId,
     syntheticChecksEnabled,
+    breadcrumbs,
 }: {
     skillId: SkillId;
     syntheticChecksEnabled: boolean;
+    breadcrumbs?: SaratogaBreadcrumb[];
 }) {
     const organization = useOrganization();
-    const { formatDate } = usePreferences();
 
     const [teamParam] = useQueryState("team");
 
@@ -105,6 +133,42 @@ function SkillCoverageReportView({
     const { data: teams } = useSuspenseQuery(
         trpc.teams.listTeams.queryOptions({ organizationId: organization.id }),
     );
+
+    const scopeLabel = teamId
+        ? (teams.find((team) => team.id === teamId)?.name ?? "Team")
+        : "Whole Organization";
+
+    return (
+        <SkillCoverageReportView
+            skillId={skillId}
+            teamId={teamId}
+            scopeLabel={scopeLabel}
+            fixedTeam={false}
+            syntheticChecksEnabled={syntheticChecksEnabled}
+            breadcrumbs={breadcrumbs}
+        />
+    );
+}
+
+function SkillCoverageReportView({
+    skillId,
+    teamId,
+    scopeLabel,
+    fixedTeam,
+    syntheticChecksEnabled,
+    breadcrumbs,
+}: {
+    skillId: SkillId;
+    /** Absent for the whole organisation. */
+    teamId: TeamId | undefined;
+    scopeLabel: string;
+    /** The page fixes the team, so the skill dialog offers no team filter. */
+    fixedTeam: boolean;
+    syntheticChecksEnabled: boolean;
+    breadcrumbs?: SaratogaBreadcrumb[];
+}) {
+    const organization = useOrganization();
+    const { formatDate } = usePreferences();
 
     const {
         data: { personnel, skills, competencies: recordedCompetencies },
@@ -150,14 +214,11 @@ function SkillCoverageReportView({
 
     const counts = tallyStatuses(rows.map((row) => row.status));
 
-    const scopeLabel = teamId
-        ? (teams.find((team) => team.id === teamId)?.name ?? "Team")
-        : "Whole Organization";
-
     return (
         <ReportCellPopoversProvider isSynthetic={isSynthetic}>
             <Glorious.Root>
                 <Glorious.Header>
+                    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
                     <Glorious.Title>Skill Coverage Report</Glorious.Title>
                     <Glorious.Subtitle>
                         <div>
@@ -175,7 +236,7 @@ function SkillCoverageReportView({
                         )}
                     </Glorious.Subtitle>
                     <Glorious.Actions>
-                        <SkillTrack_SkillScopeDialog compact />
+                        <SkillTrack_SkillScopeDialog compact hideTeamSelect={fixedTeam} />
                         {syntheticActions}
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>

@@ -6,11 +6,9 @@
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
 import { ObjectHistory } from "@/components/history/object-history";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { SkillCheckSessionId } from "@/lib/schemas/skill-check-session";
 import { trpc } from "@/trpc/client";
 
@@ -20,6 +18,7 @@ export function SkillTrack_SessionHistory_Content({
     sessionId: SkillCheckSessionId;
 }) {
     const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
 
     const { data: session } = useSuspenseQuery(
         trpc.skillCheckSessions.getSession.queryOptions({
@@ -31,37 +30,32 @@ export function SkillTrack_SessionHistory_Content({
     const sessionName = session.name || session.id;
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
-                    {
-                        label: "Skill Track",
-                        href: route("/orgs/[slug]/skill-track", { slug: organization.slug }),
-                    },
-                    {
-                        label: "Sessions",
-                        href: route("/orgs/[slug]/skill-track/sessions", {
-                            slug: organization.slug,
-                        }),
-                    },
-                    {
-                        label: sessionName,
-                        href: route("/orgs/[slug]/skill-track/sessions/[session_id]", {
-                            slug: organization.slug,
-                            session_id: sessionId,
-                        }),
-                    },
-                    "History",
-                ]}
-                actions={<HelpButton id="skill-track/session" />}
-            />
-            <Std.ScrollContainer>
-                <ObjectHistory
-                    objectType="SkillCheckSession"
-                    objectId={sessionId}
-                    title={`${sessionName} — History`}
-                />
-            </Std.ScrollContainer>
-        </>
+        <ObjectHistory
+            objectType="SkillCheckSession"
+            objectId={sessionId}
+            title="Session History"
+            breadcrumbs={[
+                {
+                    label: "Skill Check Sessions",
+                    href: scopedRoute(
+                        {
+                            organization: "/orgs/[slug]/skill-track/sessions",
+                            team: "/teams/[slug]/skill-track/sessions",
+                        },
+                        {},
+                    ),
+                },
+                {
+                    label: sessionName,
+                    href: scopedRoute(
+                        {
+                            organization: "/orgs/[slug]/skill-track/sessions/[session_id]",
+                            team: "/teams/[slug]/skill-track/sessions/[session_id]",
+                        },
+                        { session_id: sessionId },
+                    ),
+                },
+            ]}
+        />
     );
 }

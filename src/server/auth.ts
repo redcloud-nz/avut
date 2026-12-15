@@ -254,6 +254,15 @@ export const auth = betterAuth({
                             input: true,
                             required: false,
                         },
+                        // Better Auth has its own `teamId` here, but only in its schema while its
+                        // teams feature is on, and the adapter drops fields outside the schema.
+                        // AVUT's teams are its own `Team`, so declare it: team admin's
+                        // invitations (#614) name the team whose access accepting them grants.
+                        teamId: {
+                            type: "string",
+                            input: true,
+                            required: false,
+                        },
                     },
                 },
             },
@@ -274,15 +283,35 @@ export const auth = betterAuth({
                         err,
                     );
                 }
+                // An invitation from team admin names its team (one id; see
+                // `invitations.createTeamInvitation`). Like the Reply-To, a failed lookup only
+                // costs the email its team line.
+                let team: { name: string } | null = null;
+                if (invitation.teamId && !invitation.teamId.includes(",")) {
+                    try {
+                        team = await prisma.team.findUnique({
+                            where: { id: invitation.teamId, organizationId: organization.id },
+                            select: { name: true },
+                        });
+                    } catch (err) {
+                        console.error(
+                            `Failed to read Team(${invitation.teamId}) for invitation ${invitation.id}; sending it without the team`,
+                            err,
+                        );
+                    }
+                }
                 await sendEmail({
                     from: NoReplyEmailAddress,
                     to: email,
                     replyTo,
-                    subject: `Invitation to join ${organization.name} on AVUT`,
+                    subject: team
+                        ? `Invitation to join ${team.name} (${organization.name}) on AVUT`
+                        : `Invitation to join ${organization.name} on AVUT`,
                     react: OrganizationInviteTemplate({
                         invitation,
                         organization,
                         inviter,
+                        team,
                     }),
                 });
             },

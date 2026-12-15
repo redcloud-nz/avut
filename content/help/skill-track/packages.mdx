@@ -1,15 +1,22 @@
 ---
 title: Packages
 guide: skill-track/packages
+routes:
+  - "/orgs/[slug]/skill-track/packages"
+  - "/teams/[slug]/skill-track/packages"
+  - "/orgs/[slug]/skill-track/packages/[package_id]"
+  - "/teams/[slug]/skill-track/packages/[package_id]"
+  - "/orgs/[slug]/skill-track/packages/[package_id]/groups/[group_id]"
+  - "/teams/[slug]/skill-track/packages/[package_id]/groups/[group_id]"
 keyTerms: ["skill-package", "skill-group", "skill", "catalogue"]
 ---
 
-**Packages** lists the skill packages published by any organisation, in two
-parts. **Subscribed** has the ones your organisation subscribes to.
-**Available** has the rest, and you can search it. If the author withdraws or
-deletes a package you subscribe to, it's marked **Withdrawn**: its skills are
-out of your sessions and reports until it's published again, and you can still
-unsubscribe.
+**Packages** lists the skill packages published by any organisation, on
+two tabs. **Subscribed** has the ones your organisation subscribes to, and
+**Available** has the rest. If the author withdraws or deletes a package you
+subscribe to, it's marked **Withdrawn** or **Deleted**: its skills are out of
+your sessions and reports, and you can still unsubscribe. A withdrawn package
+comes back if it's published again.
 
 Open a package to see its skill groups and skills. A group opens its own page,
 listing its skills, and each skill opens its page. **Required** and **Not
@@ -17,7 +24,8 @@ included by default** are set by the package's author; they don't change
 anything yet.
 
 Only a **Skills Admin** can subscribe or unsubscribe, from the package's page:
-**Subscribe** is a button, and **Unsubscribe** is in the page's menu (⋮).
+**Subscribe** is in the **Subscription** card beside the details, and
+**Unsubscribe** is in the Subscription card's menu (⋮) once you've subscribed.
 
 - Subscribing makes the package's skills available to your sessions and
   reports, while it stays published and isn't archived by its author.

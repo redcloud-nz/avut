@@ -35,6 +35,29 @@ export const invitationsEffects = createEffects<"invitations">()({
               ]
             : []),
     ],
+    // A team invitation also shows in the organization's list. Inviting an existing member grants
+    // access instead, which changes the team's Users list and the grantable users.
+    cancelTeamInvitation: (vars) => teamInvitationEffects(vars),
+    createTeamInvitation: (vars) => [
+        ...teamInvitationEffects(vars),
+        invalidate(
+            trpc.teamUsers.listTeamUsers.queryFilter({
+                organizationId: vars.organizationId,
+                teamId: vars.teamId,
+            }),
+        ),
+        invalidate(
+            trpc.teamUsers.listGrantableUsers.queryFilter({
+                organizationId: vars.organizationId,
+                teamId: vars.teamId,
+            }),
+        ),
+        // Partial key: the granted user's id isn't in `vars`.
+        invalidate(
+            trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
+        ),
+    ],
+    resendTeamInvitation: (vars) => teamInvitationEffects(vars),
     // The new account is signed in on success, so the landing page's `viewer` — and the session
     // itself — have both changed underneath their cached copies.
     signUp: (vars) => [
@@ -42,3 +65,17 @@ export const invitationsEffects = createEffects<"invitations">()({
         invalidate(trpc.user.getSession.queryFilter()),
     ],
 });
+
+function teamInvitationEffects(vars: { organizationId: string; teamId: string }) {
+    return [
+        invalidate(
+            trpc.invitations.listTeamInvitations.queryFilter({
+                organizationId: vars.organizationId,
+                teamId: vars.teamId,
+            }),
+        ),
+        invalidate(
+            trpc.invitations.listInvitations.queryFilter({ organizationId: vars.organizationId }),
+        ),
+    ];
+}

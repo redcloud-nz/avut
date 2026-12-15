@@ -180,7 +180,7 @@ export const d4hAccessTokensRouter = createTrpcRouter({
             z.object({
                 tokenId: ProviderCredentialId.schema,
                 create: z.object({
-                    serverCode: D4HServerCode.schema,
+                    serverCode: D4HServerCode.selectableSchema,
                     label: z.string().trim().min(1),
                     access: ProviderCredentialAccess.schema,
                     token: z.string(),
@@ -245,7 +245,7 @@ export const d4hAccessTokensRouter = createTrpcRouter({
             z.object({
                 tokenId: ProviderCredentialId.schema,
                 create: z.object({
-                    serverCode: D4HServerCode.schema,
+                    serverCode: D4HServerCode.selectableSchema,
                     token: z.string(),
                 }),
             }),

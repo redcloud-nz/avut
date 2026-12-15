@@ -12,6 +12,7 @@ import * as R from "remeda";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Glorious } from "@/components/blocks/glorious";
+import type { SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { DropdownMenuTriggerIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,8 +63,42 @@ const headCell =
 
 export function SkillTrack_TeamCompetencyReport({
     syntheticChecksEnabled,
+    breadcrumbs,
+    team,
 }: {
     syntheticChecksEnabled: boolean;
+    /** The page's ancestors, shown above the title. */
+    breadcrumbs?: SaratogaBreadcrumb[];
+    /** Fix the report to this team (team scope), with no scope picker. */
+    team?: { id: TeamId; name: string };
+}) {
+    if (team) {
+        return (
+            <TeamCompetencyReportView
+                teamId={team.id}
+                scopeLabel={team.name}
+                canChangeScope={false}
+                syntheticChecksEnabled={syntheticChecksEnabled}
+                breadcrumbs={breadcrumbs}
+            />
+        );
+    }
+
+    return (
+        <OrgTeamCompetencyReport
+            syntheticChecksEnabled={syntheticChecksEnabled}
+            breadcrumbs={breadcrumbs}
+        />
+    );
+}
+
+/** The org-scope report, scoped by `?team=` (a team id, or `all`). */
+function OrgTeamCompetencyReport({
+    syntheticChecksEnabled,
+    breadcrumbs,
+}: {
+    syntheticChecksEnabled: boolean;
+    breadcrumbs?: SaratogaBreadcrumb[];
 }) {
     const [team] = useQueryState("team");
 
@@ -73,6 +108,7 @@ export function SkillTrack_TeamCompetencyReport({
         return (
             <Glorious.Root className="mx-auto w-full max-w-4xl">
                 <Glorious.Header>
+                    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
                     <Glorious.Title>Team Competency Report</Glorious.Title>
                     <Glorious.Actions>
                         <SkillTrack_TeamScopeDialog forceOpen label="Select a scope" />
@@ -88,19 +124,23 @@ export function SkillTrack_TeamCompetencyReport({
     }
 
     return (
-        <TeamCompetencyReportView
+        <OrgTeamCompetencyReportView
             teamParam={team}
             syntheticChecksEnabled={syntheticChecksEnabled}
+            breadcrumbs={breadcrumbs}
         />
     );
 }
 
-function TeamCompetencyReportView({
+/** Resolves `?team=` to the report's scope, labelled from the org's team list. */
+function OrgTeamCompetencyReportView({
     teamParam,
     syntheticChecksEnabled,
+    breadcrumbs,
 }: {
     teamParam: string;
     syntheticChecksEnabled: boolean;
+    breadcrumbs?: SaratogaBreadcrumb[];
 }) {
     const organization = useOrganization();
 
@@ -110,6 +150,38 @@ function TeamCompetencyReportView({
     const { data: teams } = useSuspenseQuery(
         trpc.teams.listTeams.queryOptions({ organizationId: organization.id }),
     );
+
+    const scopeLabel = teamId
+        ? (teams.find((team) => team.id === teamId)?.name ?? "Team")
+        : "Whole Organization";
+
+    return (
+        <TeamCompetencyReportView
+            teamId={teamId}
+            scopeLabel={scopeLabel}
+            canChangeScope
+            syntheticChecksEnabled={syntheticChecksEnabled}
+            breadcrumbs={breadcrumbs}
+        />
+    );
+}
+
+function TeamCompetencyReportView({
+    teamId,
+    scopeLabel,
+    canChangeScope,
+    syntheticChecksEnabled,
+    breadcrumbs,
+}: {
+    /** Absent for the whole organisation. */
+    teamId: TeamId | undefined;
+    scopeLabel: string;
+    /** Offer the scope dialog; off when the page fixes the team. */
+    canChangeScope: boolean;
+    syntheticChecksEnabled: boolean;
+    breadcrumbs?: SaratogaBreadcrumb[];
+}) {
+    const organization = useOrganization();
 
     const {
         data: { personnel, skillPackages, skillGroups, skills, competencies: recordedCompetencies },
@@ -184,21 +256,18 @@ function TeamCompetencyReportView({
         ),
     );
 
-    const scopeLabel = teamId
-        ? (teams.find((team) => team.id === teamId)?.name ?? "Team")
-        : "Whole Organization";
-
     return (
         <ReportCellPopoversProvider isSynthetic={isSynthetic}>
             <Glorious.Root>
                 <Glorious.Header>
+                    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
                     <Glorious.Title>Team Competency Report</Glorious.Title>
                     <Glorious.Subtitle>
                         {scopeLabel} ({total} {total === 1 ? "person" : "people"}){" · "}
                         {rows.length} {rows.length === 1 ? "skill" : "skills"}
                     </Glorious.Subtitle>
                     <Glorious.Actions>
-                        <SkillTrack_TeamScopeDialog compact />
+                        {canChangeScope && <SkillTrack_TeamScopeDialog compact />}
                         {syntheticActions}
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -222,8 +291,10 @@ function TeamCompetencyReportView({
                                         <span>Skill Description</span>
                                     </DropdownMenuCheckboxItem>
                                 </DropdownMenuGroup>
-                                <DropdownMenuSeparator className="sm:hidden" />
-                                <SkillTrack_ScopeDialogMenuItem />
+                                {(canChangeScope || syntheticOpenMenuItem) && (
+                                    <DropdownMenuSeparator className="sm:hidden" />
+                                )}
+                                {canChangeScope && <SkillTrack_ScopeDialogMenuItem />}
                                 {syntheticOpenMenuItem}
                                 <DropdownMenuSeparator />
                                 <DropdownMenuGroup>{syntheticMenuItem}</DropdownMenuGroup>

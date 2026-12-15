@@ -5,25 +5,20 @@
 
 "use client";
 
-import Link from "next/link";
 import { parseAsBoolean, parseAsStringLiteral, useQueryState } from "nuqs";
 import { toast } from "sonner";
 
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 
-import { sessionQueryOptions } from "@/client/auth-queries";
 import { userNotesEffects } from "@/client/user-notes-effects";
+import type { SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { ObjectIcons } from "@/components/icons";
 import { NoteDetail } from "@/components/notes/note-detail";
 import { NoteEditor } from "@/components/notes/note-editor";
 import { isNoteNotFound, NoteGoneBoundary } from "@/components/notes/note-gone-boundary";
-import { Button } from "@/components/ui/button";
-import {
-    DropdownMenuGroup,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
-import { EntityActionMenu } from "@/components/ui/menu-action";
+import { notesBreadcrumbs } from "@/components/notes/notes-breadcrumbs";
+import { RecordCardEditButton, RecordCardMenu } from "@/components/ui/record-card-actions";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { route } from "@/lib/routes";
 import { UserNoteData, UserNoteId } from "@/lib/schemas/user-note";
 import { trpc } from "@/trpc/client";
@@ -36,12 +31,11 @@ import { UserNotes_DeleteNote_Dialog } from "./delete-user-note-dialog";
  * (see `NoteGoneBoundary`).
  */
 export function UserNote_Content({ noteId }: { noteId: UserNoteId }) {
-    // The session is loaded by the authenticated layout, so this doesn't suspend.
-    const { data: session } = useSuspenseQuery(sessionQueryOptions());
-    if (!session) throw new Error("Personal notes need a signed-in user.");
+    const currentUser = useCurrentUser();
+    if (!currentUser) throw new Error("Personal notes need a signed-in user.");
 
     return (
-        <NoteGoneBoundary scopeId={session.user.id} noteId={noteId}>
+        <NoteGoneBoundary scopeId={currentUser.id} noteId={noteId} listHref="/user/notes">
             <UserNote_Body noteId={noteId} />
         </NoteGoneBoundary>
     );
@@ -61,6 +55,8 @@ function UserNote_Body({ noteId }: { noteId: UserNoteId }) {
     const [edit, setEdit] = useQueryState("edit", parseAsBoolean.withDefault(false));
     const [action, setAction] = useQueryState("action", parseAsStringLiteral(["delete"] as const));
 
+    const breadcrumbs = notesBreadcrumbs("/user/notes");
+
     function openEditor() {
         void setEdit(true, { history: "push" });
     }
@@ -76,45 +72,25 @@ function UserNote_Body({ noteId }: { noteId: UserNoteId }) {
     return (
         <>
             {edit ? (
-                <UserNote_Editor note={note} onDone={closeEditor} />
+                <UserNote_Editor note={note} breadcrumbs={breadcrumbs} onDone={closeEditor} />
             ) : (
                 <NoteDetail
                     note={note}
+                    breadcrumbs={breadcrumbs}
+                    historyHref={route("/user/notes/[note_id]/history", { note_id: note.id })}
                     actions={
                         <>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Edit note"
-                                onClick={openEditor}
-                            >
-                                <ObjectIcons.Edit />
-                            </Button>
-                            <EntityActionMenu
+                            {/* View mode only, so ⌥E can't fire while the editor is open. */}
+                            <RecordCardEditButton
+                                label="Edit note"
                                 category="Notes"
-                                before={
-                                    <>
-                                        <DropdownMenuGroup>
-                                            <DropdownMenuItem asChild>
-                                                <Link
-                                                    href={route("/user/notes/[note_id]/history", {
-                                                        note_id: note.id,
-                                                    })}
-                                                >
-                                                    <ObjectIcons.History /> History
-                                                </Link>
-                                            </DropdownMenuItem>
-                                        </DropdownMenuGroup>
-                                        <DropdownMenuSeparator />
-                                    </>
-                                }
+                                primary
+                                onClick={openEditor}
+                            />
+                            <RecordCardMenu
+                                category="Notes"
+                                primary
                                 actions={[
-                                    {
-                                        verb: "update",
-                                        label: "Edit",
-                                        icon: <ObjectIcons.Edit />,
-                                        onSelect: openEditor,
-                                    },
                                     {
                                         verb: "delete",
                                         label: "Delete",
@@ -141,7 +117,15 @@ function UserNote_Body({ noteId }: { noteId: UserNoteId }) {
  * Edit mode. Owns the update mutation, so both it and the draft start fresh each time the editor
  * opens.
  */
-function UserNote_Editor({ note, onDone }: { note: UserNoteData; onDone: () => void }) {
+function UserNote_Editor({
+    note,
+    breadcrumbs,
+    onDone,
+}: {
+    note: UserNoteData;
+    breadcrumbs: SaratogaBreadcrumb[];
+    onDone: () => void;
+}) {
     const mutation = useMutation(
         trpc.userNotes.updateNote.mutationOptions({
             meta: { effects: userNotesEffects.updateNote },
@@ -158,6 +142,7 @@ function UserNote_Editor({ note, onDone }: { note: UserNoteData; onDone: () => v
     return (
         <NoteEditor
             note={note}
+            breadcrumbs={breadcrumbs}
             status={mutation.status}
             onCancel={onDone}
             onSave={(changes) => mutation.mutate({ noteId: note.id, ...changes })}

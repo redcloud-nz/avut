@@ -1,28 +1,40 @@
 ---
 title: Team Admin
 guide: getting-started/team-spaces#team-admin
+routes:
+  - "/teams/[slug]/admin"
+  - "/teams/[slug]/admin/team"
+  - "/teams/[slug]/admin/members"
+  - "/teams/[slug]/admin/users"
 keyTerms: ["team", "d4h"]
 ---
 
 **Team Admin** looks after this team from its own space, without going
-through the organisation's **Admin**.
+through the organisation's **Admin**. Its page links to **Team**, **Members**
+and **Users**, each shown only when you can use it.
 
-The **Team** card shows the team's name, slug and description. Change them with
-**Edit**, from the card's pencil or the menu. You can change the **Slug** here,
-which moves the team's space to the new address, but not clear it: a team needs
-a slug to have its own space.
+On **Team**, the card's pencil changes the team's name, slug and description.
+Changing the **Slug** moves the team's space to the new address; it can't be
+cleared.
 
-**Access** lists the users who can use this space. Grant access with **+** and
-revoke it from a user's row. Revoking your own access takes you out of the
-space.
+With the D4H integration on, **Link to D4H team** links the team to a D4H
+team. **Linked D4H Team** then shows it, with a sync button, and **Unlink from
+D4H** in its menu (⋮).
 
-With the D4H integration on, link the team to a D4H team, sync its members, or
-unlink it from the menu. Once it's linked, **Linked D4H Team** shows the D4H team
-it follows, with a sync button.
+**Related** counts the team's personnel and users. On the member list, **New
+Member** adds someone and a row's remove button takes them off.
 
-**Related** shows how many personnel are on the team; open it for the member
-list. There, **New Member** adds someone to the team, and the remove button on
-a row takes them off.
+On the users list, a row's pencil changes that user's roles in the
+organisation, and its revoke button takes their access away. Revoking your own
+access takes you out of the space.
+
+**Add** gives someone access. On **In the organisation**, pick a user, change
+their roles if you like, and choose **Grant Access**. On **Someone new**, type
+an email address, choose their roles and **Send Invitation**: they join the organisation with
+those roles, and this team, when they accept. An address already in the
+organisation gets access straight away and keeps its roles.
+The **Invitations** tab lists unanswered invitations; a row's menu (⋮) resends
+or revokes one. Resending an expired invitation sends a fresh one.
 
 Archiving or deleting the team, and clearing its slug, stay in the
 organisation's **Admin → Teams**.

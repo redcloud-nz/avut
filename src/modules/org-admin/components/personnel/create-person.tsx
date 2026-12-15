@@ -119,7 +119,7 @@ export function AdminModule_CreatePerson_Dialog() {
         <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
             <DialogTrigger asChild>
                 <Button variant="outline">
-                    <CreateNewIcon /> <span className="sr-only md:not-sr-only">New Person</span>
+                    <CreateNewIcon /> New<span className="sr-only"> Person</span>
                 </Button>
             </DialogTrigger>
             <DialogContent>

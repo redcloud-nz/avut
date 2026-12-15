@@ -6,9 +6,8 @@
  */
 
 import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
-import { route } from "@/lib/routes";
 import { SkillTrack_Packages_List } from "@/modules/skill-track/components/packages-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
@@ -31,24 +30,11 @@ export default async function SkillTrack_Packages_Page(
 
     return (
         <HydrateClient>
-            <>
-                <Std.Navbar
-                    breadcrumbs={[
-                        {
-                            label: "Skill Track",
-                            href: route("/orgs/[slug]/skill-track", { slug }),
-                        },
-                        {
-                            label: "Packages",
-                            href: route("/orgs/[slug]/skill-track/packages", { slug }),
-                        },
-                    ]}
-                    actions={<HelpButton id="skill-track/packages" />}
-                />
+            <DrilldownTransition>
                 <Std.ScrollContainer>
                     <SkillTrack_Packages_List />
                 </Std.ScrollContainer>
-            </>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

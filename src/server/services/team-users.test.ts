@@ -99,17 +99,18 @@ describe("team-users", () => {
             });
         }
 
-        for (const [userId, organizationId, personId] of [
-            [T.admin, T.org, null],
-            [T.alice, T.org, T.alicePerson],
-            [T.bob, T.org, T.bobPerson],
-            [T.carol, T.org, null],
-            [T.deleted, T.org, null],
-            [T.newcomer, T.org, null],
-            [T.outsider, T.otherOrg, null],
+        // Admin and Carol are owners; Bob holds several roles; the rest are plain members.
+        for (const [userId, organizationId, personId, role] of [
+            [T.admin, T.org, null, "owner,admin"],
+            [T.alice, T.org, T.alicePerson, "member"],
+            [T.bob, T.org, T.bobPerson, "skills-admin,skills-assessor,i3-editor"],
+            [T.carol, T.org, null, "owner,member"],
+            [T.deleted, T.org, null, "member"],
+            [T.newcomer, T.org, null, "member"],
+            [T.outsider, T.otherOrg, null, "member"],
         ] as const) {
             await db.organizationUser.create({
-                data: { id: nanoId16(), organizationId, userId, personId },
+                data: { id: nanoId16(), organizationId, userId, personId, role },
             });
         }
 
@@ -283,6 +284,19 @@ describe("team-users", () => {
             expect(onRoster).toEqual({ Alice: true, Bob: false, Carol: false });
         });
 
+        it("carries each user's roles as a role form starts from, with owner apart", async () => {
+            const rows = await TeamUsers.listForTeam(ctx(), T.team);
+            const roles = Object.fromEntries(
+                rows.map((row) => [row.user.name, { roles: row.roles, isOwner: row.isOwner }]),
+            );
+
+            expect(roles).toEqual({
+                Alice: { roles: ["member"], isOwner: false },
+                Bob: { roles: ["skills-admin", "i3-editor"], isOwner: false },
+                Carol: { roles: ["member"], isOwner: true },
+            });
+        });
+
         it("returns an empty list for a team with no grants", async () => {
             expect(await TeamUsers.listForTeam(ctx(), T.emptyTeam)).toEqual([]);
         });
@@ -320,9 +334,28 @@ describe("team-users", () => {
             const rows = await TeamUsers.listGrantableUsers(ctx(), T.team);
 
             expect(rows).toEqual([
-                { id: T.admin, name: "Admin", email: "admin@example.com" },
-                { id: T.newcomer, name: "Nina", email: "nina@example.com" },
+                expect.objectContaining({ id: T.admin, name: "Admin", email: "admin@example.com" }),
+                expect.objectContaining({
+                    id: T.newcomer,
+                    name: "Nina",
+                    email: "nina@example.com",
+                }),
             ]);
+        });
+
+        it("carries each member's roles as a role form starts from, with owner apart", async () => {
+            const rows = await TeamUsers.listGrantableUsers(ctx(), T.emptyTeam);
+            const roles = Object.fromEntries(
+                rows.map((row) => [row.name, { roles: row.roles, isOwner: row.isOwner }]),
+            );
+
+            expect(roles).toEqual({
+                Admin: { roles: ["admin"], isOwner: true },
+                Alice: { roles: ["member"], isOwner: false },
+                Bob: { roles: ["skills-admin", "i3-editor"], isOwner: false },
+                Carol: { roles: ["member"], isOwner: true },
+                Nina: { roles: ["member"], isOwner: false },
+            });
         });
 
         it("lists every active member for a team with no grants", async () => {

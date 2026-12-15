@@ -14,8 +14,6 @@ import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 
 import { newFormInstanceMutation } from "@/client/form-queries";
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
 import { ItemLinkActionIcon, ObjectIcons } from "@/components/icons";
 import { Show } from "@/components/show";
 import { Button } from "@/components/ui/button";
@@ -32,16 +30,33 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { I3IssueItemsFormData } from "@/forms/i3-issue-items/schema";
 import { useOrganization } from "@/hooks/use-organization";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { I3IssueItemsForm } from "@/lib/forms";
-import { route } from "@/lib/routes";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import { formatItemCount } from "@/modules/d4h-i3/components/form-shared";
 import { D4HI3Module_SubmittedFormList } from "@/modules/d4h-i3/components/submitted-form-list";
 import { trpc } from "@/trpc/client";
 
-export function D4HI3Module_IssueItems_FormInstanceList() {
+/**
+ * The caller's draft and submitted Issue Items forms.
+ *
+ * @param teamId - In team scope, the team's linked D4H team: lists only the forms for its members,
+ * and new forms are for it. Omit in org scope.
+ */
+export function D4HI3Module_IssueItems_FormInstanceList({ teamId }: { teamId?: number }) {
     const organization = useOrganization();
     const router = useRouter();
+    const scopedRoute = useScopedRoute();
+
+    function instanceHref(instanceId: FormInstanceId) {
+        return scopedRoute(
+            {
+                organization: "/orgs/[slug]/d4h-i3/forms/issue-items/[instance_id]",
+                team: "/teams/[slug]/d4h-i3/forms/issue-items/[instance_id]",
+            },
+            { instance_id: instanceId },
+        );
+    }
 
     // In the URL so a reload, or coming back from a form, keeps the tab. `replace` keeps tab
     // switches out of the history. The page reads it too, to prefetch the Submitted list.
@@ -66,15 +81,8 @@ export function D4HI3Module_IssueItems_FormInstanceList() {
         newFormInstanceMutation({
             // Navigate only once the draft is saved: the form page fetches it server-side
             // and 404s if it isn't there yet.
-            onSuccess(_result, data) {
-                startOpening(() =>
-                    router.push(
-                        route("/orgs/[slug]/d4h-i3/forms/issue-items/[instance_id]", {
-                            slug: organization.slug,
-                            instance_id: data.formInstanceId,
-                        }),
-                    ),
-                );
+            onSuccess(formInstance) {
+                startOpening(() => router.push(instanceHref(formInstance.id)));
             },
         }),
     );
@@ -85,6 +93,11 @@ export function D4HI3Module_IssueItems_FormInstanceList() {
     const openingId = isOpening ? newFormMutation.variables?.formInstanceId : undefined;
     const sortedInstances = [...instances]
         .filter((inst) => !inst.deleted && inst.id !== openingId)
+        .filter(
+            (inst) =>
+                teamId === undefined ||
+                (inst.formData as I3IssueItemsFormData).recipient?.teamId === teamId,
+        )
         .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
     function handleNewForm() {
@@ -94,7 +107,7 @@ export function D4HI3Module_IssueItems_FormInstanceList() {
             formKey: I3IssueItemsForm.formKey,
             organizationId: organization.id,
             formData: {
-                recipient: { id: 0, name: "" },
+                recipient: { id: 0, teamId: teamId ?? 0, name: "" },
                 items: [],
                 comments: "",
             },
@@ -102,127 +115,96 @@ export function D4HI3Module_IssueItems_FormInstanceList() {
     }
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
-                    {
-                        label: "D4H I3",
-                        href: route("/orgs/[slug]/d4h-i3", { slug: organization.slug }),
-                    },
-                    { label: "Forms" },
-                    { label: "Issue Items" },
-                ]}
-                actions={<HelpButton id="d4h-i3/issue" />}
-            />
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>Issue Items</Saratoga.Title>
-                        <Saratoga.Actions>
-                            <Button
-                                onClick={handleNewForm}
-                                variant="outline"
-                                disabled={newFormMutation.isPending || isOpening}
-                            >
-                                {newFormMutation.isPending || isOpening ? (
-                                    <Spinner />
-                                ) : (
-                                    <ObjectIcons.Create />
-                                )}{" "}
-                                New
-                            </Button>
-                        </Saratoga.Actions>
-                    </Saratoga.Header>
-                    <Tabs
-                        value={tab}
-                        onValueChange={(value) =>
-                            void setTab(value === "submitted" ? "submitted" : "drafts")
+        <Saratoga.Root>
+            <Saratoga.Header>
+                <Saratoga.Title>Issue Items</Saratoga.Title>
+                <Saratoga.Actions>
+                    <Button
+                        onClick={handleNewForm}
+                        variant="outline"
+                        disabled={newFormMutation.isPending || isOpening}
+                    >
+                        {newFormMutation.isPending || isOpening ? (
+                            <Spinner />
+                        ) : (
+                            <ObjectIcons.Create />
+                        )}{" "}
+                        New
+                    </Button>
+                </Saratoga.Actions>
+            </Saratoga.Header>
+            <Tabs
+                value={tab}
+                onValueChange={(value) =>
+                    void setTab(value === "submitted" ? "submitted" : "drafts")
+                }
+            >
+                <TabsList variant="line">
+                    <TabsTrigger value="drafts">Drafts</TabsTrigger>
+                    <TabsTrigger value="submitted">Submitted</TabsTrigger>
+                </TabsList>
+                <TabsContent value="drafts" className="space-y-2">
+                    <Show
+                        when={sortedInstances.length > 0}
+                        fallback={
+                            <Empty>
+                                <EmptyHeader>
+                                    <EmptyTitle>No Draft Forms</EmptyTitle>
+                                    <EmptyDescription>Click New to start a form.</EmptyDescription>
+                                </EmptyHeader>
+                            </Empty>
                         }
                     >
-                        <TabsList variant="line">
-                            <TabsTrigger value="drafts">Drafts</TabsTrigger>
-                            <TabsTrigger value="submitted">Submitted</TabsTrigger>
-                        </TabsList>
-                        <TabsContent value="drafts" className="space-y-2">
-                            <Show
-                                when={sortedInstances.length > 0}
-                                fallback={
-                                    <Empty>
-                                        <EmptyHeader>
-                                            <EmptyTitle>No Draft Forms</EmptyTitle>
-                                            <EmptyDescription>
-                                                Click New to start a form.
-                                            </EmptyDescription>
-                                        </EmptyHeader>
-                                    </Empty>
-                                }
-                            >
-                                <p className="text-sm text-muted-foreground">
-                                    Your draft forms are listed below. Click a form to continue
-                                    editing, or New to start another.
-                                </p>
-                                <ItemGroup>
-                                    {sortedInstances.map((instance) => {
-                                        const itemCount = (
-                                            instance.formData as I3IssueItemsFormData
-                                        ).items.length;
-                                        return (
-                                            <Item key={instance.id} variant="outline" asChild>
-                                                <Link
-                                                    href={route(
-                                                        "/orgs/[slug]/d4h-i3/forms/issue-items/[instance_id]",
+                        <p className="text-sm text-muted-foreground">
+                            Your draft forms are listed below. Click a form to continue editing, or
+                            New to start another.
+                        </p>
+                        <ItemGroup>
+                            {sortedInstances.map((instance) => {
+                                const itemCount = (instance.formData as I3IssueItemsFormData).items
+                                    .length;
+                                return (
+                                    <Item key={instance.id} variant="outline" asChild>
+                                        <Link href={instanceHref(instance.id)}>
+                                            <ItemContent>
+                                                <ItemTitle>
+                                                    {(instance.formData as I3IssueItemsFormData)
+                                                        .recipient?.name || "No one selected"}
+                                                </ItemTitle>
+                                                {/* The relative time can tick over between SSR and hydration. */}
+                                                <ItemDescription suppressHydrationWarning>
+                                                    {formatItemCount(itemCount)}
+                                                    {", updated "}
+                                                    {formatDistanceToNow(
+                                                        new Date(instance.updatedAt),
                                                         {
-                                                            slug: organization.slug,
-                                                            instance_id: instance.id,
+                                                            addSuffix: true,
                                                         },
                                                     )}
-                                                >
-                                                    <ItemContent>
-                                                        <ItemTitle>
-                                                            {(
-                                                                instance.formData as I3IssueItemsFormData
-                                                            ).recipient?.name || "No one selected"}
-                                                        </ItemTitle>
-                                                        {/* The relative time can tick over between SSR and hydration. */}
-                                                        <ItemDescription suppressHydrationWarning>
-                                                            {formatItemCount(itemCount)}
-                                                            {", updated "}
-                                                            {formatDistanceToNow(
-                                                                new Date(instance.updatedAt),
-                                                                {
-                                                                    addSuffix: true,
-                                                                },
-                                                            )}
-                                                        </ItemDescription>
-                                                    </ItemContent>
-                                                    <ItemActions>
-                                                        <ItemLinkActionIcon />
-                                                    </ItemActions>
-                                                </Link>
-                                            </Item>
-                                        );
-                                    })}
-                                </ItemGroup>
-                            </Show>
-                        </TabsContent>
-                        <TabsContent value="submitted" className="space-y-2">
-                            <D4HI3Module_SubmittedFormList
-                                formKey={I3IssueItemsForm.formKey}
-                                instanceHref={(instanceId) =>
-                                    route("/orgs/[slug]/d4h-i3/forms/issue-items/[instance_id]", {
-                                        slug: organization.slug,
-                                        instance_id: instanceId,
-                                    })
-                                }
-                                empty={{
-                                    title: "No submitted forms",
-                                    description: "Forms you submit are listed here.",
-                                }}
-                            />
-                        </TabsContent>
-                    </Tabs>
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+                                                </ItemDescription>
+                                            </ItemContent>
+                                            <ItemActions>
+                                                <ItemLinkActionIcon />
+                                            </ItemActions>
+                                        </Link>
+                                    </Item>
+                                );
+                            })}
+                        </ItemGroup>
+                    </Show>
+                </TabsContent>
+                <TabsContent value="submitted" className="space-y-2">
+                    <D4HI3Module_SubmittedFormList
+                        formKey={I3IssueItemsForm.formKey}
+                        instanceHref={instanceHref}
+                        teamId={teamId}
+                        empty={{
+                            title: "No submitted forms",
+                            description: "Forms you submit are listed here.",
+                        }}
+                    />
+                </TabsContent>
+            </Tabs>
+        </Saratoga.Root>
     );
 }

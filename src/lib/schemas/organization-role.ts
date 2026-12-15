@@ -56,13 +56,13 @@ const organizationRoles = {
     "i3-admin": {
         displayName: "I3 Admin",
         description:
-            "Everything an I3 Editor can do, plus managing I3 templates and bundles — creating, editing and deleting them, including trash/restore/purge.",
+            "Everything an I3 Editor can do (audits included), plus managing I3 templates and bundles — creating, editing and deleting them, including trash/restore/purge.",
         isAdminAssignable: true,
         moduleId: "d4h-i3",
     },
     "i3-editor": {
         displayName: "I3 Editor",
-        description: "Can edit I3 content within the organisation.",
+        description: "Can edit I3 content within the organisation, and run I3 audit campaigns.",
         isAdminAssignable: true,
         moduleId: "d4h-i3",
     },

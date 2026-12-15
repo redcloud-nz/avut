@@ -79,6 +79,8 @@ describe("d4hNagRouter", () => {
         ruleRunnable: D4HNagRuleId.create(),
         rulePaused: D4HNagRuleId.create(),
         ruleToDelete: D4HNagRuleId.create(),
+        /** teamB's rule that no test deletes, so teamB always has one. */
+        ruleKeptB: D4HNagRuleId.create(),
         runA: D4HNagRunId.create(),
         runB: D4HNagRunId.create(),
         runUnlinked: D4HNagRunId.create(),
@@ -165,6 +167,7 @@ describe("d4hNagRouter", () => {
             { id: T.ruleRunnable, teamId: T.teamA },
             { id: T.rulePaused, teamId: T.teamA, enabled: false },
             { id: T.ruleToDelete, teamId: T.teamB },
+            { id: T.ruleKeptB, teamId: T.teamB, enabled: false },
         ];
         for (const rule of rules) {
             await db.d4HNagRule.create({
@@ -361,6 +364,41 @@ describe("d4hNagRouter", () => {
             await expect(viewer.getRule({ ...org, ruleId: T.ruleRunnable })).resolves.toMatchObject(
                 { id: T.ruleRunnable },
             );
+        });
+    });
+
+    describe("listRules", () => {
+        const org = { organizationId: T.org };
+
+        it("lists only one team's rules when given its teamId", async () => {
+            const rules = await makeCaller(T.admin, ADMIN).listRules({ ...org, teamId: T.teamA });
+
+            expect(rules.map((rule) => rule.id)).toEqual(
+                expect.arrayContaining([T.ruleRunnable, T.rulePaused]),
+            );
+            expect(rules.every((rule) => rule.team.id === T.teamA)).toBe(true);
+        });
+
+        it("lists every team's rules without a teamId", async () => {
+            const rules = await makeCaller(T.admin, ADMIN).listRules(org);
+
+            expect(new Set(rules.map((rule) => rule.team.id))).toEqual(new Set([T.teamA, T.teamB]));
+        });
+    });
+
+    describe("getRun", () => {
+        const org = { organizationId: T.org };
+
+        it("gives the run its rule's schedule in words, or null when it has no rule", async () => {
+            const caller = makeCaller(T.admin, ADMIN);
+
+            await expect(caller.getRun({ ...org, runId: T.runA })).resolves.toMatchObject({
+                ruleSchedule: "Mondays at 19:00",
+            });
+            await expect(caller.getRun({ ...org, runId: T.runUnlinked })).resolves.toMatchObject({
+                ruleId: null,
+                ruleSchedule: null,
+            });
         });
     });
 

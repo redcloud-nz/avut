@@ -19,7 +19,7 @@ import {
 import { Kaga } from "@/components/blocks/kaga";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import type { D4HNagRuleId, D4HNagRunListItem } from "@/lib/schemas/d4h-nag";
 import { describeRunTrigger } from "@/modules/d4h-nag/lib/describe-run-trigger";
 import { trpc } from "@/trpc/client";
@@ -34,6 +34,7 @@ const RUNNING_REFETCH_MS = 3000;
 export function D4HNag_Runs_Table({ ruleId }: { ruleId: D4HNagRuleId }) {
     const organization = useOrganization();
     const { formatDateTime } = usePreferences();
+    const scopedRoute = useScopedRoute();
 
     const { data: runs } = useSuspenseQuery(
         trpc.d4hNag.listRuns.queryOptions(
@@ -54,10 +55,13 @@ export function D4HNag_Runs_Table({ ruleId }: { ruleId: D4HNagRuleId }) {
                     header: "Started",
                     cell: (ctx) => (
                         <Link
-                            href={route("/orgs/[slug]/d4h-nag/runs/[run_id]", {
-                                slug: organization.slug,
-                                run_id: ctx.row.original.id,
-                            })}
+                            href={scopedRoute(
+                                {
+                                    organization: "/orgs/[slug]/d4h-nag/runs/[run_id]",
+                                    team: "/teams/[slug]/d4h-nag/runs/[run_id]",
+                                },
+                                { run_id: ctx.row.original.id },
+                            )}
                             className="hover:underline"
                         >
                             {formatDateTime(ctx.getValue())}
@@ -135,7 +139,7 @@ export function D4HNag_Runs_Table({ ruleId }: { ruleId: D4HNagRuleId }) {
                     enableColumnFilter: false,
                 }),
             ]),
-        [formatDateTime, organization.slug],
+        [formatDateTime, scopedRoute],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions

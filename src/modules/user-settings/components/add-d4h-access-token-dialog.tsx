@@ -40,7 +40,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useLogger } from "@/hooks/use-logger";
-import { D4HServerCode, D4HServerList } from "@/lib/d4h-servers";
+import { D4HSelectableServerList, D4HServerCode } from "@/lib/d4h-servers";
 import { route } from "@/lib/routes";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { ProviderCredentialId } from "@/lib/schemas/provider-credential";
@@ -95,7 +95,7 @@ function AddD4HAccessToken_Body() {
         resolver: zodResolver(
             z.object({
                 organizationId: OrganizationId.schema,
-                serverCode: D4HServerCode.schema,
+                serverCode: D4HServerCode.selectableSchema,
                 token: z.string().nonempty("Token is required"),
             }),
         ),
@@ -199,7 +199,7 @@ function AddD4HAccessToken_Body() {
                                             <SelectValue placeholder="Select D4H server" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {D4HServerList.map((server) => (
+                                            {D4HSelectableServerList.map((server) => (
                                                 <SelectItem key={server.code} value={server.code}>
                                                     {server.name}
                                                 </SelectItem>
@@ -214,7 +214,9 @@ function AddD4HAccessToken_Body() {
                             control={form.control}
                             names={["serverCode"]}
                             render={([serverCode]) => {
-                                const server = D4HServerList.find((s) => s.code === serverCode);
+                                const server = D4HSelectableServerList.find(
+                                    (s) => s.code === serverCode,
+                                );
 
                                 return server ? (
                                     <div className="text-xs/relaxed text-muted-foreground">

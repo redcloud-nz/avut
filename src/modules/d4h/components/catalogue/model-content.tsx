@@ -17,10 +17,8 @@ import {
 
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
 import { D4HItemRef } from "@/components/d4h/d4h-item-ref";
 import { D4HOwner } from "@/components/d4h/d4h-owner";
-import { HelpButton } from "@/components/docs/help-button";
 import { D4HEquipmentBrandLink } from "@/components/entity-links/d4h-equipment-brand-link";
 import { D4HEquipmentItemLink } from "@/components/entity-links/d4h-equipment-item-link";
 import { D4HEquipmentTypeLink } from "@/components/entity-links/d4h-equipment-type-link";
@@ -36,25 +34,30 @@ import {
 } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { D4HEquipmentStatus } from "@/lib/schemas/d4h/equipment-item";
 import {
     D4HModule_OpenRecordInD4H_Button,
     ownerTeamId,
 } from "@/modules/d4h/components/open-in-d4h-button";
-import { useReachableTeamIds } from "@/modules/d4h/lib/use-reachable-team-ids";
 import { trpc } from "@/trpc/client";
 
-/** One D4H equipment model: its details and its current items across every team. */
+/** One D4H equipment model: its details and its current items in the scope's teams. */
 export function D4HModule_Model_Content({ modelId }: { modelId: number }) {
     const organization = useOrganization();
-    const reachableTeamIds = useReachableTeamIds();
-    const { slug } = organization;
+    const scopeTeamId = useScopeD4HTeamId() ?? undefined;
+    const inTeamScope = scopeTeamId !== undefined;
+    const scopedRoute = useScopedRoute();
 
     const {
         data: { model, items },
     } = useSuspenseQuery(
-        trpc.d4hApi.getEquipmentModel.queryOptions({ organizationId: organization.id, modelId }),
+        trpc.d4hApi.getEquipmentModel.queryOptions({
+            organizationId: organization.id,
+            teamId: scopeTeamId,
+            modelId,
+        }),
     );
     const { brand } = model;
 
@@ -86,16 +89,21 @@ export function D4HModule_Model_Content({ modelId }: { modelId: number }) {
                     enableSorting: true,
                     enableColumnFilter: false,
                 }),
-                columnHelper.accessor("team.title", {
-                    header: "Team",
-                    cell: (ctx) => {
-                        const { team } = ctx.row.original;
-                        return <D4HTeamLink team={{ ...team, resourceType: "Team" }} />;
-                    },
-                    enableGlobalFilter: true,
-                    enableSorting: true,
-                    enableColumnFilter: false,
-                }),
+                // In team scope every row is the scope's team, so the column says nothing.
+                ...(inTeamScope
+                    ? []
+                    : [
+                          columnHelper.accessor("team.title", {
+                              header: "Team",
+                              cell: (ctx) => {
+                                  const { team } = ctx.row.original;
+                                  return <D4HTeamLink team={{ ...team, resourceType: "Team" }} />;
+                              },
+                              enableGlobalFilter: true,
+                              enableSorting: true,
+                              enableColumnFilter: false,
+                          }),
+                      ]),
                 columnHelper.accessor(
                     (item) =>
                         item.holder ? (item.holder.name ?? `Member #${item.holder.id}`) : "",
@@ -134,7 +142,7 @@ export function D4HModule_Model_Content({ modelId }: { modelId: number }) {
                     },
                 }),
             ]),
-        [],
+        [inTeamScope],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
@@ -152,82 +160,86 @@ export function D4HModule_Model_Content({ modelId }: { modelId: number }) {
     });
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
-                    { label: "D4H", href: route("/orgs/[slug]/d4h", { slug }) },
-                    { label: "Equipment Brands", href: route("/orgs/[slug]/d4h/brands", { slug }) },
-                    brand.title
-                        ? {
-                              label: brand.title,
-                              href: route("/orgs/[slug]/d4h/brands/[brand_id]", {
-                                  slug,
-                                  brand_id: String(brand.id),
-                              }),
-                          }
-                        : { label: "Unknown brand" },
-                    { label: model.title },
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                items={[
+                    {
+                        label: "Equipment Brands",
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/d4h/brands",
+                                team: "/teams/[slug]/d4h/brands",
+                            },
+                            {},
+                        ),
+                    },
+                    ...(brand.title
+                        ? [
+                              {
+                                  label: brand.title,
+                                  href: scopedRoute(
+                                      {
+                                          organization: "/orgs/[slug]/d4h/brands/[brand_id]",
+                                          team: "/teams/[slug]/d4h/brands/[brand_id]",
+                                      },
+                                      { brand_id: String(brand.id) },
+                                  ),
+                              },
+                          ]
+                        : []),
                 ]}
-                actions={<HelpButton id="d4h" />}
             />
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>{model.title}</Saratoga.Title>
-                        <Saratoga.Actions>
-                            <D4HModule_OpenRecordInD4H_Button
-                                record="model"
-                                id={model.id}
-                                teamId={ownerTeamId(model.owner)}
-                            />
-                        </Saratoga.Actions>
-                    </Saratoga.Header>
-                    <div className="flex flex-col gap-4">
-                        <RecordCard label="D4H Equipment Model">
-                            <CardContent>
-                                <DataList>
-                                    <RecordCardId label="D4H ID" id={String(model.id)} />
-                                    <DataItem>
-                                        <DataItemTitle>Title</DataItemTitle>
-                                        <DataItemValue>{model.title}</DataItemValue>
-                                    </DataItem>
-                                    <DataItem>
-                                        <DataItemTitle>Brand</DataItemTitle>
-                                        <DataItemValue>
-                                            {brand.title ? (
-                                                <D4HEquipmentBrandLink
-                                                    brand={{ id: brand.id, title: brand.title }}
-                                                />
-                                            ) : (
-                                                "—"
-                                            )}
-                                        </DataItemValue>
-                                    </DataItem>
-                                    <DataItem>
-                                        <DataItemTitle>Owner</DataItemTitle>
-                                        <DataItemValue>
-                                            <D4HOwner
-                                                owner={model.owner}
-                                                linkable={reachableTeamIds.has(model.owner.id)}
-                                            />
-                                        </DataItemValue>
-                                    </DataItem>
-                                    <DataItem>
-                                        <DataItemTitle>Updated</DataItemTitle>
-                                        <DataItemDateValue date={model.updatedAt} />
-                                    </DataItem>
-                                </DataList>
-                            </CardContent>
-                        </RecordCard>
-                        <div>
-                            <div className="mb-2 text-lg font-semibold">Items</div>
-                            <Kaga.TableToolbar table={table} />
-                            <Kaga.Table table={table} />
-                            <Kaga.TablePagination table={table} />
-                        </div>
-                    </div>
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+            <Saratoga.Header>
+                <Saratoga.Title>{model.title}</Saratoga.Title>
+                <Saratoga.Actions>
+                    <D4HModule_OpenRecordInD4H_Button
+                        record="model"
+                        id={model.id}
+                        teamId={ownerTeamId(model.owner) ?? scopeTeamId}
+                    />
+                </Saratoga.Actions>
+            </Saratoga.Header>
+            <div className="flex flex-col gap-4">
+                <RecordCard label="D4H Equipment Model">
+                    <CardContent>
+                        <DataList>
+                            <RecordCardId label="D4H ID" id={String(model.id)} />
+                            <DataItem>
+                                <DataItemTitle>Title</DataItemTitle>
+                                <DataItemValue>{model.title}</DataItemValue>
+                            </DataItem>
+                            <DataItem>
+                                <DataItemTitle>Brand</DataItemTitle>
+                                <DataItemValue>
+                                    {brand.title ? (
+                                        <D4HEquipmentBrandLink
+                                            brand={{ id: brand.id, title: brand.title }}
+                                        />
+                                    ) : (
+                                        "—"
+                                    )}
+                                </DataItemValue>
+                            </DataItem>
+                            <DataItem>
+                                <DataItemTitle>Owner</DataItemTitle>
+                                <DataItemValue>
+                                    <D4HOwner owner={model.owner} />
+                                </DataItemValue>
+                            </DataItem>
+                            <DataItem>
+                                <DataItemTitle>Updated</DataItemTitle>
+                                <DataItemDateValue date={model.updatedAt} />
+                            </DataItem>
+                        </DataList>
+                    </CardContent>
+                </RecordCard>
+                <div>
+                    <div className="mb-2 text-lg font-semibold">Items</div>
+                    <Kaga.TableToolbar table={table} />
+                    <Kaga.Table table={table} />
+                    <Kaga.TablePagination table={table} />
+                </div>
+            </div>
+        </Saratoga.Root>
     );
 }

@@ -6,8 +6,7 @@
  */
 
 import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
-import { route } from "@/lib/routes";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { AdminModule_Personnel_List } from "@/modules/org-admin/components/personnel/personnel-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
@@ -26,21 +25,11 @@ export default async function AdminModule_PersonnelList_Page(
 
     return (
         <HydrateClient>
-            <>
-                <Std.Navbar
-                    breadcrumbs={[
-                        { label: "Admin", href: route("/orgs/[slug]/admin", { slug }) },
-                        {
-                            label: "Personnel",
-                            href: route("/orgs/[slug]/admin/personnel", { slug }),
-                        },
-                    ]}
-                    actions={<HelpButton id="admin/personnel" />}
-                />
+            <DrilldownTransition>
                 <Std.ScrollContainer>
                     <AdminModule_Personnel_List organization={organization} />
                 </Std.ScrollContainer>
-            </>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

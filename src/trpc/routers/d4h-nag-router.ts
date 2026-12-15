@@ -106,10 +106,15 @@ export const d4hNagRouter = createTrpcRouter({
         return await D4HNag.listOptOuts(ctx);
     }),
 
-    /** The organization's rules, each with why it's paused (if it is) and its latest run. */
-    listRules: organizationProcedure({ d4hNag: ["view"] }).query(async ({ ctx }) => {
-        return await D4HNag.listRules(ctx);
-    }),
+    /**
+     * The organization's rules, each with why it's paused (if it is) and its latest run; only one
+     * team's when `teamId` is given.
+     */
+    listRules: organizationProcedure({ d4hNag: ["view"] })
+        .input(z.object({ teamId: TeamId.schema.optional() }))
+        .query(async ({ ctx, input: { teamId } }) => {
+            return await D4HNag.listRules(ctx, { teamId });
+        }),
 
     /** The organization's runs, newest first; only one rule's when `ruleId` is given. */
     listRuns: organizationProcedure({ d4hNag: ["view"] })

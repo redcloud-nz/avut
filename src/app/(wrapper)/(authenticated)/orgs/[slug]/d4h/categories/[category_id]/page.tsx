@@ -10,6 +10,8 @@ import { notFound } from "next/navigation";
 
 import { TRPCError } from "@trpc/server";
 
+import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HModule_Category_Content } from "@/modules/d4h/components/catalogue/category-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
@@ -55,12 +57,14 @@ export default async function D4HModule_Category_Page(props: Props) {
 
     prefetch(trpc.d4hApi.listEquipmentCategories.queryOptions({ organizationId: organization.id }));
     prefetch(trpc.d4hApi.listEquipmentKinds.queryOptions({ organizationId: organization.id }));
-    // `useReachableTeamIds` reads the teams.
-    prefetch(trpc.d4hApi.listTeams.queryOptions({ organizationId: organization.id }));
 
     return (
         <HydrateClient>
-            <D4HModule_Category_Content categoryId={categoryId} />
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <D4HModule_Category_Content categoryId={categoryId} />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

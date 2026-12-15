@@ -60,6 +60,7 @@ describe("d4h-nag", () => {
         runNew: D4HNagRunId.create(),
         runOtherRule: D4HNagRunId.create(),
         runOtherOrg: D4HNagRunId.create(),
+        runDeletedRule: D4HNagRunId.create(),
         recipientLate: D4HNagRecipientId.create(),
         recipientEarlyB: D4HNagRecipientId.create(),
         recipientEarlyA: D4HNagRecipientId.create(),
@@ -167,7 +168,12 @@ describe("d4h-nag", () => {
             await db.d4HNagRule.create({ data: { weekday: 1, hour: 19, ...rule } });
         }
 
-        const run = (id: string, organizationId: string, ruleId: string, startedAt: string) => ({
+        const run = (
+            id: string,
+            organizationId: string,
+            ruleId: string | null,
+            startedAt: string,
+        ) => ({
             id,
             organizationId,
             ruleId,
@@ -191,6 +197,9 @@ describe("d4h-nag", () => {
         });
         await db.d4HNagRun.create({
             data: run(T.runOtherOrg, T.otherOrg, T.ruleOther, "2026-11-02T06:00:00Z"),
+        });
+        await db.d4HNagRun.create({
+            data: run(T.runDeletedRule, T.org, null, "2026-10-19T06:00:00Z"),
         });
 
         const recipient = (id: string, startsAt: string, memberName: string) => ({
@@ -248,7 +257,7 @@ describe("d4h-nag", () => {
 
     describe("listRules", () => {
         it("gives the first paused reason for each rule, or null when runnable", async () => {
-            const rules = await D4HNag.listRules(makeCtx(), makeDeps());
+            const rules = await D4HNag.listRules(makeCtx(), {}, makeDeps());
             const reasonOf = (id: string) => rules.find((rule) => rule.id === id)?.pausedReason;
 
             expect(reasonOf(T.ruleRunnable)).toBeNull();
@@ -262,6 +271,7 @@ describe("d4h-nag", () => {
         it("reports no-token for linked active rules when the module has no token", async () => {
             const rules = await D4HNag.listRules(
                 makeCtx(),
+                {},
                 makeDeps({ getToken: vi.fn(async () => null) }),
             );
             const reasonOf = (id: string) => rules.find((rule) => rule.id === id)?.pausedReason;
@@ -274,7 +284,7 @@ describe("d4h-nag", () => {
 
         it("reports d4h-disabled ahead of everything when the D4H integration is off", async () => {
             const deps = makeDeps();
-            const rules = await D4HNag.listRules(makeCtx(T.d4hOffOrg), deps);
+            const rules = await D4HNag.listRules(makeCtx(T.d4hOffOrg), {}, deps);
 
             expect(rules.map((rule) => [rule.id, rule.pausedReason])).toEqual([
                 [T.ruleD4HOff, "d4h-disabled"],
@@ -289,7 +299,7 @@ describe("d4h-nag", () => {
                     throw new Error("D4H is down");
                 }),
             });
-            const rules = await D4HNag.listRules(makeCtx(), deps);
+            const rules = await D4HNag.listRules(makeCtx(), {}, deps);
             const reasonOf = (id: string) => rules.find((rule) => rule.id === id)?.pausedReason;
 
             expect(reasonOf(T.ruleRunnable)).toBe("d4h-unavailable");
@@ -303,14 +313,14 @@ describe("d4h-nag", () => {
 
         it("reads the token and its metadata once for all the org's rules", async () => {
             const deps = makeDeps();
-            await D4HNag.listRules(makeCtx(), deps);
+            await D4HNag.listRules(makeCtx(), {}, deps);
 
             expect(deps.getToken).toHaveBeenCalledTimes(1);
             expect(deps.getTokenMetadata).toHaveBeenCalledTimes(1);
         });
 
         it("includes the team, the schedule in words and the latest run", async () => {
-            const rules = await D4HNag.listRules(makeCtx(), makeDeps());
+            const rules = await D4HNag.listRules(makeCtx(), {}, makeDeps());
             const rule = rules.find((r) => r.id === T.ruleRunnable);
 
             expect(rule?.team).toEqual({ id: T.teamA, name: "Alpha" });
@@ -320,9 +330,32 @@ describe("d4h-nag", () => {
         });
 
         it("lists only the organization's own rules", async () => {
-            const rules = await D4HNag.listRules(makeCtx(), makeDeps());
+            const rules = await D4HNag.listRules(makeCtx(), {}, makeDeps());
 
             expect(rules.map((rule) => rule.id)).not.toContain(T.ruleOther);
+        });
+
+        it("lists only one team's rules when given its teamId", async () => {
+            const rules = await D4HNag.listRules(makeCtx(), { teamId: T.teamA }, makeDeps());
+
+            expect(rules.map((rule) => rule.id).sort()).toEqual(
+                [T.ruleRunnable, T.ruleDisabled].sort(),
+            );
+        });
+
+        it("lists every team's rules without a teamId", async () => {
+            const rules = await D4HNag.listRules(makeCtx(), {}, makeDeps());
+
+            expect(rules.map((rule) => rule.id).sort()).toEqual(
+                [
+                    T.ruleRunnable,
+                    T.ruleDisabled,
+                    T.ruleUnlinked,
+                    T.ruleArchived,
+                    T.ruleDeleted,
+                    T.ruleHidden,
+                ].sort(),
+            );
         });
     });
 
@@ -623,6 +656,15 @@ describe("d4h-nag", () => {
             expect(run.recipients[0]).not.toHaveProperty("tokenHash");
             expect(run.recipients[0]).not.toHaveProperty("dedupeKey");
             expect(run.startedBy).toBeNull();
+        });
+
+        it("gives a run its rule's schedule in words, or null once the rule is deleted", async () => {
+            const run = await D4HNag.requireRunById(makeCtx(), T.runNew);
+            expect(run.ruleSchedule).toBe("Mondays at 19:00");
+
+            const orphan = await D4HNag.requireRunById(makeCtx(), T.runDeletedRule);
+            expect(orphan.ruleId).toBeNull();
+            expect(orphan.ruleSchedule).toBeNull();
         });
 
         it("throws NotFoundError for a run in another organization", async () => {

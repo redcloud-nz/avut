@@ -13,6 +13,8 @@ import { d4hNagRouter } from "./d4h-nag-router";
 import { d4hTasksRouter } from "./d4h-tasks-router";
 import { formsRouter } from "./forms-router";
 import { historyRouter } from "./history-router";
+import { i3AuditCampaignsRouter } from "./i3-audit-campaigns-router";
+import { i3AuditsRouter } from "./i3-audits-router";
 import { i3BundlesRouter } from "./i3-bundles-router";
 import { i3Router } from "./i3-router";
 import { invitationsRouter } from "./invitations-router";
@@ -43,6 +45,8 @@ export const appRouter = createTrpcRouter({
     forms: formsRouter,
     history: historyRouter,
     i3: i3Router,
+    i3AuditCampaigns: i3AuditCampaignsRouter,
+    i3Audits: i3AuditsRouter,
     i3Bundles: i3BundlesRouter,
     invitations: invitationsRouter,
     notifications: notificationsRouter,

@@ -101,6 +101,7 @@ export const i3Router = createTrpcRouter({
                         id: variantId,
                         templateId: templateId,
                         name: create.name,
+                        size: create.size,
                         d4h: create.d4h
                             ? {
                                   create: {
@@ -274,6 +275,8 @@ export const i3Router = createTrpcRouter({
                     },
                 },
                 include: { d4h: true },
+                // The order they were added, which the audit form's sizes follow.
+                orderBy: [{ createdAt: "asc" }, { id: "asc" }],
             });
 
             return variants.map(I3TemplateVariant.fromRecord);
@@ -441,9 +444,10 @@ export const i3Router = createTrpcRouter({
                                       },
                                   },
                               }
-                            : {
-                                  delete: true,
-                              },
+                            : // Deleting a link that doesn't exist throws.
+                              existing.d4h
+                              ? { delete: true }
+                              : undefined,
                     },
                     include: { d4h: true },
                 }),
@@ -490,6 +494,7 @@ export const i3Router = createTrpcRouter({
                     where: { id: variantId },
                     data: {
                         name: update.name,
+                        size: update.size,
                         d4h: update.d4h
                             ? {
                                   upsert: {
@@ -501,9 +506,10 @@ export const i3Router = createTrpcRouter({
                                       },
                                   },
                               }
-                            : {
-                                  delete: true,
-                              },
+                            : // Deleting a link that doesn't exist throws.
+                              existing.d4h
+                              ? { delete: true }
+                              : undefined,
                     },
                     include: { d4h: true },
                 }),

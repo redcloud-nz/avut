@@ -5,16 +5,26 @@
 
 import * as z from "zod";
 
-export type D4HServerCode = "ap" | "eu" | "us";
+/**
+ * A D4H server. `demo` is AVUT's dev-only fake D4H: stored values (a token's metadata, a linked
+ * org or team) may hold it, but a person can never pick it, so user input parses with
+ * `selectableSchema` instead.
+ */
+export type D4HServerCode = "ap" | "eu" | "us" | "demo";
+
+/** A D4H server a person may pick: every real server, never `demo`. */
+export type D4HSelectableServerCode = Exclude<D4HServerCode, "demo">;
 
 export const D4HServerCode = {
-    schema: z.enum(["ap", "eu", "us"] as const),
+    schema: z.enum(["ap", "eu", "us", "demo"] as const),
+    /** The servers user input may name. Use it for every input a person fills in. */
+    selectableSchema: z.enum(["ap", "eu", "us"] as const),
 };
 
-export const D4HServerCodes = ["ap", "eu", "us"] as const;
+export const D4HServerCodes = ["ap", "eu", "us", "demo"] as const;
 
-interface D4HServerInfo {
-    code: D4HServerCode;
+interface D4HServerInfo<TCode extends D4HServerCode = D4HServerCode> {
+    code: TCode;
     apiUrl: string;
     tokensUrl?: string;
     /** Host of the region's D4H web app, which team URLs prefix with the team's subdomain. */
@@ -22,7 +32,10 @@ interface D4HServerInfo {
     name: string;
 }
 
-export const D4HServerList: D4HServerInfo[] = [
+/** The servers a person may pick, each with the page where they create a token. */
+export const D4HSelectableServerList: (D4HServerInfo<D4HSelectableServerCode> & {
+    tokensUrl: string;
+})[] = [
     {
         code: "ap",
         apiUrl: "https://api.team-manager.ap.d4h.com",
@@ -43,6 +56,17 @@ export const D4HServerList: D4HServerInfo[] = [
         tokensUrl: "https://myaccount.us.d4h.com/tokens",
         teamManagerHost: "team-manager.us.d4h.com",
         name: "United States",
+    },
+];
+
+/** Every server, `demo` included. Never offer it as a choice: use `D4HSelectableServerList`. */
+export const D4HServerList: D4HServerInfo[] = [
+    ...D4HSelectableServerList,
+    {
+        code: "demo",
+        apiUrl: "https://api.d4h.demo.invalid",
+        teamManagerHost: "team-manager.d4h.demo.invalid",
+        name: "Demo (fake D4H, dev only)",
     },
 ];
 

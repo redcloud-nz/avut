@@ -9,8 +9,6 @@ import { ExternalLinkIcon } from "lucide-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
 import { D4HEquipmentItemLink } from "@/components/entity-links/d4h-equipment-item-link";
 import { D4HTeamLink } from "@/components/entity-links/d4h-team-link";
 import { Button } from "@/components/ui/button";
@@ -25,7 +23,7 @@ import {
 } from "@/components/ui/item";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
-import { route } from "@/lib/routes";
+import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
 import { D4HTask } from "@/lib/schemas/d4h-task";
 import { trpc } from "@/trpc/client";
 
@@ -40,15 +38,16 @@ type OpenTaskRow = {
 };
 
 /**
- * The open D4H tasks on every team where the viewer holds D4H's Equipment RETIRE permission,
- * grouped by team, each with Open in D4H, Check and Dismiss.
+ * The open D4H tasks the viewer holds the D4H permission for on the task's team (Equipment RETIRE
+ * for a Retire task, UPDATE for the others), grouped by team, each with Open in D4H, Check and
+ * Dismiss. In team scope only the linked D4H team's tasks, as one list with no team heading.
  */
 export function D4HModule_D4HTasks_List() {
     const organization = useOrganization();
-    const { slug } = organization;
+    const teamId = useScopeD4HTeamId() ?? undefined;
 
     const { data: rows } = useSuspenseQuery(
-        trpc.d4hTasks.listOpenTasks.queryOptions({ organizationId: organization.id }),
+        trpc.d4hTasks.listOpenTasks.queryOptions({ organizationId: organization.id, teamId }),
     );
 
     const groups = new Map<number, OpenTaskRow[]>();
@@ -59,58 +58,55 @@ export function D4HModule_D4HTasks_List() {
     }
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
-                    { label: "D4H", href: route("/orgs/[slug]/d4h", { slug }) },
-                    { label: "Tasks" },
-                ]}
-                actions={<HelpButton id="d4h" />}
-            />
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>D4H Tasks</Saratoga.Title>
-                    </Saratoga.Header>
-                    {groups.size === 0 ? (
-                        <Empty>
-                            <EmptyHeader>
-                                <EmptyTitle>No open D4H tasks</EmptyTitle>
-                                <EmptyDescription>
-                                    When AVUT queues a change the D4H API can&apos;t make, it waits
-                                    here until someone applies it in D4H and checks it off.
-                                </EmptyDescription>
-                            </EmptyHeader>
-                        </Empty>
-                    ) : (
-                        <>
-                            <p className="text-sm text-muted-foreground">
-                                Changes the D4H API can&apos;t make, waiting to be applied by hand
-                                in D4H. Apply each one in D4H, then Check it here to close it.
-                            </p>
-                            {[...groups.values()].map((teamRows) => (
-                                <section key={teamRows[0].task.d4hTeamId} className="space-y-2">
-                                    <h2 className="text-lg font-semibold">
-                                        <D4HTeamLink
-                                            team={{
-                                                id: teamRows[0].task.d4hTeamId,
-                                                resourceType: "Team",
-                                                title: teamRows[0].teamTitle,
-                                            }}
-                                        />
-                                    </h2>
-                                    <ItemGroup>
-                                        {teamRows.map((row) => (
-                                            <TaskRow key={row.task.id} row={row} />
-                                        ))}
-                                    </ItemGroup>
-                                </section>
+        <Saratoga.Root>
+            <Saratoga.Header>
+                <Saratoga.Title>D4H Tasks</Saratoga.Title>
+            </Saratoga.Header>
+            {groups.size === 0 ? (
+                <Empty>
+                    <EmptyHeader>
+                        <EmptyTitle>No open D4H tasks</EmptyTitle>
+                        <EmptyDescription>
+                            When AVUT queues a change the D4H API can&apos;t make, it waits here
+                            until someone applies it in D4H and checks it off.
+                        </EmptyDescription>
+                    </EmptyHeader>
+                </Empty>
+            ) : (
+                <>
+                    <p className="text-sm text-muted-foreground">
+                        Changes the D4H API can&apos;t make, waiting to be applied by hand in D4H.
+                        Apply each one in D4H, then Check it here to close it.
+                    </p>
+                    {teamId !== undefined ? (
+                        <ItemGroup>
+                            {rows.map((row) => (
+                                <TaskRow key={row.task.id} row={row} />
                             ))}
-                        </>
+                        </ItemGroup>
+                    ) : (
+                        [...groups.values()].map((teamRows) => (
+                            <section key={teamRows[0].task.d4hTeamId} className="space-y-2">
+                                <h2 className="text-lg font-semibold">
+                                    <D4HTeamLink
+                                        team={{
+                                            id: teamRows[0].task.d4hTeamId,
+                                            resourceType: "Team",
+                                            title: teamRows[0].teamTitle,
+                                        }}
+                                    />
+                                </h2>
+                                <ItemGroup>
+                                    {teamRows.map((row) => (
+                                        <TaskRow key={row.task.id} row={row} />
+                                    ))}
+                                </ItemGroup>
+                            </section>
+                        ))
                     )}
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+                </>
+            )}
+        </Saratoga.Root>
     );
 }
 

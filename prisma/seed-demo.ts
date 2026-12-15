@@ -24,34 +24,62 @@
  * It also reads the newest "What's new" version from `.content-collections/generated`,
  * which `next dev`, `next build` and `next typegen` create — run one of those first in
  * a fresh checkout.
+ *
+ * The org and its team are linked to the dev-only fake D4H server (`demo` server code,
+ * fixtures in `src/lib/demo/d4h/`), whose tokens it stores encrypted with
+ * `DB_ENCRYPTION_SECRET` from `.env.local`.
  */
 
 import "dotenv/config";
 
 import { hashPassword } from "better-auth/crypto";
+import { addYears } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
+import { latestSlot } from "@/lib/d4h-nag-schedule";
+import {
+    demoD4HEquipmentBrands,
+    demoD4HEquipmentKinds,
+    demoD4HEquipmentModels,
+    DemoD4HKindIds,
+    DemoD4HModelIds,
+} from "@/lib/demo/d4h/catalogue";
+import { demoD4HMembers } from "@/lib/demo/d4h/members";
+import {
+    DEMO_D4H_ORGANISATION,
+    DEMO_D4H_TEAM,
+    demoD4HProviderMetadata,
+} from "@/lib/demo/d4h/organisation";
+import { EMAIL_DOMAIN, emailLocalPart, PERSONNEL_NAMES } from "@/lib/demo/personnel";
 // eslint-disable-next-line avut/ids-via-schemas -- the credential Account row has no schema of its own; it mirrors the ID better-auth generates
 import { nanoId16 } from "@/lib/id";
+import { D4HNagRuleData, D4HNagRuleId } from "@/lib/schemas/d4h-nag";
+import { I3Template, I3TemplateId, type I3BrandModelRule } from "@/lib/schemas/i3-template";
+import { I3TemplateVariant, I3TemplateVariantId } from "@/lib/schemas/i3-template-variant";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { OrganizationNoteId } from "@/lib/schemas/organization-note";
 import { OrganizationSettings } from "@/lib/schemas/organization-settings";
 import { OrganizationUserId } from "@/lib/schemas/organization-user";
 import { PersonId } from "@/lib/schemas/person";
+import { ProviderCredentialId } from "@/lib/schemas/provider-credential";
 import { SkillCheckId } from "@/lib/schemas/skill-check";
 import { SkillCheckSessionId } from "@/lib/schemas/skill-check-session";
 import { SkillPackageSubscriptionId } from "@/lib/schemas/skill-package-subscription";
 import { TeamId } from "@/lib/schemas/team";
 import { TeamMembershipId } from "@/lib/schemas/team-membership";
+import { TeamUserId } from "@/lib/schemas/team-user";
 import { UserId } from "@/lib/schemas/user";
 import { UserNoteId } from "@/lib/schemas/user-note";
 import { getNewestUpdateVersion } from "@/lib/updates";
+import { encryptValue } from "@/server/encrypt-value";
 import prisma from "@/server/prisma";
 
 const DEMO_SLUG = "demo";
 const DEMO_ORG_NAME = "Erehwon CDEM";
 const DEMO_TEAM_NAME = "Erehwon Response Team";
-const EMAIL_DOMAIN = "demo.avut.nz";
+/** The team scope root: `/teams/erehwon-response`. */
+const DEMO_TEAM_SLUG = "erehwon-response";
+const DEMO_OWNER_EMAIL = `owner@${EMAIL_DOMAIN}`;
 const DEMO_PASSWORD = process.env.DEMO_SEED_PASSWORD ?? "erehwon-demo";
 
 /** The organisation whose published packages the demo org subscribes to. */
@@ -125,47 +153,6 @@ function sessionDate(monthsAgo: number): Date {
 
 // --- Fictional personnel -----------------------------------------------------
 
-/**
- * 32 responders — a mix of English, New Zealand and European names, so the roster
- * looks like a real CDEM team rather than a generated grid. Written out literally
- * rather than assembled from name pools: the pairings stay plausible, and the list
- * is stable without depending on the PRNG.
- */
-const PERSONNEL_NAMES = [
-    "Harriet Blackwood",
-    "Aroha Te Whata",
-    "Douglas Renshaw",
-    "Lukas Brandt",
-    "Oliver Pennington",
-    "Rewi Panapa",
-    "Sofia Marchetti",
-    "Rosie Fairbairn",
-    "Mereana Kingi",
-    "Anneke de Vries",
-    "Callum Hartley",
-    "Tama Ropata",
-    "Mateusz Kowalczyk",
-    "Imogen Radcliffe",
-    "Kahurangi Waititi",
-    "Camille Fourcade",
-    "Toby Winslow",
-    "Manaia Tukaki",
-    "Jonas Lindqvist",
-    "Eleanor Whitcombe",
-    "Hine Paraone",
-    "Marek Dvorak",
-    "George Ashworth",
-    "Rangi Ngawaka",
-    "Ines Oliveira",
-    "Freya Milburn",
-    "Anaru Heremaia",
-    "Katarina Novak",
-    "Martha Sedgwick",
-    "Moana Rahui",
-    "Pieter Janssen",
-    "Wiremu Tahau",
-] as const;
-
 /** Indices into `PERSONNEL_NAMES` who assess. One of them runs each session. */
 const ASSESSOR_INDICES = [0, 1, 2, 3];
 
@@ -189,18 +176,6 @@ interface PersonSpec {
     isAssessor: boolean;
     /** Stopped attending `DRIFT_MONTHS` ago — see `DRIFTED_INDICES`. */
     hasDrifted: boolean;
-}
-
-/** `Aroha Te Whata` -> `aroha.tewhata` — diacritics stripped, surname spaces closed up. */
-function emailLocalPart(name: string): string {
-    const [first, ...rest] = name.split(" ");
-    const ascii = (s: string) =>
-        s
-            .normalize("NFD")
-            .replace(/[̀-ͯ]/g, "") // combining diacritical marks
-            .replace(/[^a-zA-Z]/g, "")
-            .toLowerCase();
-    return `${ascii(first)}.${ascii(rest.join(""))}`;
 }
 
 function buildPersonnel(): PersonSpec[] {
@@ -249,11 +224,21 @@ async function wipe() {
     if (count) console.log(`  removed ${count} existing demo user(s)`);
 }
 
-async function createOrg(): Promise<string> {
+/**
+ * Create the demo org and its settings. `d4hTokenId` is the org's demo D4H token, which
+ * `linkD4H` creates once the logins exist; the settings only hold its id.
+ */
+async function createOrg(d4hTokenId: string): Promise<string> {
     const organizationId = OrganizationId.create();
     const settings = OrganizationSettings.default();
     settings.modules["skill-track"].enabled = true;
     settings.modules.notes.enabled = true;
+    settings.integrations.d4h.enabled = true;
+    settings.integrations.d4h.syncToken = d4hTokenId;
+    settings.modules.d4h.enabled = true;
+    settings.modules["d4h-i3"].enabled = true;
+    settings.modules["d4h-nag"].enabled = true;
+    settings.modules["d4h-nag"].d4hTokenId = d4hTokenId;
 
     const configRows = Object.entries(OrganizationSettings.flatten(settings)).map(
         ([key, value]) => ({
@@ -315,9 +300,10 @@ async function createUsers(
 
     const logins: { email: string; name: string; role: string; personName: string | null }[] = [
         {
-            email: `owner@${EMAIL_DOMAIN}`,
+            email: DEMO_OWNER_EMAIL,
             name: "Demo Owner",
-            role: "owner",
+            // `owner` alone has no I3 permissions; the demo org's D4H I3 pages need them.
+            role: "owner,i3-admin",
             personName: "Harriet Blackwood",
         },
         {
@@ -369,7 +355,16 @@ async function createUsers(
     return userIdByEmail;
 }
 
-async function createPeopleAndTeam(organizationId: string, personnel: PersonSpec[]) {
+interface SeedTeam {
+    id: string;
+    /** `membershipIds[i]` is `personnel[i]`'s membership. */
+    membershipIds: string[];
+}
+
+async function createPeopleAndTeam(
+    organizationId: string,
+    personnel: PersonSpec[],
+): Promise<SeedTeam> {
     await prisma.person.createMany({
         data: personnel.map((p) => ({
             id: p.id,
@@ -386,19 +381,315 @@ async function createPeopleAndTeam(organizationId: string, personnel: PersonSpec
             id: teamId,
             organizationId,
             name: DEMO_TEAM_NAME,
+            slug: DEMO_TEAM_SLUG,
             description: "Erehwon's volunteer response team.",
         },
     });
 
+    const membershipIds = personnel.map(() => TeamMembershipId.create());
     await prisma.teamMembership.createMany({
-        data: personnel.map((p) => ({
-            id: TeamMembershipId.create(),
+        data: personnel.map((p, i) => ({
+            id: membershipIds[i],
             organizationId,
             teamId,
             personId: p.id,
         })),
     });
-    console.log(`  ${personnel.length} personnel, all in team "${DEMO_TEAM_NAME}"`);
+    console.log(
+        `  ${personnel.length} personnel, all in team "${DEMO_TEAM_NAME}" (/teams/${DEMO_TEAM_SLUG})`,
+    );
+    return { id: teamId, membershipIds };
+}
+
+/** The demo tokens' value. Not a secret: the fake D4H server accepts any token. */
+const DEMO_D4H_TOKEN_VALUE = "demo-token";
+
+/**
+ * Link the demo org and team to the fake D4H server (`src/server/d4h-api/demo/`): an org token
+ * and a personal token for owner@, both on the `demo` server, then the org and team links and a
+ * D4H membership per person. Every cached field comes from the fixtures, so the cards agree with
+ * what the fake answers.
+ */
+async function linkD4H(
+    organizationId: string,
+    orgTokenId: string,
+    team: SeedTeam,
+    userIdByEmail: Map<string, string>,
+) {
+    const secret = process.env.DB_ENCRYPTION_SECRET;
+    if (!secret) {
+        throw new Error("DB_ENCRYPTION_SECRET is not set; the demo D4H tokens can't be stored.");
+    }
+    const ownerUserId = userIdByEmail.get(DEMO_OWNER_EMAIL)!;
+    const now = new Date();
+
+    const tokenData = {
+        provider: "D4H",
+        organizationId,
+        access: "ReadWrite",
+        // What the access-token router stores after a whoami answers 200.
+        status: "OK",
+        expiresAt: addYears(now, 10),
+        metadata: demoD4HProviderMetadata() as Prisma.InputJsonValue,
+    } as const;
+    await prisma.providerCredential.createMany({
+        data: [
+            {
+                ...tokenData,
+                id: orgTokenId,
+                userId: null,
+                label: "Demo D4H",
+                token: encryptValue(DEMO_D4H_TOKEN_VALUE, secret),
+            },
+            {
+                ...tokenData,
+                id: ProviderCredentialId.create(),
+                userId: ownerUserId,
+                label: "Personal token for Demo Owner",
+                token: encryptValue(DEMO_D4H_TOKEN_VALUE, secret),
+            },
+        ],
+    });
+
+    await prisma.organization_D4H.create({
+        data: {
+            organizationId,
+            serverCode: "demo",
+            d4hOrganisationId: DEMO_D4H_ORGANISATION.id,
+            d4hOrganisationName: DEMO_D4H_ORGANISATION.title,
+            d4hTimezone: DEMO_D4H_ORGANISATION.timezone,
+            d4hCurrency: DEMO_D4H_ORGANISATION.currency,
+            d4hReportingStartDay: DEMO_D4H_ORGANISATION.reportingStartDay,
+            d4hReportingStartMonth: DEMO_D4H_ORGANISATION.reportingStartMonth,
+            syncTokenId: orgTokenId,
+            lastSyncedAt: now,
+        },
+    });
+
+    await prisma.team_D4H.create({
+        data: {
+            teamId: team.id,
+            d4hTeamId: DEMO_D4H_TEAM.id,
+            d4hTeamName: DEMO_D4H_TEAM.title,
+            d4hServerCode: "demo",
+            d4hOrganisationId: DEMO_D4H_ORGANISATION.id,
+            d4hTimezone: DEMO_D4H_TEAM.timezone,
+            linkTokenId: orgTokenId,
+            lastSyncedAt: now,
+        },
+    });
+
+    // `demoD4HMembers[i]` is `PERSONNEL_NAMES[i]`, the same order as the memberships. A RETIRED
+    // member stays unlinked: sync reads only OPERATIONAL + NON_OPERATIONAL members, so a real link
+    // never links one, and a linked one would show as "archive" in the first sync preview.
+    await prisma.teamMembership_D4H.createMany({
+        data: team.membershipIds.flatMap((teamMembershipId, i) => {
+            const member = demoD4HMembers[i];
+            if (member.status === "RETIRED") return [];
+            return [
+                {
+                    teamMembershipId,
+                    d4hMemberId: member.id,
+                    d4hStatus: member.status,
+                    d4hPosition: member.position,
+                    d4hRef: member.ref,
+                    d4hRoleId: member.role.id,
+                },
+            ];
+        }),
+    });
+
+    await prisma.teamUser.create({
+        data: {
+            id: TeamUserId.create(),
+            organizationId,
+            teamId: team.id,
+            userId: ownerUserId,
+        },
+    });
+
+    console.log(
+        `  D4H (fake "demo" server): org token "Demo D4H" + personal token for ${DEMO_OWNER_EMAIL}; ` +
+            `org linked to "${DEMO_D4H_ORGANISATION.title}" (${DEMO_D4H_ORGANISATION.id}), ` +
+            `team to "${DEMO_D4H_TEAM.title}" (${DEMO_D4H_TEAM.id}), ` +
+            `${demoD4HMembers.filter((m) => m.status !== "RETIRED").length} D4H memberships (retired members stay unlinked); ${DEMO_OWNER_EMAIL} granted team access`,
+    );
+}
+
+const kindById = new Map(demoD4HEquipmentKinds.map((kind) => [kind.id, kind]));
+const brandById = new Map(demoD4HEquipmentBrands.map((brand) => [brand.id, brand]));
+const modelById = new Map(demoD4HEquipmentModels.map((model) => [model.id, model]));
+
+/** The variant's D4H brand and model, from the fixture model and its brand. */
+function variantD4H(modelId: number) {
+    const model = modelById.get(modelId)!;
+    const brand = brandById.get(model.brand.id)!;
+    return {
+        brandId: brand.id,
+        brandTitle: brand.title,
+        modelId: model.id,
+        modelTitle: model.title,
+    };
+}
+
+/**
+ * The demo I3 templates, each on a team-owned fixture kind so the Issue form offers it for the
+ * demo team. `variants` hold fixture models.
+ */
+const I3_TEMPLATES: {
+    name: string;
+    description: string;
+    kindId: number;
+    requireSN: boolean;
+    brandModelRule: I3BrandModelRule;
+    variants: { name: string; size: string | null; modelId: number | null }[];
+}[] = [
+    {
+        name: "Helmet",
+        description: "Rescue helmet, issued to every operational member.",
+        kindId: DemoD4HKindIds.helmet,
+        requireSN: false,
+        brandModelRule: "Optional",
+        variants: [
+            { name: "Vertex Best (M)", size: "M", modelId: DemoD4HModelIds.vertexBest },
+            { name: "Vertex Best (L)", size: "L", modelId: DemoD4HModelIds.vertexBest },
+        ],
+    },
+    {
+        name: "Headlamp",
+        description: "Head torch for night operations.",
+        kindId: DemoD4HKindIds.headlamp,
+        requireSN: false,
+        brandModelRule: "Required",
+        variants: [{ name: "Tikka", size: null, modelId: DemoD4HModelIds.tikka }],
+    },
+    {
+        name: "Hi-Vis Vest",
+        description: "Team hi-vis vest.",
+        kindId: DemoD4HKindIds.hiVisVest,
+        requireSN: false,
+        brandModelRule: "None",
+        variants: [],
+    },
+    {
+        name: "Handheld Radio",
+        description: "Personal radio, tracked by serial number.",
+        kindId: DemoD4HKindIds.radio,
+        requireSN: true,
+        brandModelRule: "Required",
+        variants: [{ name: "DP4400e", size: null, modelId: DemoD4HModelIds.dp4400e }],
+    },
+    {
+        name: "First Aid Kit",
+        description: "Personal first aid kit.",
+        kindId: DemoD4HKindIds.firstAidKit,
+        requireSN: false,
+        brandModelRule: "Optional",
+        variants: [{ name: "Workplace Kit", size: null, modelId: DemoD4HModelIds.workplaceKit }],
+    },
+];
+
+/**
+ * The I3 templates and their variants, built as the I3 router's `createTemplate` and
+ * `createTemplateVariant` build them, with their D4H category, kind, brand and model from the
+ * fixture catalogue.
+ */
+async function createI3Templates(organizationId: string) {
+    let variantCount = 0;
+    for (const spec of I3_TEMPLATES) {
+        const kind = kindById.get(spec.kindId)!;
+        const create = I3Template.modifiableSchema.parse({
+            name: spec.name,
+            description: spec.description,
+            d4h: {
+                categoryId: kind.category.id,
+                categoryTitle: kind.category.title,
+                kindId: kind.id,
+                kindTitle: kind.title,
+                outputRefFormat: "{{team.prefix}} {{kind.title}} {{member.ref}}",
+                requireSN: spec.requireSN,
+                brandModelRule: spec.brandModelRule,
+            },
+        });
+        const templateId = I3TemplateId.create();
+        await prisma.i3Template.create({
+            data: {
+                id: templateId,
+                organizationId,
+                name: create.name,
+                description: create.description,
+                d4h: create.d4h ? { create: { ...create.d4h } } : undefined,
+            },
+        });
+
+        for (const variant of spec.variants) {
+            const variantCreate = I3TemplateVariant.modifiableSchema.parse({
+                name: variant.name,
+                size: variant.size,
+                d4h: variant.modelId == null ? null : variantD4H(variant.modelId),
+            });
+            await prisma.i3TemplateVariant.create({
+                data: {
+                    id: I3TemplateVariantId.create(),
+                    templateId,
+                    name: variantCreate.name,
+                    size: variantCreate.size,
+                    d4h: variantCreate.d4h ? { create: { ...variantCreate.d4h } } : undefined,
+                },
+            });
+            variantCount++;
+        }
+    }
+    console.log(`  ${I3_TEMPLATES.length} I3 templates, ${variantCount} variants`);
+}
+
+/**
+ * Attendance reminder rules for the demo team. The fake places the next `REQUESTED` exercise
+ * (EX-06) on day +3 at 18:30 from whenever it's asked, so it's at most ~91 hours away from any
+ * run: both look-aheads reach it on whichever weekday the rule fires.
+ */
+const NAG_RULES = [
+    {
+        weekday: 1, // Monday
+        hour: 9,
+        lookAheadHours: 168,
+        message: "Please confirm whether you can make this week's exercises.",
+        enabled: true,
+    },
+    {
+        weekday: 4, // Thursday
+        hour: 18,
+        lookAheadHours: 96,
+        message: "",
+        enabled: true,
+    },
+];
+
+/**
+ * The D4H Nag rules, built as `D4HNag.createRule` builds them: `lastScheduledFor` starts at the
+ * rule's latest slot, so a slot that has already passed never fires.
+ */
+async function createNagRules(organizationId: string, teamId: string, ownerUserId: string) {
+    const timeZone = OrganizationSettings.default().general.timeZone;
+    const now = new Date();
+    await prisma.d4HNagRule.createMany({
+        data: NAG_RULES.map((spec) => {
+            const rule = D4HNagRuleData.createSchema.parse({ ...spec, teamId });
+            return {
+                id: D4HNagRuleId.create(),
+                organizationId,
+                teamId,
+                weekday: rule.weekday,
+                hour: rule.hour,
+                lookAheadHours: rule.lookAheadHours,
+                message: rule.message,
+                enabled: rule.enabled,
+                lastScheduledFor: latestSlot(rule, timeZone, now),
+                createdById: ownerUserId,
+            };
+        }),
+    });
+    console.log(`  ${NAG_RULES.length} D4H Nag rules for "${DEMO_TEAM_NAME}"`);
 }
 
 interface SeedSkillGroup {
@@ -718,11 +1009,15 @@ async function main() {
     await wipe();
 
     console.log("Building demo org…");
-    const organizationId = await createOrg();
+    const orgD4HTokenId = ProviderCredentialId.create();
+    const organizationId = await createOrg(orgD4HTokenId);
 
     const personnel = buildPersonnel();
-    await createPeopleAndTeam(organizationId, personnel);
+    const team = await createPeopleAndTeam(organizationId, personnel);
     const userIdByEmail = await createUsers(organizationId, personnel);
+    await linkD4H(organizationId, orgD4HTokenId, team, userIdByEmail);
+    await createI3Templates(organizationId);
+    await createNagRules(organizationId, team.id, userIdByEmail.get(DEMO_OWNER_EMAIL)!);
 
     const groups = await subscribeToPackages(organizationId);
     await createSessions(organizationId, personnel, groups);

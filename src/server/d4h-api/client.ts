@@ -5,12 +5,13 @@
 
 import "server-only";
 
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import createFetchClient from "openapi-fetch";
 import { cache } from "react";
 import * as z from "zod";
 
 import { getD4HServer } from "@/lib/d4h-servers";
+import { env } from "@/lib/env";
 import { ForbiddenError } from "@/lib/errors";
 import { D4HAccessToken_ServerOnly } from "@/lib/schemas/d4h-access-token";
 import { D4HAccessTokenMetadata } from "@/lib/schemas/d4h-provider-metadata";
@@ -27,6 +28,7 @@ import {
     type D4HCredentialRef,
 } from "@/server/d4h-access-token";
 
+import { demoD4HFetch } from "./demo/fetch";
 import type { paths } from "./schema";
 
 export type D4HListResponse = {
@@ -35,6 +37,16 @@ export type D4HListResponse = {
     pageSize: number;
     totalSize: number;
 };
+
+/**
+ * Whether the demo D4H server may answer here: on a Vercel preview or development deployment, or,
+ * with no `VERCEL_ENV`, under `next dev` or Vitest. Anything else, production included, is refused.
+ */
+function demoD4HAllowed(): boolean {
+    const vercelEnv = env.VERCEL_ENV;
+    if (vercelEnv !== undefined) return vercelEnv === "preview" || vercelEnv === "development";
+    return env.NODE_ENV === "development" || env.NODE_ENV === "test";
+}
 
 /** The HTTP methods a read-only token may send. */
 const READ_ONLY_METHODS = new Set(["GET", "HEAD"]);
@@ -48,12 +60,25 @@ const READ_ONLY_METHODS = new Set(["GET", "HEAD"]);
  * leaves AVUT (failing closed, so an unknown access level is treated as read only). Its message
  * is a local literal rather than an entry in `src/trpc/messages.ts`: `src/server` can't depend on
  * `src/trpc/`.
+ *
+ * A `demo` token (AVUT's dev-only fake D4H) fails closed: it gets a client only where the
+ * environment is positively not production (`demoD4HAllowed`), and throws everywhere else, with
+ * no override. That covers `next start` on a machine with no `VERCEL_ENV`, as well as the
+ * production deployment. Where it's allowed, its requests go to `demoD4HFetch`, which answers
+ * them from the demo fixtures without leaving the process.
  */
 export const getD4HFetchClient = cache((token: D4HAccessToken_ServerOnly) => {
+    if (token.serverCode === "demo" && !demoD4HAllowed()) {
+        throw new Error(
+            `${token.label} uses the demo D4H server, which is only available in development and preview.`,
+        );
+    }
+
     const server = getD4HServer(token.serverCode)!;
 
     const fetchClient = createFetchClient<paths>({
         baseUrl: server.apiUrl,
+        ...(token.serverCode === "demo" ? { fetch: demoD4HFetch } : {}),
     });
     fetchClient.use({
         async onRequest({ request }) {
@@ -195,13 +220,26 @@ export async function getD4HTeamsAccessibleWithToken(ref: D4HCredentialRef): Pro
     return whoami.members.map((member) => member.owner);
 }
 
+/** The cache tag of one D4H team's members, as `getD4HTeamMembers` reads them with one credential. */
+function d4hTeamMembersCacheTag(ref: D4HCredentialRef, d4hTeamId: number): string {
+    return `d4h-api-${ref.credentialId}-teams-${d4hTeamId}-members`;
+}
+
+/**
+ * Expire `getD4HTeamMembers`' cached read of one D4H team, so the next one asks D4H. Call it before
+ * a read whose answer must be current (e.g. the emails a send goes to), not on every read.
+ */
+export function expireD4HTeamMembers(ref: D4HCredentialRef, d4hTeamId: number): void {
+    revalidateTag(d4hTeamMembersCacheTag(ref, d4hTeamId), { expire: 0 });
+}
+
 export async function getD4HTeamMembers(
     ref: D4HCredentialRef,
     d4hTeamId: number,
 ): Promise<D4HMember[]> {
     "use cache";
     cacheLife("hours");
-    cacheTag(`d4h-api-${ref.credentialId}-teams-${d4hTeamId}-members`);
+    cacheTag(d4hTeamMembersCacheTag(ref, d4hTeamId));
     cacheTag(d4hApiCacheTag(ref.credentialId));
 
     const fetchClient = getD4HFetchClient(await resolveD4HCredential(ref));
@@ -214,6 +252,7 @@ export async function getD4HTeamMembers(
             },
             query: {
                 status: ["OPERATIONAL", "NON_OPERATIONAL"],
+                size: 10000,
             },
         },
     });
@@ -386,7 +425,7 @@ export async function fetchD4HTeamMembersForSync(
     const { data, response } = await fetchClient.GET("/v3/{context}/{contextId}/members", {
         params: {
             path: { context: "team", contextId: d4hTeamId },
-            query: { status: ["OPERATIONAL", "NON_OPERATIONAL"] },
+            query: { status: ["OPERATIONAL", "NON_OPERATIONAL"], size: 10000 },
         },
     });
     if (!response.ok) {

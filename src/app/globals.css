@@ -2,14 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/*
- * Tailwind's automatic content scan respects .gitignore, and system/scratch/** is
- * gitignored (see AGENTS.md's scratchpad convention) — without this, any utility class
- * used only in a scratch page never gets generated, so it silently no-ops instead of
- * rendering. Re-include it explicitly so scratch pages can use arbitrary classes.
- */
-@source "./**/scratch/**/*.tsx";
-
 @custom-variant dark (&:is(.dark *));
 
 :root {
@@ -386,5 +378,99 @@
   @page {
     size: --paper-size;
     margin: 20mm;
+  }
+}
+
+/* Search matches in a Ranger list (see ranger-highlight.ts). Literal colours: ::highlight may not see variables. */
+::highlight(ranger-search) {
+  background-color: oklch(0.905 0.182 98.111 / 60%);
+}
+.dark ::highlight(ranger-search) {
+  background-color: oklch(0.905 0.182 98.111 / 25%);
+}
+
+/* ── View transitions: drill-down pages (drilldown-transition.tsx) and Ranger tabs ── */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.drill-down) {
+  --slide-offset: -120px;
+  animation:
+    150ms ease-in both vt-fade reverse,
+    350ms ease-in-out both vt-slide reverse;
+}
+::view-transition-new(.drill-down) {
+  --slide-offset: 120px;
+  animation:
+    200ms ease-out 120ms both vt-fade,
+    350ms ease-in-out both vt-slide;
+}
+::view-transition-old(.drill-up) {
+  --slide-offset: 120px;
+  animation:
+    150ms ease-in both vt-fade reverse,
+    350ms ease-in-out both vt-slide reverse;
+}
+::view-transition-new(.drill-up) {
+  --slide-offset: -120px;
+  animation:
+    200ms ease-out 120ms both vt-fade,
+    350ms ease-in-out both vt-slide;
+}
+::view-transition-group(.morph) {
+  animation-duration: 350ms;
+  animation-timing-function: ease-in-out;
+}
+::view-transition-old(.tab-left),
+::view-transition-new(.tab-left) {
+  --slide-offset: -60px;
+}
+::view-transition-old(.tab-right),
+::view-transition-new(.tab-right) {
+  --slide-offset: 60px;
+}
+::view-transition-old(.tab-left),
+::view-transition-old(.tab-right) {
+  animation:
+    120ms ease-in both vt-fade reverse,
+    250ms ease-in-out both vt-slide reverse;
+}
+::view-transition-new(.tab-left),
+::view-transition-new(.tab-right) {
+  animation:
+    150ms ease-out 80ms both vt-fade,
+    250ms ease-in-out both vt-slide;
+}
+::view-transition-group(.tab-underline) {
+  animation-duration: 250ms;
+  animation-timing-function: ease-in-out;
+}
+/* Fill the moving box: the two underlines differ in width, and scaling would change the height. */
+::view-transition-old(.tab-underline),
+::view-transition-new(.tab-underline) {
+  height: 100%;
+}
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes vt-slide {
+  from {
+    translate: var(--slide-offset);
+  }
+  to {
+    translate: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

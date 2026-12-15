@@ -9,7 +9,6 @@ import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 
 import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
 import { Protect } from "@/components/protect";
 import {
     Item,
@@ -26,10 +25,6 @@ export default async function D4HI3_Index_Page(props: PageProps<`/orgs/[slug]/d4
 
     return (
         <>
-            <Std.Navbar
-                breadcrumbs={[{ href: route("/orgs/[slug]/d4h-i3", { slug }), label: "D4H I3" }]}
-                actions={<HelpButton id="d4h-i3" />}
-            />
             <Std.ScrollContainer>
                 <Std.IndexPage title="D4H I3">
                     <ItemGroup>
@@ -67,22 +62,6 @@ export default async function D4HI3_Index_Page(props: PageProps<`/orgs/[slug]/d4
                                 </Link>
                             </Item>
                         </Protect>
-                        <Protect permissions={{ i3Item: ["view"] }}>
-                            <Item variant="outline" asChild>
-                                <Link href={route("/orgs/[slug]/d4h-i3/issued-types", { slug })}>
-                                    <ItemContent>
-                                        <ItemTitle>Issued Types</ItemTitle>
-                                        <ItemDescription>
-                                            See which equipment types are issued to a team&apos;s
-                                            members, and who holds what
-                                        </ItemDescription>
-                                    </ItemContent>
-                                    <ItemActions>
-                                        <ChevronRightIcon className="size-4" />
-                                    </ItemActions>
-                                </Link>
-                            </Item>
-                        </Protect>
                         <Protect permissions={{ i3Bundle: ["view"] }}>
                             <Item variant="outline" asChild>
                                 <Link href={route("/orgs/[slug]/d4h-i3/bundles", { slug })}>
@@ -106,6 +85,37 @@ export default async function D4HI3_Index_Page(props: PageProps<`/orgs/[slug]/d4
                                         <ItemTitle>Templates</ItemTitle>
                                         <ItemDescription>
                                             View and manage D4H I3 templates
+                                        </ItemDescription>
+                                    </ItemContent>
+                                    <ItemActions>
+                                        <ChevronRightIcon className="size-4" />
+                                    </ItemActions>
+                                </Link>
+                            </Item>
+                        </Protect>
+                        <Protect permissions={{ i3Audit: ["view"] }}>
+                            <Item variant="outline" asChild>
+                                <Link href={route("/orgs/[slug]/d4h-i3/audit-campaigns", { slug })}>
+                                    <ItemContent>
+                                        <ItemTitle>Audit Campaigns</ItemTitle>
+                                        <ItemDescription>
+                                            Ask members to check the kit they hold, then fix D4H and
+                                            see what&apos;s needed
+                                        </ItemDescription>
+                                    </ItemContent>
+                                    <ItemActions>
+                                        <ChevronRightIcon className="size-4" />
+                                    </ItemActions>
+                                </Link>
+                            </Item>
+                        </Protect>
+                        <Protect permissions={{ i3Audit: ["view"] }}>
+                            <Item variant="outline" asChild>
+                                <Link href={route("/orgs/[slug]/d4h-i3/audits", { slug })}>
+                                    <ItemContent>
+                                        <ItemTitle>Audits</ItemTitle>
+                                        <ItemDescription>
+                                            Every submitted audit, and its differences from D4H
                                         </ItemDescription>
                                     </ItemContent>
                                     <ItemActions>

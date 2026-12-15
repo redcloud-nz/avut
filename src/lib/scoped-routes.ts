@@ -8,12 +8,12 @@ import type { Route } from "next";
 import type { ScopeRef } from "@/lib/modules";
 
 // eslint-disable-next-line avut/no-deep-relative-imports -- generated types live outside src/, so they have no @/ alias
-import type { AppRoutes, ParamMap } from "../../.next/types/routes";
+import type { AppRouteHandlerRoutes, AppRoutes, ParamMap } from "../../.next/types/routes";
 
-/** A route pattern under the org scope root. */
-export type OrgPattern = Extract<AppRoutes, `/orgs/[slug]${string}`>;
-/** A route pattern under the team scope root. */
-export type TeamPattern = Extract<AppRoutes, `/teams/[slug]${string}`>;
+/** A route pattern (a page or a route handler, as `route()` takes) under the org scope root. */
+export type OrgPattern = Extract<AppRoutes | AppRouteHandlerRoutes, `/orgs/[slug]${string}`>;
+/** A route pattern (a page or a route handler) under the team scope root. */
+export type TeamPattern = Extract<AppRoutes | AppRouteHandlerRoutes, `/teams/[slug]${string}`>;
 
 /** The params both patterns take, besides `slug` (which comes from the scope). */
 export type ScopedRouteParams<O extends OrgPattern, T extends TeamPattern> = Omit<

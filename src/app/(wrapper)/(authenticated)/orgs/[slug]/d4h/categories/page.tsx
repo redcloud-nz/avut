@@ -7,6 +7,8 @@
 
 import { Metadata } from "next";
 
+import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HModule_Categories_List } from "@/modules/d4h/components/catalogue/categories-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
@@ -24,12 +26,14 @@ export default async function D4HModule_Categories_Page(
 
     prefetch(trpc.d4hApi.listEquipmentCategories.queryOptions({ organizationId: organization.id }));
     prefetch(trpc.d4hApi.listEquipmentKinds.queryOptions({ organizationId: organization.id }));
-    // `useReachableTeamIds` reads the teams.
-    prefetch(trpc.d4hApi.listTeams.queryOptions({ organizationId: organization.id }));
 
     return (
         <HydrateClient>
-            <D4HModule_Categories_List />
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <D4HModule_Categories_List />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

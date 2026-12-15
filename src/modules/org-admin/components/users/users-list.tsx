@@ -4,28 +4,45 @@
  */
 "use client";
 
-import Link from "next/link";
-import { useMemo } from "react";
+import { useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
 
-import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-    getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
-    useReactTable,
-} from "@tanstack/react-table";
-
-import { Kaga } from "@/components/blocks/kaga";
+import { Ranger, type RangerColumn } from "@/components/blocks/ranger";
 import { Saratoga } from "@/components/blocks/saratoga";
+import { PersonLink } from "@/components/entity-links/person-link";
+import { InvitationExpiry } from "@/components/invitations/invitation-expiry";
+import { Protect } from "@/components/protect";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
+import { usePreferences } from "@/hooks/use-preferences";
+import type { Permissions } from "@/lib/permissions";
 import { route } from "@/lib/routes";
+import type { OrganizationInvitationData } from "@/lib/schemas/organization-invitation";
 import { OrganizationRole } from "@/lib/schemas/organization-role";
 import { type PersonData } from "@/lib/schemas/person";
-import { trpc } from "@/trpc/client";
+import { trpc, type RouterOutput } from "@/trpc/client";
 
+import { AdminModule_CreateInvitation_Dialog } from "../invitations/create-invitation";
+import { AdminModule_Invitation_Menu } from "../invitations/invitation-menu";
+
+/** A row on the Users tab has a `member`, and one on the Invitations tab an `invitation`. */
+type Row = {
+    id: string;
+    roles: string | OrganizationRole[];
+    member?: RouterOutput["organizations"]["listMembers"][number];
+    invitation?: OrganizationInvitationData;
+};
+
+// Module-level, so `useHasPermission`'s memo sees the same object each render.
+const INVITATIONS_VIEW: Permissions = { invitation: ["view"] };
+
+/**
+ * The organisation's users, with its pending invitations on a second tab. Some roles can see users
+ * but not invitations: they get the users alone, without tabs.
+ */
 export function AdminModule_Users_List() {
     const organization = useOrganization();
+    const { formatDateTime } = usePreferences();
+    const canViewInvitations = useHasPermission(INVITATIONS_VIEW);
 
     const { data: members } = useSuspenseQuery(
         trpc.organizations.listMembers.queryOptions({ organizationId: organization.id }),
@@ -35,103 +52,144 @@ export function AdminModule_Users_List() {
         trpc.users.listPersonLinks.queryOptions({ organizationId: organization.id }),
     );
 
-    const personByUserId = useMemo(
-        () => new Map<string, PersonData>(personLinks.map((link) => [link.userId, link.person])),
-        [personLinks],
+    // One query or none, as a suspense query can't be disabled.
+    const invitationQueries = canViewInvitations
+        ? [trpc.invitations.listInvitations.queryOptions({ organizationId: organization.id })]
+        : [];
+    const invitations = useSuspenseQueries({ queries: invitationQueries }).flatMap(
+        (query) => query.data,
     );
 
-    const columns = useMemo(
-        () =>
-            Kaga.defineColumns<(typeof members)[0]>((columnHelper) => [
-                columnHelper.accessor("user.name", {
-                    id: "name",
-                    header: "Name",
-                    cell: (ctx) => (
-                        <Link
-                            href={route("/orgs/[slug]/admin/users/[user_id]", {
-                                slug: organization.slug,
-                                user_id: ctx.row.original.user.id,
-                            })}
-                        >
-                            {ctx.getValue()}
-                        </Link>
-                    ),
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                    enableHiding: false,
-                }),
-                columnHelper.accessor("user.email", {
-                    id: "email",
-                    header: "Email",
-                    cell: (ctx) => ctx.getValue(),
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                    enableHiding: false,
-                }),
-                columnHelper.accessor((row) => personByUserId.get(row.user.id)?.name ?? "", {
-                    id: "person",
-                    header: "Person",
-                    cell: (ctx) => {
-                        const person = personByUserId.get(ctx.row.original.user.id);
-
-                        if (!person) return <span className="text-muted-foreground">&mdash;</span>;
-
-                        return (
-                            <Link
-                                href={route("/orgs/[slug]/admin/personnel/[person_id]", {
-                                    slug: organization.slug,
-                                    person_id: person.id,
-                                })}
-                            >
-                                {person.name}
-                            </Link>
-                        );
-                    },
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                    enableHiding: false,
-                }),
-                columnHelper.accessor("role", {
-                    header: "Roles",
-                    cell: (ctx) => OrganizationRole.formatList(ctx.getValue()),
-                    enableSorting: false,
-                    enableGlobalFilter: false,
-                    enableColumnFilter: true,
-                    enableHiding: false,
-                }),
-            ]),
-        [organization.slug, personByUserId],
+    const personByUserId = new Map<string, PersonData>(
+        personLinks.map((link) => [link.userId, link.person]),
     );
 
-    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
-    const table = useReactTable({
-        columns,
-        data: members,
-        getCoreRowModel: getCoreRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        initialState: {
-            columnFilters: [],
-            pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
-            sorting: [{ id: "name", desc: false }],
-        },
-    });
+    const users: Row[] = members
+        .toSorted((a, b) => a.user.name.localeCompare(b.user.name))
+        .map((member) => ({ id: member.user.id, roles: member.role, member }));
+    // Newest first, as `listInvitations` returns them.
+    const pending: Row[] = invitations
+        .filter((invitation) => invitation.status === "pending")
+        .map((invitation) => ({ id: invitation.id, roles: invitation.roles, invitation }));
+
+    const invitationColumns = (columns: RangerColumn<Row>[]) =>
+        canViewInvitations ? columns.map((column) => ({ ...column, tabs: ["invitations"] })) : [];
 
     return (
         <Saratoga.Root>
             <Saratoga.Header>
                 <Saratoga.Title>Users</Saratoga.Title>
-                <Saratoga.Actions></Saratoga.Actions>
+                <Saratoga.Actions>
+                    <Protect permissions={{ invitation: ["create"] }}>
+                        <AdminModule_CreateInvitation_Dialog />
+                    </Protect>
+                </Saratoga.Actions>
             </Saratoga.Header>
-            <div>
-                <Kaga.TableToolbar table={table} />
-                <Kaga.Table table={table} />
-                <Kaga.TablePagination table={table} />
-            </div>
+
+            <Ranger.List
+                id="users"
+                noun="users"
+                records={[...users, ...pending]}
+                rowLink={({ member }) =>
+                    member
+                        ? {
+                              href: route("/orgs/[slug]/admin/users/[user_id]", {
+                                  slug: organization.slug,
+                                  user_id: member.user.id,
+                              }),
+                              sharedName: `user-name-${member.user.id}`,
+                          }
+                        : null
+                }
+                rowAction={({ invitation }) =>
+                    invitation && <AdminModule_Invitation_Menu invitation={invitation} />
+                }
+                tabs={
+                    canViewInvitations
+                        ? [
+                              {
+                                  value: "users",
+                                  label: "Users",
+                                  noun: "users",
+                                  filter: (row) => !!row.member,
+                              },
+                              {
+                                  value: "invitations",
+                                  label: "Invitations",
+                                  noun: "invitations",
+                                  filter: (row) => !!row.invitation,
+                                  emptyMessage: "No pending invitations",
+                              },
+                          ]
+                        : undefined
+                }
+                columns={[
+                    {
+                        id: "name",
+                        header: "Name",
+                        cell: ({ member }) => member?.user.name,
+                        search: ({ member }) => member?.user.name,
+                        width: 2,
+                        tabs: ["users"],
+                    },
+                    {
+                        id: "email",
+                        header: "Email",
+                        cell: ({ member }) => member?.user.email,
+                        search: ({ member }) => member?.user.email,
+                        optional: "shown",
+                        stacked: true,
+                        width: 3,
+                        tabs: ["users"],
+                    },
+                    {
+                        id: "person",
+                        header: "Person",
+                        cell: ({ id }) => {
+                            const person = personByUserId.get(id);
+                            if (!person)
+                                return <span className="text-muted-foreground">&mdash;</span>;
+                            return <PersonLink person={person} />;
+                        },
+                        search: ({ id }) => personByUserId.get(id)?.name,
+                        width: 2,
+                        tabs: ["users"],
+                    },
+                    ...invitationColumns([
+                        {
+                            id: "invited-email",
+                            header: "Email",
+                            cell: ({ invitation }) => invitation?.email,
+                            search: ({ invitation }) => invitation?.email,
+                            width: 3,
+                        },
+                    ]),
+                    {
+                        id: "roles",
+                        header: "Roles",
+                        cell: ({ roles }) => OrganizationRole.formatList(roles),
+                        stacked: true,
+                        width: 3,
+                    },
+                    ...invitationColumns([
+                        {
+                            id: "created",
+                            header: "Created",
+                            cell: ({ invitation }) =>
+                                invitation && formatDateTime(invitation.createdAt),
+                            width: 2,
+                        },
+                        {
+                            id: "expires",
+                            header: "Expires",
+                            cell: ({ invitation }) =>
+                                invitation && <InvitationExpiry invitation={invitation} />,
+                            stacked: true,
+                            width: 2,
+                        },
+                    ]),
+                ]}
+            />
         </Saratoga.Root>
     );
 }

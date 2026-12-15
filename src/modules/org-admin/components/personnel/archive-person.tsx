@@ -63,9 +63,9 @@ export function AdminModule_ArchivePerson_Dialog({
                 <DialogHeader>
                     <DialogTitle>Archive Person</DialogTitle>
                     <DialogDescription>
-                        Archive <ObjectName>{person.name}</ObjectName>. They stay on their teams and
-                        keep their history, but drop out of the default Active personnel filter. You
-                        can restore them later.
+                        Archive <ObjectName>{person.name}</ObjectName>. They keep their teams and
+                        history, but drop out of the default Active personnel filter and their
+                        teams&apos; member lists. You can restore them later.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>

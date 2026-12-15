@@ -125,8 +125,17 @@ describe("deriveTeamModules", () => {
         });
     });
 
-    it("is just team-admin on the real registry", () => {
-        expect(teamModules.map((m) => m.id)).toEqual(["team-admin"]);
+    it("is team-admin first, then d4h, d4h-i3, d4h-nag and skill-track on the real registry", () => {
+        expect(teamModules.map((m) => m.id)).toEqual([
+            "team-admin",
+            "d4h",
+            "d4h-i3",
+            "d4h-nag",
+            "skill-track",
+        ]);
+        expect(teamModules.find((m) => m.id === "skill-track")).toMatchObject({
+            alwaysOn: false,
+        });
     });
 });
 
@@ -166,6 +175,22 @@ describe("moduleHref", () => {
             "/teams/rescue/admin",
         );
         expect(moduleHref("team-admin", { scope: "organization", slug: "acme" })).toBeUndefined();
+    });
+
+    it("gives skill-track's team href in team scope", () => {
+        expect(moduleHref("skill-track", { scope: "team", slug: "rescue" })).toBe(
+            "/teams/rescue/skill-track",
+        );
+    });
+
+    it("gives d4h's, d4h-i3's and d4h-nag's team hrefs in team scope", () => {
+        expect(moduleHref("d4h", { scope: "team", slug: "rescue" })).toBe("/teams/rescue/d4h");
+        expect(moduleHref("d4h-i3", { scope: "team", slug: "rescue" })).toBe(
+            "/teams/rescue/d4h-i3",
+        );
+        expect(moduleHref("d4h-nag", { scope: "team", slug: "rescue" })).toBe(
+            "/teams/rescue/d4h-nag",
+        );
     });
 
     it("is undefined for a module that isn't in team scope", () => {

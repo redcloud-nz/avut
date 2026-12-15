@@ -10,6 +10,7 @@ import { notFound } from "next/navigation";
 
 import { TRPCError } from "@trpc/server";
 
+import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HModule_Type_Content } from "@/modules/d4h/components/catalogue/type-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
@@ -54,8 +55,6 @@ export default async function D4HModule_Type_Page(props: Props) {
     const typeId = parseTypeId(type_id);
 
     prefetch(trpc.d4hApi.listEquipmentKinds.queryOptions({ organizationId: organization.id }));
-    // `useReachableTeamIds` reads the teams.
-    prefetch(trpc.d4hApi.listTeams.queryOptions({ organizationId: organization.id }));
     prefetch(
         trpc.d4hApi.listEquipmentKindItems.queryOptions({
             organizationId: organization.id,
@@ -65,7 +64,9 @@ export default async function D4HModule_Type_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <D4HModule_Type_Content typeId={typeId} />
+            <Std.ScrollContainer>
+                <D4HModule_Type_Content typeId={typeId} />
+            </Std.ScrollContainer>
         </HydrateClient>
     );
 }

@@ -17,7 +17,6 @@ export function D4HI3_Sidebar_Menu() {
 
     return (
         <>
-            {/* Inspect stays out of the sidebar until its page is built (d4h-i3/inspect is a stub). */}
             <Protect permissions={{ i3Item: ["issue"] }}>
                 <NavSubItem
                     label="Issue"
@@ -30,12 +29,6 @@ export function D4HI3_Sidebar_Menu() {
                     href={route("/orgs/[slug]/d4h-i3/forms/return-items", { slug })}
                 />
             </Protect>
-            <Protect permissions={{ i3Item: ["view"] }}>
-                <NavSubItem
-                    label="Issued Types"
-                    href={route("/orgs/[slug]/d4h-i3/issued-types", { slug })}
-                />
-            </Protect>
             <Protect permissions={{ i3Bundle: ["view"] }}>
                 <NavSubItem label="Bundles" href={route("/orgs/[slug]/d4h-i3/bundles", { slug })} />
             </Protect>
@@ -44,6 +37,13 @@ export function D4HI3_Sidebar_Menu() {
                     label="Templates"
                     href={route("/orgs/[slug]/d4h-i3/templates", { slug })}
                 />
+            </Protect>
+            <Protect permissions={{ i3Audit: ["view"] }}>
+                <NavSubItem
+                    label="Audit Campaigns"
+                    href={route("/orgs/[slug]/d4h-i3/audit-campaigns", { slug })}
+                />
+                <NavSubItem label="Audits" href={route("/orgs/[slug]/d4h-i3/audits", { slug })} />
             </Protect>
         </>
     );

@@ -6,10 +6,10 @@
  */
 
 import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
-import { route } from "@/lib/routes";
+import { DrilldownTransition } from "@/components/drilldown-transition";
+import { hasAnyRoleWithPermissions } from "@/lib/permissions";
 import { AdminModule_Users_List } from "@/modules/org-admin/components/users/users-list";
-import { getOrganizationBySlug } from "@/server/cache/organization";
+import { requireOrganization } from "@/server/organization-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 export const metadata = {
@@ -18,23 +18,26 @@ export const metadata = {
 
 export default async function AdminModule_Users_Page(props: PageProps<"/orgs/[slug]/admin/users">) {
     const { slug } = await props.params;
-    const organization = await getOrganizationBySlug(slug);
+    // Cached per request, and already loaded by the org layout. Only for the roles here: it
+    // guards nothing, since `listMembers` checks `member: ["view"]` itself.
+    const { organization, roles } = await requireOrganization(slug);
 
     prefetch(trpc.organizations.listMembers.queryOptions({ organizationId: organization.id }));
     prefetch(trpc.users.listPersonLinks.queryOptions({ organizationId: organization.id }));
+    // The Invitations tab, for those who can see it.
+    if (hasAnyRoleWithPermissions(roles, { invitation: ["view"] })) {
+        prefetch(
+            trpc.invitations.listInvitations.queryOptions({ organizationId: organization.id }),
+        );
+    }
 
     return (
         <HydrateClient>
-            <Std.Navbar
-                breadcrumbs={[
-                    { label: "Admin", href: route("/orgs/[slug]/admin", { slug }) },
-                    { label: "Users", href: route("/orgs/[slug]/admin/users", { slug }) },
-                ]}
-                actions={<HelpButton id="admin/users" />}
-            />
-            <Std.ScrollContainer>
-                <AdminModule_Users_List />
-            </Std.ScrollContainer>
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <AdminModule_Users_List />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

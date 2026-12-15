@@ -18,12 +18,10 @@ import {
 
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
 import { Show } from "@/components/show";
 import { Empty, EmptyDescription, EmptyMedia } from "@/components/ui/empty";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { PersonId, PersonRef } from "@/lib/schemas/person";
 import { SkillId, SkillRef } from "@/lib/schemas/skill";
 import {
@@ -41,6 +39,7 @@ export function SkillTrack_SessionChecks_Content({
     sessionId: SkillCheckSessionId;
 }) {
     const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
 
     const [
         { data: session },
@@ -182,58 +181,53 @@ export function SkillTrack_SessionChecks_Content({
     });
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                items={[
                     {
-                        label: "Skill Track",
-                        href: route("/orgs/[slug]/skill-track", { slug: organization.slug }),
-                    },
-                    {
-                        label: "Sessions",
-                        href: route("/orgs/[slug]/skill-track/sessions", {
-                            slug: organization.slug,
-                        }),
+                        label: "Skill Check Sessions",
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/skill-track/sessions",
+                                team: "/teams/[slug]/skill-track/sessions",
+                            },
+                            {},
+                        ),
                     },
                     {
                         label: session.name || session.id,
-                        href: route("/orgs/[slug]/skill-track/sessions/[session_id]", {
-                            slug: organization.slug,
-                            session_id: sessionId,
-                        }),
+                        href: scopedRoute(
+                            {
+                                organization: "/orgs/[slug]/skill-track/sessions/[session_id]",
+                                team: "/teams/[slug]/skill-track/sessions/[session_id]",
+                            },
+                            { session_id: sessionId },
+                        ),
                     },
-                    "Checks",
                 ]}
-                actions={<HelpButton id="skill-track/session" />}
             />
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>
-                            Skill checks recorded in {session.name || session.id}
-                        </Saratoga.Title>
-                    </Saratoga.Header>
-                    <Show
-                        when={skillChecks.length > 0}
-                        fallback={
-                            <Empty>
-                                <EmptyMedia>
-                                    <ClipboardCheckIcon className="size-12 text-muted-foreground" />
-                                </EmptyMedia>
-                                <EmptyDescription>
-                                    No skill checks have been recorded for this session yet.
-                                </EmptyDescription>
-                            </Empty>
-                        }
-                    >
-                        <div>
-                            <Kaga.TableToolbar table={table} />
-                            <Kaga.Table table={table} />
-                            <Kaga.TablePagination table={table} />
-                        </div>
-                    </Show>
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+            <Saratoga.Header>
+                <Saratoga.Title>Skill Checks</Saratoga.Title>
+            </Saratoga.Header>
+            <Show
+                when={skillChecks.length > 0}
+                fallback={
+                    <Empty>
+                        <EmptyMedia>
+                            <ClipboardCheckIcon className="size-12 text-muted-foreground" />
+                        </EmptyMedia>
+                        <EmptyDescription>
+                            No skill checks have been recorded for this session yet.
+                        </EmptyDescription>
+                    </Empty>
+                }
+            >
+                <div>
+                    <Kaga.TableToolbar table={table} />
+                    <Kaga.Table table={table} />
+                    <Kaga.TablePagination table={table} />
+                </div>
+            </Show>
+        </Saratoga.Root>
     );
 }

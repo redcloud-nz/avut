@@ -7,10 +7,13 @@
 
 import { Metadata } from "next";
 
+import { Std } from "@/components/blocks/std";
+import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { hasAnyRoleWithPermissions } from "@/lib/permissions";
 import { TeamId } from "@/lib/schemas/team";
 import { AdminModule_Team_Content } from "@/modules/org-admin/components/teams/team-content";
+import { SkillTrack_Team_ActionsCard } from "@/modules/skill-track/components/team-actions-card";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { requireOrganization } from "@/server/organization-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
@@ -40,8 +43,11 @@ export default async function AdminModule_Team_Page(props: Props) {
     const teamId = TeamId.schema.parse(team_id);
 
     prefetch(trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }));
-    // The Access card shows only behind `member: ["view"]`. Without it the prefetch would fail
-    // FORBIDDEN on every visit, for a query nothing on the page reads.
+    prefetch(
+        trpc.teams.listTeamMemberships.queryOptions({ organizationId: organization.id, teamId }),
+    );
+    // The Users section shows only behind `member: ["view"]`. Without it the
+    // prefetch would fail FORBIDDEN on every visit, for a query nothing on the page reads.
     if (hasAnyRoleWithPermissions(roles, { member: ["view"] })) {
         prefetch(
             trpc.teamUsers.listTeamUsers.queryOptions({ organizationId: organization.id, teamId }),
@@ -50,7 +56,14 @@ export default async function AdminModule_Team_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <AdminModule_Team_Content teamId={teamId} />
+            <DrilldownTransition>
+                <Std.ScrollContainer>
+                    <AdminModule_Team_Content
+                        teamId={teamId}
+                        actionCards={<SkillTrack_Team_ActionsCard teamId={teamId} />}
+                    />
+                </Std.ScrollContainer>
+            </DrilldownTransition>
         </HydrateClient>
     );
 }

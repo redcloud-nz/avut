@@ -6,17 +6,24 @@
 "use client";
 
 import { useOrganization } from "@/hooks/use-organization";
+import { canOpenOrganizationScope } from "@/lib/permissions";
 import { route } from "@/lib/routes";
-import { TeamData, TeamRef } from "@/lib/schemas/team";
+import { TeamRef } from "@/lib/schemas/team";
 
 import { EntityLink } from "./entity-link";
 
 export type TeamLinkProps = {
-    team: TeamRef & Partial<Pick<TeamData, "description">>;
+    team: TeamRef;
 };
 
+/**
+ * The team's name, linked to its org admin page. Plain text for a caller who can't open the org
+ * scope (team-only roles, #528), since the link would 404 for them.
+ */
 export function TeamLink({ team }: TeamLinkProps) {
-    const organization = useOrganization();
+    const { roles, ...organization } = useOrganization();
+
+    if (!canOpenOrganizationScope(roles)) return <>{team.name}</>;
 
     return (
         <EntityLink
@@ -25,9 +32,6 @@ export function TeamLink({ team }: TeamLinkProps) {
                 team_id: team.id,
             })}
             title={team.name}
-            type="Team"
-        >
-            {team.description && <span className="text-muted-foreground">{team.description}</span>}
-        </EntityLink>
+        />
     );
 }

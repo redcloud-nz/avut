@@ -5,21 +5,23 @@
 
 "use client";
 
-import type { ReactNode } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { ErrorBoundary } from "react-error-boundary";
 
-import { useDebouncer } from "@tanstack/react-pacer";
 import { useMutation } from "@tanstack/react-query";
 
-import { useSession } from "@/client/auth-queries";
 import {
     deleteDraftFormInstanceMutation,
     saveDraftFormInstanceMutation,
 } from "@/client/form-queries";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Field, FieldTitle } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { I3FormStatusBadge } from "@/components/ui/status-badge";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { useDebouncedAutosave } from "@/hooks/use-debounced-autosave";
 import { usePreferences } from "@/hooks/use-preferences";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
 import { OrganizationId } from "@/lib/schemas/organization";
@@ -38,19 +40,29 @@ export function formatItemCount(count: number): string {
  * @param className - Classes for the name, e.g. to line it up with the field beside it.
  */
 export function UserNameFieldValue({ className }: { className?: string }) {
-    const { data, error, isPending } = useSession();
+    return (
+        <ErrorBoundary
+            fallbackRender={({ error }) => {
+                // The session query rejects with Next's interrupts (the sign-in redirect, a 403);
+                // let those through to Next rather than showing them as a load failure.
+                unstable_rethrow(error);
+                return (
+                    <Alert variant="warning" className="min-w-1/2">
+                        <AlertTitle>Unable to load user information.</AlertTitle>
+                    </Alert>
+                );
+            }}
+        >
+            <Suspense fallback={<Skeleton className="min-w-1/2 h-8" />}>
+                <UserNameFieldValue_Name className={className} />
+            </Suspense>
+        </ErrorBoundary>
+    );
+}
 
-    if (isPending) {
-        return <Skeleton className="min-w-1/2 h-8" />;
-    } else if (error) {
-        return (
-            <Alert variant="warning" className="min-w-1/2">
-                <AlertTitle>Unable to load user information.</AlertTitle>
-            </Alert>
-        );
-    } else if (data) {
-        return <div className={className}>{data.user.name}</div>;
-    }
+function UserNameFieldValue_Name({ className }: { className?: string }) {
+    const user = useCurrentUser();
+    return user ? <div className={className}>{user.name}</div> : null;
 }
 
 /**
@@ -59,9 +71,7 @@ export function UserNameFieldValue({ className }: { className?: string }) {
 export function SubmittedFormHeader({ title }: { title: string }) {
     return (
         <Saratoga.Header>
-            <Saratoga.Title badges={<Badge variant="outline">Submitted</Badge>}>
-                {title}
-            </Saratoga.Title>
+            <Saratoga.Title badges={<I3FormStatusBadge submitted />}>{title}</Saratoga.Title>
         </Saratoga.Header>
     );
 }
@@ -112,8 +122,8 @@ export function useDraftFormAutosave({
     const saveMutation = useMutation(saveDraftFormInstanceMutation());
     const deleteMutation = useMutation(deleteDraftFormInstanceMutation());
 
-    const debouncer = useDebouncer(
-        (formData: Record<string, unknown>) => {
+    const { handleChange, cancel } = useDebouncedAutosave<Record<string, unknown>>({
+        save: (formData) => {
             saveMutation.mutate({
                 formInstanceId: instanceId,
                 organizationId,
@@ -121,26 +131,13 @@ export function useDraftFormAutosave({
                 formData,
             });
         },
-        { wait: 2000 },
-    );
+        status: saveMutation.status,
+        reset: saveMutation.reset,
+    });
 
     function handleDelete() {
         onDeleting();
         deleteMutation.mutate({ formInstanceId: instanceId, organizationId, formKey });
-    }
-
-    function handleChange(formData: Record<string, unknown>) {
-        // Reset the mutation state
-        if (saveMutation.status == "success") {
-            saveMutation.reset();
-        }
-
-        // Trigger the debounced mutation to save form data
-        debouncer.maybeExecute(formData);
-    }
-
-    function cancel() {
-        debouncer.cancel();
     }
 
     return { saveStatus: saveMutation.status, handleChange, handleDelete, cancel };

@@ -6,6 +6,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { nanoId16 } from "@/lib/id";
+import { FormInstanceId } from "@/lib/schemas/form-instance";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { OrganizationNoteId } from "@/lib/schemas/organization-note";
 import { TeamId } from "@/lib/schemas/team";
@@ -165,6 +166,36 @@ describe("UserAccounts", () => {
             authorId: null,
         });
         expect(await db.userNote.count({ where: { userId: id } })).toBe(0);
+    });
+
+    it("purge deletes the account's standalone audit drafts, and keeps its other forms", async () => {
+        const id = UserId.create();
+        await db.user.create({
+            data: { id, name: "Officer", email: `${id}@example.com`, status: "Deleted" },
+        });
+        const seedForm = async (formKey: string, formStatus: string) => {
+            const formInstanceId = FormInstanceId.create();
+            await db.formInstance.create({
+                data: {
+                    id: formInstanceId,
+                    formKey,
+                    formStatus,
+                    organizationId: T.sharedOrg,
+                    userId: id,
+                },
+            });
+            return formInstanceId;
+        };
+        const draft = await seedForm("d4h-i3-standalone-audit", "Draft");
+        const kept = [
+            await seedForm("d4h-i3-standalone-audit", "Submitted"),
+            await seedForm("d4h-i3-audit", "Draft"),
+        ];
+
+        await UserAccounts.purge(ctx, id);
+
+        expect(await db.formInstance.findUnique({ where: { id: draft } })).toBeNull();
+        expect(await db.formInstance.count({ where: { id: { in: kept }, userId: null } })).toBe(2);
     });
 
     it("purge deletes the account's team access grants", async () => {

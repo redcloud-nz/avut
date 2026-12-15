@@ -7,6 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+// eslint-disable-next-line no-restricted-imports -- renders nothing, and needs the pending and error states to ignore an offline refetch
 import { useSession } from "@/client/auth-queries";
 import { signInUrl } from "@/lib/auth-redirect";
 

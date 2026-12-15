@@ -146,6 +146,15 @@ export const Modules = {
         scope: "organization",
         href: (slug) => route("/orgs/[slug]/admin", { slug }),
     },
+    "team-admin": {
+        id: "team-admin",
+        label: "Admin",
+        icon: WrenchIcon,
+        segment: "admin",
+        alwaysOn: true,
+        scope: "team",
+        href: (teamSlug) => route("/teams/[slug]/admin", { slug: teamSlug }),
+    },
     d4h: {
         id: "d4h",
         label: "D4H",
@@ -153,6 +162,7 @@ export const Modules = {
         segment: "d4h",
         scope: "organization",
         href: (slug) => route("/orgs/[slug]/d4h", { slug }),
+        team: { href: (teamSlug) => route("/teams/[slug]/d4h", { slug: teamSlug }) },
     },
     forms: {
         id: "forms",
@@ -169,6 +179,7 @@ export const Modules = {
         scope: "organization",
         requires: "d4h",
         href: (slug) => route("/orgs/[slug]/d4h-i3", { slug }),
+        team: { href: (teamSlug) => route("/teams/[slug]/d4h-i3", { slug: teamSlug }) },
     },
     "d4h-nag": {
         id: "d4h-nag",
@@ -178,6 +189,7 @@ export const Modules = {
         scope: "organization",
         requires: "d4h",
         href: (slug) => route("/orgs/[slug]/d4h-nag", { slug }),
+        team: { href: (teamSlug) => route("/teams/[slug]/d4h-nag", { slug: teamSlug }) },
     },
     notes: {
         id: "notes",
@@ -194,6 +206,7 @@ export const Modules = {
         segment: "skill-track",
         scope: "organization",
         href: (slug) => route("/orgs/[slug]/skill-track", { slug }),
+        team: { href: (teamSlug) => route("/teams/[slug]/skill-track", { slug: teamSlug }) },
     },
     "skill-package-builder": {
         id: "skill-package-builder",
@@ -202,15 +215,6 @@ export const Modules = {
         segment: "skill-package-builder",
         scope: "organization",
         href: (slug) => route("/orgs/[slug]/skill-package-builder", { slug }),
-    },
-    "team-admin": {
-        id: "team-admin",
-        label: "Admin",
-        icon: WrenchIcon,
-        segment: "admin",
-        alwaysOn: true,
-        scope: "team",
-        href: (teamSlug) => route("/teams/[slug]/admin", { slug: teamSlug }),
     },
     "user-dashboard": {
         id: "user-dashboard",

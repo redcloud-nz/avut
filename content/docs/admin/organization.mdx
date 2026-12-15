@@ -11,7 +11,7 @@ keyTerms: ["organization", "module", "d4h"]
 ## Name and slug
 
 **Organisation** shows your organisation's name, slug and ID. Owners and admins
-change the name and slug with **Edit**.
+change the name and slug with the card's pencil.
 
 The slug is the part of the address after `/orgs/`. Changing it changes every
 link to your organisation, so bookmarks and links people have saved stop
@@ -36,23 +36,23 @@ no one signed in, such as
 [D4H Attendance Reminders](/docs/d4h-nag), use an organisation token instead,
 kept under **Admin** › **D4H Access Tokens**.
 
-**Add D4H Access Token** asks for a **Label**, the D4H **Server** and the
+**Add Access Token** asks for a **Label**, the D4H **Server** and the
 **Token**, which you create in D4H first, and its **Access**:
 
 - **Read only**, the default: AVUT can read D4H with it, but refuses any change,
   before the request reaches D4H.
 - **Read and write**: AVUT can also make changes with it.
 
-Give a token only the access its features need. A token's page shows its
-details and the D4H organisation and teams it can see. Its **Actions** menu
-has:
+Give a token only the access its features need. Click a token in the list to
+open it. Its page shows its details and the D4H organisation and teams it can
+see. On its card:
 
-- **History**,
-- **Refresh from D4H**, to reread what it can see,
-- **Edit**, to change its label or access,
-- **Replace token value**, to paste in a new token from D4H, say after the old
-  one expired, without setting up its features again, and
-- **Delete**. Deleting a token here doesn't revoke it in D4H, so revoke it there
+- the pencil edits its label or access,
+- **Refresh from D4H** rereads what it can see,
+- **Updated** opens its history, and
+- the menu (⋮) has **Replace token value**, to paste in a new token from D4H,
+  say after the old one expired, without setting up its features again, and
+  **Delete**. Deleting a token here doesn't revoke it in D4H, so revoke it there
   too. Any feature using it, such as Attendance Reminders, stops.
 
 ## Organisation Settings

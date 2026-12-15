@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 
+import { D4HServerCode } from "@/lib/d4h-servers";
 import {
     OrganizationSettings,
     OrganizationSettingsSlices,
@@ -97,7 +98,20 @@ export const settingsRouter = createTrpcRouter({
         { organization: ["update"] },
         { allowSystemAdmin: true },
     )
-        .input(z.object({ update: OrganizationSettingsSlices.input }))
+        .input(
+            z.object({
+                // The stored schema accepts the dev-only `demo` server (the demo seed writes it),
+                // but a person may never pick it as the default.
+                update: OrganizationSettingsSlices.input.refine(
+                    (update) =>
+                        update.slice !== "integrations.d4h" ||
+                        update.patch.defaultServer === undefined ||
+                        D4HServerCode.selectableSchema.safeParse(update.patch.defaultServer)
+                            .success,
+                    { error: "Choose a D4H server", path: ["patch", "defaultServer"] },
+                ),
+            }),
+        )
         .output(OrganizationSettings.schema)
         .mutation(async ({ ctx, input }) => {
             const settings = await OrgSettings.writeSlice(

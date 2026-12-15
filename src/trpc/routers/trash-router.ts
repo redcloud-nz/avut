@@ -7,8 +7,7 @@ import * as z from "zod";
 
 import { TRPCError } from "@trpc/server";
 
-import { hasAnyRoleWithPermissions } from "@/lib/permissions";
-import { OrganizationRole } from "@/lib/schemas/organization-role";
+import { hasAnyRoleWithPermissions, parseStoredRoles, type Role } from "@/lib/permissions";
 import {
     TrashableEntities,
     TrashableEntityIdSchema,
@@ -36,7 +35,16 @@ async function callerRoles(ctx: AuthenticatedOrganizationContext) {
         },
         select: { role: true },
     });
-    return orgUser ? z.array(OrganizationRole.schema).parse(orgUser.role.split(",")) : [];
+    return orgUser ? parseStoredRoles(orgUser.role) : [];
+}
+
+/**
+ * Whether the caller can see and act on an entity's rows in the Rubbish bin: its `delete`
+ * permission (#258).
+ */
+function canDelete(roles: Role[], type: TrashableEntityId) {
+    const { permission } = TrashableEntities[type];
+    return hasAnyRoleWithPermissions(roles, { [permission]: ["delete"] });
 }
 
 /** Recover and purge both ride on the entity's `delete` permission (#258). */
@@ -44,13 +52,13 @@ async function requireDeletePermission(
     ctx: AuthenticatedOrganizationContext,
     type: TrashableEntityId,
 ) {
+    if (canDelete(await callerRoles(ctx), type)) return;
+
     const { permission } = TrashableEntities[type];
-    if (!hasAnyRoleWithPermissions(await callerRoles(ctx), { [permission]: ["delete"] })) {
-        throw new TRPCError({
-            code: "FORBIDDEN",
-            message: `You need ${permission}:delete to do that.`,
-        });
-    }
+    throw new TRPCError({
+        code: "FORBIDDEN",
+        message: `You need ${permission}:delete to do that.`,
+    });
 }
 
 /**
@@ -101,9 +109,7 @@ export const trashRouter = createTrpcRouter({
         .query(async ({ ctx }) => {
             const roles = await callerRoles(ctx);
             const types = trashableEntityList
-                .filter((entity) =>
-                    hasAnyRoleWithPermissions(roles, { [entity.permission]: ["delete"] }),
-                )
+                .filter((entity) => canDelete(roles, entity.id))
                 .map((entity) => entity.id);
 
             const rows = await Trash.list(ctx, types);

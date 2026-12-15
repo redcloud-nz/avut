@@ -15,7 +15,7 @@ import { D4HSyncItemOutcome, D4HSyncPlan } from "@/lib/schemas/d4h-sync-plan";
 import { OrganizationD4HData } from "@/lib/schemas/organization-d4h";
 import { PersonData, PersonId, PersonRef } from "@/lib/schemas/person";
 import { TeamData, TeamId, TeamRef, TeamSlug } from "@/lib/schemas/team";
-import { TeamMembershipData, TeamMembershipId } from "@/lib/schemas/team-membership";
+import { TeamMembershipData } from "@/lib/schemas/team-membership";
 import { revalidateTeam } from "@/server/cache/team-revalidate";
 import { getConfiguredD4HAccessToken } from "@/server/d4h-access-token";
 import { assertD4HLinkAllowed } from "@/server/d4h-link-invariants";
@@ -30,8 +30,8 @@ import { createTrpcRouter, organizationProcedure } from "../init";
 import { Messages } from "../messages";
 
 /**
- * A team-membership row as returned by `listTeamMemberships`, `getTeamMembership` and
- * `getTeamMembershipById` — the membership plus a thin `team` / `person` ref. The
+ * A team-membership row as returned by `listTeamMemberships` — the membership plus a thin
+ * `team` / `person` ref. The
  * `d4h` sub-object (with `d4hRef` / `d4hRoleId`) rides along from
  * `TeamMembershipData.schema`. The person's `status` is there so a reader can leave out
  * archived or binned people whose membership is still Active (the team dashboard's roster).
@@ -399,68 +399,6 @@ export const teamsRouter = createTrpcRouter({
         .output(z.object({ memberCount: z.number() }))
         .query(async ({ ctx, input: { teamId } }) => {
             return await Teams.getDeleteImpact(ctx, teamId);
-        }),
-
-    /**
-     * Get a single team membership by (teamId, personId). See
-     * docs/specs/2026-09-10-team-membership-display.md §8.4.
-     * @throws TRPCError(NOT_FOUND) if the pair has no membership in the organization.
-     */
-    getTeamMembership: organizationProcedure({ team: ["view"] })
-        .input(z.object({ teamId: TeamId.schema, personId: PersonId.schema }))
-        .output(teamMembershipRowSchema)
-        .query(async ({ ctx, input: { organizationId, teamId, personId } }) => {
-            const record = await ctx.prisma.teamMembership.findUnique({
-                where: {
-                    organizationId,
-                    teamId_personId: { teamId, personId },
-                    status: { not: "Deleted" },
-                },
-                include: teamMembershipRowInclude,
-            });
-
-            if (!record) {
-                throw new TRPCError({
-                    code: "NOT_FOUND",
-                    message: Messages.teamMembershipNotFound({ teamId, personId }),
-                });
-            }
-
-            return {
-                ...TeamMembershipData.fromRecord(record),
-                team: record.team,
-                person: record.person,
-            };
-        }),
-
-    /**
-     * Get a single team membership by its own id — the lookup behind the single-id
-     * detail route (`/orgs/[slug]/admin/team-memberships/[team_membership_id]`), which
-     * exists so the Rubbish bin can link to a deleted membership (#307). Prefer
-     * `getTeamMembership` when the (teamId, personId) pair is already known.
-     * @throws TRPCError(NOT_FOUND) if no membership with this id exists in the organization.
-     */
-    getTeamMembershipById: organizationProcedure({ team: ["view"] })
-        .input(z.object({ teamMembershipId: TeamMembershipId.schema }))
-        .output(teamMembershipRowSchema)
-        .query(async ({ ctx, input: { organizationId, teamMembershipId } }) => {
-            const record = await ctx.prisma.teamMembership.findUnique({
-                where: { id: teamMembershipId, organizationId },
-                include: teamMembershipRowInclude,
-            });
-
-            if (!record) {
-                throw new TRPCError({
-                    code: "NOT_FOUND",
-                    message: Messages.teamMembershipNotFoundById(teamMembershipId),
-                });
-            }
-
-            return {
-                ...TeamMembershipData.fromRecord(record),
-                team: record.team,
-                person: record.person,
-            };
         }),
 
     /**

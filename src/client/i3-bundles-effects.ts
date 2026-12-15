@@ -43,8 +43,13 @@ export const i3BundlesEffects = createEffects<"i3Bundles">()({
         invalidate(trpc.i3Bundles.listBundles.queryFilter({ organizationId })),
         invalidate(trpc.i3Bundles.getBundle.queryFilter({ organizationId, bundleId })),
     ],
+    // Audit campaigns and audits show their bundle's name.
     updateBundle: ({ organizationId }, { updated }) => [
         writeBundle(organizationId, updated),
         invalidate(trpc.i3Bundles.listBundles.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.listCampaigns.queryFilter({ organizationId })),
+        invalidate(trpc.i3AuditCampaigns.getCampaign.pathFilter()),
+        invalidate(trpc.i3Audits.listAudits.queryFilter({ organizationId })),
+        invalidate(trpc.i3Audits.getAudit.pathFilter()),
     ],
 });

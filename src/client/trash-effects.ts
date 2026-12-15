@@ -13,21 +13,32 @@ import { createEffects, invalidate } from "@/trpc/mutation-effector";
  * per-entity `recoverX` effects do — it invalidates the owning routers' queries wholesale.
  */
 const owningRouter = {
-    person: () => [trpc.personnel.pathFilter()],
+    // Team member lists and counts leave out people in the Rubbish bin.
+    person: () => [trpc.personnel.pathFilter(), trpc.teams.pathFilter()],
     // Skill check sessions show their team; purging it leaves them org-wide (`SetNull`). The
-    // scope switcher's Teams group lists the caller's granted teams.
+    // scope switcher lists the caller's granted teams. A purge takes the team's I3 audit campaigns
+    // and audits with it.
     team: () => [
         trpc.teams.pathFilter(),
         trpc.skillCheckSessions.pathFilter(),
         trpc.user.listTeamGrants.pathFilter(),
+        trpc.i3AuditCampaigns.pathFilter(),
+        trpc.i3Audits.pathFilter(),
     ],
     teamMembership: () => [trpc.teams.pathFilter()],
     // A bundle page shows its templates' names, status and D4H type.
     i3Template: () => [trpc.i3.pathFilter(), trpc.i3Bundles.pathFilter()],
-    i3Bundle: () => [trpc.i3Bundles.pathFilter()],
+    // Audit campaigns and audits show their bundle's name.
+    i3Bundle: () => [
+        trpc.i3Bundles.pathFilter(),
+        trpc.i3AuditCampaigns.pathFilter(),
+        trpc.i3Audits.pathFilter(),
+    ],
     skillPackage: () => [trpc.skillPackageBuilder.pathFilter()],
     skillGroup: () => [trpc.skillPackageBuilder.pathFilter()],
     skill: () => [trpc.skillPackageBuilder.pathFilter()],
+    // One in the Rubbish bin has no audits.
+    i3AuditCampaign: () => [trpc.i3AuditCampaigns.pathFilter()],
 } satisfies Record<TrashableEntityId, () => unknown[]>;
 
 const trashCaches = (vars: { organizationId: string; type: TrashableEntityId }) => [

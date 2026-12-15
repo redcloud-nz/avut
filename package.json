@@ -5,8 +5,8 @@
   "nz.avut": {
     "displayName": "AVUT",
     "repositoryUrl": "https://github.com/redcloud-nz/avut",
-    "version": "0.13.2",
-    "versionName": "Nucula"
+    "version": "0.14",
+    "versionName": "Diomede"
   },
   "scripts": {
     "dev": "bash scripts/dev.sh",
@@ -33,7 +33,7 @@
     "test:run": "vitest run",
     "test:tz": "TZ=Asia/Kolkata vitest run",
     "prepare": "husky",
-    "kit-check:export": "dotenv -e .env.local -- tsx scripts/kit-check-demo-export.ts"
+    "i3-audit:export": "dotenv -e .env.local -- tsx scripts/i3-audit-demo-export.ts"
   },
   "lint-staged": {
     "**/*": "prettier --write --ignore-unknown"

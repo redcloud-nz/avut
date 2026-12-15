@@ -5,13 +5,9 @@
  * Path: /orgs/[slug]/notes
  */
 
-import { Suspense } from "react";
-
 import { Hermes } from "@/components/blocks/hermes";
-import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
 import { Notes_ModuleGate } from "@/modules/notes/components/notes-module-gate";
-import { OrgNotes_Breadcrumbs, OrgNotes_List } from "@/modules/notes/components/org-notes-list";
+import { OrgNotes_List } from "@/modules/notes/components/org-notes-list";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { requireOrganization } from "@/server/organization-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
@@ -28,14 +24,12 @@ export default async function Notes_Layout(props: LayoutProps<"/orgs/[slug]/note
         );
     }
 
-    const helpButton = <HelpButton id="notes" />;
-
+    // The gate still wraps the page, unlike the admin, D4H, I3 and Skill Package Builder gates
+    // (which render beside it): this layout awaits `requireOrganization` anyway, so the page waits
+    // for the org regardless. Both convert in step 3 of the static-frames rollout (#552).
     return (
         <Notes_ModuleGate>
             <HydrateClient>
-                <Suspense fallback={<Std.Navbar breadcrumbs={["Notes"]} actions={helpButton} />}>
-                    <OrgNotes_Breadcrumbs actions={helpButton} />
-                </Suspense>
                 <Hermes.Root>
                     <Hermes.List>
                         <OrgNotes_List />

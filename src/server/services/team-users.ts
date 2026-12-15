@@ -6,6 +6,8 @@
 import "server-only";
 
 import { ConflictError, NotFoundError } from "@/lib/errors";
+import { hasOwnerRole } from "@/lib/permissions";
+import { OrganizationRole } from "@/lib/schemas/organization-role";
 import type { TeamId } from "@/lib/schemas/team";
 import {
     TeamUserData,
@@ -43,7 +45,7 @@ export async function listGrantableUsers(
     const [members, grants] = await Promise.all([
         ctx.prisma.organizationUser.findMany({
             where: { organizationId: ctx.organizationId, user: { status: { not: "Deleted" } } },
-            select: { user: { select: { id: true, name: true, email: true } } },
+            select: { role: true, user: { select: { id: true, name: true, email: true } } },
         }),
         ctx.prisma.teamUser.findMany({ where: { teamId }, select: { userId: true } }),
     ]);
@@ -51,13 +53,16 @@ export async function listGrantableUsers(
 
     return members
         .filter((member) => !grantedUserIds.has(member.user.id))
-        .map((member) => TeamUserData.grantableUserSchema.parse(member.user))
+        .map((member) =>
+            TeamUserData.grantableUserSchema.parse({ ...member.user, ...memberRoles(member.role) }),
+        )
         .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**
- * The users granted access to a team, leaving out soft-deleted users, ordered by name. `onRoster`
- * is true when the user's linked person has an Active membership of the team.
+ * The users granted access to a team, leaving out soft-deleted users, ordered by name, with their
+ * organization roles. `onRoster` is true when the user's linked person has an Active membership
+ * of the team.
  * @throws NotFoundError if the team isn't in the organization.
  */
 export async function listForTeam(ctx: OrgServiceContext, teamId: TeamId): Promise<TeamUserData[]> {
@@ -87,17 +92,16 @@ export async function listForTeam(ctx: OrgServiceContext, teamId: TeamId): Promi
         where: {
             organizationId: ctx.organizationId,
             userId: { in: grants.map((grant) => grant.userId) },
-            personId: { not: null },
         },
-        select: { userId: true, personId: true },
+        select: { userId: true, personId: true, role: true },
     });
-    const personIdByUserId = new Map(members.map((member) => [member.userId, member.personId!]));
+    const memberByUserId = new Map(members.map((member) => [member.userId, member]));
 
     const rosterMemberships = await ctx.prisma.teamMembership.findMany({
         where: {
             teamId,
             status: "Active",
-            personId: { in: [...personIdByUserId.values()] },
+            personId: { in: members.flatMap((member) => member.personId ?? []) },
         },
         select: { personId: true },
     });
@@ -105,14 +109,17 @@ export async function listForTeam(ctx: OrgServiceContext, teamId: TeamId): Promi
 
     return grants
         .map((grant) => {
-            const personId = personIdByUserId.get(grant.userId);
+            const member = memberByUserId.get(grant.userId);
+            const personId = member?.personId;
             return TeamUserData.teamGrantSchema.parse({
                 id: grant.id,
                 teamId: grant.teamId,
                 userId: grant.userId,
                 createdAt: grant.createdAt.toISOString(),
                 user: { ...grant.user, image: grant.user.image || null },
-                onRoster: personId !== undefined && onRosterPersonIds.has(personId),
+                // A grant always has a member row (it references one); "" reads as no roles.
+                ...memberRoles(member?.role ?? ""),
+                onRoster: personId != null && onRosterPersonIds.has(personId),
             });
         })
         .sort((a, b) => a.user.name.localeCompare(b.user.name));
@@ -266,6 +273,11 @@ export async function revoke(
             refs: grantRefs(teamId, userId),
         }),
     ]);
+}
+
+/** A member's stored role as the team user rows carry it: form-default roles, and owner apart. */
+function memberRoles(stored: string): { roles: OrganizationRole[]; isOwner: boolean } {
+    return { roles: OrganizationRole.formDefaults(stored), isOwner: hasOwnerRole(stored) };
 }
 
 /** A grant entry's primary is the grant; these refs put it on the team's and the user's timelines. */

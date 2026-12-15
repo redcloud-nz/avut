@@ -21,7 +21,9 @@ session is for Skills Admins.
 ## 1. Create the session
 
 Start from the Sessions list with **New Session**, giving it a name, an
-optional team, when it runs, and optional notes. Leave the name blank and it
+optional team, when it runs, and optional notes. In a
+[team's space](/docs/getting-started/team-spaces), the session belongs to that
+team, and there's no team to pick. Leave the name blank and it
 takes the next session number shown in the placeholder.
 
 <Screenshot
@@ -33,9 +35,12 @@ takes the next session number shown in the placeholder.
 team as its personnel, and you can still add or remove people afterwards. Leave
 it as **No team (whole organisation)** for a session that draws on several
 teams, such as a combined training weekend. Changing the team later only
-changes the label: the personnel stay as they are. The Sessions list has a
-**Team** column, which you can filter to one team's sessions or to those with
-**No team**.
+changes the label: the personnel stay as they are.
+
+The Sessions list has **Draft**, **Approved** and **Excluded** tabs, with the
+most recently updated sessions first; **Show more**, at the bottom, loads more.
+Search it by name, and narrow it with the **Team** select beside the search box
+to one team's sessions or to those with **No team**.
 
 **When** starts as all day today. Pick the **Date**, then use the two switches:
 
@@ -63,16 +68,18 @@ Creating a session makes you its first and only assessor, so you need a
 
 Creating a session drops you straight onto its own page, and every step that
 follows starts from there. Once it's approved, an **Approved** badge sits beside
-its name. Its **Session** card shows when it runs and its team, if it has one. To come back to it later, open **Sessions** in the
-Skill Track nav and pick it out of the list.
+its name. Its **Session** card shows when it runs and its team, if it has one:
+change them with the card's pencil, and click **Updated** to see its history.
+To come back to it later, open **Sessions** in the Skill Track nav and pick it
+out of the list.
 
 <Screenshot
   id="skill-track/session-page"
   caption="The session page. Everything else in this guide is one click from here."
 />
 
-The tiles beside its details list what's in the session, with counts. Click one to
-change it:
+The tiles on the right, below the Record and Review cards, list what's in the session, with counts. Click
+one to change it:
 
 - **Personnel**, **Skills** and **Assessors** open a dialog to choose them —
   steps 2 and 3 below.
@@ -82,13 +89,13 @@ change it:
   skill are still unresolved. It opens the review page at its Conflicts card
   (step 5).
 
-The page header carries **Record**, a menu holding the two recording views
-(step 4), and the menu (⋮), which holds **History**, **Review**, **Edit** and
-**Delete**, plus **Reopen** once the session is approved.
+On the right, the **Record** card opens the two recording views, **Record by
+person** and **Record by skill** (step 4), and the **Review** card opens the
+review page (step 5). **Delete** is in the **Session** card's menu (⋮).
 
 <Screenshot
   id="skill-track/session-record-menu"
-  caption="Record opens the two recording views; the tiles behind it reach the session's other pages."
+  caption="The Record card opens the two recording views; the Review card opens the review page."
 />
 
 ## 2. Choose skills
@@ -124,7 +131,7 @@ record.
 ## 4. Record results
 
 This is the actual assessing, done from either **By Person** or **By Skill** —
-the two entries in the header's **Record** menu. They are two views over the
+the two buttons on the session page's **Record** card. They are two views over the
 same recording control, both laid out as a picker on the left and a scrollable
 list of rows on the right:
 
@@ -223,12 +230,12 @@ it behave exactly as they do on a laptop.
 
 ## 5. Review and approve
 
-**Review**, in the session's menu (⋮), is where a Skills Admin approves the
-session. Anyone else who can see the session gets the same page, read-only.
+**Review**, on the session page's **Review** card, is where a Skills Admin
+approves the session. Anyone else who can see the session gets the same page, read-only.
 
 <Screenshot
   id="skill-track/session-review"
-  caption="The review page: the summary tiles, then the Conflicts card — six resolved, three still to go."
+  caption="The review page: the summary tiles, then the Conflicts card with nine conflicts still to resolve."
 />
 
 The tiles at the top sum the session up:
@@ -239,9 +246,10 @@ The tiles at the top sum the session up:
 - **Coverage** — the share of the session's person and skill pairs that have a
   check.
 
-The menu (⋮) beside **Approve** has **Unassessed personnel** and **Unassessed
-skills**. Untick one to leave the personnel or skills with no checks out of the
-figures — useful when someone didn't turn up.
+The menu (⋮) beside **Approve** has **Unassessed personnel** and
+**Unassessed skills**, under **Include**. Untick one to leave the personnel or
+skills with no checks out of the figures — useful when someone didn't turn
+up.
 
 Below the tiles are three cards:
 
@@ -254,7 +262,7 @@ Below the tiles are three cards:
   **Include all** or **Exclude all**, then **Save**. Checks in a conflict can't
   be changed there; settle them with **Resolve**.
 
-**Show**, in the same menu (⋮), narrows the Personnel and Skills cards, and the
+**Show**, in the same menu, narrows the Personnel and Skills cards, and the
 checks dialogs they open, to what you're looking for: **All checks**, only
 **Conflicts**, or only **Excluded checks**. The tiles at the top still count
 every check.
@@ -275,17 +283,17 @@ count in reports, and locks the session.
 ## Approved sessions
 
 An approved session is locked: its details, personnel, skills, assessors and
-checks can't be changed, and **Edit** is disabled. The recording pages say the
-session has been approved, and the **Record** menu's views are disabled.
+checks can't be changed, and the **Session** card has no pencil. The recording
+pages say the session has been approved, and the **Record** card says its checks
+are locked.
 
-To change anything, a Skills Admin **Reopens** it from the session's menu
-(⋮). The session goes back to **Draft**, its included checks go back to
+To change anything, a Skills Admin **Reopens** it, from the **Record** card. The session goes back to **Draft**, its included checks go back to
 **Pending review**, and you can record, review and approve again. Until it's
 approved again, its results leave the reports.
 
 ## Deleting a session
 
-**Delete**, in the session's menu, is for Skills Admins. It's permanent — a
+**Delete**, in the **Session** card's menu (⋮), is for Skills Admins. It's permanent — a
 session doesn't go to the Rubbish bin.
 
 The checks recorded in the session are kept. Approved ones still count in

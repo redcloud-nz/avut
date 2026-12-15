@@ -5,8 +5,21 @@
  * Path: /orgs/[slug]/d4h-nag
  */
 
-import { D4HNag_ModuleGate } from "@/modules/d4h-nag/components/d4h-nag-module-gate";
+import { OrganizationModuleGate } from "@/components/organization-module-gate";
 
+/**
+ * The module gate renders beside the page (see `OrganizationModuleGate`). Each page returns `null`
+ * on the server when `isOrganizationModuleUsable` says the module is off, so nothing renders that
+ * the gate refuses.
+ */
 export default function D4HNag_Layout(props: LayoutProps<"/orgs/[slug]/d4h-nag">) {
-    return <D4HNag_ModuleGate>{props.children}</D4HNag_ModuleGate>;
+    return (
+        <>
+            {props.children}
+            <OrganizationModuleGate
+                moduleId="d4h-nag"
+                message="The D4H Attendance Reminders module is not enabled for this organisation. It needs the D4H module turned on too."
+            />
+        </>
+    );
 }

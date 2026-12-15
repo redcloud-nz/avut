@@ -9,7 +9,8 @@
 import { AppError } from "@/components/errors/app-error";
 
 // Without this, an error here falls through to the root `src/app/error.tsx`, which sits above
-// `(authenticated)/layout.tsx` and so renders without the Sidebar/NavBar.
+// `system/layout.tsx` (which renders the scope's frame) and so renders without the
+// Sidebar/NavBar.
 export default function System_Error({ error }: { error: Error } & { digest?: string }) {
     return <AppError error={error} />;
 }

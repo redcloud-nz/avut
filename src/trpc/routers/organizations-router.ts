@@ -27,6 +27,7 @@ import { revalidateOrganization, revalidateOrganizationTeams } from "@/server/ca
 import { getOrganizationUserRoles } from "@/server/cache/organization-user";
 import { revalidateOrganizationUser } from "@/server/cache/organization-user-revalidate";
 import { isUniqueViolation } from "@/server/prisma-errors";
+import * as OrganizationMembers from "@/server/services/organization-members";
 
 import { createTrpcRouter, organizationProcedure, systemAdminProcedure } from "../init";
 import { Messages } from "../messages";
@@ -697,51 +698,10 @@ export const organizationsRouter = createTrpcRouter({
         { allowSystemAdmin: true },
     )
         // `roleSetSchema` rather than `assignmentSchema`: an owner may hold no other role, so
-        // the non-empty rule is checked below, once the membership is known.
+        // the non-empty rule is checked by the service, once the membership is known.
         .input(z.object({ userId: UserId.schema, roles: OrganizationRole.roleSetSchema }))
         .mutation(async ({ ctx, input }) => {
-            const membership = await ctx.prisma.organizationUser.findFirst({
-                where: { organizationId: ctx.organizationId, userId: input.userId },
-                select: { id: true, role: true },
-            });
-            if (!membership) {
-                throw new TRPCError({
-                    code: "NOT_FOUND",
-                    message: "That user is not a member of this organisation.",
-                });
-            }
-
-            if (input.roles.length === 0 && !hasOwnerRole(membership.role)) {
-                throw new TRPCError({ code: "BAD_REQUEST", message: "Choose at least one role." });
-            }
-
-            // Ownership is out-of-band here — preserve it if the member already has it.
-            const role = hasOwnerRole(membership.role)
-                ? ["owner", ...input.roles].join(",")
-                : OrganizationRole.serialize(input.roles);
-
-            const [updated] = await ctx.prisma.$transaction([
-                ctx.prisma.organizationUser.update({
-                    where: { id: membership.id },
-                    data: { role },
-                }),
-                ctx.logEvent({
-                    action: "Update",
-                    objectType: "OrganizationMembership",
-                    objectId: membership.id,
-                    changes: [],
-                    description: `Changed user ${input.userId} role from ${membership.role} to ${role}`,
-                }),
-            ]);
-
-            await revalidateOrganizationUser(input.userId);
-
-            return {
-                id: updated.id,
-                roles: OrganizationRole.schema
-                    .array()
-                    .parse(role.split(",").filter((r) => r !== "owner")),
-            };
+            return await OrganizationMembers.setRoles(ctx, input.userId, input.roles);
         }),
 
     /**

@@ -5,8 +5,11 @@
 
 "use client";
 
+import type { Route } from "next";
+import Link from "next/link";
 import { ComponentProps, ReactNode } from "react";
 
+import { Saratoga, type SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { Card } from "@/components/ui/card";
 import { usePreferences } from "@/hooks/use-preferences";
 import { cn } from "@/lib/utils";
@@ -25,8 +28,13 @@ interface NoteCardProps extends Omit<ComponentProps<"div">, "title"> {
     title: ReactNode;
     /** Shown after the updated time, e.g. the author of an org note. Omit for personal notes. */
     byline?: ReactNode;
-    /** Top-right controls: Edit/menu in view mode, Cancel/Save in edit mode. */
+    /** The note's History page, making the "updated" time a link to it. View mode only: in edit
+     *  mode the link would leave the editor and drop the draft. */
+    historyHref?: Route;
+    /** Top-right controls: the pencil and ⋮ in view mode, Cancel/Save in edit mode. */
     actions?: ReactNode;
+    /** The page's ancestors, shown above the card in both modes. */
+    breadcrumbs?: SaratogaBreadcrumb[];
     /** The rendered markdown in view mode, the editor in edit mode. */
     children: ReactNode;
 }
@@ -34,13 +42,16 @@ interface NoteCardProps extends Omit<ComponentProps<"div">, "title"> {
 /**
  * The card a note sits in, in both view and edit mode. Both modes fill it the same way (title and
  * byline, then the body), so clicking Edit only makes the note editable: nothing moves. The card
- * is at least as tall as the pane, so its size doesn't change either.
+ * (with the trail above it) is at least as tall as the pane, so its size doesn't change either.
+ * `className` goes on that outer column, the rest of the props on the card.
  */
 export function NoteCard({
     note,
     title,
     byline,
+    historyHref,
     actions,
+    breadcrumbs,
     children,
     className,
     ...props
@@ -48,21 +59,30 @@ export function NoteCard({
     const { formatRelativeDateTime } = usePreferences();
 
     return (
-        <Card
-            className={cn("mx-auto min-h-full w-full max-w-5xl gap-0 py-0", className)}
-            {...props}
-        >
-            <div className="flex items-start gap-2 px-4 pt-4">
-                <div className="min-w-0 flex-1">
-                    {title}
-                    <p className="mt-1 text-xs text-muted-foreground">
-                        updated {formatRelativeDateTime(note.updatedAt)}
-                        {byline && <> · {byline}</>}
-                    </p>
+        <div className={cn("mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2", className)}>
+            {breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}
+            <Card className="flex-1 gap-0 py-0" {...props}>
+                <div className="flex items-start gap-2 px-4 pt-4">
+                    <div className="min-w-0 flex-1">
+                        {title}
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            {historyHref ? (
+                                <Link
+                                    href={historyHref}
+                                    className="underline-offset-2 hover:text-foreground hover:underline"
+                                >
+                                    updated {formatRelativeDateTime(note.updatedAt)}
+                                </Link>
+                            ) : (
+                                <>updated {formatRelativeDateTime(note.updatedAt)}</>
+                            )}
+                            {byline && <> · {byline}</>}
+                        </p>
+                    </div>
+                    {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
                 </div>
-                {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col px-2 pb-2">{children}</div>
-        </Card>
+                <div className="flex min-h-0 flex-1 flex-col px-2 pb-2">{children}</div>
+            </Card>
+        </div>
     );
 }

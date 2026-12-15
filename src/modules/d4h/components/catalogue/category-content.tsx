@@ -18,35 +18,47 @@ import {
 
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
 import { D4HOwner } from "@/components/d4h/d4h-owner";
-import { HelpButton } from "@/components/docs/help-button";
+import { SharedName } from "@/components/drilldown-transition";
 import { D4HEquipmentTypeLink } from "@/components/entity-links/d4h-equipment-type-link";
 import { CardContent } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
+import { useBackHotkey } from "@/hooks/use-back-hotkey";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopeD4HTeamId } from "@/hooks/use-scope-d4h-team-id";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { D4HEquipmentKind } from "@/lib/schemas/d4h/equipment-kind";
 import {
     D4HModule_OpenRecordInD4H_Button,
     ownerTeamId,
 } from "@/modules/d4h/components/open-in-d4h-button";
-import { useReachableTeamIds } from "@/modules/d4h/lib/use-reachable-team-ids";
 import { trpc } from "@/trpc/client";
 
 /** One D4H equipment category: its details and the types in it. */
 export function D4HModule_Category_Content({ categoryId }: { categoryId: number }) {
     const organization = useOrganization();
-    const reachableTeamIds = useReachableTeamIds();
-    const { slug } = organization;
+    const scopeTeamId = useScopeD4HTeamId() ?? undefined;
+    const scopedRoute = useScopedRoute();
 
     const [{ data: categories }, { data: kinds }] = useSuspenseQueries({
         queries: [
-            trpc.d4hApi.listEquipmentCategories.queryOptions({ organizationId: organization.id }),
-            trpc.d4hApi.listEquipmentKinds.queryOptions({ organizationId: organization.id }),
+            trpc.d4hApi.listEquipmentCategories.queryOptions({
+                organizationId: organization.id,
+                teamId: scopeTeamId,
+            }),
+            trpc.d4hApi.listEquipmentKinds.queryOptions({
+                organizationId: organization.id,
+                teamId: scopeTeamId,
+            }),
         ],
     });
+
+    const listHref = scopedRoute(
+        { organization: "/orgs/[slug]/d4h/categories", team: "/teams/[slug]/d4h/categories" },
+        {},
+    );
+    useBackHotkey(listHref, "Equipment Categories");
 
     const category = categories.find((c) => c.id === categoryId);
     if (!category) notFound();
@@ -68,18 +80,13 @@ export function D4HModule_Category_Content({ categoryId }: { categoryId: number 
                 }),
                 columnHelper.accessor("owner.title", {
                     header: "Owner",
-                    cell: (ctx) => (
-                        <D4HOwner
-                            owner={ctx.row.original.owner}
-                            linkable={reachableTeamIds.has(ctx.row.original.owner.id)}
-                        />
-                    ),
+                    cell: (ctx) => <D4HOwner owner={ctx.row.original.owner} />,
                     enableGlobalFilter: false,
                     enableSorting: true,
                     enableColumnFilter: false,
                 }),
             ]),
-        [reachableTeamIds],
+        [],
     );
 
     // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
@@ -97,60 +104,50 @@ export function D4HModule_Category_Content({ categoryId }: { categoryId: number 
     });
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
-                    { label: "D4H", href: route("/orgs/[slug]/d4h", { slug }) },
-                    {
-                        label: "Equipment Categories",
-                        href: route("/orgs/[slug]/d4h/categories", { slug }),
-                    },
-                    { label: category.title },
-                ]}
-                actions={<HelpButton id="d4h" />}
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                drillUp
+                items={[{ label: "Equipment Categories", href: listHref }]}
             />
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>{category.title}</Saratoga.Title>
-                        <Saratoga.Actions>
-                            <D4HModule_OpenRecordInD4H_Button
-                                record="category"
-                                id={category.id}
-                                teamId={ownerTeamId(category.owner)}
-                            />
-                        </Saratoga.Actions>
-                    </Saratoga.Header>
-                    <div className="flex flex-col gap-4">
-                        <RecordCard label="D4H Equipment Category">
-                            <CardContent>
-                                <DataList>
-                                    <RecordCardId label="D4H ID" id={String(category.id)} />
-                                    <DataItem>
-                                        <DataItemTitle>Title</DataItemTitle>
-                                        <DataItemValue>{category.title}</DataItemValue>
-                                    </DataItem>
-                                    <DataItem>
-                                        <DataItemTitle>Owner</DataItemTitle>
-                                        <DataItemValue>
-                                            <D4HOwner
-                                                owner={category.owner}
-                                                linkable={reachableTeamIds.has(category.owner.id)}
-                                            />
-                                        </DataItemValue>
-                                    </DataItem>
-                                </DataList>
-                            </CardContent>
-                        </RecordCard>
-                        <div>
-                            <div className="mb-2 text-lg font-semibold">Types</div>
-                            <Kaga.TableToolbar table={table} />
-                            <Kaga.Table table={table} />
-                            <Kaga.TablePagination table={table} />
-                        </div>
-                    </div>
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+            <Saratoga.Header>
+                <Saratoga.Title>
+                    <SharedName name={`d4h-category-title-${category.id}`}>
+                        {category.title}
+                    </SharedName>
+                </Saratoga.Title>
+                <Saratoga.Actions>
+                    <D4HModule_OpenRecordInD4H_Button
+                        record="category"
+                        id={category.id}
+                        teamId={ownerTeamId(category.owner) ?? scopeTeamId}
+                    />
+                </Saratoga.Actions>
+            </Saratoga.Header>
+            <div className="flex flex-col gap-4">
+                <RecordCard label="D4H Equipment Category">
+                    <CardContent>
+                        <DataList>
+                            <RecordCardId label="D4H ID" id={String(category.id)} />
+                            <DataItem>
+                                <DataItemTitle>Title</DataItemTitle>
+                                <DataItemValue>{category.title}</DataItemValue>
+                            </DataItem>
+                            <DataItem>
+                                <DataItemTitle>Owner</DataItemTitle>
+                                <DataItemValue>
+                                    <D4HOwner owner={category.owner} />
+                                </DataItemValue>
+                            </DataItem>
+                        </DataList>
+                    </CardContent>
+                </RecordCard>
+                <div>
+                    <div className="mb-2 text-lg font-semibold">Types</div>
+                    <Kaga.TableToolbar table={table} />
+                    <Kaga.Table table={table} />
+                    <Kaga.TablePagination table={table} />
+                </div>
+            </div>
+        </Saratoga.Root>
     );
 }

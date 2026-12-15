@@ -20,7 +20,7 @@ export const userEffects = createEffects<"user">()({
         invalidate(trpc.invitations.getLanding.queryFilter({ invitationId: vars.invitationId })),
     ],
 
-    // Leaving also drops the caller's team grants in that org, which the switcher's Teams group lists.
+    // Leaving also drops the caller's team grants in that org, which the scope switcher lists under their org.
     leaveOrganization: () => [
         invalidate(trpc.user.listMemberships.queryFilter()),
         invalidate(trpc.user.listTeamGrants.queryFilter()),

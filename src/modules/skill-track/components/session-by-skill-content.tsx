@@ -11,8 +11,6 @@ import { match } from "ts-pattern";
 import { useSuspenseQueries } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
 import { Show } from "@/components/show";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Empty, EmptyDescription, EmptyMedia } from "@/components/ui/empty";
@@ -31,7 +29,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useHasPermission } from "@/hooks/use-has-permission";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
 import { PersonId } from "@/lib/schemas/person";
 import { SkillId } from "@/lib/schemas/skill";
 import {
@@ -57,6 +55,7 @@ import {
     useSessionChecksSync,
 } from "@/modules/skill-track/components/use-session-checks-sync";
 import { groupSkillSections } from "@/modules/skill-track/lib/skill-sections";
+import { useSessionAccess } from "@/modules/skill-track/lib/use-session-access";
 import { trpc } from "@/trpc/client";
 
 /** The (assessee, skill) check the record dialog is open on. */
@@ -68,6 +67,7 @@ export function SkillTrack_SessionBySkill_Content({
     sessionId: SkillCheckSessionId;
 }) {
     const organization = useOrganization();
+    const scopedRoute = useScopedRoute();
 
     const resultOptions = getEnabledSkillCheckResultOptions(organization.settings);
 
@@ -120,20 +120,21 @@ export function SkillTrack_SessionBySkill_Content({
     // Recording also needs `skillCheck: ["create"]` (see `setSessionSkillCheck` and
     // `deleteSessionSkillCheck`), which a caller holding only session update lacks.
     const canRecordChecks = useHasPermission({ skillCheck: ["create"] });
+    // An approved session is locked until it's reopened (`assertSessionUnlocked`), and a foreign
+    // one (another team's, or an org session, in team scope) can't be changed here: the page shows
+    // only a message in place of its content, and the record dialog is closed.
+    const { foreign, locked } = useSessionAccess(session);
     // Polls the other assessors' checks (and the caller's own from other devices) while the caller
     // could record, approved or not. When the session is approved or reopened elsewhere, the page
     // locks, or unlocks, on the next poll for a recording assessor; anyone else sees it on focus
-    // or reload.
+    // or reload. A foreign session never unlocks here, so it isn't polled.
     const sessionChecks = useSessionChecksSync({
         sessionId,
         selfPersonId: personSelf?.id,
-        enabled: !!personSelf && isAssignedAssessor && canRecordChecks,
+        enabled: !!personSelf && isAssignedAssessor && canRecordChecks && !foreign,
     });
     // The "Also checked by" markers, keyed by (assessee, skill).
     const otherChecksByKey = useOtherAssessorChecks(sessionChecks, personSelf?.id);
-    // An approved session is locked until it's reopened (`assertSessionUnlocked`): the page shows
-    // only a message in place of its content, and the record dialog is closed.
-    const isApproved = session.status === "Include";
 
     type Selected = { skillId: SkillId; status: "Loading" | "Selected" } | null;
     const [selected, setSelected] = useState<Selected>(null);
@@ -168,7 +169,7 @@ export function SkillTrack_SessionBySkill_Content({
 
     // Close the dialog when the session is approved under it (during render, like the resets
     // above), so a later reopen doesn't pop it back up.
-    if (isApproved && dialogOpen) {
+    if (locked && dialogOpen) {
         setDialogOpen(false);
     }
 
@@ -221,299 +222,276 @@ export function SkillTrack_SessionBySkill_Content({
         </Item>
     );
 
-    const navbar = (
-        <Std.Navbar>
-            <Std.Breadcrumbs
-                breadcrumbs={[
-                    {
-                        label: "Skill Track",
-                        href: route("/orgs/[slug]/skill-track", { slug: organization.slug }),
-                    },
-                    {
-                        label: "Sessions",
-                        href: route("/orgs/[slug]/skill-track/sessions", {
-                            slug: organization.slug,
-                        }),
-                    },
-                    {
-                        label: session.name || session.id,
-                        href: route("/orgs/[slug]/skill-track/sessions/[session_id]", {
-                            slug: organization.slug,
-                            session_id: sessionId,
-                        }),
-                    },
-                    "By Skill",
-                ]}
-            />
-            <div className="flex items-center justify-end gap-1 grow">
-                <HelpButton id="skill-track/session-recording" />
-            </div>
-        </Std.Navbar>
+    const breadcrumbs = (
+        <Saratoga.Breadcrumbs
+            items={[
+                {
+                    label: "Skill Check Sessions",
+                    href: scopedRoute(
+                        {
+                            organization: "/orgs/[slug]/skill-track/sessions",
+                            team: "/teams/[slug]/skill-track/sessions",
+                        },
+                        {},
+                    ),
+                },
+                {
+                    label: session.name || session.id,
+                    href: scopedRoute(
+                        {
+                            organization: "/orgs/[slug]/skill-track/sessions/[session_id]",
+                            team: "/teams/[slug]/skill-track/sessions/[session_id]",
+                        },
+                        { session_id: sessionId },
+                    ),
+                },
+            ]}
+        />
     );
 
-    if (isApproved) {
+    if (locked) {
         return (
-            <>
-                {navbar}
-                <Std.ScrollContainer className="flex">
-                    <SkillTrack_SessionApprovedEmpty sessionId={sessionId} />
-                </Std.ScrollContainer>
-            </>
+            // Fills the scroll area, so the empty state centres below the trail.
+            <div className="flex min-h-full flex-col">
+                <Saratoga.Root>{breadcrumbs}</Saratoga.Root>
+                <SkillTrack_SessionApprovedEmpty
+                    sessionId={sessionId}
+                    reason={foreign ? "foreign" : "approved"}
+                />
+            </div>
         );
     }
 
     return (
-        <>
-            {navbar}
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>Assess by Skill</Saratoga.Title>
-                        <Saratoga.Actions>
-                            <SkillTrack_RecordingOptionsSheet
-                                sessionId={sessionId}
-                                mode="by-skill"
-                                view={{ skillOrder, onSkillOrderChange: setSkillOrder }}
-                            />
-                        </Saratoga.Actions>
-                    </Saratoga.Header>
-                    <Show
-                        when={!!personSelf}
-                        fallback={
+        <Saratoga.Root>
+            {breadcrumbs}
+            <Saratoga.Header>
+                <Saratoga.Title>Assess by Skill</Saratoga.Title>
+                <Saratoga.Actions>
+                    <SkillTrack_RecordingOptionsSheet
+                        sessionId={sessionId}
+                        mode="by-skill"
+                        view={{ skillOrder, onSkillOrderChange: setSkillOrder }}
+                    />
+                </Saratoga.Actions>
+            </Saratoga.Header>
+            <Show
+                when={!!personSelf}
+                fallback={
+                    <Alert variant="warning">
+                        <AlertTitle>No linked person record</AlertTitle>
+                        <AlertDescription>
+                            Your account is not linked to a person record in this organisation.
+                            Contact an administrator to link your account before recording skill
+                            checks.
+                        </AlertDescription>
+                    </Alert>
+                }
+            >
+                <Show
+                    when={isAssignedAssessor && canRecordChecks}
+                    fallback={
+                        isAssignedAssessor ? (
                             <Alert variant="warning">
-                                <AlertTitle>No linked person record</AlertTitle>
+                                <AlertTitle>Cannot record skill checks</AlertTitle>
                                 <AlertDescription>
-                                    Your account is not linked to a person record in this
-                                    organisation. Contact an administrator to link your account
-                                    before recording skill checks.
+                                    You are an assessor on this session, but your role does not
+                                    allow recording skill checks.
                                 </AlertDescription>
                             </Alert>
-                        }
-                    >
-                        <Show
-                            when={isAssignedAssessor && canRecordChecks}
-                            fallback={
-                                isAssignedAssessor ? (
-                                    <Alert variant="warning">
-                                        <AlertTitle>Cannot record skill checks</AlertTitle>
-                                        <AlertDescription>
-                                            You are an assessor on this session, but your role does
-                                            not allow recording skill checks.
-                                        </AlertDescription>
-                                    </Alert>
-                                ) : (
-                                    <Alert variant="warning">
-                                        <AlertTitle>Not an assigned assessor</AlertTitle>
-                                        <AlertDescription>
-                                            You are not an assigned assessor for this session, so
-                                            you cannot record skill checks here.
-                                        </AlertDescription>
-                                    </Alert>
-                                )
-                            }
-                        >
-                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_auto_2fr] rounded-xl bg-card p-4 ring-1 ring-foreground/10">
-                                <div>
-                                    <FieldGroup className="block lg:hidden">
-                                        <Field>
-                                            <FieldLabel>Skill</FieldLabel>
-                                            <Select
-                                                value={selected?.skillId ?? undefined}
-                                                onValueChange={(value) => {
-                                                    handleSwitchSkill(value as SkillId);
-                                                }}
-                                            >
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select a skill" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {match(skillOrder)
-                                                        .with("alphabetical", () =>
-                                                            sessionSkills.map((skill) => (
-                                                                <SelectItem
-                                                                    key={skill.id}
-                                                                    value={skill.id}
-                                                                >
-                                                                    {skill.name}
-                                                                </SelectItem>
-                                                            )),
-                                                        )
-                                                        .with("by-package-group", () => (
-                                                            <>
-                                                                {groupSections.map((section) => (
-                                                                    <SelectGroup key={section.id}>
-                                                                        <SelectLabel>
-                                                                            {section.label}
-                                                                        </SelectLabel>
-                                                                        {section.items.map(
-                                                                            (skill) => (
-                                                                                <SelectItem
-                                                                                    key={skill.id}
-                                                                                    value={skill.id}
-                                                                                >
-                                                                                    {skill.name}
-                                                                                </SelectItem>
-                                                                            ),
-                                                                        )}
-                                                                    </SelectGroup>
+                        ) : (
+                            <Alert variant="warning">
+                                <AlertTitle>Not an assigned assessor</AlertTitle>
+                                <AlertDescription>
+                                    You are not an assigned assessor for this session, so you cannot
+                                    record skill checks here.
+                                </AlertDescription>
+                            </Alert>
+                        )
+                    }
+                >
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_auto_2fr] rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+                        <div>
+                            <FieldGroup className="block lg:hidden">
+                                <Field>
+                                    <FieldLabel>Skill</FieldLabel>
+                                    <Select
+                                        value={selected?.skillId ?? undefined}
+                                        onValueChange={(value) => {
+                                            handleSwitchSkill(value as SkillId);
+                                        }}
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a skill" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {match(skillOrder)
+                                                .with("alphabetical", () =>
+                                                    sessionSkills.map((skill) => (
+                                                        <SelectItem key={skill.id} value={skill.id}>
+                                                            {skill.name}
+                                                        </SelectItem>
+                                                    )),
+                                                )
+                                                .with("by-package-group", () => (
+                                                    <>
+                                                        {groupSections.map((section) => (
+                                                            <SelectGroup key={section.id}>
+                                                                <SelectLabel>
+                                                                    {section.label}
+                                                                </SelectLabel>
+                                                                {section.items.map((skill) => (
+                                                                    <SelectItem
+                                                                        key={skill.id}
+                                                                        value={skill.id}
+                                                                    >
+                                                                        {skill.name}
+                                                                    </SelectItem>
                                                                 ))}
-                                                                {ungroupedSkills.length > 0 && (
-                                                                    <SelectGroup>
-                                                                        <SelectLabel>
-                                                                            No longer available
-                                                                        </SelectLabel>
-                                                                        {ungroupedSkills.map(
-                                                                            (skill) => (
-                                                                                <SelectItem
-                                                                                    key={skill.id}
-                                                                                    value={skill.id}
-                                                                                >
-                                                                                    {skill.name}
-                                                                                </SelectItem>
-                                                                            ),
-                                                                        )}
-                                                                    </SelectGroup>
-                                                                )}
-                                                            </>
-                                                        ))
-                                                        .exhaustive()}
-                                                </SelectContent>
-                                            </Select>
-                                        </Field>
-                                    </FieldGroup>
-                                    <ItemGroup className="hidden lg:block">
-                                        {match(skillOrder)
-                                            .with("alphabetical", () =>
-                                                sessionSkills.map(renderSkillItem),
-                                            )
-                                            .with("by-package-group", () => (
-                                                <div className="space-y-6">
-                                                    {groupSections.map((section) => (
-                                                        <div key={section.id}>
-                                                            <div className="font-semibold border-b pb-1 mb-2">
-                                                                {section.label}
-                                                            </div>
-                                                            {section.items.map(renderSkillItem)}
-                                                        </div>
-                                                    ))}
-                                                    {ungroupedSkills.length > 0 && (
-                                                        <div>
-                                                            <div className="font-semibold border-b pb-1 mb-2">
-                                                                No longer available
-                                                            </div>
-                                                            {ungroupedSkills.map(renderSkillItem)}
-                                                        </div>
-                                                    )}
+                                                            </SelectGroup>
+                                                        ))}
+                                                        {ungroupedSkills.length > 0 && (
+                                                            <SelectGroup>
+                                                                <SelectLabel>
+                                                                    No longer available
+                                                                </SelectLabel>
+                                                                {ungroupedSkills.map((skill) => (
+                                                                    <SelectItem
+                                                                        key={skill.id}
+                                                                        value={skill.id}
+                                                                    >
+                                                                        {skill.name}
+                                                                    </SelectItem>
+                                                                ))}
+                                                            </SelectGroup>
+                                                        )}
+                                                    </>
+                                                ))
+                                                .exhaustive()}
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
+                            </FieldGroup>
+                            <ItemGroup className="hidden lg:block">
+                                {match(skillOrder)
+                                    .with("alphabetical", () => sessionSkills.map(renderSkillItem))
+                                    .with("by-package-group", () => (
+                                        <div className="space-y-6">
+                                            {groupSections.map((section) => (
+                                                <div key={section.id}>
+                                                    <div className="font-semibold border-b pb-1 mb-2">
+                                                        {section.label}
+                                                    </div>
+                                                    {section.items.map(renderSkillItem)}
                                                 </div>
-                                            ))
-                                            .exhaustive()}
-                                    </ItemGroup>
-                                </div>
-                                <Separator orientation="vertical" className="hidden lg:block" />
-                                <Separator orientation="horizontal" className="block lg:hidden" />
-                                <div className="flex w-full flex-col gap-5">
-                                    {match(selected)
-                                        .with(null, () => (
-                                            <Empty>
-                                                <EmptyMedia>
-                                                    <ArrowLeftIcon className="hidden lg:block size-12 text-muted-foreground" />
-                                                    <ArrowUpIcon className="block lg:hidden size-12 text-muted-foreground" />
-                                                </EmptyMedia>
-                                                <EmptyDescription>
-                                                    Select a skill to assess.
-                                                </EmptyDescription>
-                                            </Empty>
-                                        ))
-                                        .with({ status: "Loading" }, () => (
-                                            <div className="flex justify-center items-center my-8">
-                                                <RainbowSpinner />
-                                            </div>
-                                        ))
-                                        .with({ status: "Selected" }, ({ skillId }) => (
-                                            <>
-                                                {assignedPersonnel.map((person) => (
-                                                    <SkillTrack_CheckRow
-                                                        key={person.id}
-                                                        title={person.name}
-                                                        check={getSavedCheck(person.id, skillId)}
-                                                        pending={pendingChecks.get(
-                                                            sessionCheckKey(person.id, skillId),
-                                                        )}
-                                                        resultOptions={resultOptions}
-                                                        resultLabel={resultLabel}
-                                                        otherChecks={otherChecksByKey.get(
-                                                            sessionCheckKey(person.id, skillId),
-                                                        )}
-                                                        onRecord={(value) =>
-                                                            record({
-                                                                assesseeId: person.id,
-                                                                skillId,
-                                                                ...value,
-                                                            })
-                                                        }
-                                                        onRemove={() =>
-                                                            remove({
-                                                                assesseeId: person.id,
-                                                                skillId,
-                                                            })
-                                                        }
-                                                        onOpenDialog={() =>
-                                                            openDialog(person.id, skillId)
-                                                        }
-                                                    />
-                                                ))}
-                                            </>
-                                        ))
-                                        .exhaustive()}
-                                    {target && (
-                                        <SkillTrack_RecordCheckDialog
-                                            open={dialogOpen}
-                                            onOpenChange={setDialogOpen}
-                                            targetKey={sessionCheckKey(
-                                                target.assesseeId,
-                                                target.skillId,
+                                            ))}
+                                            {ungroupedSkills.length > 0 && (
+                                                <div>
+                                                    <div className="font-semibold border-b pb-1 mb-2">
+                                                        No longer available
+                                                    </div>
+                                                    {ungroupedSkills.map(renderSkillItem)}
+                                                </div>
                                             )}
-                                            skillName={
-                                                sessionSkills.find(
-                                                    (skill) => skill.id === target.skillId,
-                                                )?.name ?? ""
-                                            }
-                                            skillDescription={
-                                                assessableSkillById.get(target.skillId)
-                                                    ?.description || undefined
-                                            }
-                                            personName={
-                                                assignedPersonnel.find(
-                                                    (person) => person.id === target.assesseeId,
-                                                )?.name ?? ""
-                                            }
-                                            current={getSavedCheck(
-                                                target.assesseeId,
-                                                target.skillId,
-                                            )}
-                                            resultOptions={resultOptions}
-                                            resultLabel={resultLabel}
-                                            onRecord={(value) =>
-                                                record({
-                                                    assesseeId: target.assesseeId,
-                                                    skillId: target.skillId,
-                                                    ...value,
-                                                })
-                                            }
-                                            onDelete={() =>
-                                                remove({
-                                                    assesseeId: target.assesseeId,
-                                                    skillId: target.skillId,
-                                                })
-                                            }
-                                        />
-                                    )}
-                                </div>
-                            </div>
-                        </Show>
-                    </Show>
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+                                        </div>
+                                    ))
+                                    .exhaustive()}
+                            </ItemGroup>
+                        </div>
+                        <Separator orientation="vertical" className="hidden lg:block" />
+                        <Separator orientation="horizontal" className="block lg:hidden" />
+                        <div className="flex w-full flex-col gap-5">
+                            {match(selected)
+                                .with(null, () => (
+                                    <Empty>
+                                        <EmptyMedia>
+                                            <ArrowLeftIcon className="hidden lg:block size-12 text-muted-foreground" />
+                                            <ArrowUpIcon className="block lg:hidden size-12 text-muted-foreground" />
+                                        </EmptyMedia>
+                                        <EmptyDescription>
+                                            Select a skill to assess.
+                                        </EmptyDescription>
+                                    </Empty>
+                                ))
+                                .with({ status: "Loading" }, () => (
+                                    <div className="flex justify-center items-center my-8">
+                                        <RainbowSpinner />
+                                    </div>
+                                ))
+                                .with({ status: "Selected" }, ({ skillId }) => (
+                                    <>
+                                        {assignedPersonnel.map((person) => (
+                                            <SkillTrack_CheckRow
+                                                key={person.id}
+                                                title={person.name}
+                                                check={getSavedCheck(person.id, skillId)}
+                                                pending={pendingChecks.get(
+                                                    sessionCheckKey(person.id, skillId),
+                                                )}
+                                                resultOptions={resultOptions}
+                                                resultLabel={resultLabel}
+                                                otherChecks={otherChecksByKey.get(
+                                                    sessionCheckKey(person.id, skillId),
+                                                )}
+                                                onRecord={(value) =>
+                                                    record({
+                                                        assesseeId: person.id,
+                                                        skillId,
+                                                        ...value,
+                                                    })
+                                                }
+                                                onRemove={() =>
+                                                    remove({
+                                                        assesseeId: person.id,
+                                                        skillId,
+                                                    })
+                                                }
+                                                onOpenDialog={() => openDialog(person.id, skillId)}
+                                            />
+                                        ))}
+                                    </>
+                                ))
+                                .exhaustive()}
+                            {target && (
+                                <SkillTrack_RecordCheckDialog
+                                    open={dialogOpen}
+                                    onOpenChange={setDialogOpen}
+                                    targetKey={sessionCheckKey(target.assesseeId, target.skillId)}
+                                    skillName={
+                                        sessionSkills.find((skill) => skill.id === target.skillId)
+                                            ?.name ?? ""
+                                    }
+                                    skillDescription={
+                                        assessableSkillById.get(target.skillId)?.description ||
+                                        undefined
+                                    }
+                                    personName={
+                                        assignedPersonnel.find(
+                                            (person) => person.id === target.assesseeId,
+                                        )?.name ?? ""
+                                    }
+                                    current={getSavedCheck(target.assesseeId, target.skillId)}
+                                    resultOptions={resultOptions}
+                                    resultLabel={resultLabel}
+                                    onRecord={(value) =>
+                                        record({
+                                            assesseeId: target.assesseeId,
+                                            skillId: target.skillId,
+                                            ...value,
+                                        })
+                                    }
+                                    onDelete={() =>
+                                        remove({
+                                            assesseeId: target.assesseeId,
+                                            skillId: target.skillId,
+                                        })
+                                    }
+                                />
+                            )}
+                        </div>
+                    </div>
+                </Show>
+            </Show>
+        </Saratoga.Root>
     );
 }

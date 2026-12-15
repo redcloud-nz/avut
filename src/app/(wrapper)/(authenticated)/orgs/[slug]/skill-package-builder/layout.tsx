@@ -5,21 +5,23 @@
  * Paths: /orgs/[slug]/skill-package-builder
  */
 
-"use client";
+import { OrganizationModuleGate } from "@/components/organization-module-gate";
 
-import { useOrganization } from "@/hooks/use-organization";
-import { NotEnabledError } from "@/lib/errors";
-
+/**
+ * The module gate renders beside the page (see `OrganizationModuleGate`). Every page here returns
+ * `null` on the server when `isOrganizationModuleUsable` says the module is off, so nothing
+ * renders that the gate refuses.
+ */
 export default function SkillPackageBuilder_Layout(
     props: LayoutProps<`/orgs/[slug]/skill-package-builder`>,
 ) {
-    const organization = useOrganization();
-
-    if (!organization.isModuleEnabled("skill-package-builder")) {
-        throw new NotEnabledError(
-            "The Skill Package Builder module is not enabled for this organization.",
-        );
-    }
-
-    return props.children;
+    return (
+        <>
+            {props.children}
+            <OrganizationModuleGate
+                moduleId="skill-package-builder"
+                message="The Skill Package Builder module is not enabled for this organisation."
+            />
+        </>
+    );
 }

@@ -9,6 +9,7 @@ import { TRPCError } from "@trpc/server";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { ConflictError, NotFoundError } from "@/lib/errors";
+import { canOpenOrganizationScope, parseStoredRoles } from "@/lib/permissions";
 import { type LogAction, type LogObjectType } from "@/lib/schemas/log-entry";
 import { OrganizationData, OrganizationId } from "@/lib/schemas/organization";
 import { InvitationId, OrganizationInvitationData } from "@/lib/schemas/organization-invitation";
@@ -132,13 +133,15 @@ export const userRouter = createTrpcRouter({
      *
      * @param ctx The authenticated context.
      * @param input The invitation to accept.
-     * @returns The joined organization's slug, so the caller can navigate into it.
+     * @returns The joined organization's slug, and whether the invitation's role lets the caller
+     *   open its scope (`organization: ["view"]`, #528), so the caller knows whether to navigate
+     *   into it or to their dashboard.
      * @throws TRPCError(NOT_FOUND) if the invitation is not pending, has expired, or is addressed
      *   to someone else.
      */
     acceptInvitation: authenticatedProcedure
         .input(z.object({ invitationId: InvitationId.schema }))
-        .output(z.object({ organizationSlug: z.string() }))
+        .output(z.object({ organizationSlug: z.string(), canOpenOrganization: z.boolean() }))
         .mutation(async ({ ctx, input }) => {
             const invitation = await findOwnPendingInvitation(ctx, input.invitationId);
 
@@ -191,9 +194,9 @@ export const userRouter = createTrpcRouter({
                 );
             }
 
-            // Grant access to the team the invitation names, if any. Nothing sets
-            // `invitation.teamId` yet, and Better Auth could store several comma-joined ids, so
-            // anything that isn't a single team id is skipped. A missing, archived or
+            // Grant access to the team the invitation names, if any (team admin's invitations,
+            // `invitations.createTeamInvitation`). Better Auth could store several comma-joined
+            // ids, so anything that isn't a single team id is skipped. A missing, archived or
             // already-granted team is skipped quietly; like person-linking, this never fails the
             // accept.
             const teamId = TeamId.schema.safeParse(invitation.teamId);
@@ -219,7 +222,12 @@ export const userRouter = createTrpcRouter({
                 description: `Accepted invitation to join ${invitation.organization.name} (${invitation.organizationId}).`,
             });
 
-            return { organizationSlug: invitation.organization.slug };
+            return {
+                organizationSlug: invitation.organization.slug,
+                canOpenOrganization: canOpenOrganizationScope(
+                    parseStoredRoles(invitation.role ?? ""),
+                ),
+            };
         }),
 
     /**
@@ -555,7 +563,7 @@ export const userRouter = createTrpcRouter({
     /**
      * The caller's team grants that lead into a team scope (`/teams/[slug]`), across all their
      * organizations: teams with a slug that are Active, ordered by org name then team name. The
-     * scope switcher's Teams group lists them.
+     * scope switcher and the user dashboard list them under their org.
      */
     listTeamGrants: authenticatedProcedure
         .output(z.array(TeamUserData.scopeGrantSchema))

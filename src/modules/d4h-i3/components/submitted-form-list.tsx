@@ -32,6 +32,8 @@ export interface D4HI3Module_SubmittedFormList_Props {
     formKey: string;
     /** The `[instance_id]` page of one of these forms. */
     instanceHref: (instanceId: FormInstanceId) => Route;
+    /** In team scope, the team's linked D4H team: lists only the forms for its members. */
+    teamId?: number;
     empty: { title: string; description: string };
 }
 
@@ -52,12 +54,17 @@ export function D4HI3Module_SubmittedFormList(props: D4HI3Module_SubmittedFormLi
     );
 }
 
-function SubmittedFormList({ formKey, instanceHref, empty }: D4HI3Module_SubmittedFormList_Props) {
+function SubmittedFormList({
+    formKey,
+    instanceHref,
+    teamId,
+    empty,
+}: D4HI3Module_SubmittedFormList_Props) {
     const organization = useOrganization();
 
     const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(
         trpc.forms.listSubmittedFormInstances.infiniteQueryOptions(
-            { organizationId: organization.id, formKey },
+            { organizationId: organization.id, formKey, recipientTeamId: teamId },
             { getNextPageParam: (page) => page.nextCursor ?? undefined },
         ),
     );

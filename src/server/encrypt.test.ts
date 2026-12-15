@@ -5,7 +5,8 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { decryptDBValue, decryptValue, encryptDBValue, encryptValue } from "./encrypt";
+import { decryptDBValue, encryptDBValue } from "./encrypt";
+import { decryptValue, encryptValue } from "./encrypt-value";
 
 describe("encrypt", () => {
     const validSecret = "a".repeat(32); // 32 characters for AES-256

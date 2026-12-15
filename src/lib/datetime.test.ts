@@ -10,6 +10,7 @@ import {
     DEFAULT_DISPLAY_PREFERENCES,
     formatDate,
     formatDateTime,
+    formatPlainDate,
     formatRelativeDateTime,
     TIME_FORMAT_PATTERNS,
     type DisplayPreferences,
@@ -56,6 +57,27 @@ describe("formatDate", () => {
         expect(Object.keys(DATE_FORMAT_PATTERNS).sort()).toEqual(
             ["dot", "iso-basic", "iso-extended", "iso-ordinal", "slash", "written"].sort(),
         );
+    });
+});
+
+/*
+ * A date-only string names a day. Read as an instant it would be UTC midnight: the day before in
+ * Los Angeles.
+ */
+describe.each([
+    ["formatPlainDate", formatPlainDate],
+    ["formatDate", formatDate],
+] as const)("%s on a date-only string", (_name, formatter) => {
+    it.each(["Pacific/Auckland", "UTC", "America/Los_Angeles"])(
+        "renders the day it names in %s",
+        (timeZone) => {
+            const display = prefs({ dateFormat: "iso-extended", timeZone });
+            expect(formatter("2026-02-03", display)).toBe("2026-02-03");
+        },
+    );
+
+    it("uses the viewer's date format", () => {
+        expect(formatter("2026-02-03", prefs({ dateFormat: "written" }))).toBe("03 Feb 2026");
     });
 });
 

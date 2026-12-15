@@ -138,7 +138,7 @@ describe("d4hAccessTokensRouter.createOrganizationAccessToken", () => {
             organizationId: T.org,
             tokenId,
             create: {
-                serverCode: "us" as D4HServerCode,
+                serverCode: "us",
                 label: "Test token",
                 access: "ReadWrite",
                 token: "super-secret-d4h-key",
@@ -186,7 +186,7 @@ describe("d4hAccessTokensRouter.createOrganizationAccessToken", () => {
                 organizationId: T.org,
                 tokenId,
                 create: {
-                    serverCode: "us" as D4HServerCode,
+                    serverCode: "us",
                     label: "Bad",
                     access: "ReadOnly",
                     token: "bad-key",
@@ -196,6 +196,27 @@ describe("d4hAccessTokensRouter.createOrganizationAccessToken", () => {
 
         expect(await db.providerCredential.findUnique({ where: { id: tokenId } })).toBeNull();
         expect(await db.logEntry.count({ where: { organizationId: T.org } })).toBe(logCountBefore);
+    });
+
+    it("refuses the dev-only demo server without asking D4H", async () => {
+        const tokenId = ProviderCredentialId.create();
+        const validateCallsBefore = vi.mocked(validateD4HCredential).mock.calls.length;
+
+        await expect(
+            makeCaller().createOrganizationAccessToken({
+                organizationId: T.org,
+                tokenId,
+                create: {
+                    serverCode: "demo" as D4HServerCode as "ap",
+                    label: "Demo",
+                    access: "ReadWrite",
+                    token: "demo-token",
+                },
+            }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+        expect(vi.mocked(validateD4HCredential).mock.calls).toHaveLength(validateCallsBefore);
+        expect(await db.providerCredential.findUnique({ where: { id: tokenId } })).toBeNull();
     });
 
     it("reports a D4H error that isn't a rejection as BAD_GATEWAY, saving nothing", async () => {
@@ -211,7 +232,7 @@ describe("d4hAccessTokensRouter.createOrganizationAccessToken", () => {
                 organizationId: T.org,
                 tokenId,
                 create: {
-                    serverCode: "us" as D4HServerCode,
+                    serverCode: "us",
                     label: "Down",
                     access: "ReadOnly",
                     token: "good-key",
@@ -268,7 +289,7 @@ describe("d4hAccessTokensRouter.createPersonalAccessToken", () => {
             organizationId: T.org,
             tokenId,
             create: {
-                serverCode: "us" as D4HServerCode,
+                serverCode: "us",
                 token: "another-super-secret-key",
             },
         });
@@ -286,6 +307,22 @@ describe("d4hAccessTokensRouter.createPersonalAccessToken", () => {
         expect(changes).toContainEqual({ type: "obj_mask", path: ["token"] });
     });
 
+    it("refuses the dev-only demo server without asking D4H", async () => {
+        const tokenId = ProviderCredentialId.create();
+        const validateCallsBefore = vi.mocked(validateD4HCredential).mock.calls.length;
+
+        await expect(
+            makeCaller(nanoId16()).createPersonalAccessToken({
+                organizationId: T.org,
+                tokenId,
+                create: { serverCode: "demo" as D4HServerCode as "ap", token: "demo-token" },
+            }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+        expect(vi.mocked(validateD4HCredential).mock.calls).toHaveLength(validateCallsBefore);
+        expect(await db.providerCredential.findUnique({ where: { id: tokenId } })).toBeNull();
+    });
+
     it("refuses a second personal token in the same organization", async () => {
         const tokenId = ProviderCredentialId.create();
 
@@ -293,7 +330,7 @@ describe("d4hAccessTokensRouter.createPersonalAccessToken", () => {
             makeCaller(T.userWithToken).createPersonalAccessToken({
                 organizationId: T.org,
                 tokenId,
-                create: { serverCode: "us" as D4HServerCode, token: "second-key" },
+                create: { serverCode: "us", token: "second-key" },
             }),
         ).rejects.toMatchObject({ code: "CONFLICT" });
 
@@ -310,7 +347,7 @@ describe("d4hAccessTokensRouter.createPersonalAccessToken", () => {
             makeCaller(nanoId16()).createPersonalAccessToken({
                 organizationId: T.org,
                 tokenId,
-                create: { serverCode: "us" as D4HServerCode, token: "bad-key" },
+                create: { serverCode: "us", token: "bad-key" },
             }),
         ).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("401") });
 

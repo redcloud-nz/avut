@@ -16,45 +16,56 @@ described below.
 
 ## Teams and members
 
-The Teams list shows **Active** teams. **New Team** adds one, with a **Name**,
-an optional **Slug** and a description.
+The Teams list has **Active** and **Archived** tabs. **New** adds a team, with a
+**Name**, an optional **Slug** and a description.
 
-A team's page has a **Team** card with its details, an **Access** card, and,
-once it's linked to D4H, a **Linked D4H Team** card. Under **Related**, a tile
-counts the personnel on it. Open that for the member list, where **New Member** adds someone. **Add
-person**, in the team's menu, does the same.
+A team's page has a **Team** card with its details and, once it's linked to D4H,
+a **Linked D4H Team** card. Below them:
 
-Open a member to see the membership itself. **Remove from team** takes them off
-the team and moves the membership to the [Rubbish bin](/docs/admin/rubbish-bin),
-so it can be recovered. The person record isn't touched.
+- **Members** lists the people on the team, on **Active** and **Archived**
+  tabs. On a team linked to D4H it shows each member's D4H position and status.
+  Archived and deleted personnel are left out. **Add person** puts someone on
+  the team, and clicking a row opens their person record.
+- **Users** lists who can open the team's space (see below).
+
+To take someone off the team, open their person record and use **Remove from
+team** in that team's membership card menu (⋮). It moves the membership to the
+[Rubbish bin](/docs/admin/rubbish-bin), so it can be recovered. The person
+record isn't touched.
+
+With [Skill Track](/docs/skill-track) on, a **Skill Track** card on the right
+starts a new session for the team, or opens its competency report or skill
+matrix.
 
 ## Slug and access
 
 A team's **slug** gives it its own [team space](/docs/getting-started/team-spaces),
 at `/teams/<slug>`, where the people given access can see and look after the
-team. Set it under **Edit**. It's optional, it must be unique across all of
-AVUT, not just your organisation, and it's 2 to 50 lowercase letters,
-numbers and hyphens. A few words, such as `admin` and `new`, are reserved. Clear it to close the team's space. Renaming a slug moves
-the space, and links to the old address stop working.
+team. Set it with the **Team** card's pencil. It's optional, it must be unique
+across all of AVUT, not just your organisation, and it's 2 to 50 lowercase
+letters, numbers and hyphens. A few words, such as `admin` and `new`, are
+reserved. Clear it to close the team's space. Renaming a slug moves the space,
+and links to the old address stop working.
 
-The **Access** card lists the users who can open the team's space. Grant access
-with **+** and revoke it from a user's row. Access is separate from the roster:
-a user whose person is on the team shows an **On roster** badge, but being on
-the roster doesn't give access, and nor does being an owner or admin. Grant it
-to yourself if you need it. Removing someone from the organisation removes
-their access too.
+The **Users** list on the team's page shows the users who can open the team's
+space. **Grant access** adds one, and **Revoke** on a row takes it away. Access
+is separate from membership: a user whose person is on the team shows a **Team
+member** badge, but being a member doesn't give access, and nor does being an
+owner or admin. Grant it to yourself if you need it. Removing someone from the
+organisation removes their access too.
 
 ## Archiving and deleting
 
-The team's menu (⋮) has **Edit**, **Add person**, **Archive** and **Delete**.
+The **Team** card's menu (⋮) has **Archive** and **Delete**.
 
 - **Archive** keeps the team's members and history, but the team takes no new
   members and stops syncing with D4H. Personnel on no other active team can't be
-  added to a Skill Track session. **Restore** undoes it.
+  added to a Skill Track session. **Restore**, in the same menu, undoes it.
 - **Delete** moves the team to the Rubbish bin, where it can be recovered until
   it's purged.
 
-**History** lists every change made to the team, and who made it.
+Click **Updated**, at the foot of the **Team** card, to see every change made to
+the team, and who made it.
 
 ## Linking a team to D4H
 
@@ -63,9 +74,9 @@ admins can keep a team's members in step with a team in D4H. Linking uses your
 own personal D4H access token (account settings › **D4H**), so you can only link to
 a D4H team that token can see.
 
-- **Link to D4H**, on an active team, picks the D4H team. **Link** then opens
-  the sync preview straight away, so you see who would be imported before
-  anyone is. Each D4H member is matched to a person record by email; anyone
+- **Link to D4H team**, on the right of an active team's page, picks the D4H
+  team. **Link** then opens the sync preview straight away, so you see who
+  would be imported before anyone is. Each D4H member is matched to a person record by email; anyone
   without one gets a new record.
 - **Sync with D4H**, on the team's **Linked D4H Team** card, fetches the D4H
   team and previews what would change before anything does: members to
@@ -73,16 +84,17 @@ a D4H team that token can see.
   own details. Untick any change you don't want, then **Apply** the rest;
   **Cancel** leaves everything as it is. If nothing has changed, it says
   **Already in sync**.
-- **Unlink from D4H** stops the syncing. The personnel and memberships it
-  imported stay.
+- **Unlink from D4H**, in the **Linked D4H Team** card's menu (⋮), stops the
+  syncing. The personnel and memberships it imported stay.
 
 Once a sync is applied, the dialog sums up what was done, including anything it
 couldn't apply because the record changed after the preview. If someone else is
 already syncing the team, the dialog waits for them to finish and then shows a
 fresh preview.
 
-Members imported from D4H carry a **D4H** badge in the member list. On a linked
-team, people you add by hand carry **Manual**, and syncing leaves them alone.
+People you add to a linked team by hand are left alone by syncing. The member
+list in the team's own space shows which is which: **D4H** for members
+imported from D4H, **Manual** for the rest.
 
 ### Skipped members
 

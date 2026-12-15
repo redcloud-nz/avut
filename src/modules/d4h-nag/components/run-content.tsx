@@ -18,8 +18,6 @@ import {
 
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
 import { EntityLink } from "@/components/entity-links/entity-link";
 import { TeamLink } from "@/components/entity-links/team-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -35,10 +33,12 @@ import { RecordCard, RecordCardId } from "@/components/ui/record-card";
 import { Spinner } from "@/components/ui/spinner";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
-import { route } from "@/lib/routes";
+import { useScopedRoute } from "@/hooks/use-scoped-route";
+import { useOptionalTeam } from "@/hooks/use-team";
 import type {
     D4HNagOutcome,
     D4HNagRecipientItem,
+    D4HNagRuleId,
     D4HNagRunDetail,
     D4HNagRunId,
 } from "@/lib/schemas/d4h-nag";
@@ -71,6 +71,30 @@ function describeOutcome(outcome: D4HNagOutcome, running: boolean): string {
     }
 }
 
+/**
+ * The run's rule as its page's heading names it: the schedule, after the team's name in org scope.
+ * `null` once the rule is deleted.
+ */
+function useRuleLabel(run: D4HNagRunDetail): string | null {
+    // In team scope, the team is the scope, so the rule page's heading leaves its name out.
+    const team = useOptionalTeam();
+    if (run.ruleSchedule === null) return null;
+    return team ? run.ruleSchedule : `${run.teamName}: ${run.ruleSchedule}`;
+}
+
+/** Builds the link to a rule's page in the current scope. */
+function useRulePageHref() {
+    const scopedRoute = useScopedRoute();
+    return (ruleId: D4HNagRuleId) =>
+        scopedRoute(
+            {
+                organization: "/orgs/[slug]/d4h-nag/rules/[rule_id]",
+                team: "/teams/[slug]/d4h-nag/rules/[rule_id]",
+            },
+            { rule_id: ruleId },
+        );
+}
+
 const OUTCOMES: D4HNagOutcome[] = [
     "Sent",
     "Pending",
@@ -87,8 +111,10 @@ const OUTCOMES: D4HNagOutcome[] = [
  */
 export function D4HNag_Run_Content({ runId }: { runId: D4HNagRunId }) {
     const organization = useOrganization();
+    const team = useOptionalTeam();
     const queryClient = useQueryClient();
-    const { formatDateTime } = usePreferences();
+    const scopedRoute = useScopedRoute();
+    const rulePageHref = useRulePageHref();
 
     const { data: run } = useSuspenseQuery(
         trpc.d4hNag.getRun.queryOptions(
@@ -116,62 +142,54 @@ export function D4HNag_Run_Content({ runId }: { runId: D4HNagRunId }) {
         wasRunning.current = running;
     }, [running, queryClient, organization.id]);
 
-    const title = `${run.dryRun ? "Dry Run" : "Run"}: ${run.teamName}`;
+    const kind = run.dryRun ? "Dry Run" : "Run";
+    // In team scope, the team is the scope.
+    const title = team ? kind : `${kind}: ${run.teamName}`;
+    const ruleLabel = useRuleLabel(run);
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
-                    {
-                        label: "D4H Attendance Reminders",
-                        href: route("/orgs/[slug]/d4h-nag", { slug: organization.slug }),
-                    },
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                items={[
                     {
                         label: "Rules",
-                        href: route("/orgs/[slug]/d4h-nag", { slug: organization.slug }),
+                        href: scopedRoute(
+                            { organization: "/orgs/[slug]/d4h-nag", team: "/teams/[slug]/d4h-nag" },
+                            {},
+                        ),
                     },
-                    run.ruleId
-                        ? {
-                              label: `Rule for ${run.teamName}`,
-                              href: route("/orgs/[slug]/d4h-nag/rules/[rule_id]", {
-                                  slug: organization.slug,
-                                  rule_id: run.ruleId,
-                              }),
-                          }
-                        : { label: "Deleted rule" },
-                    { label: `${run.dryRun ? "Dry Run" : "Run"} ${formatDateTime(run.startedAt)}` },
+                    ...(run.ruleId && ruleLabel
+                        ? [{ label: ruleLabel, href: rulePageHref(run.ruleId) }]
+                        : []),
                 ]}
-                actions={<HelpButton id="d4h-nag" />}
             />
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>{title}</Saratoga.Title>
-                    </Saratoga.Header>
+            <Saratoga.Header>
+                <Saratoga.Title>{title}</Saratoga.Title>
+            </Saratoga.Header>
 
-                    <Saratoga.Columns>
-                        <Saratoga.Column slot="main">
-                            <RunDetails_Card run={run} />
-                        </Saratoga.Column>
-                        <Saratoga.Column slot="secondary">
-                            <RunStatus_Alert run={run} />
-                            <RunCounts_Card run={run} />
-                        </Saratoga.Column>
-                    </Saratoga.Columns>
+            <Saratoga.Columns>
+                <Saratoga.Column slot="main">
+                    <RunDetails_Card run={run} />
+                </Saratoga.Column>
+                <Saratoga.Column slot="secondary">
+                    <RunStatus_Alert run={run} />
+                    <RunCounts_Card run={run} />
+                </Saratoga.Column>
+            </Saratoga.Columns>
 
-                    <section className="space-y-3 pt-4">
-                        <h2 className="text-lg font-semibold tracking-tight">Recipients</h2>
-                        <Recipients_Table run={run} />
-                    </section>
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+            <section className="space-y-3 pt-4">
+                <h2 className="text-lg font-semibold tracking-tight">Recipients</h2>
+                <Recipients_Table run={run} />
+            </section>
+        </Saratoga.Root>
     );
 }
 
 function RunDetails_Card({ run }: { run: D4HNagRunDetail }) {
-    const organization = useOrganization();
+    const team = useOptionalTeam();
     const { formatDateTime } = usePreferences();
+    const ruleLabel = useRuleLabel(run);
+    const rulePageHref = useRulePageHref();
 
     return (
         <RecordCard label="Run">
@@ -181,26 +199,21 @@ function RunDetails_Card({ run }: { run: D4HNagRunDetail }) {
                     <DataItem>
                         <DataItemTitle>Rule</DataItemTitle>
                         <DataItemValue>
-                            {run.ruleId ? (
-                                <EntityLink
-                                    href={route("/orgs/[slug]/d4h-nag/rules/[rule_id]", {
-                                        slug: organization.slug,
-                                        rule_id: run.ruleId,
-                                    })}
-                                    title={`Rule for ${run.teamName}`}
-                                    type="Reminder rule"
-                                />
+                            {run.ruleId && ruleLabel ? (
+                                <EntityLink href={rulePageHref(run.ruleId)} title={ruleLabel} />
                             ) : (
                                 <span className="text-muted-foreground">Deleted rule</span>
                             )}
                         </DataItemValue>
                     </DataItem>
-                    <DataItem>
-                        <DataItemTitle>Team</DataItemTitle>
-                        <DataItemValue>
-                            <TeamLink team={{ id: run.teamId, name: run.teamName }} />
-                        </DataItemValue>
-                    </DataItem>
+                    {!team && (
+                        <DataItem>
+                            <DataItemTitle>Team</DataItemTitle>
+                            <DataItemValue>
+                                <TeamLink team={{ id: run.teamId, name: run.teamName }} />
+                            </DataItemValue>
+                        </DataItem>
+                    )}
                     <DataItem>
                         <DataItemTitle>Window</DataItemTitle>
                         <DataItemValue>

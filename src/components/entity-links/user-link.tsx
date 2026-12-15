@@ -6,12 +6,12 @@
 "use client";
 
 import { route } from "@/lib/routes";
-import { UserData, UserRef } from "@/lib/schemas/user";
+import { UserRef } from "@/lib/schemas/user";
 
 import { EntityLink } from "./entity-link";
 
 export type UserLinkProps = {
-    user: UserRef & Partial<Pick<UserData, "email">>;
+    user: UserRef;
 };
 
 export function UserLink({ user }: UserLinkProps) {
@@ -19,9 +19,6 @@ export function UserLink({ user }: UserLinkProps) {
         <EntityLink
             href={route("/system/admin/users/[user_id]", { user_id: user.id })}
             title={user.name}
-            type="User"
-        >
-            {user.email && <span className="text-muted-foreground">{user.email}</span>}
-        </EntityLink>
+        />
     );
 }

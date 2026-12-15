@@ -6,6 +6,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { nanoId16 } from "@/lib/id";
+import { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
 import { I3TemplateId } from "@/lib/schemas/i3-template";
 import { OrganizationId } from "@/lib/schemas/organization";
 import { PersonId } from "@/lib/schemas/person";
@@ -295,6 +296,15 @@ describe("trash.listTrash", () => {
             makeCaller(T.outsiderUser, null).listTrash({ organizationId: T.org }),
         ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
+
+    it("lists for an owner, whose stored role includes `owner`", async () => {
+        const ownerUser = nanoId16();
+        await db.organizationUser.create({
+            data: { id: nanoId16(), organizationId: T.org, userId: ownerUser, role: "owner,admin" },
+        });
+        const rows = await makeCaller(ownerUser).listTrash({ organizationId: T.org });
+        expect(rows.find((r) => r.id === T.deletedTeam)).toBeDefined();
+    });
 });
 
 describe("trash.recoverRecord / trash.purgeRecord", () => {
@@ -388,5 +398,103 @@ describe("trash.recoverRecord / trash.purgeRecord", () => {
                 id: T.recoverTeam,
             }),
         ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+});
+
+describe("trash: Audit Campaigns gate on i3Audit:delete", () => {
+    const T = {
+        org: OrganizationId.create(),
+        orgAdminUser: UserId.create(),
+        editorUser: UserId.create(),
+        team: TeamId.create(),
+        toRecover: I3AuditCampaignId.create(),
+        toPurge: I3AuditCampaignId.create(),
+    };
+
+    const db = createMockPrisma();
+
+    beforeAll(async () => {
+        await db.organization.create({
+            data: { id: T.org, name: "Acme", slug: "acme-3", createdAt: new Date() },
+        });
+        await db.team.create({
+            data: { id: T.team, organizationId: T.org, name: "Rescue", tags: [], properties: {} },
+        });
+        for (const [id, name] of [
+            [T.toRecover, "Recruit Nov 2026"],
+            [T.toPurge, "Responder Nov 2026"],
+        ] as const) {
+            await db.i3AuditCampaign.create({
+                data: {
+                    id,
+                    organizationId: T.org,
+                    name,
+                    teamId: T.team,
+                    d4hTeamId: 1,
+                    d4hTeamName: "Rescue Team",
+                    templates: [],
+                    status: "Deleted",
+                },
+            });
+        }
+        // An org admin (who holds no I3 role), and an I3 editor. Roles are read from these rows.
+        for (const [userId, role] of [
+            [T.orgAdminUser, "admin"],
+            [T.editorUser, "member,i3-editor"],
+        ] as const) {
+            await db.organizationUser.create({
+                data: { id: nanoId16(), organizationId: T.org, userId, role },
+            });
+        }
+    });
+
+    function makeCaller(userId: string, role: "user" | "admin" = "user") {
+        return trashRouter.createCaller(
+            createAuthenticatedMockContext({
+                user: { id: userId, role },
+                permissions: { organization: ["view"] },
+                prisma: db,
+            }),
+        );
+    }
+
+    it("hides them from, and refuses them to, an org admin, even one who is a system admin", async () => {
+        const orgAdmin = makeCaller(T.orgAdminUser, "admin");
+        const rows = await orgAdmin.listTrash({ organizationId: T.org });
+        expect(rows.filter((r) => r.type === "i3AuditCampaign")).toEqual([]);
+
+        const input = { organizationId: T.org, type: "i3AuditCampaign" as const, id: T.toPurge };
+        await expect(orgAdmin.purgeRecord(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+        await expect(orgAdmin.recoverRecord(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+        expect((await db.i3AuditCampaign.findUnique({ where: { id: T.toPurge } }))?.status).toBe(
+            "Deleted",
+        );
+    });
+
+    it("lists, recovers and purges them for an i3-editor", async () => {
+        const editor = makeCaller(T.editorUser);
+        const rows = await editor.listTrash({ organizationId: T.org });
+        expect(rows.map((r) => [r.type, r.id]).sort()).toEqual(
+            [
+                ["i3AuditCampaign", T.toPurge],
+                ["i3AuditCampaign", T.toRecover],
+            ].sort(),
+        );
+
+        await editor.recoverRecord({
+            organizationId: T.org,
+            type: "i3AuditCampaign",
+            id: T.toRecover,
+        });
+        expect((await db.i3AuditCampaign.findUnique({ where: { id: T.toRecover } }))?.status).toBe(
+            "Active",
+        );
+
+        await editor.purgeRecord({
+            organizationId: T.org,
+            type: "i3AuditCampaign",
+            id: T.toPurge,
+        });
+        expect(await db.i3AuditCampaign.findUnique({ where: { id: T.toPurge } })).toBeNull();
     });
 });

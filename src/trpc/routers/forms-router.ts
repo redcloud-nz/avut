@@ -7,6 +7,7 @@ import * as z from "zod";
 
 import { TRPCError } from "@trpc/server";
 
+import { managedFormKeys } from "@/lib/forms";
 import { D4HTask } from "@/lib/schemas/d4h-task";
 import {
     FormInstance,
@@ -25,7 +26,7 @@ export const formsRouter = createTrpcRouter({
      * Delete a draft form instance by its ID, ensuring it belongs to the current user and organization.
      *
      * @param formInstanceId - The ID of the form instance to delete.
-     * @throws TRPCError(NOT_FOUND) if the form instance does not exist, does not belong to the user/organization, or isn't a draft.
+     * @throws TRPCError(NOT_FOUND) if the form instance does not exist, does not belong to the user/organization, isn't a draft, or is a form with its own procedures (`managedFormKeys`).
      */
     deleteFormInstance: organizationProcedure()
         .input(
@@ -40,7 +41,7 @@ export const formsRouter = createTrpcRouter({
                     id: formInstanceId,
                     organizationId: ctx.organizationId,
                     userId: ctx.userId,
-                    formKey,
+                    formKey: { equals: formKey, notIn: managedFormKeys },
                     formStatus: "Draft",
                 },
             });
@@ -57,7 +58,7 @@ export const formsRouter = createTrpcRouter({
                     id: formInstanceId,
                     organizationId: ctx.organizationId,
                     userId: ctx.userId,
-                    formKey,
+                    formKey: { equals: formKey, notIn: managedFormKeys },
                     formStatus: "Draft",
                 },
             });
@@ -69,7 +70,7 @@ export const formsRouter = createTrpcRouter({
      *
      * @param formInstanceId - The ID of the form instance the item belongs to.
      * @param formInstanceItemId - The ID of the form instance item to delete.
-     * @throws TRPCError(NOT_FOUND) if the form instance item does not exist, does not belong to the specified form instance, or the instance isn't the user's draft in this organization.
+     * @throws TRPCError(NOT_FOUND) if the form instance item does not exist, does not belong to the specified form instance, the instance isn't the user's draft in this organization, or it's a form with its own procedures (`managedFormKeys`).
      */
     deleteFormInstanceItem: organizationProcedure()
         .input(
@@ -86,6 +87,7 @@ export const formsRouter = createTrpcRouter({
                         id: formInstanceId,
                         organizationId: ctx.organizationId,
                         userId: ctx.userId,
+                        formKey: { notIn: managedFormKeys },
                         formStatus: "Draft",
                     },
                 },
@@ -106,6 +108,7 @@ export const formsRouter = createTrpcRouter({
                         id: formInstanceId,
                         organizationId: ctx.organizationId,
                         userId: ctx.userId,
+                        formKey: { notIn: managedFormKeys },
                         formStatus: "Draft",
                     },
                 },
@@ -214,6 +217,7 @@ export const formsRouter = createTrpcRouter({
      * @param formKey - The key of the form to list instances of.
      * @param cursor - The `nextCursor` of the previous page; omit for the first page.
      * @param limit - The page size.
+     * @param recipientTeamId - Only the instances whose recipient is in this D4H team; omit for all.
      * @returns The page, with `nextCursor` `null` on the last page.
      */
     listSubmittedFormInstances: organizationProcedure()
@@ -223,11 +227,12 @@ export const formsRouter = createTrpcRouter({
                 /** Named `cursor` so `infiniteQueryOptions` pages through it. */
                 cursor: FormInstanceId.schema.optional(),
                 limit: z.number().int().min(1).max(100).default(20),
+                recipientTeamId: z.number().int().optional(),
             }),
         )
         .output(FormInstancePage.schema)
-        .query(async ({ ctx, input: { formKey, cursor, limit } }) => {
-            return Forms.listSubmittedInstances(ctx, { formKey, cursor, limit });
+        .query(async ({ ctx, input: { formKey, cursor, limit, recipientTeamId } }) => {
+            return Forms.listSubmittedInstances(ctx, { formKey, cursor, limit, recipientTeamId });
         }),
 
     /**
@@ -237,7 +242,7 @@ export const formsRouter = createTrpcRouter({
      * @param formKey - The key of the form this instance belongs to.
      * @param formData - The data for the form instance.
      * @returns The saved or updated form instance.
-     * @throws TRPCError(CONFLICT) if the form instance belongs to a different user or organization, if the form key does not match an existing instance with the same ID, or if the existing instance isn't a draft — thrown as `ConflictError` from `Forms.saveInstance` and mapped by `mapDomainErrors`.
+     * @throws TRPCError(CONFLICT) if the form has its own procedures (`managedFormKeys`), if the form instance belongs to a different user or organization, if the form key does not match an existing instance with the same ID, or if the existing instance isn't a draft — thrown as `ConflictError` from `Forms.saveInstance` and mapped by `mapDomainErrors`.
      */
     saveFormInstanceData: organizationProcedure()
         .input(
@@ -261,7 +266,7 @@ export const formsRouter = createTrpcRouter({
      * @param collectionKey - The key of the collection this item belongs to.
      * @param formData - The data for the form instance item.
      * @returns The saved or updated form instance item.
-     * @throws TRPCError(NOT_FOUND) if the specified form instance does not exist, does not belong to the user/organization, or isn't a draft, or if the item exists on a different form instance.
+     * @throws TRPCError(NOT_FOUND) if the specified form instance does not exist, does not belong to the user/organization, isn't a draft, or is a form with its own procedures (`managedFormKeys`), or if the item exists on a different form instance.
      */
     saveFormInstanceItemData: organizationProcedure()
         .input(
@@ -290,6 +295,7 @@ export const formsRouter = createTrpcRouter({
                         id: formInstanceId,
                         organizationId: ctx.organizationId,
                         userId: ctx.userId,
+                        formKey: { notIn: managedFormKeys },
                         formStatus: "Draft",
                     },
                 });

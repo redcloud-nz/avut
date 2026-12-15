@@ -10,13 +10,11 @@ import { PageLoadingSpinner } from "@/components/ui/loading";
 /**
  * Load-bearing — do not delete without reading this.
  *
- * This is the Suspense boundary that sits above `(authenticated)/layout.tsx`, and therefore
- * above the `requireSession()` call at the top of it. That satisfies *build-time* prerender
- * validation for every authenticated route's static shell — the blocking session read happens
- * inside this boundary rather than outside one. It does not cover *runtime* instant-navigation
- * validation for client-side navigations between authenticated routes; that's a separate check
- * `(authenticated)/layout.tsx` suppresses directly with `export const instant = false`, since
- * session data is per-request and security-sensitive rather than a `"use cache"` candidate.
+ * This is the Suspense boundary that sits above `(authenticated)/layout.tsx` and everything below
+ * it. That layout no longer awaits the session (its gate and the current user are holes of their
+ * own), but parts of the tree below still block on request data — the team layout's
+ * `requireTeam`, and nested layouts and pages that await. This boundary is what satisfies *build-time*
+ * prerender validation for those: the blocking reads happen inside it rather than outside one.
  *
  * It lives in `(wrapper)` rather than at `src/app/` so its reach stops short of `/` — a root
  * `loading.tsx` also wrapped the landing page, which silently absorbed a render error there

@@ -18,27 +18,22 @@ import {
 
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
-import { D4HTeamPickerDialog } from "@/components/d4h/team-picker-dialog";
-import { HelpButton } from "@/components/docs/help-button";
 import { D4HMemberLink } from "@/components/entity-links/d4h-member-link";
 import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
 import { D4HMember, formatD4HMemberStatus } from "@/lib/schemas/d4h/member";
 import { trpc } from "@/trpc/client";
 
-/** One D4H team's members, with Change team to see another team's. */
+/** The members of a team's linked D4H team (a team-scope D4H module list, so no trail). */
 export function D4HModule_TeamMembers_List({ teamId }: { teamId: number }) {
     const organization = useOrganization();
-    const { slug } = organization;
 
     const { data: teams } = useSuspenseQuery(
         trpc.d4hApi.listAccessibleTeams.queryOptions({ organizationId: organization.id }),
     );
 
-    // Check the team before reading its members, so an unknown team shows the not-found panel.
-    const team = teams.find((t) => t.id === teamId);
-    if (!team) notFound();
+    // Check the team before reading its members, so a team the token can't reach shows the
+    // not-found panel.
+    if (!teams.some((t) => t.id === teamId)) notFound();
 
     const { data: members } = useSuspenseQuery(
         trpc.d4hApi.listTeamMembers.queryOptions({ organizationId: organization.id, teamId }),
@@ -101,46 +96,15 @@ export function D4HModule_TeamMembers_List({ teamId }: { teamId: number }) {
     });
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
-                    { label: "D4H", href: route("/orgs/[slug]/d4h", { slug }) },
-                    { label: "Teams", href: route("/orgs/[slug]/d4h/teams", { slug }) },
-                    {
-                        label: team.title,
-                        href: route("/orgs/[slug]/d4h/teams/[d4h_team_id]", {
-                            slug,
-                            d4h_team_id: String(team.id),
-                        }),
-                    },
-                    { label: "Members" },
-                ]}
-                actions={<HelpButton id="d4h" />}
-            />
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>Members</Saratoga.Title>
-                        {teams.length > 1 && (
-                            <Saratoga.Actions>
-                                <D4HTeamPickerDialog
-                                    section={(id) =>
-                                        route("/orgs/[slug]/d4h/teams/[d4h_team_id]/members", {
-                                            slug,
-                                            d4h_team_id: String(id),
-                                        })
-                                    }
-                                />
-                            </Saratoga.Actions>
-                        )}
-                    </Saratoga.Header>
-                    <div>
-                        <Kaga.TableToolbar table={table} />
-                        <Kaga.Table table={table} />
-                        <Kaga.TablePagination table={table} />
-                    </div>
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+        <Saratoga.Root>
+            <Saratoga.Header>
+                <Saratoga.Title>Members</Saratoga.Title>
+            </Saratoga.Header>
+            <div>
+                <Kaga.TableToolbar table={table} />
+                <Kaga.Table table={table} />
+                <Kaga.TablePagination table={table} />
+            </div>
+        </Saratoga.Root>
     );
 }

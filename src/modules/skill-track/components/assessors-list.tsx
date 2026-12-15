@@ -5,35 +5,22 @@
 
 "use client";
 
-import { useMemo } from "react";
 import { toast } from "sonner";
 
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import {
-    getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
-    useReactTable,
-} from "@tanstack/react-table";
 
 import { organizationsEffects } from "@/client/organizations-effects";
-import { Kaga } from "@/components/blocks/kaga";
+import { Ranger } from "@/components/blocks/ranger";
 import { Saratoga } from "@/components/blocks/saratoga";
 import { Switch } from "@/components/ui/switch";
 import { ObjectName } from "@/components/ui/typography";
 import { useOrganization } from "@/hooks/use-organization";
 import { OrganizationRole } from "@/lib/schemas/organization-role";
-import { trpc } from "@/trpc/client";
+import { trpc, type RouterOutput } from "@/trpc/client";
 
 const ROLE = "skills-assessor";
 
-// Email doesn't fit beside the name and switch at phone width — hide it below `md`; it's still
-// matched by the toolbar search.
-const hideBelowMd = {
-    headerProps: { className: "hidden md:table-cell" },
-    cellProps: { className: "hidden md:table-cell" },
-} as const;
+type Member = RouterOutput["organizations"]["listMembersForRoleGrant"][number];
 
 /**
  * Every active member of the organization, with a switch to grant or revoke Skills Assessor —
@@ -51,11 +38,63 @@ export function SkillTrack_AssessorsList() {
         }),
     );
 
+    return (
+        <Saratoga.Root>
+            <Saratoga.Header>
+                <Saratoga.Title>Assessors</Saratoga.Title>
+            </Saratoga.Header>
+
+            <Ranger.List
+                id="skill-track-assessors"
+                noun="members"
+                records={members
+                    .map((member) => ({ ...member, id: member.userId }))
+                    .sort((a, b) => a.name.localeCompare(b.name))}
+                columns={[
+                    {
+                        id: "name",
+                        header: "Name",
+                        cell: (member) => <span className="font-medium">{member.name}</span>,
+                        search: (member) => member.name,
+                        width: 2,
+                    },
+                    {
+                        id: "email",
+                        header: "Email",
+                        cell: (member) => (
+                            <span className="text-muted-foreground">{member.email}</span>
+                        ),
+                        search: (member) => member.email,
+                        stacked: true,
+                        width: 2,
+                    },
+                    {
+                        id: "assessor",
+                        header: OrganizationRole.displayNames[ROLE],
+                        cell: (member) => <AssessorSwitch member={member} />,
+                        pinned: true,
+                    },
+                ]}
+            />
+        </Saratoga.Root>
+    );
+}
+
+function AssessorSwitch({ member }: { member: Member }) {
+    const organization = useOrganization();
+
     const grantMutation = useMutation(
         trpc.organizations.grantMemberRole.mutationOptions({
             meta: { effects: organizationsEffects.grantMemberRole },
             onError(error) {
                 toast.error(`Failed to grant Skills Assessor: ${error.message}`);
+            },
+            onSuccess() {
+                toast.success(
+                    <>
+                        <ObjectName>{member.name}</ObjectName> is now a Skills Assessor.
+                    </>,
+                );
             },
         }),
     );
@@ -65,131 +104,44 @@ export function SkillTrack_AssessorsList() {
             onError(error) {
                 toast.error(`Failed to revoke Skills Assessor: ${error.message}`);
             },
+            onSuccess() {
+                toast.success(
+                    <>
+                        <ObjectName>{member.name}</ObjectName> is no longer a Skills Assessor.
+                    </>,
+                );
+            },
         }),
     );
+    const isPending = grantMutation.isPending || revokeMutation.isPending;
 
-    type Row = (typeof members)[number];
-
-    const pendingUserId =
-        (grantMutation.isPending && grantMutation.variables?.userId) ||
-        (revokeMutation.isPending && revokeMutation.variables?.userId) ||
-        null;
-
-    const columns = useMemo(
-        () =>
-            Kaga.defineColumns<Row>((col) => [
-                col.accessor("name", {
-                    header: "Name",
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                    enableHiding: false,
-                }),
-                col.accessor("email", {
-                    header: "Email",
-                    enableSorting: true,
-                    enableGlobalFilter: true,
-                    enableColumnFilter: false,
-                    enableHiding: false,
-                    meta: hideBelowMd,
-                }),
-                col.accessor((row) => row.holdsRole || row.coveredBy != null, {
-                    id: "assessor",
-                    header: OrganizationRole.displayNames[ROLE],
-                    cell: (ctx) => {
-                        const row = ctx.row.original;
-                        // A locked row shows why in place of the switch: the role covering it.
-                        if (row.coveredBy) {
-                            return (
-                                <span className="text-sm text-muted-foreground">
-                                    {OrganizationRole.displayNames[row.coveredBy]}
-                                </span>
-                            );
-                        }
-                        if (row.isOnlyRole) {
-                            return (
-                                <span className="text-sm text-muted-foreground">
-                                    Their only role
-                                </span>
-                            );
-                        }
-                        return (
-                            <Switch
-                                aria-label={`${OrganizationRole.displayNames[ROLE]} for ${row.name}`}
-                                checked={ctx.getValue()}
-                                disabled={pendingUserId === row.userId}
-                                onCheckedChange={(checked) => {
-                                    const vars = {
-                                        organizationId: organization.id,
-                                        userId: row.userId,
-                                        role: ROLE,
-                                    } as const;
-                                    if (checked) {
-                                        grantMutation.mutate(vars, {
-                                            onSuccess: () =>
-                                                toast.success(
-                                                    <>
-                                                        <ObjectName>{row.name}</ObjectName> is now a
-                                                        Skills Assessor.
-                                                    </>,
-                                                ),
-                                        });
-                                    } else {
-                                        revokeMutation.mutate(vars, {
-                                            onSuccess: () =>
-                                                toast.success(
-                                                    <>
-                                                        <ObjectName>{row.name}</ObjectName> is no
-                                                        longer a Skills Assessor.
-                                                    </>,
-                                                ),
-                                        });
-                                    }
-                                }}
-                            />
-                        );
-                    },
-                    // Unsortable so the header can right-align over the switches — a sortable
-                    // header renders as a full-width menu button. `pr-3` keeps the switch's
-                    // hit area (`after:-inset-x-3`) inside the table, which would otherwise
-                    // scroll sideways to reach it.
-                    enableSorting: false,
-                    enableGlobalFilter: false,
-                    enableColumnFilter: false,
-                    enableHiding: false,
-                    meta: {
-                        headerProps: { className: "text-right pr-3" },
-                        cellProps: { className: "text-right pr-3" },
-                    },
-                }),
-            ]),
-        [organization.id, pendingUserId, grantMutation, revokeMutation],
-    );
-
-    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns non-memoizable functions
-    const table = useReactTable({
-        data: members,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        initialState: {
-            pagination: { pageIndex: 0, pageSize: Kaga.DEFAULT_PAGE_SIZE },
-            sorting: [{ id: "name", desc: false }],
-        },
-    });
+    // A locked row shows why in place of the switch: the role covering it.
+    if (member.coveredBy || member.isOnlyRole) {
+        return (
+            <span className="text-muted-foreground">
+                {member.coveredBy
+                    ? OrganizationRole.displayNames[member.coveredBy]
+                    : "Their only role"}
+            </span>
+        );
+    }
 
     return (
-        <Saratoga.Root>
-            <Saratoga.Header>
-                <Saratoga.Title>Assessors</Saratoga.Title>
-            </Saratoga.Header>
-            <div>
-                <Kaga.TableToolbar table={table} />
-                <Kaga.Table table={table} />
-                <Kaga.TablePagination table={table} />
-            </div>
-        </Saratoga.Root>
+        <Switch
+            aria-label={`${OrganizationRole.displayNames[ROLE]} for ${member.name}`}
+            checked={member.holdsRole}
+            // Not `disabled`, which would drop the keyboard's place in the list.
+            aria-disabled={isPending}
+            className="align-middle aria-disabled:opacity-50"
+            onCheckedChange={(checked) => {
+                if (isPending) return;
+                const mutation = checked ? grantMutation : revokeMutation;
+                mutation.mutate({
+                    organizationId: organization.id,
+                    userId: member.userId,
+                    role: ROLE,
+                });
+            }}
+        />
     );
 }

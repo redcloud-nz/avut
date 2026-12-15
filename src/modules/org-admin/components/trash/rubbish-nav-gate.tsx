@@ -19,7 +19,6 @@ import { trashableEntityList } from "@/lib/trash-registry";
  */
 export function RubbishNavGate({ children }: { children: ReactNode }) {
     const { roles } = useOrganization();
-
     const canDeleteAny = useMemo(
         () =>
             trashableEntityList.some((entity) =>

@@ -22,6 +22,23 @@ import nzSpelling from "./eslint-rules/nz-spelling.mjs";
 import requireServerOnly from "./eslint-rules/require-server-only.mjs";
 import zodImportStyle from "./eslint-rules/zod-import-style.mjs";
 
+// An effect with an expression body returns that expression, and React calls whatever comes back as
+// the cleanup: `useEffect(() => window.scrollTo(...), [])` crashes with "destroy is not a function"
+// on unmount. Neither tsc nor react-hooks catches it. Shared because a later block that sets
+// `no-restricted-syntax` replaces this one's options rather than adding to them.
+const effectExpressionBody = {
+  selector:
+    "CallExpression:matches([callee.name=/^use(Layout|Insertion)?Effect$/], [callee.property.name=/^use(Layout|Insertion)?Effect$/]) > ArrowFunctionExpression:first-child[body.type!=/^(BlockStatement|ArrowFunctionExpression|FunctionExpression)$/]",
+  message: "Give an effect a block body; an expression body becomes its cleanup.",
+};
+
+// An async effect returns a Promise, which React then treats as the cleanup the same way.
+const effectAsync = {
+  selector:
+    "CallExpression:matches([callee.name=/^use(Layout|Insertion)?Effect$/], [callee.property.name=/^use(Layout|Insertion)?Effect$/]) > :matches(ArrowFunctionExpression, FunctionExpression)[async=true]:first-child",
+  message: "An effect can't be async: define the async function inside it and call it.",
+};
+
 // One shared plugin object: flat config rejects redefining a plugin name with a different object
 // when two blocks match the same file.
 const avut = {
@@ -307,10 +324,15 @@ const config = [
   {
     // Every server module carries the `server-only` marker, so a client component that reaches one
     // fails the build. Exempt: tests (Vitest mocks the marker anyway), `.d.ts` files, and
-    // `prisma.ts`, which `prisma/seed-demo.ts` imports from `tsx` outside Next, where the marker
-    // would throw.
+    // `prisma.ts` and `encrypt-value.ts`, which `prisma/seed-demo.ts` imports from `tsx` outside
+    // Next, where the marker would throw.
     files: ["src/server/**/*.{ts,tsx}"],
-    ignores: ["src/server/**/*.test.{ts,tsx}", "src/server/**/*.d.ts", "src/server/prisma.ts"],
+    ignores: [
+      "src/server/**/*.test.{ts,tsx}",
+      "src/server/**/*.d.ts",
+      "src/server/prisma.ts",
+      "src/server/encrypt-value.ts",
+    ],
     plugins: { avut },
     rules: {
       "avut/require-server-only": "error",
@@ -396,11 +418,18 @@ const config = [
     //
     // Restricting only the `auth`/`authClient` bindings keeps `import type { AuthSession }`
     // and similar type-only imports working.
+    //
+    // Plain `useSession()` from `auth-queries` is restricted here too, not in a block of its own,
+    // because a second block would replace these paths for the files it matches. It reads the
+    // session without suspense, which mismatches on hydration once the session streams in pending;
+    // only `SessionWatcher` and `SignOut` keep it, each with a disable comment. `src/hooks/**` is
+    // covered for that rule.
     files: [
       "src/app/**/*.{ts,tsx}",
       "src/components/**/*.{ts,tsx}",
       "src/modules/**/*.{ts,tsx}",
       "src/client/**/*.{ts,tsx}",
+      "src/hooks/**/*.{ts,tsx}",
     ],
     ignores: [
       "src/app/trpc/**",
@@ -433,15 +462,32 @@ const config = [
               message:
                 "Route this through a mutationOptions()/queryOptions() function in @/client/auth-queries instead of calling authClient directly.",
             },
+            {
+              name: "@/client/auth-queries",
+              importNames: ["useSession"],
+              message:
+                "Read the session with suspense: useCurrentUser() from @/hooks/use-current-user, or useSuspenseQuery(sessionQueryOptions()). A plain useQuery renders its pending state on the server and mismatches on hydration. useSession() is only for SessionWatcher and SignOut.",
+            },
           ],
         },
       ],
     },
   },
   {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": ["error", effectExpressionBody, effectAsync],
+    },
+  },
+  {
     // Better Auth's own `useSession` keeps a nanostore cache with no relationship to React
     // Query: a second copy of the session that goes stale independently, cannot be hydrated
     // from the server, and survives sign-out.
+    //
+    // A plain `useQuery` of the session query is caught here too, as the `useSession()` import is
+    // in the authClient block above: it renders its pending state on the server and mismatches on
+    // hydration. This block has no `ignores`, so it also covers the files that block exempts
+    // (`impersonation-banner.tsx` among them), which the import restriction can't reach.
     files: ["src/app/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}", "src/modules/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
@@ -449,8 +495,16 @@ const config = [
         {
           selector: "MemberExpression[object.name='authClient'][property.name='useSession']",
           message:
-            "Use useSession() from @/client/auth-queries instead of authClient.useSession().",
+            "Use useCurrentUser() from @/hooks/use-current-user, or useSuspenseQuery(sessionQueryOptions()) from @/client/auth-queries, instead of authClient.useSession().",
         },
+        {
+          selector:
+            "CallExpression[callee.name='useQuery'] CallExpression:matches([callee.name='sessionQueryOptions'], [callee.property.name='queryOptions'][callee.object.property.name='getSession'][callee.object.object.property.name='user'])",
+          message:
+            "Read the session with suspense: useCurrentUser() from @/hooks/use-current-user, or useSuspenseQuery(sessionQueryOptions()). A plain useQuery renders its pending state on the server and mismatches on hydration.",
+        },
+        effectExpressionBody,
+        effectAsync,
       ],
     },
   },

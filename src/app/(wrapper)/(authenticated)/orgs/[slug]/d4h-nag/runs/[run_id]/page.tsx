@@ -7,6 +7,7 @@
 
 import { Metadata } from "next";
 
+import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HNagRunId } from "@/lib/schemas/d4h-nag";
 import { D4HNag_Run_Content } from "@/modules/d4h-nag/components/run-content";
@@ -18,8 +19,8 @@ type Props = PageProps<"/orgs/[slug]/d4h-nag/runs/[run_id]">;
 
 const MODULE_TITLE = "D4H Attendance Reminders";
 
-// As on the rules page, nothing is fetched for an org that can't use the module; the layout's
-// `D4HNag_ModuleGate` renders the "not enabled" error instead.
+// As on the rules page, nothing renders or is fetched for an org that can't use the module; the
+// layout's `OrganizationModuleGate` throws the "not enabled" error beside it.
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, run_id } = await props.params;
@@ -38,17 +39,18 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function D4HNag_Run_Page(props: Props) {
     const { slug, run_id } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "d4h-nag"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
     const runId = D4HNagRunId.schema.parse(run_id);
 
-    if (await isOrganizationModuleUsable(slug, "d4h-nag")) {
-        prefetch(trpc.d4hNag.getRun.queryOptions({ organizationId: organization.id, runId }));
-    }
+    prefetch(trpc.d4hNag.getRun.queryOptions({ organizationId: organization.id, runId }));
 
     return (
         <HydrateClient>
-            <D4HNag_Run_Content runId={runId} />
+            <Std.ScrollContainer>
+                <D4HNag_Run_Content runId={runId} />
+            </Std.ScrollContainer>
         </HydrateClient>
     );
 }

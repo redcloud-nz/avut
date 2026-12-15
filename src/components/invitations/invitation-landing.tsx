@@ -119,9 +119,13 @@ function Landing_State({
                     description="This invitation has already been accepted."
                     footer={
                         <Button asChild>
-                            <Link href={route("/orgs/[slug]", { slug: organization.slug })}>
-                                Open {organization.name}
-                            </Link>
+                            {viewer.canOpenOrganization ? (
+                                <Link href={route("/orgs/[slug]", { slug: organization.slug })}>
+                                    Open {organization.name}
+                                </Link>
+                            ) : (
+                                <Link href="/user">Go to your dashboard</Link>
+                            )}
                         </Button>
                     }
                 />
@@ -250,13 +254,18 @@ function Respond_Actions({
                 logger.error("Failed to accept invitation", error);
                 toast.error(`Failed to accept invitation: ${error.message}`);
             },
-            onSuccess({ organizationSlug }) {
+            onSuccess({ organizationSlug, canOpenOrganization }) {
                 toast.success(
                     <>
                         Joined <ObjectName>{landing.organization.name}</ObjectName>
                     </>,
                 );
-                router.push(route("/orgs/[slug]", { slug: organizationSlug }));
+                // Without org view (#528) the dashboard is where their teams are.
+                router.push(
+                    canOpenOrganization
+                        ? route("/orgs/[slug]", { slug: organizationSlug })
+                        : "/user",
+                );
             },
         }),
     );

@@ -6,7 +6,7 @@
 
 import { CornerDownRightIcon } from "lucide-react";
 import { notFound } from "next/navigation";
-import { Suspense, useMemo, type ReactNode } from "react";
+import { Suspense, useMemo, useRef, type ReactNode } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
 import { useQuery, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
@@ -20,9 +20,7 @@ import {
 
 import { Kaga } from "@/components/blocks/kaga";
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
 import { D4HItemRef } from "@/components/d4h/d4h-item-ref";
-import { HelpButton } from "@/components/docs/help-button";
 import { D4HEquipmentBrandLink } from "@/components/entity-links/d4h-equipment-brand-link";
 import { D4HEquipmentCategoryLink } from "@/components/entity-links/d4h-equipment-category-link";
 import { D4HEquipmentItemLink } from "@/components/entity-links/d4h-equipment-item-link";
@@ -34,8 +32,10 @@ import { Protect } from "@/components/protect";
 import { CardContent, CardLoadingFallback } from "@/components/ui/card";
 import { DataItem, DataItemTitle, DataItemValue, DataList } from "@/components/ui/data-item";
 import { RecordCard, RecordCardId } from "@/components/ui/record-card";
+import { ActionsCardFocusFallback } from "@/components/ui/record-card-actions";
 import { useOrganization } from "@/hooks/use-organization";
 import { usePreferences } from "@/hooks/use-preferences";
+import { useTeamSlug } from "@/hooks/use-team";
 import { hasD4HTeamPermission } from "@/lib/d4h-permissions";
 import { route } from "@/lib/routes";
 import { D4HEquipmentListItem, D4HEquipmentStatus } from "@/lib/schemas/d4h/equipment-item";
@@ -44,7 +44,6 @@ import { trpc } from "@/trpc/client";
 import { D4HModule_OpenInD4H_Button } from "../open-in-d4h-button";
 import { D4HModule_ItemTasks_Card } from "../tasks/item-tasks-card";
 
-import { D4HModule_EquipmentItem_Menu } from "./equipment-item-menu";
 import {
     D4HModule_UpdateEquipmentItem_Dialog,
     updateEquipmentItemDisabledReason,
@@ -53,30 +52,34 @@ import {
 /**
  * A D4H equipment item, read live from D4H with the viewer's token.
  *
- * Other modules add to the page through slots that `page.tsx` fills: `menuActions` and
- * `menuDialogs` go to the Actions menu (see `EntityActionMenu`), and `statusBadge` sits beside the
- * D4H Status value.
+ * Other modules add to the page through slots that `page.tsx` fills: `actionCard` goes at the top
+ * of the secondary column (an action card that mounts its own dialogs, since the item has no ⋮ to
+ * host them), and `statusBadge` sits beside the D4H Status value.
  *
- * `memberId` is set on the member-scoped route, and only changes the breadcrumbs.
+ * Renders in team scope, for the team's linked D4H team. `memberId` is set on the member-scoped
+ * route, and only changes the breadcrumbs.
  */
 export function D4HModule_EquipmentItem_Content({
     teamId,
     itemId,
     memberId,
-    menuActions,
-    menuDialogs,
+    actionCard,
     statusBadge,
 }: {
     teamId: number;
     itemId: number;
     memberId?: number;
-    menuActions?: ReactNode;
-    menuDialogs?: ReactNode;
+    actionCard?: ReactNode;
     statusBadge?: ReactNode;
 }) {
     const organization = useOrganization();
-    const slug = organization.slug;
+    const teamSlug = useTeamSlug();
     const { formatDate } = usePreferences();
+
+    // The D4H Item card's pencil (or its tooltip wrapper), which every viewer sees: where a
+    // dialog the `actionCard` opens returns focus once its button has gone. The slot arrives as
+    // an element from the server page, so the ref reaches it through context.
+    const editFocusRef = useRef<HTMLElement>(null);
 
     const [
         {
@@ -107,28 +110,21 @@ export function D4HModule_EquipmentItem_Content({
     const team = teams.find((t) => t.id === teamId);
     if (!team) notFound();
 
-    const teamHref = route("/orgs/[slug]/d4h/teams/[d4h_team_id]", {
-        slug,
-        d4h_team_id: String(teamId),
-    });
-    // The member from the URL, even if the item has since moved to another holder or the member
-    // is no longer in the list.
-    const memberBreadcrumbs =
+    // A team item has no trail: its parent is the module root. A member's item shows the member
+    // from the URL, even if the item has since moved to another holder or the member is no
+    // longer in the list.
+    const breadcrumbs =
         memberId === undefined
-            ? []
+            ? null
             : [
                   {
                       label: "Members",
-                      href: route("/orgs/[slug]/d4h/teams/[d4h_team_id]/members", {
-                          slug,
-                          d4h_team_id: String(teamId),
-                      }),
+                      href: route("/teams/[slug]/d4h/members", { slug: teamSlug }),
                   },
                   {
                       label: members?.find((m) => m.id === memberId)?.name ?? `Member #${memberId}`,
-                      href: route("/orgs/[slug]/d4h/teams/[d4h_team_id]/members/[member_id]", {
-                          slug,
-                          d4h_team_id: String(teamId),
+                      href: route("/teams/[slug]/d4h/members/[member_id]", {
+                          slug: teamSlug,
                           member_id: String(memberId),
                       }),
                   },
@@ -149,207 +145,186 @@ export function D4HModule_EquipmentItem_Content({
     ].filter((date): date is { label: string; value: string } => date.value !== null);
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
-                    { label: "D4H", href: route("/orgs/[slug]/d4h", { slug }) },
-                    { label: "Teams", href: route("/orgs/[slug]/d4h/teams", { slug }) },
-                    { label: team.title, href: teamHref },
-                    ...memberBreadcrumbs,
-                    { label: `Item ${item.ref}` },
-                ]}
-                actions={<HelpButton id="d4h" />}
-            />
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>
-                            <D4HItemRef value={item.ref} /> {item.kind.title}
-                        </Saratoga.Title>
-                        <Saratoga.Actions>
-                            <D4HModule_OpenInD4H_Button href={d4hUrl} />
-                            <D4HModule_EquipmentItem_Menu
-                                canUpdateInD4H={canUpdateInD4H}
-                                extraActions={menuActions}
-                                dialogs={menuDialogs}
-                            />
-                        </Saratoga.Actions>
-                    </Saratoga.Header>
+        <Saratoga.Root>
+            {breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}
+            <Saratoga.Header>
+                <Saratoga.Title>
+                    <D4HItemRef value={item.ref} /> {item.kind.title}
+                </Saratoga.Title>
+                <Saratoga.Actions>
+                    <D4HModule_OpenInD4H_Button href={d4hUrl} />
+                </Saratoga.Actions>
+            </Saratoga.Header>
 
-                    <Saratoga.Columns>
-                        <Saratoga.Column slot="main">
-                            <RecordCard
-                                label="D4H Item"
-                                action={
-                                    <Protect
-                                        permissions={{ d4hEquipment: ["update"] }}
-                                        render={(hasPermission) => (
-                                            <D4HModule_UpdateEquipmentItem_Dialog
-                                                teamId={teamId}
-                                                item={item}
-                                                disabledReason={updateEquipmentItemDisabledReason({
-                                                    hasPermission,
-                                                    canUpdateInD4H,
-                                                    teamTitle: team.title,
-                                                })}
-                                            />
-                                        )}
-                                    />
-                                }
-                            >
-                                <CardContent>
-                                    <DataList>
-                                        <RecordCardId label="D4H ID" id={String(item.id)} />
-                                        <DataItem>
-                                            <DataItemTitle>Ref</DataItemTitle>
-                                            <DataItemValue>
-                                                <D4HItemRef value={item.ref} />
-                                            </DataItemValue>
-                                        </DataItem>
-                                        <DataItem>
-                                            <DataItemTitle>Team</DataItemTitle>
-                                            <DataItemValue>
-                                                <D4HTeamLink team={team} />
-                                            </DataItemValue>
-                                        </DataItem>
-                                        <DataItem>
-                                            <DataItemTitle>Type</DataItemTitle>
-                                            <DataItemValue>
-                                                <D4HEquipmentTypeLink type={item.kind} />
-                                            </DataItemValue>
-                                        </DataItem>
-                                        <DataItem>
-                                            <DataItemTitle>Category</DataItemTitle>
-                                            <DataItemValue>
-                                                {category ? (
-                                                    <D4HEquipmentCategoryLink category={category} />
-                                                ) : (
-                                                    "—"
-                                                )}
-                                            </DataItemValue>
-                                        </DataItem>
-                                        <DataItem>
-                                            <DataItemTitle>Brand</DataItemTitle>
-                                            <DataItemValue>
-                                                {item.brand.id != null && item.brand.title ? (
-                                                    <D4HEquipmentBrandLink
-                                                        brand={{
-                                                            id: item.brand.id,
-                                                            title: item.brand.title,
-                                                        }}
-                                                    />
-                                                ) : (
-                                                    item.brand.title || "—"
-                                                )}
-                                            </DataItemValue>
-                                        </DataItem>
-                                        <DataItem>
-                                            <DataItemTitle>Model</DataItemTitle>
-                                            <DataItemValue>
-                                                {item.model?.id != null && item.model.title ? (
-                                                    <D4HEquipmentModelLink
-                                                        model={{
-                                                            id: item.model.id,
-                                                            title: item.model.title,
-                                                        }}
-                                                    />
-                                                ) : (
-                                                    item.model?.title || "—"
-                                                )}
-                                            </DataItemValue>
-                                        </DataItem>
-                                        {item.parents.length > 0 && (
-                                            <DataItem>
-                                                <DataItemTitle>Parents</DataItemTitle>
-                                                <DataItemValue>
-                                                    <ParentsTree
-                                                        parents={item.parents}
-                                                        teamId={teamId}
-                                                    />
-                                                </DataItemValue>
-                                            </DataItem>
-                                        )}
-                                        <DataItem>
-                                            <DataItemTitle>Serial Number</DataItemTitle>
-                                            <DataItemValue>{item.serial}</DataItemValue>
-                                        </DataItem>
-                                        <DataItem>
-                                            <DataItemTitle>D4H Status</DataItemTitle>
-                                            <DataItemValue className="flex flex-wrap items-center gap-2">
-                                                {D4HEquipmentStatus.label(item.status)}
-                                                {statusBadge}
-                                            </DataItemValue>
-                                        </DataItem>
-                                        <DataItem>
-                                            <DataItemTitle>Issued To</DataItemTitle>
-                                            <DataItemValue>
-                                                {holder ? (
-                                                    // The name comes from this team's member list,
-                                                    // so the member page is under this team.
-                                                    <D4HMemberLink
-                                                        member={{
-                                                            ...holder,
-                                                            owner: { id: teamId },
-                                                        }}
-                                                    />
-                                                ) : (
-                                                    // Not held by a member: Parents already says
-                                                    // which container it's in.
-                                                    "—"
-                                                )}
-                                            </DataItemValue>
-                                        </DataItem>
-                                        <DataItem>
-                                            <DataItemTitle>Critical</DataItemTitle>
-                                            <DataItemValue>
-                                                {item.isCritical ? "Yes" : "No"}
-                                            </DataItemValue>
-                                        </DataItem>
-                                        <DataItem>
-                                            <DataItemTitle>Monitor</DataItemTitle>
-                                            <DataItemValue>
-                                                {item.isMonitor ? "Yes" : "No"}
-                                            </DataItemValue>
-                                        </DataItem>
-                                        <DataItem>
-                                            <DataItemTitle>Barcode</DataItemTitle>
-                                            <DataItemValue>{item.barcode}</DataItemValue>
-                                        </DataItem>
-                                        {dates.map(({ label, value }) => (
-                                            <DataItem key={label}>
-                                                <DataItemTitle>{label}</DataItemTitle>
-                                                <DataItemValue>{formatDate(value)}</DataItemValue>
-                                            </DataItem>
-                                        ))}
-                                        <DataItem>
-                                            <DataItemTitle>Notes</DataItemTitle>
-                                            <DataItemValue className="whitespace-pre-line">
-                                                {item.notes}
-                                            </DataItemValue>
-                                        </DataItem>
-                                    </DataList>
-                                </CardContent>
-                            </RecordCard>
-                            <ItemContentsBoundary>
-                                <ItemContents teamId={teamId} itemId={itemId} />
-                            </ItemContentsBoundary>
-                        </Saratoga.Column>
-                        <Saratoga.Column slot="secondary">
-                            <Protect permissions={{ d4hTask: ["view"] }}>
-                                <Suspense fallback={<CardLoadingFallback />}>
-                                    <D4HModule_ItemTasks_Card
+            <Saratoga.Columns>
+                <Saratoga.Column slot="main">
+                    <RecordCard
+                        label="D4H Item"
+                        action={
+                            <Protect
+                                permissions={{ d4hEquipment: ["update"] }}
+                                render={(hasPermission) => (
+                                    <D4HModule_UpdateEquipmentItem_Dialog
                                         teamId={teamId}
-                                        itemId={itemId}
-                                        itemLabel={`#${item.ref} ${item.kind.title}`}
-                                        canRetireInD4H={canRetireInD4H}
+                                        item={item}
+                                        focusRef={editFocusRef}
+                                        disabledReason={updateEquipmentItemDisabledReason({
+                                            hasPermission,
+                                            canUpdateInD4H,
+                                            teamTitle: team.title,
+                                        })}
                                     />
-                                </Suspense>
-                            </Protect>
-                        </Saratoga.Column>
-                    </Saratoga.Columns>
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+                                )}
+                            />
+                        }
+                    >
+                        <CardContent>
+                            <DataList>
+                                <RecordCardId label="D4H ID" id={String(item.id)} />
+                                <DataItem>
+                                    <DataItemTitle>Ref</DataItemTitle>
+                                    <DataItemValue>
+                                        <D4HItemRef value={item.ref} />
+                                    </DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Team</DataItemTitle>
+                                    <DataItemValue>
+                                        <D4HTeamLink team={team} />
+                                    </DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Type</DataItemTitle>
+                                    <DataItemValue>
+                                        <D4HEquipmentTypeLink type={item.kind} />
+                                    </DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Category</DataItemTitle>
+                                    <DataItemValue>
+                                        {category ? (
+                                            <D4HEquipmentCategoryLink category={category} />
+                                        ) : (
+                                            "—"
+                                        )}
+                                    </DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Brand</DataItemTitle>
+                                    <DataItemValue>
+                                        {item.brand.id != null && item.brand.title ? (
+                                            <D4HEquipmentBrandLink
+                                                brand={{
+                                                    id: item.brand.id,
+                                                    title: item.brand.title,
+                                                }}
+                                            />
+                                        ) : (
+                                            item.brand.title || "—"
+                                        )}
+                                    </DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Model</DataItemTitle>
+                                    <DataItemValue>
+                                        {item.model?.id != null && item.model.title ? (
+                                            <D4HEquipmentModelLink
+                                                model={{
+                                                    id: item.model.id,
+                                                    title: item.model.title,
+                                                }}
+                                            />
+                                        ) : (
+                                            item.model?.title || "—"
+                                        )}
+                                    </DataItemValue>
+                                </DataItem>
+                                {item.parents.length > 0 && (
+                                    <DataItem>
+                                        <DataItemTitle>Parents</DataItemTitle>
+                                        <DataItemValue>
+                                            <ParentsTree parents={item.parents} teamId={teamId} />
+                                        </DataItemValue>
+                                    </DataItem>
+                                )}
+                                <DataItem>
+                                    <DataItemTitle>Serial Number</DataItemTitle>
+                                    <DataItemValue>{item.serial}</DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>D4H Status</DataItemTitle>
+                                    <DataItemValue className="flex flex-wrap items-center gap-2">
+                                        {D4HEquipmentStatus.label(item.status)}
+                                        {statusBadge}
+                                    </DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Issued To</DataItemTitle>
+                                    <DataItemValue>
+                                        {holder ? (
+                                            // The name comes from this team's member list,
+                                            // so the member page is under this team.
+                                            <D4HMemberLink
+                                                member={{
+                                                    ...holder,
+                                                    owner: { id: teamId },
+                                                }}
+                                            />
+                                        ) : (
+                                            // Not held by a member: Parents already says
+                                            // which container it's in.
+                                            "—"
+                                        )}
+                                    </DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Critical</DataItemTitle>
+                                    <DataItemValue>{item.isCritical ? "Yes" : "No"}</DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Monitor</DataItemTitle>
+                                    <DataItemValue>{item.isMonitor ? "Yes" : "No"}</DataItemValue>
+                                </DataItem>
+                                <DataItem>
+                                    <DataItemTitle>Barcode</DataItemTitle>
+                                    <DataItemValue>{item.barcode}</DataItemValue>
+                                </DataItem>
+                                {dates.map(({ label, value }) => (
+                                    <DataItem key={label}>
+                                        <DataItemTitle>{label}</DataItemTitle>
+                                        <DataItemValue>{formatDate(value)}</DataItemValue>
+                                    </DataItem>
+                                ))}
+                                <DataItem>
+                                    <DataItemTitle>Notes</DataItemTitle>
+                                    <DataItemValue className="whitespace-pre-line">
+                                        {item.notes}
+                                    </DataItemValue>
+                                </DataItem>
+                            </DataList>
+                        </CardContent>
+                    </RecordCard>
+                    <ItemContentsBoundary>
+                        <ItemContents teamId={teamId} itemId={itemId} />
+                    </ItemContentsBoundary>
+                </Saratoga.Column>
+                <Saratoga.Column slot="secondary">
+                    <ActionsCardFocusFallback value={editFocusRef}>
+                        {actionCard}
+                    </ActionsCardFocusFallback>
+                    <Protect permissions={{ d4hTask: ["view"] }}>
+                        <Suspense fallback={<CardLoadingFallback />}>
+                            <D4HModule_ItemTasks_Card
+                                teamId={teamId}
+                                itemId={itemId}
+                                itemLabel={`#${item.ref} ${item.kind.title}`}
+                                canSeeTasksInD4H={canUpdateInD4H || canRetireInD4H}
+                            />
+                        </Suspense>
+                    </Protect>
+                </Saratoga.Column>
+            </Saratoga.Columns>
+        </Saratoga.Root>
     );
 }
 

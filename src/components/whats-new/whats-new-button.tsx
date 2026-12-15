@@ -3,72 +3,79 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  *
  * The two ways to reopen the What's new dialog: the version string in the sidebar footer, and an
- * item in the user menu.
+ * item in the user menu. Both only set `?whats-new=`; `WhatsNew` (`whats-new.tsx`) does the rest.
  */
 
 "use client";
 
 import { SparklesIcon } from "lucide-react";
+import { ComponentProps, Suspense } from "react";
 
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { VersionString } from "@/components/ui/version-string";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
 
-import { useWhatsNew, WhatsNewBoundary } from "./whats-new-dialog";
-
-/**
- * Opens the dialog on the unseen entries if there are any, and the most recent ones otherwise.
- *
- * Reads `getUnseen` from the cache at click time rather than subscribing to it, so its callers
- * can render before the query resolves (or after it fails). Unresolved or failed reads as
- * "nothing unseen", which opens the recent entries.
- */
-function useShowWhatsNew() {
-    const { show } = useWhatsNew();
-    const queryClient = useQueryClient();
-
-    return () => {
-        const unseen = queryClient.getQueryData(trpc.whatsNew.getUnseen.queryKey())?.entries ?? [];
-        show(unseen.length > 0 ? { mode: "unseen", entries: unseen } : { mode: "recent" });
-    };
-}
+import { useOpenWhatsNew } from "./whats-new";
 
 /**
  * The sidebar footer's version string, as a button that opens the What's new dialog. It carries
  * a dot while anything is unseen.
  *
- * Renders the version whatever `getUnseen` is doing — only the dot waits on it, inside its own
- * `WhatsNewBoundary`.
+ * Part of the static frame: the version string renders at once. The setter reads `?whats-new=`
+ * (`useSearchParams`, through nuqs), which can hold a render back, so it and the dot sit behind a
+ * `Suspense` whose fallback is the same button, disabled.
  */
 export function WhatsNewVersionButton({ className }: { className?: string }) {
-    const showWhatsNew = useShowWhatsNew();
+    return (
+        <Suspense fallback={<VersionButton className={className} disabled />}>
+            <WhatsNewVersionButton_Live className={className} />
+        </Suspense>
+    );
+}
 
+function WhatsNewVersionButton_Live({ className }: { className?: string }) {
+    const openWhatsNew = useOpenWhatsNew();
+
+    return (
+        <VersionButton className={className} onClick={openWhatsNew}>
+            <UnseenDot />
+        </VersionButton>
+    );
+}
+
+/** The button itself: the version string, plus whatever `children` adds (the unseen dot). */
+function VersionButton({
+    className,
+    children,
+    ...props
+}: Omit<ComponentProps<"button">, "type" | "title">) {
     return (
         <button
             type="button"
             title="What's new"
-            onClick={showWhatsNew}
             className={cn(
-                "relative rounded-md px-2 py-1 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-hidden",
+                "relative rounded-md px-2 py-1 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-hidden disabled:pointer-events-none",
                 className,
             )}
+            {...props}
         >
             <VersionString layout="stacked" />
             <span className="sr-only"> — What&apos;s new</span>
-            <WhatsNewBoundary>
-                <UnseenDot />
-            </WhatsNewBoundary>
+            {children}
         </button>
     );
 }
 
-/** The unseen marker on `WhatsNewVersionButton`. Reads `getUnseen` with `useSuspenseQuery`. */
+/**
+ * The unseen marker on `WhatsNewVersionButton`. Shares `WhatsNew`'s `getUnseen` cache entry, so
+ * it's still one request; nothing shows while it loads or if it fails.
+ */
 function UnseenDot() {
-    const { data: unseen } = useSuspenseQuery(trpc.whatsNew.getUnseen.queryOptions());
-    if (unseen.entries.length === 0) return null;
+    const { data: unseen } = useQuery(trpc.whatsNew.getUnseen.queryOptions());
+    if (!unseen || unseen.entries.length === 0) return null;
 
     return (
         <>
@@ -80,10 +87,10 @@ function UnseenDot() {
 
 /** "What's new" in the user menu. Mount inside a `DropdownMenuContent`. */
 export function WhatsNewMenuItem() {
-    const showWhatsNew = useShowWhatsNew();
+    const openWhatsNew = useOpenWhatsNew();
 
     return (
-        <DropdownMenuItem onSelect={showWhatsNew}>
+        <DropdownMenuItem onSelect={openWhatsNew}>
             <SparklesIcon />
             <span>What&apos;s new</span>
         </DropdownMenuItem>

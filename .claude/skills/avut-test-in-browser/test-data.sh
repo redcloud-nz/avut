@@ -9,6 +9,8 @@
 #   bash .claude/skills/avut-test-in-browser/test-data.sh new-users   # newest accounts, with "What's new" cursor
 #   bash .claude/skills/avut-test-in-browser/test-data.sh sessions [--org <slug>]
 #   bash .claude/skills/avut-test-in-browser/test-data.sh teams    [--org <slug>]
+#   bash .claude/skills/avut-test-in-browser/test-data.sh grants   [--org <slug>]  # who holds which team grant, with their org roles
+#   bash .claude/skills/avut-test-in-browser/test-data.sh i3-audits [--org <slug>]  # audit campaigns, with submitted counts
 #
 # It exists so these lookups are one fixed, allow-listed command. Inside a worktree, the
 # harness refuses an inline `psql "$POSTGRES_URL_NON_POOLING" …`, since it can't verify a
@@ -29,7 +31,7 @@ url="${url%\'}"; url="${url#\'}"
 [[ -n "$url" ]] || { echo "error: POSTGRES_URL_NON_POOLING not set in .env.local" >&2; exit 1; }
 
 usage() {
-    echo "usage: test-data.sh orgs | admins | new-users | users|sessions|teams|forms [--org <slug>]" >&2
+    echo "usage: test-data.sh orgs | admins | new-users | users|sessions|teams|grants|forms|i3-audits [--org <slug>]" >&2
     exit 1
 }
 
@@ -85,11 +87,25 @@ ORDER BY s."startsAt" DESC NULLS LAST LIMIT 20;
 SQL
 ) ;;
     teams) sql=$(cat <<'SQL'
-SELECT t.id, o.slug AS org, t.name, t.status,
-    (SELECT count(*) FROM team_memberships m WHERE m."teamId" = t.id) AS members
+SELECT t.id, o.slug AS org, t.name, t.slug, t.status,
+    (SELECT count(*) FROM team_memberships m WHERE m."teamId" = t.id) AS members,
+    (SELECT count(*) FROM team_users u WHERE u."teamId" = t.id) AS grants,
+    d."d4hTeamId" AS d4h_team
 FROM teams t JOIN organizations o ON o.id = t."organizationId"
+    LEFT JOIN team_d4h d ON d."teamId" = t.id
 WHERE (:'org' = '' OR o.slug = :'org')
 ORDER BY o.slug, t.name LIMIT 60;
+SQL
+) ;;
+    grants) sql=$(cat <<'SQL'
+SELECT o.slug AS org, t.slug AS team, t.status AS team_status, u.email, u.id AS user_id, ou.role AS org_roles
+FROM team_users g
+JOIN teams t ON t.id = g."teamId"
+JOIN organizations o ON o.id = t."organizationId"
+JOIN users u ON u.id = g."userId"
+JOIN organization_users ou ON ou."organizationId" = g."organizationId" AND ou."userId" = g."userId"
+WHERE (:'org' = '' OR o.slug = :'org')
+ORDER BY o.slug, t.slug, u.email LIMIT 60;
 SQL
 ) ;;
     forms) sql=$(cat <<'SQL'
@@ -99,6 +115,17 @@ FROM form_instances f JOIN organizations o ON o.id = f."organizationId"
 LEFT JOIN users u ON u.id = f."userId"
 WHERE (:'org' = '' OR o.slug = :'org')
 ORDER BY f."updatedAt" DESC LIMIT 30;
+SQL
+) ;;
+    i3-audits) sql=$(cat <<'SQL'
+SELECT c.id, o.slug AS org, c.name, c."d4hTeamName" AS d4h_team,
+    (SELECT count(*) FROM i3_audit_requests r WHERE r."campaignId" = c.id) AS members,
+    (SELECT count(*) FROM i3_audit_requests r WHERE r."campaignId" = c.id AND r."sentAt" IS NOT NULL) AS sent,
+    (SELECT count(*) FROM i3_audits a JOIN i3_audit_requests r ON r.id = a."requestId"
+        WHERE r."campaignId" = c.id AND r."withdrawnAt" IS NULL) AS submitted
+FROM i3_audit_campaigns c JOIN organizations o ON o.id = c."organizationId"
+WHERE (:'org' = '' OR o.slug = :'org')
+ORDER BY c."createdAt" DESC LIMIT 20;
 SQL
 ) ;;
     *) usage ;;

@@ -7,12 +7,12 @@
 
 import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
-import { UserData, UserRef } from "@/lib/schemas/user";
+import { UserRef } from "@/lib/schemas/user";
 
 import { EntityLink } from "./entity-link";
 
 export type OrgUserLinkProps = {
-    user: UserRef & Partial<Pick<UserData, "email">>;
+    user: UserRef;
 };
 
 /**
@@ -29,9 +29,6 @@ export function OrgUserLink({ user }: OrgUserLinkProps) {
                 user_id: user.id,
             })}
             title={user.name}
-            type="User"
-        >
-            {user.email && <span className="text-muted-foreground">{user.email}</span>}
-        </EntityLink>
+        />
     );
 }

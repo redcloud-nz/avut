@@ -9,11 +9,8 @@ import { notFound } from "next/navigation";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
-import { Std } from "@/components/blocks/std";
-import { HelpButton } from "@/components/docs/help-button";
 import { D4HEquipmentItemLink } from "@/components/entity-links/d4h-equipment-item-link";
 import { D4HMemberLink } from "@/components/entity-links/d4h-member-link";
-import { I3BundleLink } from "@/components/entity-links/i3-bundle-link";
 import { I3TemplateLink } from "@/components/entity-links/i3-template-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,17 +24,14 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { useOrganization } from "@/hooks/use-organization";
+import { useTeamSlug } from "@/hooks/use-team";
+import { compareBundle, groupColumnsByCategory, type BundleCell } from "@/lib/i3-bundle-compare";
+import type { ItemQualityResult } from "@/lib/i3-item-quality";
 import { route } from "@/lib/routes";
 import { D4HEquipmentStatus } from "@/lib/schemas/d4h/equipment-item";
 import { D4HMember } from "@/lib/schemas/d4h/member";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { D4HI3Module_ItemQuality_Badge } from "@/modules/d4h-i3/components/item-quality-badge";
-import {
-    compareBundle,
-    groupColumnsByCategory,
-    type BundleCell,
-} from "@/modules/d4h-i3/lib/bundle-compare";
-import type { ItemQualityResult } from "@/modules/d4h-i3/lib/item-quality";
 import { trpc, type RouterOutput } from "@/trpc/client";
 
 import { D4HI3Module_BundleExcludedLines } from "./bundle-matrix";
@@ -45,9 +39,9 @@ import { D4HI3Module_BundleExcludedLines } from "./bundle-matrix";
 type IssuedItem = RouterOutput["d4hApi"]["listTeamIssuedEquipment"][number];
 
 /**
- * One member's row of a bundle comparison: each comparable line, grouped by category, held or
- * missing, with the items that match. Reads D4H, so without a token the queries fail and the
- * error boundary explains.
+ * One member's row of a bundle comparison (team scope only): each comparable line, grouped by
+ * category, held or missing, with the items that match. Reads D4H, so without a token the queries
+ * fail and the error boundary explains.
  */
 export function D4HI3Module_BundleMemberComparison({
     bundleId,
@@ -58,9 +52,8 @@ export function D4HI3Module_BundleMemberComparison({
     teamId: number;
     memberId: number;
 }) {
-    const organization = useOrganization();
-    const { slug } = organization;
-    const organizationId = organization.id;
+    const organizationId = useOrganization().id;
+    const teamSlug = useTeamSlug();
 
     const {
         data: { bundle, lines },
@@ -103,94 +96,86 @@ export function D4HI3Module_BundleMemberComparison({
     }));
 
     return (
-        <>
-            <Std.Navbar
-                breadcrumbs={[
-                    { label: "D4H I3", href: route("/orgs/[slug]/d4h-i3", { slug }) },
-                    { label: "Bundles", href: route("/orgs/[slug]/d4h-i3/bundles", { slug }) },
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                items={[
+                    {
+                        label: "Bundles",
+                        href: route("/teams/[slug]/d4h-i3/bundles", { slug: teamSlug }),
+                    },
                     {
                         label: bundle.name,
-                        href: route("/orgs/[slug]/d4h-i3/bundles/[bundle_id]", {
-                            slug,
+                        href: route("/teams/[slug]/d4h-i3/bundles/[bundle_id]", {
+                            slug: teamSlug,
                             bundle_id: bundle.id,
                         }),
                     },
                     {
-                        label: team.title,
-                        href: route("/orgs/[slug]/d4h-i3/bundles/[bundle_id]/teams/[d4h_team_id]", {
-                            slug,
+                        label: "Bundle Comparison",
+                        href: route("/teams/[slug]/d4h-i3/bundles/[bundle_id]/compare", {
+                            slug: teamSlug,
                             bundle_id: bundle.id,
-                            d4h_team_id: String(teamId),
                         }),
                     },
-                    { label: member.name },
                 ]}
-                actions={<HelpButton id="d4h-i3/bundles" />}
             />
-            <Std.ScrollContainer>
-                <Saratoga.Root>
-                    <Saratoga.Header>
-                        <Saratoga.Title>{member.name}</Saratoga.Title>
-                    </Saratoga.Header>
-                    <p className="text-sm text-muted-foreground">
-                        {row.heldCount} of {columns.length} held · Bundle:{" "}
-                        <I3BundleLink bundle={bundle} /> · D4H Member:{" "}
-                        <D4HMemberLink member={member} />
-                    </p>
+            <Saratoga.Header>
+                <Saratoga.Title>{member.name}</Saratoga.Title>
+            </Saratoga.Header>
+            <p className="text-sm text-muted-foreground">
+                {row.heldCount} of {columns.length} held · Bundle: {bundle.name} · D4H Member:{" "}
+                <D4HMemberLink member={member} />
+            </p>
 
-                    {columns.length === 0 ? (
-                        <Empty>
-                            <EmptyHeader>
-                                <EmptyTitle>Nothing to compare</EmptyTitle>
-                                <EmptyDescription>
-                                    {lines.length === 0
-                                        ? "Add templates to this bundle to compare it."
-                                        : `None of this bundle's templates can be compared with ${team.title}.`}
-                                </EmptyDescription>
-                            </EmptyHeader>
-                        </Empty>
-                    ) : (
-                        categoryGroups.map((group) => (
-                            <Card key={group.key}>
-                                <CardHeader>
-                                    <CardTitle>{group.title}</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHeadCell>Template</TableHeadCell>
-                                                <TableHeadCell>Status</TableHeadCell>
-                                                <TableHeadCell>Items</TableHeadCell>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {group.entries.map(({ column, cell }) => (
-                                                <TableRow key={column.template.id}>
-                                                    <TableCell className="align-top">
-                                                        <I3TemplateLink
-                                                            template={column.template}
-                                                        />
-                                                    </TableCell>
-                                                    <TableCell className="align-top">
-                                                        <CellStatus cell={cell} />
-                                                    </TableCell>
-                                                    <TableCell className="align-top whitespace-normal">
-                                                        <CellItems cell={cell} member={member} />
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </CardContent>
-                            </Card>
-                        ))
-                    )}
+            {columns.length === 0 ? (
+                <Empty>
+                    <EmptyHeader>
+                        <EmptyTitle>Nothing to compare</EmptyTitle>
+                        <EmptyDescription>
+                            {lines.length === 0
+                                ? "Add templates to this bundle to compare it."
+                                : `None of this bundle's templates can be compared with ${team.title}.`}
+                        </EmptyDescription>
+                    </EmptyHeader>
+                </Empty>
+            ) : (
+                categoryGroups.map((group) => (
+                    <Card key={group.key}>
+                        <CardHeader>
+                            <CardTitle>{group.title}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHeadCell>Template</TableHeadCell>
+                                        <TableHeadCell>Status</TableHeadCell>
+                                        <TableHeadCell>Items</TableHeadCell>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {group.entries.map(({ column, cell }) => (
+                                        <TableRow key={column.template.id}>
+                                            <TableCell className="align-top">
+                                                <I3TemplateLink template={column.template} />
+                                            </TableCell>
+                                            <TableCell className="align-top">
+                                                <CellStatus cell={cell} />
+                                            </TableCell>
+                                            <TableCell className="align-top whitespace-normal">
+                                                <CellItems cell={cell} member={member} />
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                ))
+            )}
 
-                    {excluded.length > 0 && <D4HI3Module_BundleExcludedLines excluded={excluded} />}
-                </Saratoga.Root>
-            </Std.ScrollContainer>
-        </>
+            {excluded.length > 0 && <D4HI3Module_BundleExcludedLines excluded={excluded} />}
+        </Saratoga.Root>
     );
 }
 
