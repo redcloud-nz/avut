@@ -68,8 +68,8 @@ export default async function D4HI3_Index_Page(props: PageProps<`/orgs/[slug]/d4
                                     <ItemContent>
                                         <ItemTitle>Bundles</ItemTitle>
                                         <ItemDescription>
-                                            Standard-issue kit lists, and who holds or is missing
-                                            each item
+                                            Standard-issue equipment lists, and who holds or is
+                                            missing each item
                                         </ItemDescription>
                                     </ItemContent>
                                     <ItemActions>
@@ -99,8 +99,8 @@ export default async function D4HI3_Index_Page(props: PageProps<`/orgs/[slug]/d4
                                     <ItemContent>
                                         <ItemTitle>Audit Campaigns</ItemTitle>
                                         <ItemDescription>
-                                            Ask members to check the kit they hold, then fix D4H and
-                                            see what&apos;s needed
+                                            Ask members to check the equipment they hold, then fix
+                                            D4H and see what&apos;s needed
                                         </ItemDescription>
                                     </ItemContent>
                                     <ItemActions>

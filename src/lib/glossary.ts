@@ -82,7 +82,7 @@ export const glossaryEntries: readonly GlossaryEntry[] = [
         shortDefinition:
             "A standard set of items a D4H I3 issue is built from, with optional size/config variants.",
         longDefinition:
-            "Describes a standard set of items — for example, a personal protective equipment (PPE) kit — that D4H I3 issues are built from. A template can have variants for different sizes or configurations, and can be linked to D4H equipment so issued items stay in step with the D4H inventory.",
+            "Describes a standard set of items — for example, a set of personal protective equipment (PPE) — that D4H I3 issues are built from. A template can have variants for different sizes or configurations, and can be linked to D4H equipment so issued items stay in step with the D4H inventory.",
         modules: ["d4h-i3"],
         relatedTerms: ["d4h"],
     },

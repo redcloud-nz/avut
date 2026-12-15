@@ -66,7 +66,7 @@ export function i3AuditRequestSubject(bundle: { name: string }): string {
 }
 
 /**
- * Email asking a D4H member to check the kit of an I3 bundle they hold and need, through a link to
+ * Email asking a D4H member to check the equipment of an I3 bundle they hold and need, through a link to
  * their own form. Sent from `NoReplyEmailAddress` with the org's Reply-To.
  */
 export default function I3AuditRequestEmail({
@@ -87,7 +87,7 @@ export default function I3AuditRequestEmail({
             <Tailwind config={{ presets: [pixelBasedPreset] }}>
                 <Head />
                 <Body className="mx-auto my-auto bg-white px-2 font-sans">
-                    <Preview>Please check your {bundle.name} kit</Preview>
+                    <Preview>Please check your {bundle.name} equipment</Preview>
                     <Container className="mx-auto my-10 max-w-[465px] rounded border border-[#eaeaea] border-solid p-5">
                         <Heading className="mx-0 mt-8 mb-[30px] p-0 text-center font-normal text-[24px] text-black">
                             Self-audit: {bundle.name}
@@ -95,9 +95,9 @@ export default function I3AuditRequestEmail({
 
                         <Text className="text-[14px] text-black leading-6">Hi {member.name},</Text>
                         <Text className="text-[14px] text-black leading-6">
-                            {requestedBy} has asked you to check your {bundle.name} kit as a member
-                            of {team.name} ({organization.name}). The form lists the items D4H shows
-                            you holding. Tell us whether you still have each one, and what
+                            {requestedBy} has asked you to check your {bundle.name} equipment as a
+                            member of {team.name} ({organization.name}). The form lists the items
+                            D4H shows you holding. Tell us whether you still have each one, and what
                             you&apos;re missing or need replaced.
                         </Text>
 
