@@ -13,7 +13,7 @@ import { PersonId } from "@/lib/schemas/person";
 import { TeamId } from "@/lib/schemas/team";
 import { TeamMembershipId } from "@/lib/schemas/team-membership";
 
-import { MembersStat } from "./dashboard-content";
+import { MembersTotal } from "./dashboard-content";
 
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@tanstack/react-query")>()),
@@ -41,7 +41,7 @@ function row(name: string, membershipStatus: Status, personStatus: Status) {
     };
 }
 
-describe("MembersStat", () => {
+describe("MembersTotal", () => {
     it("counts only Active memberships of Active people", () => {
         vi.mocked(useSuspenseQuery).mockReturnValue({
             data: [
@@ -53,7 +53,11 @@ describe("MembersStat", () => {
             ],
         } as never);
 
-        render(<MembersStat />);
+        render(
+            <ul>
+                <MembersTotal />
+            </ul>,
+        );
 
         expect(screen.getByText("2")).toBeTruthy();
         expect(screen.getByRole("link").getAttribute("href")).toBe("/teams/team-a/admin/members");

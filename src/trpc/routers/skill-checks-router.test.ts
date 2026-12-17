@@ -392,6 +392,26 @@ describe("skillChecks.getCompetencyMatrix", () => {
         );
     }
 
+    describe("listSkillChecks with teamId", () => {
+        it("keeps only the checks of the team's members", async () => {
+            const checks = await makeCaller().listSkillChecks({
+                organizationId: T.org,
+                teamId: T.team2,
+            });
+
+            expect(checks.map((c) => c.assesseeId)).toEqual([T.person2, T.person2]);
+        });
+
+        it("keeps every member's checks", async () => {
+            const checks = await makeCaller().listSkillChecks({
+                organizationId: T.org,
+                teamId: T.team1,
+            });
+
+            expect(checks).toHaveLength(5);
+        });
+    });
+
     describe("personnel scope", () => {
         it("returns only active members of the given team", async () => {
             // team1 contains person1, person2 (Active) and person3 (Archived)

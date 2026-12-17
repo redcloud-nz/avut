@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { Item } from "@/components/ui/item";
+import { StatCard, StatCardGrid } from "@/components/ui/stat-card";
 
 interface SessionReviewSummaryProps {
     /** Distinct assessee and skill pairs with a live check: two assessors on one pair count once. */
@@ -28,37 +28,11 @@ export function SkillTrack_SessionReview_Summary({
     coveragePercent,
 }: SessionReviewSummaryProps) {
     return (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <SummaryTile value={uniqueCheckCount} label="Unique checks" />
-            <SummaryTile value={personnelCount} label="Personnel" href="#coverage" />
-            <SummaryTile value={skillCount} label="Skills" href="#coverage" />
-            <SummaryTile value={`${coveragePercent}%`} label="Coverage" href="#coverage" />
-        </div>
-    );
-}
-
-function SummaryTile({
-    value,
-    label,
-    href,
-}: {
-    value: number | string;
-    label: string;
-    /** An in-page link to the tile's card. */
-    href?: `#${string}`;
-}) {
-    const content = (
-        <div className="flex flex-col gap-1">
-            <span className="text-2xl font-semibold">{value}</span>
-            <span className="text-sm text-muted-foreground">{label}</span>
-        </div>
-    );
-
-    return href ? (
-        <Item variant="outline" asChild>
-            <a href={href}>{content}</a>
-        </Item>
-    ) : (
-        <Item variant="outline">{content}</Item>
+        <StatCardGrid>
+            <StatCard value={uniqueCheckCount} label="Unique checks" />
+            <StatCard value={personnelCount} label="Personnel" href="#coverage" />
+            <StatCard value={skillCount} label="Skills" href="#coverage" />
+            <StatCard value={`${coveragePercent}%`} label="Coverage" href="#coverage" />
+        </StatCardGrid>
     );
 }

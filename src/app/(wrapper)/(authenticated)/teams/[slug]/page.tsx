@@ -60,6 +60,8 @@ export default async function Team_Index_Page(props: PageProps<"/teams/[slug]">)
 
     if (can({ skillCheckSession: ["view"] }) && usable("skill-track"))
         prefetch(trpc.skillCheckSessions.listSessions.queryOptions(ids));
+    if (can({ skillCheck: ["view"] }) && usable("skill-track"))
+        prefetch(trpc.skillChecks.listSkillChecks.queryOptions(ids));
 
     return (
         <HydrateClient>
