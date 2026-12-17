@@ -410,6 +410,34 @@ describe("skillChecks.getCompetencyMatrix", () => {
 
             expect(checks).toHaveLength(5);
         });
+
+        it("leaves out the checks of someone whose membership is Deleted", async () => {
+            // person4's only membership, in team3, is Deleted. The check is removed again so the
+            // rest of this dataset's tests don't see it.
+            const check = await db.skillCheck.create({
+                data: {
+                    id: nanoId16(),
+                    organizationId: T.org,
+                    assesseeId: T.person4,
+                    assessorId: T.assessor1,
+                    skillId: T.skill1,
+                    result: "Pass",
+                    notes: "",
+                    status: "Include",
+                    checkedAt: new Date("2025-06-01"),
+                },
+            });
+            try {
+                const checks = await makeCaller().listSkillChecks({
+                    organizationId: T.org,
+                    teamId: T.team3,
+                });
+
+                expect(checks).toEqual([]);
+            } finally {
+                await db.skillCheck.delete({ where: { id: check.id } });
+            }
+        });
     });
 
     describe("personnel scope", () => {

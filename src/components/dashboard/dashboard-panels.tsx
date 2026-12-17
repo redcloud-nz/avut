@@ -314,7 +314,9 @@ function tally(checks: DashboardCheck[], nowMs: number) {
     let latest: Date | null = null;
 
     for (const check of checks) {
-        if (check.status === "Deleted") continue;
+        // Only checks that count: not drafts in a session still waiting for approval, nor
+        // excluded or pending ones.
+        if (check.status !== "Include") continue;
         const checkedAt = new Date(check.checkedAt);
         if (!latest || checkedAt > latest) latest = checkedAt;
         const week = differenceInCalendarWeeks(checkedAt, firstWeek, { weekStartsOn: 1 });

@@ -59,17 +59,25 @@ export function Organization_Dashboard_Content() {
                 <Saratoga.Title>{organization.name}</Saratoga.Title>
             </Saratoga.Header>
 
-            <Suspense fallback={<PanelsSkeleton />}>
-                <LoadSessions enabled={canSessions}>
-                    {(sessions) => (
-                        <LoadInvitations enabled={canInvitations}>
-                            {(invitations) => (
-                                <Panels now={now} sessions={sessions} invitations={invitations} />
-                            )}
-                        </LoadInvitations>
-                    )}
-                </LoadSessions>
-            </Suspense>
+            {/* Only for someone who can see what the panels read: an empty Needs attention
+                would claim nothing is waiting when they just can't see it. */}
+            {(canSessions || canInvitations) && (
+                <Suspense fallback={<PanelsSkeleton />}>
+                    <LoadSessions enabled={canSessions}>
+                        {(sessions) => (
+                            <LoadInvitations enabled={canInvitations}>
+                                {(invitations) => (
+                                    <Panels
+                                        now={now}
+                                        sessions={sessions}
+                                        invitations={invitations}
+                                    />
+                                )}
+                            </LoadInvitations>
+                        )}
+                    </LoadSessions>
+                </Suspense>
+            )}
 
             {canChecks && (
                 <Suspense fallback={<Skeleton className="h-48 rounded-xl" />}>
