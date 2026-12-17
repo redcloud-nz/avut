@@ -50,7 +50,7 @@ export function SignUp_Card({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Create an account</CardTitle>
+                <CardTitle className="font-display text-2xl">Create an account</CardTitle>
                 <CardDescription>Enter your details to sign up.</CardDescription>
             </CardHeader>
             <CardContent>

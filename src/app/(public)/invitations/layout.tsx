@@ -9,16 +9,22 @@
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import type { ReactNode } from "react";
 
+import { AuthFrame } from "@/components/auth/auth-frame";
 import { PublicFooter } from "@/components/nav/public-footer";
 import { PublicHeader } from "@/components/nav/public-header";
 
 export default function InvitationsLayout({ children }: { children: ReactNode }) {
     return (
-        <div className="flex min-h-svh w-full flex-col bg-background text-foreground">
+        <div
+            data-slot="public-shell"
+            className="flex min-h-svh w-full flex-col bg-background text-foreground"
+        >
             <PublicHeader showCta={false} />
             {/* (public) sits outside (wrapper)/layout.tsx's AppProviders, so the Decline
                 confirmation dialog's `?action=` param needs its own adapter here. */}
-            <NuqsAdapter>{children}</NuqsAdapter>
+            <NuqsAdapter>
+                <AuthFrame pose="welcome">{children}</AuthFrame>
+            </NuqsAdapter>
             <PublicFooter />
         </div>
     );

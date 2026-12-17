@@ -18,7 +18,7 @@ import { authClient } from "@/client/auth-client";
 import { sessionQueryOptions, signInMutationOptions } from "@/client/auth-queries";
 import { SocialProviderId, SocialProviders } from "@/components/auth/social-providers";
 import { Button, MutationButton } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
     Field,
@@ -43,8 +43,7 @@ export function SignIn_Card({ email, redirectTo }: { email?: string; redirectTo?
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Login to your account</CardTitle>
-                <CardDescription>Enter your email below to login to your account</CardDescription>
+                <CardTitle className="font-display text-2xl">Sign in to AVUT</CardTitle>
             </CardHeader>
             <CardContent>
                 <FieldGroup>
@@ -182,7 +181,11 @@ function EmailPasswordSignIn_Form({ email, redirectTo }: { email?: string; redir
                         type="submit"
                         form={formId}
                         status={mutation.status}
-                        text={{ idle: "Login", pending: "Signing in...", success: "Signing in..." }}
+                        text={{
+                            idle: "Sign In",
+                            pending: "Signing in...",
+                            success: "Signing in...",
+                        }}
                     />
                 </Field>
                 {mutation.isError && <FieldError errors={[mutation.error]} />}

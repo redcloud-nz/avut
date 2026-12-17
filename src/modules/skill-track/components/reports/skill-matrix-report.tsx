@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import {
     deriveStatus,
     StatusIcon,
+    StatusLegend,
     tallyStatuses,
 } from "@/modules/skill-track/components/reports/competency-status";
 import {
@@ -273,7 +274,7 @@ function SkillMatrixReportView({
 
     return (
         <ReportCellPopoversProvider isSynthetic={isSynthetic}>
-            <Glorious.Root>
+            <Glorious.Root scroll="page">
                 <Glorious.Header>
                     {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
                     <Glorious.Title>Personnel × Skill Matrix Report</Glorious.Title>
@@ -285,13 +286,7 @@ function SkillMatrixReportView({
                             <br className="inline sm:hidden" />
                             {skills.length} {skills.length === 1 ? "skill" : "skills"}
                         </div>
-                        {showStatusCounts && (
-                            <div>
-                                {cellCounts.current} current · {cellCounts.expired} expired ·{" "}
-                                {cellCounts["not-competent"]} not competent ·{" "}
-                                {cellCounts["not-assessed"]} not assessed
-                            </div>
-                        )}
+                        {showStatusCounts && <StatusLegend counts={cellCounts} className="mt-1" />}
                     </Glorious.Subtitle>
                     <Glorious.Actions>
                         {canChangeScope && <SkillTrack_TeamScopeDialog compact />}
@@ -339,7 +334,7 @@ function SkillMatrixReportView({
                         </EmptyDescription>
                     </Empty>
                 ) : (
-                    <Glorious.ScrollFrame>
+                    <Glorious.ScrollFrame className="mr-4 w-max min-w-full overflow-visible">
                         <style>{columnHoverCss(people.length)}</style>
                         <Glorious.Table
                             data-column-hover

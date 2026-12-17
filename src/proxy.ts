@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
         pathname === "/forms" ||
         pathname.startsWith("/forms/") ||
         pathname.startsWith("/policies") ||
-        pathname.startsWith("/tools") ||
+        pathname.startsWith("/features") ||
         pathname.startsWith("/public")
     ) {
         // Public routes that don't require authentication, allow through

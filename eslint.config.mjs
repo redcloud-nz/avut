@@ -109,7 +109,7 @@ const config = [
     // `src/modules/<module-id>/` holds UI code private to one module (AGENTS.md → Modules). A
     // module never imports another module; code two modules share belongs in `src/components/`.
     // Outside `src/app` (routes are the composition root), only the sidebar-menu registry and the
-    // docs demos, which render a module's real component, may import a module.
+    // demos (docs and marketing), which render a module's real component, may import a module.
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/generated/**"],
     plugins: { boundaries },
@@ -142,7 +142,11 @@ const config = [
           pattern: "src/components/nav/{org,scope,team}-sidebar-modules.tsx",
           partialMatch: false,
         },
-        { category: "docs-demo", pattern: "src/components/docs/demo-*.tsx", partialMatch: false },
+        {
+          category: "docs-demo",
+          pattern: "src/components/{docs,marketing}/demo-*.tsx",
+          partialMatch: false,
+        },
       ],
     },
     rules: {
@@ -262,7 +266,7 @@ const config = [
               },
               disallow: { to: { element: { type: "module" } } },
               message:
-                "Only src/app, the sidebar-menu registry and docs demos may import from src/modules ({{ to.element.captured.moduleId }}).",
+                "Only src/app, the sidebar-menu registry and docs/marketing demos may import from src/modules ({{ to.element.captured.moduleId }}).",
             },
             {
               from: { file: { categories: ["module-registry", "docs-demo"] } },

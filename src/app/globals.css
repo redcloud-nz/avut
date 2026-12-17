@@ -19,22 +19,22 @@
   --popover-overlay: oklch(1 0 0);
   /* The active tab: a solid surface a step above the tabs strip. */
   --tab-active: var(--background);
-  /* Espresso: near-black with a warm brown cast. Hover, selected and the focus ring take the
-     caramel hue (55) of the dark-mode primary, so they read as soft browns in both themes. Email
-     templates can't read these variables, so their buttons hardcode the espresso as #553423. */
+  /* Espresso: near-black with a warm brown cast. Email templates can't read these variables, so
+     their buttons hardcode the espresso as #553423. */
   --primary: oklch(0.36 0.055 48);
   --primary-foreground: oklch(0.985 0.011 48);
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
-  /* Interactive highlight (hover, menu focus): a translucent caramel, so it lands lighter on white
-     surfaces and a shade darker on --page, from the one value. */
-  --accent: oklch(0.55 0.1 55 / 0.07);
-  --accent-foreground: oklch(0.38 0.09 55);
-  /* Selected (active nav item, pressed toggle, chosen list entry): the accent's caramel, heavier. */
-  --selected: oklch(0.55 0.1 55 / 0.13);
-  --selected-foreground: oklch(0.38 0.09 55);
+  /* Interactive highlight (hover, menu focus) and selected (active nav item, pressed toggle,
+     chosen list entry): a translucent warm grey, so it lands the same on the white page and the
+     grey frame. Hue only marks what's selected, in its text: the espresso. The tints carry almost
+     no colour so they never read as the warning's orange, which means "look at this". */
+  --accent: oklch(0.5 0.012 55 / 0.07);
+  --accent-foreground: oklch(0.2 0.01 55);
+  --selected: oklch(0.5 0.012 55 / 0.11);
+  --selected-foreground: var(--primary);
   /* Status colours: four families, one pattern. --X is the solid (icons, bar segments, borders at
      /25–/40, solid badges); --X-foreground is tone-coloured text, on the card or on the tint;
      --X-subtle is a translucent tint behind a badge or alert, so it sits the same on card, page and
@@ -58,7 +58,7 @@
   --on-destructive: oklch(1 0 0);
   --border: oklch(0.912 0 0);
   --input: var(--border);
-  --ring: oklch(0.7 0.06 55);
+  --ring: oklch(0.62 0.03 50);
   /* Chart palettes. Categorical: distinct series, hues spread around the wheel at even lightness.
      cat-2 is a mustard (hue 92) rather than an amber, so it stays clear of the caramel primary (55)
      and the warning orange (58). Sequential: one hue, light → dark (reversed in dark mode), for
@@ -75,7 +75,7 @@
   --chart-seq-4: oklch(0.58 0.105 228);
   --chart-seq-5: oklch(0.47 0.1 228);
   --chart-seq-6: oklch(0.36 0.08 228);
-  --sidebar: oklch(1 0 0);
+  --sidebar: oklch(0.975 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -87,7 +87,7 @@
   --table-frame: oklch(0.645 0.246 16.439);
 
   --button-height: 36px;
-  --header-height: 49px;
+  --header-height: 40px;
   --footer-height: 49px;
 
   --card-padding: var(--spacing) * 6;
@@ -104,9 +104,10 @@
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
 
-  /* Shell surfaces: the navbar frames the page alongside the sidebar; the page recedes behind both. */
-  --navbar: oklch(1 0 0);
-  --page: oklch(0.975 0 0);
+  /* Shell surfaces: the navbar and sidebar are one faint frame that recedes; the page, where the
+     work is, is the lightest surface, the same white as the cards on it. */
+  --navbar: oklch(0.975 0 0);
+  --page: oklch(1 0 0);
 }
 
 /* Glyph page background colours. The ripple is the caramel hue (55) of the primary pair with far
@@ -237,10 +238,10 @@
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.7 0.1 55 / 0.14);
-  --accent-foreground: oklch(0.88 0.09 55);
-  --selected: oklch(0.7 0.1 55 / 0.24);
-  --selected-foreground: oklch(0.88 0.09 55);
+  --accent: oklch(0.8 0.012 55 / 0.09);
+  --accent-foreground: oklch(0.96 0.008 55);
+  --selected: oklch(0.8 0.012 55 / 0.14);
+  --selected-foreground: var(--primary);
   --success: oklch(0.74 0.13 155);
   --success-foreground: oklch(0.84 0.104 155);
   --success-subtle: oklch(0.74 0.13 155 / 0.16);
@@ -259,7 +260,7 @@
   --on-destructive: oklch(0.24 0.07 22);
   --border: oklch(1 0 0 / 14%);
   --input: oklch(1 0 0 / 18%);
-  --ring: oklch(0.6 0.06 55);
+  --ring: oklch(0.58 0.03 55);
   --chart-cat-1: oklch(0.7 0.1 228);
   --chart-cat-2: oklch(0.83 0.13 95);
   --chart-cat-3: oklch(0.74 0.13 158);
@@ -272,11 +273,11 @@
   --chart-seq-4: oklch(0.62 0.1 228);
   --chart-seq-5: oklch(0.74 0.09 228);
   --chart-seq-6: oklch(0.86 0.06 228);
-  --sidebar: oklch(0.205 0 0);
+  --sidebar: oklch(0.145 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
 
-  --navbar: oklch(0.205 0 0);
-  --page: oklch(0.145 0 0);
+  --navbar: oklch(0.145 0 0);
+  --page: oklch(0.205 0 0);
   --table-group: oklch(0.269 0 0);
 }
 
@@ -346,12 +347,21 @@
   --color-table-head-foreground: var(--table-head-foreground);
   --color-table-group: var(--table-group);
 
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
 
   --font-pixelated: var(--font-jersey-10);
 
-  --font-heading: var(--font-sans);
+  /* Headings: Saira Semi Condensed, a technical face. `font-display` is the public pages' big
+     type, `font-heading` the UI's titles (cards, dialogs, sheets). */
+  --font-display: var(--font-saira-semi-condensed);
+  --font-heading: var(--font-saira-semi-condensed);
+
+  /* The home page's matrix: each cell is "recorded" in turn on load. */
+  --animate-cell-in: cell-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-row-in: row-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* The home hero's active-tab underline, filling while the showcase rotates; matches ADVANCE_MS in hero-showcase.tsx. */
+  --animate-tab-progress: tab-progress 6000ms linear both;
 
   /* Radii are Tailwind's default scale (sm 4 · md 6 · lg 8 · xl 12 · 2xl 16px), so they stay whole
      pixels. Where one rounded element sits tightly inside another, make it concentric: inner radius =
@@ -368,8 +378,8 @@
   html {
     @apply font-sans;
   }
-  /* The docs site scrolls the window, not a `Std.ScrollContainer`, so the viewport scrollbar gets the same styling. */
-  html:has([data-slot="docs-shell"]) {
+  /* The public pages (docs included) scroll the window, not a `Std.ScrollContainer`, so the viewport scrollbar gets the same styling. */
+  html:has([data-slot="docs-shell"], [data-slot="public-shell"]) {
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
 }
@@ -450,6 +460,26 @@
 ::view-transition-new(.tab-underline) {
   height: 100%;
 }
+@keyframes cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes tab-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 @keyframes vt-fade {
   from {
     opacity: 0;

@@ -105,8 +105,8 @@ const WORDING = {
         heldDescription: "Items our records show as issued to you.",
         heldEmpty: "Our records show nothing issued to you.",
         missingTitle: "What items you should have",
-        missingDescription: "Items on the kit list that our records don't show you as having.",
-        missingEmpty: "Our records show you have everything on the kit list.",
+        missingDescription: "Items everyone should have that our records don't show you as having.",
+        missingEmpty: "Our records show you have everything you should.",
         optionalTitle: "Things you might have",
         optionalDescription: "Only some members hold these. Tell us if you have one.",
         extrasDescription:
@@ -136,8 +136,9 @@ const WORDING = {
         heldDescription: "Items our records show as issued to them.",
         heldEmpty: "Our records show nothing issued to them.",
         missingTitle: "What items they should have",
-        missingDescription: "Items on the kit list that our records don't show them as having.",
-        missingEmpty: "Our records show they have everything on the kit list.",
+        missingDescription:
+            "Items everyone should have that our records don't show them as having.",
+        missingEmpty: "Our records show they have everything they should.",
         optionalTitle: "Things they might have",
         optionalDescription: "Only some members hold these.",
         extrasDescription:
@@ -332,7 +333,7 @@ export function I3Audit_Form({
         <form onSubmit={handleSubmit} className="flex flex-col gap-12" noValidate>
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-xl">
+                    <CardTitle className="font-display text-xl">
                         {voice === "officer"
                             ? "Issued Equipment Audit"
                             : "Issued Equipment Self-Audit"}
@@ -344,8 +345,8 @@ export function I3Audit_Form({
                 <CardContent className="flex flex-col gap-3 text-sm">
                     {voice === "officer" ? (
                         <p>
-                            Check {subject.memberName}&apos;s kit against our records (D4H): what
-                            the records say they have, the items everyone should have,{" "}
+                            Check {subject.memberName}&apos;s equipment against our records (D4H):
+                            what the records say they have, the items everyone should have,{" "}
                             {hasOptional && "things only some members hold, "}
                             and anything else. Note what they need as you go.
                         </p>
@@ -353,7 +354,7 @@ export function I3Audit_Form({
                         <>
                             <p>Hi {subject.memberName},</p>
                             <p>
-                                We&apos;re checking our equipment records against the kit each
+                                We&apos;re checking our equipment records against the equipment each
                                 member actually has. Please go through each part below: what our
                                 records (D4H) say you have, the items everyone should have,{" "}
                                 {hasOptional && "things only some members hold, "}
@@ -549,7 +550,7 @@ function I3Audit_Section({
                     {number}
                 </span>
                 <div>
-                    <h2 className="text-lg font-semibold">
+                    <h2 className="font-display text-lg font-semibold">
                         <span className="sr-only">{number}. </span>
                         {title}
                     </h2>
@@ -898,7 +899,7 @@ function I3Audit_HeldCard({
     );
 }
 
-/** A kit-list item D4H has nothing for: do they have one anyway, and if not, do they need one. */
+/** A bundle item D4H has nothing for: do they have one anyway, and if not, do they need one. */
 function I3Audit_MissingCard({
     voice,
     idPrefix,

@@ -50,14 +50,14 @@ export function DocsSidebar({ nav }: { nav: DocsNavSection[] }) {
             {nav.map((section) => (
                 <div key={section.id} className="flex flex-col gap-1">
                     {section.indexSlug === undefined ? (
-                        <p className="text-muted-foreground mb-1 text-xs font-semibold tracking-wide uppercase">
+                        <p className="text-foreground mb-1 font-display text-base font-semibold">
                             {section.title}
                         </p>
                     ) : (
                         <Link
                             href={docsHref(section.indexSlug)}
                             className={cn(
-                                "text-muted-foreground hover:text-foreground mb-1 text-xs font-semibold tracking-wide uppercase",
+                                "text-foreground hover:text-primary mb-1 font-display text-base font-semibold",
                                 pathname === docsHref(section.indexSlug) && "text-primary",
                             )}
                         >

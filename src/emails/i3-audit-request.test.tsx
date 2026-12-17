@@ -36,7 +36,7 @@ describe("I3AuditRequestEmail", () => {
         const text = await render(<I3AuditRequestEmail {...props} />, { plainText: true });
 
         expect(text).toContain("Hi John Smith,");
-        expect(text).toContain("Ana Lee has asked you to check your Responder kit");
+        expect(text).toContain("Ana Lee has asked you to check your Responder equipment");
         expect(text).toContain("Alpha Team (Acme SAR)");
         expect(text).toContain("john@example.com");
     });

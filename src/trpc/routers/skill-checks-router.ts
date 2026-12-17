@@ -458,7 +458,9 @@ export const skillChecksRouter = createTrpcRouter({
         }),
 
     /**
-     * Lists skill checks. Optionally filtered by sessionId, skillId, assesseeId, or assessorId.
+     * Lists skill checks. Optionally filtered by sessionId, skillId, assesseeId, or assessorId;
+     * `teamId` keeps the checks whose assessee has a membership in that team that isn't
+     * `Deleted`, as the Checks search's team filter does.
      */
     listSkillChecks: organizationProcedure({ skillCheck: ["view"] })
         .input(
@@ -468,11 +470,12 @@ export const skillChecksRouter = createTrpcRouter({
                 assesseeId: PersonId.schema.optional(),
                 assessorId: PersonId.schema.optional(),
                 ownChecksOnly: z.boolean().optional(),
+                teamId: TeamId.schema.optional(),
             }),
         )
         .output(z.array(SkillCheck.schema))
         .query(async ({ ctx, input }) => {
-            const { sessionId, skillId, assesseeId, assessorId, ownChecksOnly } = input;
+            const { sessionId, skillId, assesseeId, assessorId, ownChecksOnly, teamId } = input;
 
             let resolvedAssessorId = assessorId;
             if (ownChecksOnly) {
@@ -492,6 +495,13 @@ export const skillChecksRouter = createTrpcRouter({
                     assesseeId,
                     assessorId: resolvedAssessorId,
                     status: { not: "Deleted" },
+                    ...(teamId && {
+                        assessee: {
+                            teamMemberships: {
+                                some: { teamId, status: { not: "Deleted" } },
+                            },
+                        },
+                    }),
                 },
             });
 

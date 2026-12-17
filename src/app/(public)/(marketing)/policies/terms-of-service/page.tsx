@@ -7,24 +7,27 @@
 
 import Link from "next/link";
 
-import { Argus } from "@/components/blocks/argus";
+import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Terms of Service" };
 
 export default function TermsOfService_Page() {
     return (
-        <Argus.Root fullHeight={false}>
-            <Argus.Column width="md" className="max-w-3xl">
-                <main className="mt-8">
-                    <h1 className="text-3xl md:text-4xl font-bold mb-6">Terms of Service</h1>
-                    <p className="text-lg mb-4">Last updated: 14 September 2026</p>
+        <div className={cn(PUBLIC_CONTAINER, "py-14 md:py-20")}>
+            <article className="max-w-3xl leading-relaxed">
+                <main>
+                    <h1 className="mb-6 font-display text-5xl leading-[0.95] font-semibold tracking-tight md:text-[4.25rem]">
+                        Terms of Service
+                    </h1>
+                    <p className="mb-8 text-muted-foreground">Last updated: 14 September 2026</p>
                     <p className="mb-4">
                         These terms govern your use of AVUT. Please read them, particularly section
                         5 if you are setting up an organisation, because it places obligations on
                         you in respect of other people&rsquo;s information.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         1. Who you are dealing with
                     </h2>
                     <p className="mb-4">
@@ -39,7 +42,9 @@ export default function TermsOfService_Page() {
                         .
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">2. What AVUT is</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        2. What AVUT is
+                    </h2>
                     <p className="mb-4">
                         AVUT is a web application providing organisational management tools,
                         including personnel and team records, equipment issue and inspection, skill
@@ -75,7 +80,9 @@ export default function TermsOfService_Page() {
                         way, it says so.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">3. Accepting these terms</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        3. Accepting these terms
+                    </h2>
                     <p className="mb-4">
                         By creating an account or using AVUT, you agree to these terms and to our{" "}
                         <Link
@@ -88,7 +95,9 @@ export default function TermsOfService_Page() {
                         of an organisation, you confirm you are authorised to bind it.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">4. Your account</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        4. Your account
+                    </h2>
                     <p className="mb-4">
                         Keep your login credentials confidential, and tell us promptly at the
                         address above if you believe someone else has gained access to your account.
@@ -110,7 +119,7 @@ export default function TermsOfService_Page() {
                         .
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         5. Your organisation&rsquo;s data, and your privacy obligations
                     </h2>
                     <p className="mb-4">
@@ -156,7 +165,9 @@ export default function TermsOfService_Page() {
                         you. We do not use it for any other purpose, and we do not sell it.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">6. Acceptable use</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        6. Acceptable use
+                    </h2>
                     <p className="mb-4">You must not use AVUT to:</p>
                     <ul className="mb-4 list-disc pl-6 space-y-1">
                         <li>
@@ -183,7 +194,7 @@ export default function TermsOfService_Page() {
                         </li>
                     </ul>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         7. D4H and other third parties
                     </h2>
                     <p className="mb-4">
@@ -194,7 +205,7 @@ export default function TermsOfService_Page() {
                         data, and D4H integration may stop working if D4H changes its service.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         8. Suspension and termination
                     </h2>
                     <p className="mb-4">
@@ -220,7 +231,9 @@ export default function TermsOfService_Page() {
                         outstanding.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">9. Intellectual property</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        9. Intellectual property
+                    </h2>
                     <p className="mb-4">
                         The AVUT source code is published under the MIT Licence, and that licence
                         governs what you may do with the code. It does not grant any right to the
@@ -228,7 +241,7 @@ export default function TermsOfService_Page() {
                         to data held in it.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         10. Your rights under New Zealand consumer law
                     </h2>
                     <p className="mb-4">
@@ -245,7 +258,7 @@ export default function TermsOfService_Page() {
                         full.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         11. Limitation of liability
                     </h2>
                     <p className="mb-4">
@@ -261,7 +274,9 @@ export default function TermsOfService_Page() {
                         section 10.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">12. Changes to these terms</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        12. Changes to these terms
+                    </h2>
                     <p className="mb-4">
                         We may update these terms. If a change materially affects your rights or
                         obligations, we will email account holders at least 14 days before it takes
@@ -271,14 +286,18 @@ export default function TermsOfService_Page() {
                         as correcting an error, take effect when published.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">13. Governing law</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        13. Governing law
+                    </h2>
                     <p className="mb-4">
                         These terms are governed by New Zealand law, and the New Zealand courts have
                         exclusive jurisdiction over any dispute arising from them. Nothing in this
                         section deprives you of the protection of New Zealand consumer law.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">14. General</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        14. General
+                    </h2>
                     <p className="mb-4">
                         If any part of these terms is unenforceable, the rest continues to apply. If
                         we do not enforce a right straight away, we do not lose it. You may not
@@ -288,7 +307,9 @@ export default function TermsOfService_Page() {
                         to the address in section 1.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">15. Contact us</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        15. Contact us
+                    </h2>
                     <p className="mb-4">
                         If you have any questions about these Terms of Service, please contact us at{" "}
                         <a
@@ -300,7 +321,7 @@ export default function TermsOfService_Page() {
                         .
                     </p>
                 </main>
-            </Argus.Column>
-        </Argus.Root>
+            </article>
+        </div>
     );
 }

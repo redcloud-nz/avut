@@ -10,12 +10,13 @@ import { cn } from "@/lib/utils";
 const headingVariants = tv({
     variants: {
         level: {
-            1: "scroll-m-20 text-3xl lg:text-4xl font-extrabold tracking-tight text-balance",
-            2: "scroll-m-20 border-b pb-2 text-2xl lg:text-3xl font-semibold tracking-tight first:mt-0",
-            3: "scroll-m-20 text-2xl font-semibold tracking-tight",
-            4: "scroll-m-20 text-xl font-semibold tracking-tight",
-            5: "scroll-m-20 text-xl font-semibold tracking-tight",
-            6: "scroll-m-20 text-xl font-semibold tracking-tight",
+            // Level 1 matches `Saratoga.Title`; the rest step down from it.
+            1: "scroll-m-20 font-heading text-3xl font-semibold tracking-tight text-balance",
+            2: "scroll-m-20 border-b pb-1.5 font-heading text-2xl font-semibold tracking-tight first:mt-0",
+            3: "scroll-m-20 font-heading text-xl font-semibold tracking-tight",
+            4: "scroll-m-20 font-heading text-lg font-semibold",
+            5: "scroll-m-20 font-heading text-lg font-semibold",
+            6: "scroll-m-20 font-heading text-lg font-semibold",
         },
     },
     defaultVariants: {

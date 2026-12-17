@@ -25,13 +25,21 @@ function SidebarInset({ children, navbar }: { children: ReactNode; navbar?: Reac
     return (
         <div
             data-component="StdSidebarInset"
-            {...pageBackgroundAttributes}
-            // `isolate` makes this the stacking context the page background sits at the bottom of.
-            className="relative isolate flex w-full min-w-0 h-[calc(100svh-var(--impersonation-h))] flex-1 flex-col bg-page"
+            className="flex w-full min-w-0 h-[calc(100svh-var(--impersonation-h))] flex-1 flex-col bg-navbar"
         >
-            <PageBackground />
             {navbar}
-            <Suspense fallback={<PageLoadingSpinner />}>{children}</Suspense>
+            {/* The page is a sheet on the frame: the sidebar and navbar are one grey surface, and
+                the page sits in it with a rounded top-left corner, so tone separates them rather
+                than a line that has to meet up. `isolate` makes it the stacking context the page
+                background sits at the bottom of. */}
+            <div
+                data-slot="page-sheet"
+                {...pageBackgroundAttributes}
+                className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-page md:rounded-tl-xl md:border-l"
+            >
+                <PageBackground />
+                <Suspense fallback={<PageLoadingSpinner />}>{children}</Suspense>
+            </div>
         </div>
     );
 }
@@ -67,8 +75,8 @@ function ScrollContainer({ children, className, ...props }: ComponentProps<"main
 }
 
 /**
- * A nav-list page: `title` above a list of links. No trail and no logo: the navbar carries the
- * logo, and the sidebar is the way back up.
+ * A nav-list page: `title` above a list of links. No trail and no logo: the sidebar carries the
+ * logo and is the way back up.
  */
 function IndexPage({
     children,
@@ -85,7 +93,9 @@ function IndexPage({
             {/* Index pages are low-traffic, so they show the glyph background. */}
             <GlyphPage />
             {/* Sized to its content so the glyph halo hugs the title. */}
-            <div className="glyph-halo mx-auto my-4 w-fit font-semibold">{title}</div>
+            <h1 className="glyph-halo mx-auto my-4 w-fit scroll-m-20 font-heading text-3xl font-semibold tracking-tight">
+                {title}
+            </h1>
             {children}
         </div>
     );

@@ -49,7 +49,9 @@ export function Auth_ForgotPassword_Card({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>{sentTo ? "Reset Password" : "Forgot Password"}</CardTitle>
+                <CardTitle className="font-display text-2xl">
+                    {sentTo ? "Reset your password" : "Forgot your password?"}
+                </CardTitle>
                 <CardDescription>
                     {sentTo
                         ? `Enter the 6-digit code we sent to ${sentTo}, along with your new password.`

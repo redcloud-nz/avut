@@ -62,7 +62,7 @@ export function AccountClosed_Content({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>This account is closed</CardTitle>
+                <CardTitle className="font-display text-2xl">This account is closed</CardTitle>
                 <CardDescription>{email}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">

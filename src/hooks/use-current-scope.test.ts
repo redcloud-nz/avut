@@ -23,7 +23,7 @@ describe("useCurrentScope", () => {
         ["/orgs/x", { scope: "organization", slug: "x" }],
         ["/user", { scope: "user" }],
         ["/system/admin", { scope: "system" }],
-        ["/tools", null],
+        ["/features", null],
     ])("%s", (path, expected) => {
         pathname = path;
         expect(renderHook(() => useCurrentScope()).result.current).toEqual(expected);

@@ -8,10 +8,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { AuthCard_Skeleton } from "@/components/auth/auth-card-skeleton";
-import { Argus } from "@/components/blocks/argus";
-import { OptOut_Card, OptOutLinkInvalid_Card } from "@/components/d4h-nag-opt-out/opt-out-card";
+import {
+    OptOut_LinkInvalid,
+    OptOut_Skeleton,
+    OptOut_Status,
+} from "@/components/d4h-nag-opt-out/opt-out-status";
+import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
 import { linkTokenSchema } from "@/lib/schemas/d4h-nag";
+import { cn } from "@/lib/utils";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 // The URL carries a secret link token: keep it out of search indexes, and out of the Referer
@@ -25,17 +29,24 @@ export const metadata: Metadata = {
 // Not `async` — see the note in /auth/sign-in/page.tsx.
 export default function D4HNagOptOut_Page(props: PageProps<"/public/d4h-nag/opt-out/[token]">) {
     return (
-        <Argus.Root fullHeight={false}>
-            <Argus.Column width="md">
-                <Suspense fallback={<AuthCard_Skeleton fields={0} />}>
-                    <OptOut_CardFromParams params={props.params} />
+        <main className={cn(PUBLIC_CONTAINER, "flex-1 py-14 md:py-20")}>
+            <div className="flex max-w-xl flex-col gap-6">
+                <h1 className="font-display text-4xl leading-[0.95] font-semibold tracking-tight md:text-5xl">
+                    Attendance reminders
+                </h1>
+                <Suspense fallback={<OptOut_Skeleton />}>
+                    <OptOut_FromParams params={props.params} />
                 </Suspense>
-            </Argus.Column>
-        </Argus.Root>
+                <p className="border-t border-border pt-6 text-sm leading-relaxed text-muted-foreground">
+                    AVUT sends these when you haven&apos;t yet answered an invitation in D4H. Your
+                    organisation chooses which invitations and when.
+                </p>
+            </div>
+        </main>
     );
 }
 
-async function OptOut_CardFromParams({
+async function OptOut_FromParams({
     params,
 }: {
     params: PageProps<"/public/d4h-nag/opt-out/[token]">["params"];
@@ -44,14 +55,14 @@ async function OptOut_CardFromParams({
 
     // Access is by the token alone, through the public procedures. A token the procedure's
     // input would reject can never match, so it gets the same answer as an unknown one.
-    if (!linkTokenSchema.safeParse(token).success) return <OptOutLinkInvalid_Card />;
+    if (!linkTokenSchema.safeParse(token).success) return <OptOut_LinkInvalid />;
 
     // Read only: the page's GET never changes state, since email link scanners open every URL.
     prefetch(trpc.d4hNag.getOptOutByToken.queryOptions({ token }));
 
     return (
         <HydrateClient>
-            <OptOut_Card token={token} />
+            <OptOut_Status token={token} />
         </HydrateClient>
     );
 }

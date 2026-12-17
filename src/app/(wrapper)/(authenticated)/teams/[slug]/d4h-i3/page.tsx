@@ -95,7 +95,7 @@ export default async function Team_D4HI3_Index_Page(props: PageProps<"/teams/[sl
                                 <ItemContent>
                                     <ItemTitle>Bundles</ItemTitle>
                                     <ItemDescription>
-                                        Standard-issue kit lists, and which of the team&apos;s
+                                        Standard-issue equipment lists, and which of the team&apos;s
                                         members hold or are missing each item
                                     </ItemDescription>
                                 </ItemContent>
@@ -127,8 +127,8 @@ export default async function Team_D4HI3_Index_Page(props: PageProps<"/teams/[sl
                                 <ItemContent>
                                     <ItemTitle>Audit Campaigns</ItemTitle>
                                     <ItemDescription>
-                                        Ask members to check the kit they hold, then fix D4H and see
-                                        what&apos;s needed
+                                        Ask members to check the equipment they hold, then fix D4H
+                                        and see what&apos;s needed
                                     </ItemDescription>
                                 </ItemContent>
                                 <ItemActions>

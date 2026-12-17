@@ -49,7 +49,7 @@ export function UserMenu() {
                     <CircleUserRoundIcon />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent size="md" side="bottom" align="end" sideOffset={4}>
+            <DropdownMenuContent size="md" side="bottom" align="start" sideOffset={4}>
                 <Suspense fallback={<UserMenu_IdentitySkeleton />}>
                     <UserMenu_Identity />
                 </Suspense>

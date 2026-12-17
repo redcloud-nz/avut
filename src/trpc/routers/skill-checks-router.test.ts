@@ -392,6 +392,54 @@ describe("skillChecks.getCompetencyMatrix", () => {
         );
     }
 
+    describe("listSkillChecks with teamId", () => {
+        it("keeps only the checks of the team's members", async () => {
+            const checks = await makeCaller().listSkillChecks({
+                organizationId: T.org,
+                teamId: T.team2,
+            });
+
+            expect(checks.map((c) => c.assesseeId)).toEqual([T.person2, T.person2]);
+        });
+
+        it("keeps every member's checks", async () => {
+            const checks = await makeCaller().listSkillChecks({
+                organizationId: T.org,
+                teamId: T.team1,
+            });
+
+            expect(checks).toHaveLength(5);
+        });
+
+        it("leaves out the checks of someone whose membership is Deleted", async () => {
+            // person4's only membership, in team3, is Deleted. The check is removed again so the
+            // rest of this dataset's tests don't see it.
+            const check = await db.skillCheck.create({
+                data: {
+                    id: nanoId16(),
+                    organizationId: T.org,
+                    assesseeId: T.person4,
+                    assessorId: T.assessor1,
+                    skillId: T.skill1,
+                    result: "Pass",
+                    notes: "",
+                    status: "Include",
+                    checkedAt: new Date("2025-06-01"),
+                },
+            });
+            try {
+                const checks = await makeCaller().listSkillChecks({
+                    organizationId: T.org,
+                    teamId: T.team3,
+                });
+
+                expect(checks).toEqual([]);
+            } finally {
+                await db.skillCheck.delete({ where: { id: check.id } });
+            }
+        });
+    });
+
     describe("personnel scope", () => {
         it("returns only active members of the given team", async () => {
             // team1 contains person1, person2 (Active) and person3 (Archived)

@@ -6,25 +6,29 @@
  */
 
 import type { Metadata, Viewport } from "next";
-import { Inter, Jersey_10 } from "next/font/google";
-import localFont from "next/font/local";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Jersey_10, Saira_Semi_Condensed } from "next/font/google";
 
 import { RootProviders } from "@/components/providers/root-providers";
 import { cn } from "@/lib/utils";
 
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-
-const geistSans = localFont({
-    src: "./fonts/GeistVF.woff",
-    variable: "--font-geist-sans",
-    weight: "100 900",
+// Body text everywhere: engineered and a little industrial, so it sits well under the headings.
+const plexSans = IBM_Plex_Sans({
+    subsets: ["latin"],
+    weight: ["400", "500", "600", "700"],
+    variable: "--font-plex-sans",
 });
-const geistMono = localFont({
-    src: "./fonts/GeistMonoVF.woff",
-    variable: "--font-geist-mono",
-    weight: "100 900",
+const plexMono = IBM_Plex_Mono({
+    subsets: ["latin"],
+    weight: ["400", "500", "600"],
+    variable: "--font-plex-mono",
+});
+// Headings, in the app and on the public pages (`font-heading`, `font-display`).
+const sairaSemiCondensed = Saira_Semi_Condensed({
+    subsets: ["latin"],
+    weight: ["500", "600", "700"],
+    variable: "--font-saira-semi-condensed",
 });
 
 const jersey10 = Jersey_10({
@@ -54,10 +58,17 @@ export const viewport: Viewport = {
 
 export default function Root_Layout(props: LayoutProps<"/">) {
     return (
-        <html lang="en" suppressHydrationWarning className={cn("font-sans", inter.variable)}>
-            <body
-                className={`${geistSans.className} ${geistSans.variable} ${geistMono.variable} ${jersey10.variable} antialiased`}
-            >
+        <html
+            lang="en"
+            suppressHydrationWarning
+            className={cn(
+                plexSans.variable,
+                plexMono.variable,
+                sairaSemiCondensed.variable,
+                jersey10.variable,
+            )}
+        >
+            <body className="font-sans antialiased">
                 <RootProviders>{props.children}</RootProviders>
             </body>
         </html>

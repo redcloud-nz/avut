@@ -44,7 +44,7 @@ export function VerifyEmail_Card({ email, redirectTo }: { email: string; redirec
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Enter verification code</CardTitle>
+                <CardTitle className="font-display text-2xl">Enter verification code</CardTitle>
                 <CardDescription>We sent a 6-digit code to your email.</CardDescription>
             </CardHeader>
             <CardContent>

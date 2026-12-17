@@ -5,7 +5,7 @@
  * Path: /orgs/[slug]/skill-package-builder
  */
 
-import { AVUTLogo } from "@/components/art/avut-logo";
+import { AVUTWordmark } from "@/components/art/avut-wordmark";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { SkillPackageBuilder_Packages_List } from "@/modules/skill-package-builder/components/packages-list";
@@ -29,7 +29,7 @@ export default async function SkillPackageBuilder_Index_Page(
             <DrilldownTransition>
                 <Std.ScrollContainer>
                     <div className="flex flex-col items-center my-4 gap-4">
-                        <AVUTLogo />
+                        <AVUTWordmark className="text-4xl" />
                         <div className="font-semibold">Skill Package Builder Module</div>
                     </div>
                     <SkillPackageBuilder_Packages_List organization={organization} />

@@ -212,5 +212,5 @@ function location(id: number, title: string, description: string): DemoD4HEquipm
 export const demoD4HEquipmentLocations: DemoD4HEquipmentLocation[] = [
     location(DemoD4HLocationIds.mainStore, "Main Store", "The shelves at the back of the shed."),
     location(DemoD4HLocationIds.vehicleBay, "Vehicle Bay", "Where the ute and trailer live."),
-    location(DemoD4HLocationIds.trainingRoom, "Training Room", "Kit kept out for training nights."),
+    location(DemoD4HLocationIds.trainingRoom, "Training Room", "Equipment kept out for training."),
 ];

@@ -10,7 +10,7 @@ import { groupSkillSections, skillSectionLabel } from "./skill-sections";
 describe("skillSectionLabel", () => {
     it("combines the package and group names", () => {
         expect(skillSectionLabel({ name: "Rope Rescue" }, { name: "Anchors" })).toBe(
-            "Rope Rescue · Anchors",
+            "Rope Rescue › Anchors",
         );
     });
 
@@ -52,8 +52,8 @@ describe("groupSkillSections", () => {
         expect(
             sections.map((section) => [section.label, section.items.map((item) => item.name)]),
         ).toEqual([
-            ["Rope · Anchors", ["Bolt", "Sling"]],
-            ["Rope · Hauling", ["Z-rig"]],
+            ["Rope › Anchors", ["Bolt", "Sling"]],
+            ["Rope › Hauling", ["Z-rig"]],
             ["Water", ["Throw bag"]],
         ]);
     });

@@ -28,6 +28,7 @@ import {
     createCheckPermissions,
     SkillTrack_CreateCheck_Dialog,
 } from "@/modules/skill-track/components/create-check";
+import { SkillCheckResultIcon } from "@/modules/skill-track/components/result-icon";
 import {
     CHECK_SEARCH_PAGE_SIZE,
     checkSearchFilters,
@@ -91,7 +92,12 @@ export default function SkillTrack_ChecksList() {
                 }),
                 col.accessor("result", {
                     header: "Result",
-                    cell: (ctx) => getSkillCheckResultLabel(organization.settings, ctx.getValue()),
+                    cell: (ctx) => (
+                        <span className="inline-flex items-center gap-1.5">
+                            <SkillCheckResultIcon result={ctx.getValue()} />
+                            {getSkillCheckResultLabel(organization.settings, ctx.getValue())}
+                        </span>
+                    ),
                     enableSorting: false,
                     enableColumnFilter: false,
                 }),

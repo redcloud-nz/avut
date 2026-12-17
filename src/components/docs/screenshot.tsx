@@ -47,9 +47,7 @@ interface ScreenshotProps {
     /**
      * Key into `screenshots.generated.json`. An unknown id throws when resolved —
      * this component is client-rendered on a dynamically-rendered `/docs/*` route,
-     * so that surfaces in the browser at request time, not at `next build`. Only
-     * the statically-rendered `<ProductShot>` on the home page actually fails the
-     * build.
+     * so that surfaces in the browser at request time, not at `next build`.
      */
     id: string;
     /** Optional `<figcaption>` shown under the frame. */

@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import {
     deriveStatus,
     StatusBadge,
+    StatusLegend,
     tallyStatuses,
     type CompetencyStatus,
 } from "@/modules/skill-track/components/reports/competency-status";
@@ -154,8 +155,7 @@ const HEADER_HEIGHT = 36;
 // colour as a gradient, since a translucent background would let them show through.
 const stickyFirstCol =
     "sticky left-0 z-10 bg-card group-hover/row:bg-linear-to-r group-hover/row:from-accent/50 group-hover/row:to-accent/50";
-const headCell =
-    "h-9 border-b bg-card px-3 text-xs font-medium text-muted-foreground uppercase tracking-wide";
+const headCell = "h-9 border-b bg-card px-3 text-sm font-medium";
 
 function PersonCompetencyReportView({
     personId,
@@ -209,7 +209,7 @@ function PersonCompetencyReportView({
     const visibleRows = gapsOnly ? rows.filter((row) => row.status !== "current") : rows;
 
     // One section per skill group, in package -> group -> skill order, flattened to a single
-    // "Package · Group" level (matches the skill-matrix report). Empty groups are dropped.
+    // "Package › Group" level (matches the skill-matrix report). Empty groups are dropped.
     const groupSections = R.pipe(
         skillPackages,
         R.sortBy((skillPackage) => skillPackage.name),
@@ -261,7 +261,7 @@ function PersonCompetencyReportView({
 
     return (
         <ReportCellPopoversProvider isSynthetic={isSynthetic}>
-            <Glorious.Root>
+            <Glorious.Root scroll="page">
                 <Glorious.Header>
                     {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
                     <Glorious.Title>Personnel Competency Report</Glorious.Title>
@@ -273,11 +273,7 @@ function PersonCompetencyReportView({
                         </div>
 
                         {showStatusCounts && (
-                            <div>
-                                {counts.current} current · {counts.expired} expired ·{" "}
-                                {counts["not-competent"]} not competent · {counts["not-assessed"]}{" "}
-                                not assessed
-                            </div>
+                            <StatusLegend counts={counts} mark="badge" className="mt-1" />
                         )}
                     </Glorious.Subtitle>
                     <Glorious.Actions>

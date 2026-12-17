@@ -56,7 +56,9 @@ export function D4HI3Module_CreateBundle_Dialog() {
             <DialogContent size="lg">
                 <DialogHeader>
                     <DialogTitle>New I3 Bundle</DialogTitle>
-                    <DialogDescription>Create a new standard-issue kit list.</DialogDescription>
+                    <DialogDescription>
+                        Create a new standard-issue equipment list.
+                    </DialogDescription>
                 </DialogHeader>
                 <DialogBoundary>
                     <CreateBundle_Body />

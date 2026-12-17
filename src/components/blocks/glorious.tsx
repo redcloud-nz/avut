@@ -6,26 +6,63 @@
  *
  * Extracted from the skill-matrix report: a fixed-layout table inside a single scroll
  * frame, with sticky column headers and per-group <tbody> sections whose sticky heading
- * releases at the section boundary.
+ * releases at the section boundary. A list-shaped report passes `scroll="page"` to `Root` so
+ * the page scrolls instead of the frame (see `GloriousRoot`).
  */
 
 "use client";
 
 import { ChevronDownIcon } from "lucide-react";
-import { ComponentProps, ReactNode, useState } from "react";
+import { ComponentProps, createContext, ReactNode, use, useState } from "react";
 
 import { Saratoga, type SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { cn } from "@/lib/utils";
 
-function GloriousRoot({ children, className, ...props }: ComponentProps<"main">) {
+type GloriousScroll = "frame" | "page";
+
+const GloriousScrollContext = createContext<GloriousScroll>("frame");
+
+/**
+ * `scroll` says what scrolls:
+ *
+ * - `"frame"` (default): the report fills the page and only `ScrollFrame` scrolls, both ways.
+ *   For a wide grid like the skill matrix.
+ * - `"page"`: the root is the page's scroller, both ways, and the content is held to the width
+ *   of a Saratoga page; `ScrollFrame` is a plain bordered box that grows with the table. Sticky
+ *   header rows pin to the top of the page and a sticky first column to its left edge. A table
+ *   wider than the page runs off to the right: give its `ScrollFrame` `w-max min-w-full`.
+ */
+function GloriousRoot({
+    children,
+    className,
+    scroll = "frame",
+    ...props
+}: ComponentProps<"main"> & { scroll?: GloriousScroll }) {
     return (
-        <main
-            data-component="GloriousRoot"
-            className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-4", className)}
-            {...props}
-        >
-            {children}
-        </main>
+        <GloriousScrollContext value={scroll}>
+            <main
+                data-component="GloriousRoot"
+                data-scroll={scroll}
+                className={cn(
+                    "relative flex min-h-0 min-w-0 flex-1 flex-col",
+                    scroll === "frame"
+                        ? "gap-3 p-4"
+                        : "overflow-auto [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)] [scrollbar-gutter:stable]",
+                    className,
+                )}
+                {...props}
+            >
+                {/* The padding is on the wrapper, not the scroller: sticky cells pin inside
+                    the scroller's padding, which would leave a strip above or beside them. */}
+                {scroll === "frame" ? (
+                    children
+                ) : (
+                    <div className="mx-auto flex w-full max-w-[calc(var(--container-5xl)+--spacing(8))] flex-col gap-3 px-2 py-4 md:px-4">
+                        {children}
+                    </div>
+                )}
+            </main>
+        </GloriousScrollContext>
     );
 }
 
@@ -70,7 +107,10 @@ function GloriousTitle({ children, className, ...props }: ComponentProps<"h1">) 
     return (
         <h1
             data-component="GloriousTitle"
-            className={cn("col-start-1 text-lg font-semibold", className)}
+            className={cn(
+                "col-start-1 font-heading text-2xl font-semibold tracking-tight",
+                className,
+            )}
             {...props}
         >
             {children}
@@ -109,11 +149,17 @@ function GloriousActions({ children, className, ...props }: ComponentProps<"div"
 }
 
 function GloriousScrollFrame({ children, className, ...props }: ComponentProps<"div">) {
+    const scroll = use(GloriousScrollContext);
     return (
         <div
             data-component="GloriousScrollFrame"
             className={cn(
-                "min-h-0 min-w-0 flex-1 overflow-auto rounded-md border bg-card [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)]",
+                "min-w-0 rounded-md border bg-card",
+                // In page mode `overflow-clip` rounds the corners without making the frame a
+                // scroll container, so the sticky header rows still pin to the page.
+                scroll === "frame"
+                    ? "min-h-0 flex-1 overflow-auto [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)]"
+                    : "overflow-clip",
                 className,
             )}
             {...props}
@@ -183,7 +229,7 @@ function GloriousGroupSection({
                             type="button"
                             onClick={() => setCollapsed((value) => !value)}
                             aria-expanded={!collapsed}
-                            className="sticky left-0 z-10 flex w-fit items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide hover:text-foreground"
+                            className="sticky left-0 z-10 flex w-fit items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
                         >
                             <ChevronDownIcon
                                 className={cn(

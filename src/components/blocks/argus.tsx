@@ -5,10 +5,8 @@
  * Argus blocks for building card forms that are centered on the page.
  */
 
-import Image from "next/image";
 import { ComponentProps } from "react";
 
-import { AVUTLogo } from "@/components/art/avut-logo";
 import { cn } from "@/lib/utils";
 
 function ArgusRoot({
@@ -56,33 +54,6 @@ function ArgusColumn({
     );
 }
 
-function ArgusAppLogo() {
-    return (
-        <div className="w-[150px] self-center">
-            <Image
-                src="/avut-logo.svg"
-                alt="A.V.U.T. Logo"
-                width={150}
-                height={50}
-                className="dark:invert"
-            />
-        </div>
-    );
-}
-
-function ArgusHeader({
-    className,
-    title,
-    ...props
-}: Omit<ComponentProps<"div">, "children"> & { title: string }) {
-    return (
-        <div className={cn("flex flex-col items-center gap-4", className)} {...props}>
-            <AVUTLogo />
-            <div className="font-semibold">{title}</div>
-        </div>
-    );
-}
-
 function ArgusFooter({ className, ...props }: ComponentProps<"p">) {
     return (
         <p
@@ -101,7 +72,5 @@ function ArgusFooter({ className, ...props }: ComponentProps<"p">) {
 export const Argus = {
     Root: ArgusRoot,
     Column: ArgusColumn,
-    AppLogo: ArgusAppLogo,
-    Header: ArgusHeader,
     Footer: ArgusFooter,
 };

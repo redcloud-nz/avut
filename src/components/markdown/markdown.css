@@ -59,7 +59,7 @@
 }
 
 .markdown-content {
-  font-family: var(--font-geist-sans);
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
   padding: calc(var(--spacing) * 2);

@@ -48,8 +48,8 @@ export function RecordCard({
         <Collapsible defaultOpen asChild>
             <Card data-component="RecordCard" className="group/record gap-0 py-0">
                 <header className="flex min-h-8 items-center justify-between gap-2 border-b pr-1 pl-4 group-data-[state=closed]/record:border-b-0">
-                    <h2 className="flex items-center font-sans text-xs/5 font-medium tracking-wide text-muted-foreground uppercase">
-                        <CollapsibleTrigger className="-mx-1 flex items-center gap-1 rounded-sm px-1 uppercase outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3.5">
+                    <h2 className="flex items-center font-sans text-xs/5 font-medium text-muted-foreground">
+                        <CollapsibleTrigger className="-mx-1 flex items-center gap-1 rounded-sm px-1 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3.5">
                             {label}
                             <ChevronDownIcon
                                 aria-hidden
