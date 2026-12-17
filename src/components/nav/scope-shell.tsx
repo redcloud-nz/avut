@@ -5,9 +5,13 @@
 
 import { ReactNode } from "react";
 
+import { AVUTWordmark } from "@/components/art/avut-wordmark";
 import { Std } from "@/components/blocks/std";
 import { AppNavbar } from "@/components/nav/app-navbar";
-import { ScopeSwitcher, type ScopeSwitcherCurrent } from "@/components/nav/scope-switcher";
+import { ModeToggle } from "@/components/nav/mode-toggle";
+import { NotificationsMenu } from "@/components/nav/notifications-menu";
+import { type ScopeSwitcherCurrent } from "@/components/nav/scope-switcher";
+import { UserMenu } from "@/components/nav/user-menu";
 import {
     Sidebar,
     SidebarContent,
@@ -18,7 +22,8 @@ import {
 import { WhatsNewVersionButton } from "@/components/whats-new/whats-new-button";
 
 /**
- * The app frame for one scope: the sidebar (scope switcher, the scope's menu, the version button)
+ * The app frame for one scope: the sidebar (logo, notifications, theme and user menu, the scope's
+ * menu, the version button)
  * beside the page column (navbar, then the page).
  *
  * Each scope root's layout (`orgs/[slug]`, `teams/[slug]`, `user`, `system`) renders it, inside
@@ -44,14 +49,24 @@ export function ScopeShell({
 }) {
     return (
         <>
-            <Sidebar>
-                <SidebarHeader className="flex flex-row items-center pb-0">
-                    <div className="min-w-0 flex-1">
-                        <ScopeSwitcher current={current} />
+            {/* No border: the sidebar and navbar are one surface, and the page sheet's own edge
+                separates it (see `Std.SidebarInset`). */}
+            <Sidebar className="group-data-[side=left]:border-r-0">
+                {/* Level with the navbar, the same height. None of these reads data to render its
+                    button: only the unread dot (browser-only) and the menus' contents (mounted
+                    when opened) do, so nothing here waits or shifts. */}
+                <SidebarHeader className="h-(--header-height) flex-row items-center gap-1 px-2 py-0">
+                    <AVUTWordmark className="ml-2" />
+                    <div className="ml-auto flex items-center gap-1">
+                        <NotificationsMenu />
+                        <ModeToggle />
+                        <UserMenu />
                     </div>
                 </SidebarHeader>
                 <SidebarContent className="overflow-hidden">
-                    <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)] [scrollbar-gutter:stable]">
+                    {/* No reserved gutter: the menu rarely scrolls, and a reserved one leaves its right
+                        edge wider than its left. */}
+                    <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)]">
                         {menu}
                     </div>
                 </SidebarContent>
@@ -62,7 +77,7 @@ export function ScopeShell({
                 </SidebarFooter>
                 <SidebarRail />
             </Sidebar>
-            <Std.SidebarInset navbar={<AppNavbar />}>{children}</Std.SidebarInset>
+            <Std.SidebarInset navbar={<AppNavbar current={current} />}>{children}</Std.SidebarInset>
         </>
     );
 }

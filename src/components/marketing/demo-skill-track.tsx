@@ -26,9 +26,9 @@ import {
     UserIcon,
     XIcon,
 } from "lucide-react";
-import Image from "next/image";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
+import { AVUTWordmark } from "@/components/art/avut-wordmark";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -91,13 +91,7 @@ function Navbar() {
             <div className="flex w-full items-center gap-1">
                 <PanelLeftIcon className="size-4" aria-hidden />
                 <Separator orientation="vertical" className="mx-2.5 data-vertical:h-5" />
-                <Image
-                    src="/avut-logo.svg"
-                    alt=""
-                    width={84}
-                    height={28}
-                    className="shrink-0 dark:invert"
-                />
+                <AVUTWordmark aria-hidden className="shrink-0" />
                 <div className="ml-auto flex items-center gap-4 [&_svg]:size-4">
                     <BellIcon aria-hidden />
                     <SunIcon aria-hidden className="dark:hidden" />

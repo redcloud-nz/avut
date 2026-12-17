@@ -75,7 +75,7 @@
   --chart-seq-4: oklch(0.58 0.105 228);
   --chart-seq-5: oklch(0.47 0.1 228);
   --chart-seq-6: oklch(0.36 0.08 228);
-  --sidebar: oklch(1 0 0);
+  --sidebar: oklch(0.975 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -87,7 +87,7 @@
   --table-frame: oklch(0.645 0.246 16.439);
 
   --button-height: 36px;
-  --header-height: 49px;
+  --header-height: 40px;
   --footer-height: 49px;
 
   --card-padding: var(--spacing) * 6;
@@ -104,9 +104,10 @@
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
 
-  /* Shell surfaces: the navbar frames the page alongside the sidebar; the page recedes behind both. */
-  --navbar: oklch(1 0 0);
-  --page: oklch(0.975 0 0);
+  /* Shell surfaces: the navbar and sidebar are one faint frame that recedes; the page, where the
+     work is, is the lightest surface, the same white as the cards on it. */
+  --navbar: oklch(0.975 0 0);
+  --page: oklch(1 0 0);
 }
 
 /* Glyph page background colours. The ripple is the caramel hue (55) of the primary pair with far
@@ -272,11 +273,11 @@
   --chart-seq-4: oklch(0.62 0.1 228);
   --chart-seq-5: oklch(0.74 0.09 228);
   --chart-seq-6: oklch(0.86 0.06 228);
-  --sidebar: oklch(0.205 0 0);
+  --sidebar: oklch(0.145 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
 
-  --navbar: oklch(0.205 0 0);
-  --page: oklch(0.145 0 0);
+  --navbar: oklch(0.145 0 0);
+  --page: oklch(0.205 0 0);
   --table-group: oklch(0.269 0 0);
 }
 

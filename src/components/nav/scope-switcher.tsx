@@ -20,6 +20,7 @@ import { ErrorBoundary } from "react-error-boundary";
 import { QueryErrorResetBoundary, useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
 
 import { sessionQueryOptions } from "@/client/auth-queries";
+import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -29,7 +30,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOrganization } from "@/hooks/use-organization";
 import { isRedirectInterrupt } from "@/lib/next-interrupts";
@@ -51,7 +51,7 @@ export interface ScopeSwitcherCurrent {
 }
 
 /**
- * The control at the top of the sidebar: which of the four scope roots (an organization, a team
+ * The control at the left of the navbar, beside the sidebar toggle: which of the four scope roots (an organization, a team
  * the caller is granted, the user's own `/user`, or the site-wide `/system`) the page is in, and a
  * way to jump to any of them. Module-level navigation within a scope is a separate concern, not
  * this component's job.
@@ -71,35 +71,29 @@ export function ScopeSwitcher({ current }: { current: ScopeSwitcherCurrent }) {
     }
 
     return (
-        <SidebarMenu>
-            <SidebarMenuItem>
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <SidebarMenuButton
-                            size="lg"
-                            className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                            onPointerEnter={prefetchDestinations}
-                            onFocus={prefetchDestinations}
-                        >
-                            <div className="flex size-6 items-center justify-center rounded-full bg-sidebar-accent">
-                                <CurrentIcon className="size-4" />
-                            </div>
-                            <div className="font-semibold text-md truncate">
-                                <Suspense fallback={<Skeleton className="h-4 w-32" />}>
-                                    {current.label}
-                                </Suspense>
-                            </div>
-                            <ChevronsUpDown className="ml-auto size-4" />
-                        </SidebarMenuButton>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent size="trigger">
-                        <ScopeSwitcher_DestinationsBoundary>
-                            <ScopeSwitcher_Destinations />
-                        </ScopeSwitcher_DestinationsBoundary>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </SidebarMenuItem>
-        </SidebarMenu>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    variant="ghost"
+                    className="min-w-0 gap-2 px-2 font-medium data-[state=open]:bg-accent"
+                    onPointerEnter={prefetchDestinations}
+                    onFocus={prefetchDestinations}
+                >
+                    <CurrentIcon className="size-4 text-muted-foreground" />
+                    <span className="truncate">
+                        <Suspense fallback={<Skeleton className="h-4 w-32" />}>
+                            {current.label}
+                        </Suspense>
+                    </span>
+                    <ChevronsUpDown className="size-3.5 text-muted-foreground" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent size="lg" align="start">
+                <ScopeSwitcher_DestinationsBoundary>
+                    <ScopeSwitcher_Destinations />
+                </ScopeSwitcher_DestinationsBoundary>
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
 

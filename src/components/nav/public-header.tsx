@@ -8,12 +8,12 @@
  * its own `<Suspense>` so pages using this header stay otherwise prerenderable.
  */
 
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { SiGithub } from "@icons-pack/react-simple-icons";
 
+import { AVUTWordmark } from "@/components/art/avut-wordmark";
 import { ModeToggle } from "@/components/nav/mode-toggle";
 import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
 import { Button } from "@/components/ui/button";
@@ -67,14 +67,7 @@ export function PublicHeader({
                 <div className="flex items-center gap-2">
                     {menu}
                     <Link href="/" className="shrink-0">
-                        <Image
-                            src="/avut-logo.svg"
-                            alt="A.V.U.T."
-                            width={96}
-                            height={32}
-                            loading="eager"
-                            className="h-auto w-24 dark:invert"
-                        />
+                        <AVUTWordmark className="text-2xl" />
                     </Link>
                 </div>
                 <nav className="flex items-center gap-2 text-sm text-muted-foreground sm:gap-4">

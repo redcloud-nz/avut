@@ -7,9 +7,9 @@
  * header), so the form keeps the screen. The footer sits after the form, as on other public pages.
  */
 
-import Image from "next/image";
 import type { ReactNode } from "react";
 
+import { AVUTWordmark } from "@/components/art/avut-wordmark";
 import { ModeToggle } from "@/components/nav/mode-toggle";
 import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
 import { PublicFooter } from "@/components/nav/public-footer";
@@ -23,14 +23,7 @@ export default function FormsPublicLayout({ children }: { children: ReactNode })
         >
             <header className="border-b border-border">
                 <div className={cn(PUBLIC_CONTAINER, "flex items-center justify-between py-1.5")}>
-                    <Image
-                        src="/avut-logo.svg"
-                        alt="A.V.U.T."
-                        width={64}
-                        height={21}
-                        loading="eager"
-                        className="h-auto w-16 dark:invert"
-                    />
+                    <AVUTWordmark className="text-lg" />
                     <ModeToggle />
                 </div>
             </header>
