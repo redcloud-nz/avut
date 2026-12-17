@@ -103,7 +103,7 @@ export function D4HI3Module_BundleMatrix({
     const memberCount = rows.length;
 
     return (
-        <Glorious.Root>
+        <Glorious.Root scroll="page">
             <Glorious.Header>
                 <Glorious.Breadcrumbs
                     items={[
@@ -150,8 +150,11 @@ export function D4HI3Module_BundleMatrix({
                     </EmptyHeader>
                 </Empty>
             ) : (
-                <Glorious.ScrollFrame>
-                    <Glorious.Table>
+                <Glorious.ScrollFrame className="mr-4 w-max min-w-full overflow-visible">
+                    {/* An explicit width, so the fixed layout holds each column to its <col>: an auto-width table widens a column to fit its category label, past its diagonal header. */}
+                    <Glorious.Table
+                        style={{ width: MEMBER_COL_WIDTH + columns.length * LINE_COL_WIDTH }}
+                    >
                         <colgroup>
                             <col style={{ width: MEMBER_COL_WIDTH }} />
                             {columns.map((column) => (
@@ -193,7 +196,7 @@ export function D4HI3Module_BundleMatrix({
                                             top: HEADER_HEIGHT,
                                             height: CATEGORY_ROW_HEIGHT,
                                         }}
-                                        className="sticky z-20 border-b border-l bg-table-group px-1.5 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                                        className="sticky z-20 border-b border-l bg-table-group px-1.5 text-left text-xs font-medium text-muted-foreground"
                                         title={group.title}
                                     >
                                         <div className="truncate">{group.title}</div>

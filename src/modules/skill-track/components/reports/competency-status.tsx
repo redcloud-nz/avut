@@ -104,3 +104,41 @@ export function StatusIcon({
         ))
         .exhaustive();
 }
+
+/**
+ * The status counts as a key to the report's marks: each status's mark with its count. `mark`
+ * matches what the rows show — {@link StatusIcon}s in a grid, {@link StatusBadge}s in a list.
+ */
+export function StatusLegend({
+    counts,
+    mark = "icon",
+    className,
+}: {
+    counts: Record<CompetencyStatus, number>;
+    mark?: "icon" | "badge";
+    className?: string;
+}) {
+    const order: CompetencyStatus[] = ["current", "expired", "not-competent", "not-assessed"];
+    return (
+        <ul className={cn("flex flex-wrap items-center gap-x-4 gap-y-1", className)}>
+            {order.map((status) =>
+                mark === "badge" ? (
+                    <li key={status} className="flex items-center gap-1.5">
+                        <StatusBadge status={status} />
+                        <span className="font-medium text-foreground tabular-nums">
+                            {counts[status]}
+                        </span>
+                    </li>
+                ) : (
+                    <li key={status} className="flex items-center gap-1.5">
+                        <StatusIcon status={status} className="size-3.5" />
+                        <span className="font-medium text-foreground tabular-nums">
+                            {counts[status]}
+                        </span>
+                        {STATUS_LABELS[status].toLowerCase()}
+                    </li>
+                ),
+            )}
+        </ul>
+    );
+}

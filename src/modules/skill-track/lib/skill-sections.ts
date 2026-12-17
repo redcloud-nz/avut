@@ -6,7 +6,7 @@
 import * as R from "remeda";
 
 /**
- * The heading for a skill group's section: "Package · Group", or just "Package" when the group
+ * The heading for a skill group's section: "Package › Group", or just "Package" when the group
  * repeats the package's name (the usual shape of a flat package with a single group).
  */
 export function skillSectionLabel(
@@ -17,7 +17,7 @@ export function skillSectionLabel(
     const groupName = skillGroup.name.trim();
     return packageName.toLowerCase() === groupName.toLowerCase()
         ? packageName
-        : `${packageName} · ${groupName}`;
+        : `${packageName} › ${groupName}`;
 }
 
 /**

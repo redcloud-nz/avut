@@ -196,7 +196,7 @@ const ROSTER = [
 ];
 
 const SKILL_GROUPS = [
-    { label: "Light Rescue · Ladders", skills: LADDERS },
+    { label: "Light Rescue › Ladders", skills: LADDERS },
     { label: "Light Rescue · Search Techniques", skills: SEARCH },
 ];
 
@@ -478,7 +478,7 @@ function AssessByPersonPhone({
                     </div>
                 </div>
                 <Separator />
-                <GroupSection label="Light Rescue · Ladders">
+                <GroupSection label="Light Rescue › Ladders">
                     {LADDERS.map((skill) => (
                         <DemoRow
                             key={skill}
@@ -513,7 +513,7 @@ function AssessBySkillTablet() {
             <div className="grid grid-cols-[1fr_auto_2fr] gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
                 <div className="space-y-4">
                     {[
-                        { label: "Light Rescue · Ladders", skills: LADDERS },
+                        { label: "Light Rescue › Ladders", skills: LADDERS },
                         { label: "Light Rescue · Search Techniques", skills: SEARCH },
                     ].map((group) => (
                         <div key={group.label} className="space-y-2">
@@ -729,7 +729,7 @@ const REPORT: {
     rows: { skill: string; status: CompetencyStatus; last: string }[];
 }[] = [
     {
-        group: "Light Rescue · Ladders",
+        group: "Light Rescue › Ladders",
         rows: [
             { skill: "Climb ladder", status: "current", last: "2026-03-10" },
             { skill: "Inspect a ladder", status: "not-competent", last: "2026-03-10" },

@@ -34,6 +34,7 @@ import {
     deriveStatus,
     STATUS_RANK,
     StatusBadge,
+    StatusLegend,
     tallyStatuses,
 } from "@/modules/skill-track/components/reports/competency-status";
 import {
@@ -49,8 +50,7 @@ import { trpc } from "@/trpc/client";
 // colour as a gradient, since a translucent background would let them show through.
 const stickyFirstCol =
     "sticky left-0 z-10 bg-card group-hover/row:bg-linear-to-r group-hover/row:from-accent/50 group-hover/row:to-accent/50";
-const headCell =
-    "h-9 border-b bg-card px-3 text-xs font-medium text-muted-foreground uppercase tracking-wide";
+const headCell = "h-9 border-b bg-card px-3 text-sm font-medium";
 
 export function SkillTrack_SkillCoverageReport({
     syntheticChecksEnabled,
@@ -216,7 +216,7 @@ function SkillCoverageReportView({
 
     return (
         <ReportCellPopoversProvider isSynthetic={isSynthetic}>
-            <Glorious.Root>
+            <Glorious.Root scroll="page">
                 <Glorious.Header>
                     {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
                     <Glorious.Title>Skill Coverage Report</Glorious.Title>
@@ -228,11 +228,7 @@ function SkillCoverageReportView({
                             {scopeLabel} ({rows.length} {rows.length === 1 ? "person" : "people"})
                         </div>
                         {showStatusCounts && (
-                            <div>
-                                {counts.current} current · {counts.expired} expired ·{" "}
-                                {counts["not-competent"]} not competent · {counts["not-assessed"]}{" "}
-                                not assessed
-                            </div>
+                            <StatusLegend counts={counts} mark="badge" className="mt-1" />
                         )}
                     </Glorious.Subtitle>
                     <Glorious.Actions>

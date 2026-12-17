@@ -87,7 +87,7 @@ export function DataItemTitle({ className, ...props }: React.ComponentPropsWithR
         <div
             data-component="DataItemTitle"
             className={cn(
-                "select-none pr-4 font-medium text-foreground [grid-area:title] sm:pr-0",
+                "select-none pr-4 text-muted-foreground [grid-area:title] sm:pr-0",
                 className,
             )}
             {...props}

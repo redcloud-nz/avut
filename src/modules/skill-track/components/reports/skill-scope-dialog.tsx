@@ -99,7 +99,7 @@ function SkillScope_Picker({
         }),
     );
 
-    // Package -> group -> skill, flattened to a single "Package · Group" heading per section.
+    // Package -> group -> skill, flattened to a single "Package › Group" heading per section.
     const groupSections = R.pipe(
         skillPackages,
         R.sortBy((skillPackage) => skillPackage.name),
