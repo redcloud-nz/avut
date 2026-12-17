@@ -15,6 +15,7 @@ import { Suspense, type ReactNode } from "react";
 import { SiGithub } from "@icons-pack/react-simple-icons";
 
 import { ModeToggle } from "@/components/nav/mode-toggle";
+import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
 import { Button } from "@/components/ui/button";
 import { ExternalLink } from "@/components/ui/link";
 import { docsHref } from "@/lib/docs-sections";
@@ -24,19 +25,13 @@ import { hasActiveSession } from "@/server/session";
 
 function SignedOutCta() {
     return (
-        <>
-            <Button asChild variant="outline" size="sm">
-                <Link href="/auth/sign-in">Sign In</Link>
-            </Button>
-            <Button asChild size="sm">
-                <Link href="/auth/sign-up">Sign Up</Link>
-            </Button>
-        </>
+        <Button asChild variant="outline" size="sm">
+            <Link href="/auth/sign-in">Sign In</Link>
+        </Button>
     );
 }
 
-async function HeaderCta() {
-    if (!(await hasActiveSession())) return <SignedOutCta />;
+function SignedInCta() {
     return (
         <Button asChild size="sm">
             <Link href="/user">Open AVUT</Link>
@@ -44,11 +39,14 @@ async function HeaderCta() {
     );
 }
 
+async function HeaderCta() {
+    return (await hasActiveSession()) ? <SignedInCta /> : <SignedOutCta />;
+}
+
 export function PublicHeader({
     showCta = true,
     menu,
     search,
-    wide = false,
 }: {
     /** Off on `/auth/*` — showing sign-in/sign-up CTAs while already on that flow is redundant. */
     showCta?: boolean;
@@ -56,17 +54,14 @@ export function PublicHeader({
     menu?: ReactNode;
     /** Rendered first in the right-hand nav — the docs search. */
     search?: ReactNode;
-    /** Widens the container to `max-w-7xl` so the header's edges line up with the docs columns, and tightens it below `sm`. */
-    wide?: boolean;
 }) {
     return (
         <header className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur">
             <div
+                // Tight gaps below `sm` leave room for the docs' `menu` button at 360px.
                 className={cn(
-                    "mx-auto flex items-center justify-between py-3.5 md:px-10",
-                    // Below `sm`, `wide` (the docs) tightens the padding and gaps to make room for
-                    // the `menu` button at 360px. The docs body matches this padding.
-                    wide ? "max-w-7xl gap-3 px-4 sm:gap-6 sm:px-6" : "max-w-[1120px] gap-6 px-6",
+                    PUBLIC_CONTAINER,
+                    "flex items-center justify-between gap-3 py-3.5 sm:gap-6",
                 )}
             >
                 <div className="flex items-center gap-2">
@@ -82,17 +77,16 @@ export function PublicHeader({
                         />
                     </Link>
                 </div>
-                <nav
-                    className={cn(
-                        "flex items-center text-sm text-muted-foreground",
-                        wide ? "gap-2 sm:gap-4" : "gap-4",
-                    )}
-                >
+                <nav className="flex items-center gap-2 text-sm text-muted-foreground sm:gap-4">
                     {search}
-                    <Link href="/tools" className="hidden hover:text-foreground sm:inline">
-                        Tools
+                    <Link href="/features" className="hover:text-foreground">
+                        Features
                     </Link>
-                    <Link href={docsHref("")} className="hidden hover:text-foreground sm:inline">
+                    {/* On a phone in the docs, the `menu` button is the way round them. */}
+                    <Link
+                        href={docsHref("")}
+                        className={cn("hover:text-foreground", menu && "hidden sm:inline")}
+                    >
                         Docs
                     </Link>
                     <ExternalLink
@@ -103,12 +97,27 @@ export function PublicHeader({
                     >
                         <SiGithub className="size-4" />
                     </ExternalLink>
-                    <ModeToggle />
+                    {/* Below `sm` the toggle lives in the footer, to leave room for the links. */}
+                    <div className="hidden sm:contents">
+                        <ModeToggle />
+                    </div>
                     {showCta && (
-                        <div className="flex items-center gap-1.5">
-                            <Suspense fallback={<SignedOutCta />}>
-                                <HeaderCta />
-                            </Suspense>
+                        // Invisible copies of both buttons size the slot to the wider one while the
+                        // session check runs, and the real button lands in the same grid cell.
+                        // A signed-in visitor sees no flash of Sign In, and nothing to the left
+                        // moves either way.
+                        <div className="grid justify-items-end *:col-start-1 *:row-start-1">
+                            <div className="invisible flex items-center" aria-hidden>
+                                <SignedOutCta />
+                            </div>
+                            <div className="invisible flex items-center" aria-hidden>
+                                <SignedInCta />
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <Suspense fallback={null}>
+                                    <HeaderCta />
+                                </Suspense>
+                            </div>
                         </div>
                     )}
                 </nav>

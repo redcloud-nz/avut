@@ -333,7 +333,7 @@ export function I3Audit_Form({
         <form onSubmit={handleSubmit} className="flex flex-col gap-12" noValidate>
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-xl">
+                    <CardTitle className="font-display text-xl">
                         {voice === "officer"
                             ? "Issued Equipment Audit"
                             : "Issued Equipment Self-Audit"}
@@ -550,7 +550,7 @@ function I3Audit_Section({
                     {number}
                 </span>
                 <div>
-                    <h2 className="text-lg font-semibold">
+                    <h2 className="font-display text-lg font-semibold">
                         <span className="sr-only">{number}. </span>
                         {title}
                     </h2>

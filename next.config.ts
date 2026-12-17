@@ -117,6 +117,8 @@ const nextConfig: NextConfig = {
                 destination: "/orgs/:slug/admin/organization-settings",
                 permanent: true,
             },
+            // The public Tools page was renamed Features.
+            { source: "/tools", destination: "/features", permanent: true },
             // Invitations became a tab on Users (#637).
             {
                 source: "/orgs/:slug/admin/invitations",

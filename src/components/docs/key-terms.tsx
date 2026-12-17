@@ -22,9 +22,7 @@ export function KeyTerms({ slugs, className }: { slugs: string[]; className?: st
 
     return (
         <div className={cn("bg-card my-6 rounded-lg border p-4 text-sm", className)}>
-            <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
-                Key terms
-            </p>
+            <p className="mb-2 font-display text-base font-semibold">Key terms</p>
             <dl className="flex flex-col gap-2">
                 {entries.map((entry) => (
                     <div key={entry.slug}>

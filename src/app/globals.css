@@ -353,6 +353,15 @@
 
   --font-heading: var(--font-sans);
 
+  /* Public pages' headings (marketing, docs, auth): Saira Semi Condensed, a technical face. Loaded by the public layouts only, so elsewhere (the in-app help sheet renders the docs' headings) it falls back to the sans. */
+  --font-display: var(--font-saira-semi-condensed, var(--font-sans));
+
+  /* The home page's matrix: each cell is "recorded" in turn on load. */
+  --animate-cell-in: cell-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-row-in: row-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* The home hero's active-tab underline, filling while the showcase rotates; matches ADVANCE_MS in hero-showcase.tsx. */
+  --animate-tab-progress: tab-progress 6000ms linear both;
+
   /* Radii are Tailwind's default scale (sm 4 · md 6 · lg 8 · xl 12 · 2xl 16px), so they stay whole
      pixels. Where one rounded element sits tightly inside another, make it concentric: inner radius =
      outer radius − gap (a menu at rounded-lg with p-1 has rounded-sm items). */
@@ -368,8 +377,8 @@
   html {
     @apply font-sans;
   }
-  /* The docs site scrolls the window, not a `Std.ScrollContainer`, so the viewport scrollbar gets the same styling. */
-  html:has([data-slot="docs-shell"]) {
+  /* The public pages (docs included) scroll the window, not a `Std.ScrollContainer`, so the viewport scrollbar gets the same styling. */
+  html:has([data-slot="docs-shell"], [data-slot="public-shell"]) {
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
 }
@@ -450,6 +459,26 @@
 ::view-transition-new(.tab-underline) {
   height: 100%;
 }
+@keyframes cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes tab-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 @keyframes vt-fade {
   from {
     opacity: 0;

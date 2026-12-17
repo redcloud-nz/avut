@@ -9,12 +9,20 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { ModeToggle } from "@/components/nav/mode-toggle";
+import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
 import { CopyrightString } from "@/components/ui/copyright";
+import { cn } from "@/lib/utils";
 
 export function PublicFooter() {
     return (
         <footer className="border-t border-border">
-            <div className="mx-auto flex max-w-[1120px] flex-col items-center gap-2 px-6 py-4 text-[13px] text-muted-foreground sm:flex-row sm:justify-between md:px-10">
+            <div
+                className={cn(
+                    PUBLIC_CONTAINER,
+                    "flex flex-col items-center gap-2 py-4 text-[13px] text-muted-foreground sm:flex-row sm:justify-between",
+                )}
+            >
                 <Image
                     src="/avut-logo.svg"
                     alt="A.V.U.T."
@@ -30,6 +38,10 @@ export function PublicFooter() {
                         Terms of Service
                     </Link>
                     <CopyrightString />
+                    {/* The header drops its theme toggle below `sm`; it's here instead. */}
+                    <span className="sm:hidden">
+                        <ModeToggle />
+                    </span>
                 </div>
             </div>
         </footer>

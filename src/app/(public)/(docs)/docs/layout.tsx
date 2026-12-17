@@ -16,8 +16,11 @@ import { DocsMobileNav } from "@/components/docs/docs-mobile-nav";
 import { DocsNav_Skeleton } from "@/components/docs/docs-nav-skeleton";
 import { DocsSearch } from "@/components/docs/docs-search";
 import { DocsSidebar } from "@/components/docs/docs-sidebar";
+import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
+import { publicFonts } from "@/components/nav/public-fonts";
 import { PublicFooter } from "@/components/nav/public-footer";
 import { PublicHeader } from "@/components/nav/public-header";
+import { cn } from "@/lib/utils";
 import { getVisibleDocsNav } from "@/server/docs";
 
 // Not `async`. `getVisibleDocsNav()` resolves module flags, which read headers, so awaiting it
@@ -28,10 +31,12 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
     return (
         <div
             data-slot="docs-shell"
-            className="flex min-h-svh w-full flex-col bg-background text-foreground"
+            className={cn(
+                "flex min-h-svh w-full flex-col bg-background text-foreground",
+                publicFonts,
+            )}
         >
             <PublicHeader
-                wide
                 menu={
                     <DocsMobileNav>
                         <Suspense fallback={<DocsNav_Skeleton />}>
@@ -45,7 +50,7 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
                     </div>
                 }
             />
-            <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 sm:px-6 md:px-10">
+            <div className={cn(PUBLIC_CONTAINER, "flex flex-1 flex-col")}>
                 <div className="flex flex-1 gap-10">
                     <aside className="hidden w-56 shrink-0 md:block">
                         {/* 61px is the sticky header's height (see `docs-contents.tsx`). The padding

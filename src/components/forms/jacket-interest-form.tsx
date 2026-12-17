@@ -126,7 +126,7 @@ export function JacketInterest_Form() {
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-xl">Thanks, {sent.name}!</CardTitle>
+                        <CardTitle className="font-display text-xl">Thanks, {sent.name}!</CardTitle>
                         <CardDescription>We&apos;ve got your answer.</CardDescription>
                     </CardHeader>
                     <CardContent className="flex flex-col gap-4">
@@ -225,7 +225,7 @@ export function JacketInterest_Form() {
                     </ToggleGroup>
                 </div>
                 <CardHeader>
-                    <CardTitle className="text-2xl">{jacket.name}</CardTitle>
+                    <CardTitle className="font-display text-2xl">{jacket.name}</CardTitle>
                     <CardDescription>
                         {jacket.maker} {jacket.model}
                     </CardDescription>
@@ -248,7 +248,7 @@ export function JacketInterest_Form() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Sizes</CardTitle>
+                    <CardTitle className="font-display text-lg">Sizes</CardTitle>
                     <CardDescription>
                         Measure a jacket that fits you well, flat across the chest, and compare with
                         the half-chest.

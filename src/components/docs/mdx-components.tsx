@@ -74,13 +74,22 @@ function DocLink({ href = "", ...props }: ComponentProps<"a">) {
 
 export const docsMdxComponents = {
     h1: (p: ComponentProps<"h1">) => (
-        <h1 {...p} className="mt-2 mb-4 scroll-mt-20 text-3xl font-bold tracking-tight" />
+        <h1
+            {...p}
+            className="mt-2 mb-4 scroll-mt-20 font-display text-4xl leading-[1.05] font-semibold tracking-tight text-balance md:text-5xl"
+        />
     ),
     h2: (p: ComponentProps<"h2">) => (
-        <h2 {...p} className="mt-10 mb-3 scroll-mt-20 border-b pb-1 text-2xl font-semibold" />
+        <h2
+            {...p}
+            className="mt-10 mb-3 scroll-mt-20 border-b pb-1 font-display text-3xl font-semibold tracking-tight"
+        />
     ),
     h3: (p: ComponentProps<"h3">) => (
-        <h3 {...p} className="mt-6 mb-2 scroll-mt-20 text-xl font-semibold" />
+        <h3
+            {...p}
+            className="mt-6 mb-2 scroll-mt-20 font-display text-2xl font-semibold tracking-tight"
+        />
     ),
     p: (p: ComponentProps<"p">) => <p {...p} className="my-4 leading-7" />,
     ul: (p: ComponentProps<"ul">) => <ul {...p} className="my-4 ml-6 list-disc space-y-2" />,

@@ -13,7 +13,7 @@ UI code private to one module lives in `src/modules/<module-id>/`: components in
 - UI that more than one module uses lives in `src/components/` (the shared layer), never in either module. So do areas that aren't modules (`auth`, `invitations`, `docs`, `marketing`, the org dashboard).
 - `src/components/teams/` holds the team record cards and dialogs that `org-admin` and `team-admin` share. It is distinct from `src/components/team/`, the team scope root's own UI.
 - Schemas stay in `src/lib/schemas/`: they're per domain, not per module.
-- A module never imports another module (lint). Outside `src/app`, which may import any module, only the sidebar-menu registry (`nav/{org,team,scope}-sidebar-modules.tsx`) and the docs demos (`docs/demo-*.tsx`) may import from `src/modules/`.
+- A module never imports another module (lint). Outside `src/app`, which may import any module, only the sidebar-menu registry (`nav/{org,team,scope}-sidebar-modules.tsx`) and the demos (`docs/demo-*.tsx`, `marketing/demo-*.tsx`) may import from `src/modules/`.
 - No barrel `index.ts` files: import each file directly.
 
 `src/generated/` (the Prisma client and `dmmf.ts`) is generated and gitignored — never edit it manually. `npm install` regenerates it; after switching to a branch that changes `prisma/schema.prisma`, run `npx prisma generate` yourself or the client and mock metadata will be stale.

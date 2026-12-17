@@ -7,24 +7,29 @@
 
 import Link from "next/link";
 
-import { Argus } from "@/components/blocks/argus";
+import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Privacy Policy" };
 
 export default function PrivacyPolicy_Page() {
     return (
-        <Argus.Root fullHeight={false}>
-            <Argus.Column width="md" className="max-w-3xl">
-                <main className="mt-8">
-                    <h1 className="text-3xl md:text-4xl font-bold mb-6">Privacy Policy</h1>
-                    <p className="text-lg mb-4">Last updated: 27 September 2026</p>
+        <div className={cn(PUBLIC_CONTAINER, "py-14 md:py-20")}>
+            <article className="max-w-3xl leading-relaxed">
+                <main>
+                    <h1 className="mb-6 font-display text-5xl leading-[0.95] font-semibold tracking-tight md:text-[4.25rem]">
+                        Privacy Policy
+                    </h1>
+                    <p className="mb-8 text-muted-foreground">Last updated: 27 September 2026</p>
                     <p className="mb-4">
                         This policy explains how personal information is handled in AVUT. It is
                         written to meet the information privacy principles (IPPs) in the{" "}
                         <span className="italic">Privacy Act 2020</span>.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">1. Who we are</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        1. Who we are
+                    </h2>
                     <p className="mb-4">
                         AVUT is operated by Alex Westphal, Christchurch, New Zealand. For anything
                         in this policy, including access and correction requests and privacy
@@ -39,7 +44,7 @@ export default function PrivacyPolicy_Page() {
                         of the <span className="italic">Privacy Act 2020</span>.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         2. Two different roles — please read this first
                     </h2>
                     <p className="mb-4">
@@ -69,7 +74,7 @@ export default function PrivacyPolicy_Page() {
                         own initiative.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         3. What information we collect
                     </h2>
                     <p className="mb-4">
@@ -108,7 +113,7 @@ export default function PrivacyPolicy_Page() {
                         can see the history of their own data.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         4. How we use your information
                     </h2>
                     <p className="mb-4">
@@ -118,7 +123,9 @@ export default function PrivacyPolicy_Page() {
                         we do not use it for advertising or profiling.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">5. Who we share it with</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        5. Who we share it with
+                    </h2>
                     <p className="mb-4">
                         We use the following providers to run the service. Each holds or processes
                         information on our behalf, under section 11 of the{" "}
@@ -154,7 +161,9 @@ export default function PrivacyPolicy_Page() {
                         health.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">6. Where your data is held</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        6. Where your data is held
+                    </h2>
                     <p className="mb-4">
                         AVUT&rsquo;s application and database run on Amazon Web Services
                         infrastructure in the Sydney region (ap-southeast-2), in Australia. Service
@@ -175,7 +184,9 @@ export default function PrivacyPolicy_Page() {
                         satisfied ourselves those safeguards are appropriate.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">7. How we protect it</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        7. How we protect it
+                    </h2>
                     <p className="mb-4">
                         Access to organisation data requires an authenticated account with a role
                         granting the relevant permission, enforced on the server rather than only in
@@ -190,7 +201,7 @@ export default function PrivacyPolicy_Page() {
                         that when deciding what to put in it.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         8. Administrator access to your data
                     </h2>
                     <p className="mb-4">
@@ -202,7 +213,7 @@ export default function PrivacyPolicy_Page() {
                         service.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
                         9. Health and other sensitive information
                     </h2>
                     <p className="mb-4">
@@ -222,7 +233,9 @@ export default function PrivacyPolicy_Page() {
                         and we will work with the organisation to remove it.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">10. How long we keep it</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        10. How long we keep it
+                    </h2>
                     <p className="mb-4">
                         We do not keep personal information for longer than is required for the
                         purposes for which it may lawfully be used.
@@ -261,7 +274,9 @@ export default function PrivacyPolicy_Page() {
                         <span className="italic">by</span> it, are deleted along with the account.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">11. Your rights</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        11. Your rights
+                    </h2>
                     <p className="mb-4">
                         Under IPP 6 and IPP 7 of the{" "}
                         <span className="italic">Privacy Act 2020</span> you have the right to ask
@@ -287,7 +302,9 @@ export default function PrivacyPolicy_Page() {
                         organisation records is a matter for the organisation that entered them.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">12. Privacy breaches</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        12. Privacy breaches
+                    </h2>
                     <p className="mb-4">
                         If a privacy breach occurs that it is reasonable to believe has caused, or
                         is likely to cause, serious harm, we will notify the Office of the Privacy
@@ -298,7 +315,9 @@ export default function PrivacyPolicy_Page() {
                         obligations.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">13. Cookies</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        13. Cookies
+                    </h2>
                     <p className="mb-4">
                         AVUT sets cookies that are strictly necessary to keep you signed in and to
                         remember interface preferences such as your theme. We do not use advertising
@@ -306,7 +325,9 @@ export default function PrivacyPolicy_Page() {
                         to any.
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">14. Complaints</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        14. Complaints
+                    </h2>
                     <p className="mb-4">
                         If you think we have mishandled your personal information, please contact us
                         first so we can try to put it right. If you are not satisfied, you may
@@ -322,7 +343,9 @@ export default function PrivacyPolicy_Page() {
                         .
                     </p>
 
-                    <h2 className="text-2xl font-semibold mt-6 mb-4">15. Changes to this policy</h2>
+                    <h2 className="mt-10 mb-4 font-display text-3xl font-semibold tracking-tight">
+                        15. Changes to this policy
+                    </h2>
                     <p className="mb-4">
                         We may update this policy. If a change materially affects how we handle your
                         personal information, we will tell account holders by email before it takes
@@ -340,7 +363,7 @@ export default function PrivacyPolicy_Page() {
                         .
                     </p>
                 </main>
-            </Argus.Column>
-        </Argus.Root>
+            </article>
+        </div>
     );
 }

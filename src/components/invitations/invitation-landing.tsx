@@ -166,7 +166,7 @@ function Message({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>{title}</CardTitle>
+                <CardTitle className="font-display text-2xl">{title}</CardTitle>
                 <CardDescription>{description}</CardDescription>
             </CardHeader>
             {footer && <CardFooter className="gap-2">{footer}</CardFooter>}
@@ -190,7 +190,7 @@ function Pending_Card({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Join {organization.name}</CardTitle>
+                <CardTitle className="font-display text-2xl">Join {organization.name}</CardTitle>
                 <CardDescription>
                     {inviterName} invited you to join <ObjectName>{organization.name}</ObjectName>{" "}
                     on AVUT.

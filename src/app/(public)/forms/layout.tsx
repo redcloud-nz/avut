@@ -11,13 +11,22 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 
 import { ModeToggle } from "@/components/nav/mode-toggle";
+import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
+import { publicFonts } from "@/components/nav/public-fonts";
 import { PublicFooter } from "@/components/nav/public-footer";
+import { cn } from "@/lib/utils";
 
 export default function FormsPublicLayout({ children }: { children: ReactNode }) {
     return (
-        <div className="flex min-h-svh w-full flex-col bg-background text-foreground">
+        <div
+            data-slot="public-shell"
+            className={cn(
+                "flex min-h-svh w-full flex-col bg-background text-foreground",
+                publicFonts,
+            )}
+        >
             <header className="border-b border-border">
-                <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-1.5">
+                <div className={cn(PUBLIC_CONTAINER, "flex items-center justify-between py-1.5")}>
                     <Image
                         src="/avut-logo.svg"
                         alt="A.V.U.T."
