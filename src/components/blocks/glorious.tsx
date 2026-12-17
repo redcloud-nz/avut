@@ -70,7 +70,10 @@ function GloriousTitle({ children, className, ...props }: ComponentProps<"h1">) 
     return (
         <h1
             data-component="GloriousTitle"
-            className={cn("col-start-1 text-lg font-semibold", className)}
+            className={cn(
+                "col-start-1 font-heading text-2xl font-semibold tracking-tight",
+                className,
+            )}
             {...props}
         >
             {children}

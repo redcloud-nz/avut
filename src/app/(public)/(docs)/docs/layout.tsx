@@ -17,7 +17,6 @@ import { DocsNav_Skeleton } from "@/components/docs/docs-nav-skeleton";
 import { DocsSearch } from "@/components/docs/docs-search";
 import { DocsSidebar } from "@/components/docs/docs-sidebar";
 import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
-import { publicFonts } from "@/components/nav/public-fonts";
 import { PublicFooter } from "@/components/nav/public-footer";
 import { PublicHeader } from "@/components/nav/public-header";
 import { cn } from "@/lib/utils";
@@ -31,10 +30,7 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
     return (
         <div
             data-slot="docs-shell"
-            className={cn(
-                "flex min-h-svh w-full flex-col bg-background text-foreground",
-                publicFonts,
-            )}
+            className="flex min-h-svh w-full flex-col bg-background text-foreground"
         >
             <PublicHeader
                 menu={

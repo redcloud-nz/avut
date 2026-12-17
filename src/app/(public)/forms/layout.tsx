@@ -12,7 +12,6 @@ import type { ReactNode } from "react";
 
 import { ModeToggle } from "@/components/nav/mode-toggle";
 import { PUBLIC_CONTAINER } from "@/components/nav/public-container";
-import { publicFonts } from "@/components/nav/public-fonts";
 import { PublicFooter } from "@/components/nav/public-footer";
 import { cn } from "@/lib/utils";
 
@@ -20,10 +19,7 @@ export default function FormsPublicLayout({ children }: { children: ReactNode })
     return (
         <div
             data-slot="public-shell"
-            className={cn(
-                "flex min-h-svh w-full flex-col bg-background text-foreground",
-                publicFonts,
-            )}
+            className="flex min-h-svh w-full flex-col bg-background text-foreground"
         >
             <header className="border-b border-border">
                 <div className={cn(PUBLIC_CONTAINER, "flex items-center justify-between py-1.5")}>

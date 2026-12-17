@@ -109,7 +109,7 @@ function SaratogaTitle({
         <h1
             data-component="SaratogaTitle"
             className={cn(
-                "scroll-m-20 text-xl font-semibold tracking-tight overflow-hidden text-ellipsis whitespace-nowrap",
+                "scroll-m-20 font-heading text-3xl font-semibold tracking-tight overflow-hidden text-ellipsis whitespace-nowrap",
                 className,
             )}
             {...props}

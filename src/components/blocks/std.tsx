@@ -85,7 +85,9 @@ function IndexPage({
             {/* Index pages are low-traffic, so they show the glyph background. */}
             <GlyphPage />
             {/* Sized to its content so the glyph halo hugs the title. */}
-            <div className="glyph-halo mx-auto my-4 w-fit font-semibold">{title}</div>
+            <div className="glyph-halo mx-auto my-4 w-fit font-heading text-xl font-semibold">
+                {title}
+            </div>
             {children}
         </div>
     );

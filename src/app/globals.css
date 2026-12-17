@@ -346,15 +346,15 @@
   --color-table-head-foreground: var(--table-head-foreground);
   --color-table-group: var(--table-group);
 
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
 
   --font-pixelated: var(--font-jersey-10);
 
-  --font-heading: var(--font-sans);
-
-  /* Public pages' headings (marketing, docs, auth): Saira Semi Condensed, a technical face. Loaded by the public layouts only, so elsewhere (the in-app help sheet renders the docs' headings) it falls back to the sans. */
-  --font-display: var(--font-saira-semi-condensed, var(--font-sans));
+  /* Headings: Saira Semi Condensed, a technical face. `font-display` is the public pages' big
+     type, `font-heading` the UI's titles (cards, dialogs, sheets). */
+  --font-display: var(--font-saira-semi-condensed);
+  --font-heading: var(--font-saira-semi-condensed);
 
   /* The home page's matrix: each cell is "recorded" in turn on load. */
   --animate-cell-in: cell-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;

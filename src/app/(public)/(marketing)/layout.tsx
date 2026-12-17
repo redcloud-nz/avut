@@ -10,19 +10,14 @@
 
 import type { ReactNode } from "react";
 
-import { publicFonts } from "@/components/nav/public-fonts";
 import { PublicFooter } from "@/components/nav/public-footer";
 import { PublicHeader } from "@/components/nav/public-header";
-import { cn } from "@/lib/utils";
 
 export default function MarketingLayout({ children }: { children: ReactNode }) {
     return (
         <div
             data-slot="public-shell"
-            className={cn(
-                "flex min-h-svh w-full flex-col bg-background text-foreground",
-                publicFonts,
-            )}
+            className="flex min-h-svh w-full flex-col bg-background text-foreground"
         >
             <PublicHeader />
             {children}
