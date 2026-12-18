@@ -177,6 +177,8 @@ export const teamsEffects = createEffects<"teams">()({
         invalidate(
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
         ),
+        // Membership rows carry their team's name (a person's Team Memberships card).
+        teamMemberships(vars),
         // Skill check sessions show their team's name.
         invalidate(
             trpc.skillCheckSessions.listSessions.queryFilter({
