@@ -15,6 +15,10 @@ import { cn } from "@/lib/utils";
  * Artie on the desk beside a standard page's sheet, pointing at it. Shown when the desk
  * has at least 10rem spare, sized to it up to 16rem. Placed like the docked help card (which
  * covers him): past the sidebar, or the gap left when it's hidden, then the sheet.
+ *
+ * The breakpoints hide him below 10rem of spare desk: 1498px is `--sidebar-width` (16rem) +
+ * `--sheet-width` (1058px, `globals.css`) + 1.5rem of gaps + 10rem; 1250px is the same with the
+ * sidebar hidden (0.5rem in its place). Update them with either width.
  */
 export function DeskMascot() {
     const { state } = useSidebar();

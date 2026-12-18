@@ -503,13 +503,9 @@ export function I3Audit_Form({
                 </Card>
             </I3Audit_Section>
 
-            <div
-                className={cn(
-                    "sticky bottom-0 -mx-4 flex items-center justify-between gap-4 border-t bg-background/95 px-4 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur",
-                    // In the app it sticks inside `Std.Page`'s own bottom padding.
-                    voice === "officer" && "-bottom-4",
-                )}
-            >
+            {/* Sticks to the bottom of the scroller: the page column in the app, the window on the
+                public form. Neither has bottom padding to pin inside. */}
+            <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-4 border-t bg-background/95 px-4 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur">
                 <span className="text-xs text-muted-foreground">
                     {answeredCount} of {rows.length}
                     {/* Dropped on narrow phones (320 px), where the bar would crowd. */}

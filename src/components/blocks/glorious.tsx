@@ -51,7 +51,8 @@ function GloriousPreview({
     const [view, setView] = useQueryState("view", parseAsStringLiteral(["full"] as const));
     const open = view === "full";
 
-    // Measured before paint, so a matrix that fits never flashes the preview. Measured against the
+    // Measured before paint, so on a client navigation a matrix that fits never flashes the
+    // preview (a server render shows it until hydration). Measured against the
     // box's container, since the box itself shrinks to the table when it fits. While the dialog is
     // open the box is empty, so keep the last answer.
     const boxRef = useRef<HTMLDivElement>(null);
@@ -123,7 +124,18 @@ function GloriousPreview({
                     if (!next) setView(null, { history: "replace" });
                 }}
             >
-                <DialogContent className="sm:h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-none">
+                <DialogContent
+                    className="sm:h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-none"
+                    // A cell's popover renders outside the dialog's React tree (the report's
+                    // popover provider), so a click in it would count as outside and close this.
+                    onPointerDownOutside={(event) => {
+                        if (
+                            event.target instanceof Element &&
+                            event.target.closest("[data-radix-popper-content-wrapper]")
+                        )
+                            event.preventDefault();
+                    }}
+                >
                     <DialogHeader>
                         <DialogTitle>{title}</DialogTitle>
                         {description && <DialogDescription>{description}</DialogDescription>}

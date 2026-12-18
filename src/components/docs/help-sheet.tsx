@@ -8,7 +8,14 @@
 import { ArrowUpRightIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ComponentProps,
+    type ReactNode,
+} from "react";
 
 import { MDXContent } from "@content-collections/mdx/react";
 import { useQuery } from "@tanstack/react-query";
@@ -102,6 +109,9 @@ export function HelpSheet() {
             <ArrowUpRightIcon className="size-3.5" />
         </Link>
     ) : null;
+
+    // Not yet measured for this opening: render neither form (see `useDocked`).
+    if (open && docked === null) return null;
 
     // Beside a standard page with room on the desk to its right, help is a card there rather than
     // an overlay. It isn't modal: the page stays live beside it.
@@ -205,9 +215,18 @@ function HelpCard({
  */
 function useDocked(open: boolean) {
     const { state: sidebarState, isMobile } = useSidebar();
-    const [docked, setDocked] = useState(false);
+    // Unknown (null) until measured for this opening, so neither form renders first and hands
+    // over to the other: the card would record the overlay, not the Help button, as what to give
+    // focus back to. Measured before paint, so nothing waits visibly.
+    const [docked, setDocked] = useState<boolean | null>(null);
+    // Forget the last answer on closing, so the next opening measures afresh.
+    const [wasOpen, setWasOpen] = useState(open);
+    if (open !== wasOpen) {
+        setWasOpen(open);
+        if (!open) setDocked(null);
+    }
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!open) return;
         const update = () => {
             const sheet = document.querySelector<HTMLElement>('[data-slot="page-sheet"]');

@@ -13,6 +13,7 @@ import { ComponentProps, ReactNode, Suspense } from "react";
 
 import { DeskMascot } from "@/components/desk-mascot";
 import { GlyphPage } from "@/components/glyph-page";
+import { PageScrollReset } from "@/components/nav/page-scroll-reset";
 import { PageBackground, pageBackgroundAttributes } from "@/components/page-background";
 import { PageLoadingSpinner, RainbowSpinner } from "@/components/ui/loading";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,10 @@ function SidebarInset({ children, navbar }: { children: ReactNode; navbar?: Reac
             )}
         >
             {navbar}
+            {/* `usePathname()` suspends while prerendering routes with unknown params. */}
+            <Suspense fallback={null}>
+                <PageScrollReset />
+            </Suspense>
             {/* The page is a sheet on the frame: the sidebar and navbar are one grey surface, and
                 the page sits in it with a rounded top-left corner, so tone separates them rather
                 than a line that has to meet up. `isolate` makes it the stacking context the page

@@ -58,9 +58,14 @@ export function PageLoadingSpinner({
     ...props
 }: ComponentProps<"div"> & { message?: string }) {
     return (
+        // A standard page while it loads, so the sheet keeps its width (and the navbar, the desk
+        // mascot and a docked help card stay put) instead of going full width for a moment. As
+        // tall as the sheet's room in the page column, less its top border (and, from `md`, its
+        // bottom margin and border), so the column doesn't scroll while it loads.
         <div
+            data-sheet="standard"
             className={cn(
-                "w-full h-[calc(100vh-var(--header-height))] flex items-center justify-center",
+                "w-full h-[calc(100svh-var(--impersonation-h)-var(--header-height)-1px)] md:h-[calc(100svh-var(--impersonation-h)-var(--header-height)-0.5rem-2px)] flex items-center justify-center",
                 className,
             )}
             {...props}
