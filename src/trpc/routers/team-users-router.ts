@@ -9,7 +9,6 @@ import { OrganizationRole } from "@/lib/schemas/organization-role";
 import { TeamId } from "@/lib/schemas/team";
 import { TeamUserData } from "@/lib/schemas/team-user";
 import { UserId } from "@/lib/schemas/user";
-import * as OrganizationMembers from "@/server/services/organization-members";
 import * as TeamUsers from "@/server/services/team-users";
 
 import { createTrpcRouter, organizationProcedure } from "../init";
@@ -24,7 +23,7 @@ export const teamUsersRouter = createTrpcRouter({
      * Grant a member access to one of the organization's teams, and optionally set their
      * organization roles. `roles` is checked against the membership before anything is written,
      * so a refused role set grants nothing; the roles are only written (and logged) when they
-     * differ from the member's current ones. A failure after the grant leaves the grant in place.
+     * differ from the member's current ones, in the same transaction as the grant.
      * @throws TRPCError(NOT_FOUND) if the team isn't in the organization, or the user isn't an
      * (undeleted) member of it.
      * @throws TRPCError(CONFLICT) if the team isn't Active, or the user already has access.
@@ -40,11 +39,7 @@ export const teamUsersRouter = createTrpcRouter({
         )
         .output(z.void())
         .mutation(async ({ ctx, input: { teamId, userId, roles } }) => {
-            const roleCheck = roles && (await OrganizationMembers.checkRoles(ctx, userId, roles));
-            await TeamUsers.grant(ctx, teamId, userId);
-            if (roles && roleCheck?.changed) {
-                await OrganizationMembers.setRoles(ctx, userId, roles);
-            }
+            await TeamUsers.grant(ctx, teamId, userId, roles);
         }),
 
     /**
