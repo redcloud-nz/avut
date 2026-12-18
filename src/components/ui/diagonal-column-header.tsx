@@ -49,6 +49,14 @@ export interface DiagonalColumnHeaderProps {
  *
  * See the `table-header` scratch page history for the geometry worked out interactively.
  */
+/**
+ * How far the last column's label leans out past the table's right edge: a rotated label
+ * takes no room in the layout, so whatever holds the table must leave this much space.
+ */
+export function diagonalHeaderOverhang(headerHeight: number, angleDeg = 60) {
+    return headerHeight / Math.tan((angleDeg * Math.PI) / 180);
+}
+
 export function DiagonalColumnHeader({
     label,
     headerHeight,

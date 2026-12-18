@@ -131,6 +131,23 @@ function SaratogaTitle({
     );
 }
 
+/**
+ * A line of context under the title (a report's scope and counts). Put it with the title in a
+ * `min-w-0` wrapper, so it stacks under it beside `Saratoga.Actions`. A `<div>`, not a `<p>`:
+ * callers pass block children.
+ */
+function SaratogaSubtitle({ children, className, ...props }: ComponentProps<"div">) {
+    return (
+        <div
+            data-component="SaratogaSubtitle"
+            className={cn("text-sm text-muted-foreground", className)}
+            {...props}
+        >
+            {children}
+        </div>
+    );
+}
+
 function SaratogaActions({ children, className, ...props }: ComponentProps<"div">) {
     return (
         <div
@@ -197,6 +214,7 @@ export const Saratoga = {
     Breadcrumbs: SaratogaBreadcrumbs,
     Header: SaratogaHeader,
     Title: SaratogaTitle,
+    Subtitle: SaratogaSubtitle,
     Actions: SaratogaActions,
     Columns: SaratogaColumns,
     Column: SaratogaColumn,

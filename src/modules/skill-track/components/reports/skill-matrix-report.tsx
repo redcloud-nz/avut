@@ -5,20 +5,29 @@
 
 "use client";
 
-import { useQueryState } from "nuqs";
+import { Maximize2Icon } from "lucide-react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState, type CSSProperties } from "react";
 import * as R from "remeda";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Glorious } from "@/components/blocks/glorious";
-import type { SaratogaBreadcrumb } from "@/components/blocks/saratoga";
+import { Saratoga, type SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { DropdownMenuTriggerIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
     DiagonalColumnHeader,
+    diagonalHeaderOverhang,
     DiagonalLeadColumnHeader,
 } from "@/components/ui/diagonal-column-header";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -47,7 +56,10 @@ import { SkillTrack_ScopeDialogMenuItem } from "@/modules/skill-track/components
 import { useSyntheticCompetencies } from "@/modules/skill-track/components/reports/synthetic-competency-data";
 import { SkillTrack_TeamScopeDialog } from "@/modules/skill-track/components/reports/team-scope-dialog";
 import { skillSectionLabel } from "@/modules/skill-track/lib/skill-sections";
-import { trpc } from "@/trpc/client";
+import { trpc, type RouterOutput } from "@/trpc/client";
+
+type CompetencyMatrix = RouterOutput["skillChecks"]["getCompetencyMatrix"];
+type Competency = CompetencyMatrix["competencies"][number];
 
 // Opaque so cells scrolled beneath it stay hidden; the row hover is layered over the card
 // colour as a gradient, since a translucent background would let them show through.
@@ -128,20 +140,20 @@ function OrgSkillMatrixReport({
     // shell with the scope dialog forced open.
     if (team === null || (team !== "all" && !TeamId.schema.safeParse(team).success)) {
         return (
-            <Glorious.Root className="mx-auto w-full max-w-4xl">
-                <Glorious.Header>
-                    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
-                    <Glorious.Title>Personnel × Skill Matrix Report</Glorious.Title>
-                    <Glorious.Actions>
+            <Saratoga.Root>
+                {breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}
+                <Saratoga.Header>
+                    <Saratoga.Title>Personnel × Skill Matrix Report</Saratoga.Title>
+                    <Saratoga.Actions>
                         <SkillTrack_TeamScopeDialog forceOpen label="Select a scope" />
-                    </Glorious.Actions>
-                </Glorious.Header>
+                    </Saratoga.Actions>
+                </Saratoga.Header>
                 <Empty>
                     <EmptyDescription>
                         Select a team, or the whole organisation, to view the matrix.
                     </EmptyDescription>
                 </Empty>
-            </Glorious.Root>
+            </Saratoga.Root>
         );
     }
 
@@ -272,23 +284,40 @@ function SkillMatrixReportView({
 
     const isEmpty = people.length === 0 || skills.length === 0;
 
+    // EXPLORE(shell-design): the page shows a preview of the matrix on a standard sheet;
+    // `?view=full` opens it full screen, where it scrolls both ways.
+    const [view, setView] = useQueryState("view", parseAsStringLiteral(["full"] as const));
+
+    const table = (
+        <SkillMatrixTable
+            people={people}
+            groupSections={groupSections}
+            competencyByKey={competencyByKey}
+            showSkillDescription={showSkillDescription}
+        />
+    );
+
     return (
         <ReportCellPopoversProvider isSynthetic={isSynthetic}>
-            <Glorious.Root scroll="page">
-                <Glorious.Header>
-                    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
-                    <Glorious.Title>Personnel × Skill Matrix Report</Glorious.Title>
-                    <Glorious.Subtitle>
-                        <div>
-                            {scopeLabel} ({people.length}{" "}
-                            {people.length === 1 ? "person" : "people"})
-                            <span className="hidden sm:inline">{" · "}</span>
-                            <br className="inline sm:hidden" />
-                            {skills.length} {skills.length === 1 ? "skill" : "skills"}
-                        </div>
-                        {showStatusCounts && <StatusLegend counts={cellCounts} className="mt-1" />}
-                    </Glorious.Subtitle>
-                    <Glorious.Actions>
+            <Saratoga.Root>
+                {breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}
+                <Saratoga.Header>
+                    <div className="min-w-0">
+                        <Saratoga.Title>Personnel × Skill Matrix Report</Saratoga.Title>
+                        <Saratoga.Subtitle>
+                            <div>
+                                {scopeLabel} ({people.length}{" "}
+                                {people.length === 1 ? "person" : "people"})
+                                <span className="hidden sm:inline">{" · "}</span>
+                                <br className="inline sm:hidden" />
+                                {skills.length} {skills.length === 1 ? "skill" : "skills"}
+                            </div>
+                            {showStatusCounts && (
+                                <StatusLegend counts={cellCounts} className="mt-1" />
+                            )}
+                        </Saratoga.Subtitle>
+                    </div>
+                    <Saratoga.Actions className="self-start">
                         {canChangeScope && <SkillTrack_TeamScopeDialog compact />}
                         {syntheticActions}
                         <DropdownMenu>
@@ -322,8 +351,8 @@ function SkillMatrixReportView({
                                 <DropdownMenuGroup>{syntheticMenuItem}</DropdownMenuGroup>
                             </DropdownMenuContent>
                         </DropdownMenu>
-                    </Glorious.Actions>
-                </Glorious.Header>
+                    </Saratoga.Actions>
+                </Saratoga.Header>
 
                 {isEmpty ? (
                     <Empty>
@@ -334,125 +363,189 @@ function SkillMatrixReportView({
                         </EmptyDescription>
                     </Empty>
                 ) : (
-                    <Glorious.ScrollFrame className="mr-4 w-max min-w-full overflow-visible">
-                        <style>{columnHoverCss(people.length)}</style>
-                        <Glorious.Table
-                            data-column-hover
-                            style={
-                                {
-                                    "--column-hover":
-                                        "color-mix(in oklab, var(--accent) 50%, transparent)",
-                                } as CSSProperties
-                            }
+                    <div className="relative h-125 overflow-hidden rounded-md border bg-card">
+                        {/* Inert: a preview, so its cells open nothing; the button over it opens
+                            the matrix full screen. */}
+                        <div inert className="w-max">
+                            {view === "full" ? null : table}
+                        </div>
+                        <div
+                            aria-hidden
+                            className="pointer-events-none absolute inset-y-0 right-0 w-32 bg-linear-to-l from-card to-transparent"
+                        />
+                        <div
+                            aria-hidden
+                            className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-card to-transparent"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setView("full", { history: "push" })}
+                            className="group absolute inset-0 flex cursor-zoom-in items-end justify-center pb-6 outline-none"
                         >
-                            <colgroup>
-                                <col style={{ width: SKILL_COL_WIDTH }} />
-                                {people.map((person) => (
-                                    <col key={person.id} style={{ width: PERSON_COL_WIDTH }} />
-                                ))}
-                            </colgroup>
-                            <Glorious.TableHeader>
-                                <th className={cn(stickyFirstCol, "top-0 z-30 p-0")}>
-                                    <DiagonalLeadColumnHeader
-                                        label="Skill"
-                                        headerHeight={PERSON_HEADER_HEIGHT}
-                                        columnWidth={SKILL_COL_WIDTH}
-                                    />
-                                </th>
-                                {people.map((person, i) => (
-                                    <th
-                                        key={person.id}
-                                        data-col={i}
-                                        className="sticky top-0 z-20 p-0 font-medium border-b"
-                                    >
-                                        <DiagonalColumnHeader
-                                            label={person.name}
-                                            headerHeight={PERSON_HEADER_HEIGHT}
-                                            columnWidth={PERSON_COL_WIDTH}
-                                        />
-                                    </th>
-                                ))}
-                            </Glorious.TableHeader>
-                            {groupSections.map((section) => (
-                                <Glorious.GroupSection
-                                    key={section.id}
-                                    label={section.label}
-                                    headerOffset={PERSON_HEADER_HEIGHT}
-                                    colSpan={people.length + 1}
-                                >
-                                    {section.skills.map((skill) => (
-                                        <tr key={skill.id} className="group/row hover:bg-accent/50">
-                                            <th
-                                                scope="row"
-                                                className={cn(
-                                                    stickyFirstCol,
-                                                    "border-r border-b p-0 align-top font-normal",
-                                                )}
-                                                title={skill.name}
-                                            >
-                                                <SkillInfoTrigger
-                                                    skill={skill}
-                                                    className="block px-3 py-1.5 text-left hover:underline"
-                                                >
-                                                    <div
-                                                        style={{
-                                                            width:
-                                                                SKILL_COL_WIDTH - SKILL_CELL_CHROME,
-                                                        }}
-                                                        className="max-w-full"
-                                                    >
-                                                        <div className="truncate">{skill.name}</div>
-                                                        {showSkillDescription &&
-                                                            skill.description && (
-                                                                <div className="truncate text-xs text-muted-foreground">
-                                                                    {skill.description}
-                                                                </div>
-                                                            )}
-                                                    </div>
-                                                </SkillInfoTrigger>
-                                            </th>
-                                            {people.map((person, i) => {
-                                                const competency = competencyByKey.get(
-                                                    `${person.id}:${skill.id}`,
-                                                );
-                                                const status = deriveStatus(competency);
-                                                return (
-                                                    <td
-                                                        key={person.id}
-                                                        data-col={i}
-                                                        className={cn(
-                                                            "border-b px-2 py-1.5 text-center",
-                                                            i > 0 && "border-l",
-                                                            i === people.length - 1 && "border-r",
-                                                        )}
-                                                    >
-                                                        {competency ? (
-                                                            <CheckDetailsTrigger
-                                                                competency={competency}
-                                                                className="mx-auto block cursor-pointer hover:opacity-80"
-                                                            >
-                                                                <StatusIcon
-                                                                    status={status}
-                                                                    className="mx-auto"
-                                                                />
-                                                            </CheckDetailsTrigger>
-                                                        ) : (
-                                                            <StatusIcon
-                                                                status={status}
-                                                                className="mx-auto"
-                                                            />
-                                                        )}
-                                                    </td>
-                                                );
-                                            })}
-                                        </tr>
-                                    ))}
-                                </Glorious.GroupSection>
-                            ))}
-                        </Glorious.Table>
-                    </Glorious.ScrollFrame>
+                            <span className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-sm font-medium shadow-sm group-hover:bg-accent group-focus-visible:ring-[3px] group-focus-visible:ring-ring/50">
+                                <Maximize2Icon className="size-4" />
+                                Open full screen
+                            </span>
+                        </button>
+                    </div>
                 )}
-            </Glorious.Root>
+            </Saratoga.Root>
+            <Dialog
+                open={view === "full"}
+                onOpenChange={(open) => {
+                    if (!open) setView(null, { history: "replace" });
+                }}
+            >
+                <DialogContent className="sm:h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-none">
+                    <DialogHeader>
+                        <DialogTitle>Personnel × Skill Matrix</DialogTitle>
+                        <DialogDescription>
+                            {scopeLabel} ({people.length}{" "}
+                            {people.length === 1 ? "person" : "people"}) · {skills.length}{" "}
+                            {skills.length === 1 ? "skill" : "skills"}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {/* Scrolls both ways; the sticky header row and skill column pin to it. */}
+                    <div className="min-h-0 flex-1 overflow-auto border-t [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)]">
+                        {/* Room on the right for the last name, which leans out past the table. */}
+                        <div
+                            className="w-max"
+                            style={{
+                                paddingRight: diagonalHeaderOverhang(PERSON_HEADER_HEIGHT) + 16,
+                            }}
+                        >
+                            {table}
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </ReportCellPopoversProvider>
+    );
+}
+
+/** The matrix itself: a skill per row, a person per column, a status icon in each cell. */
+function SkillMatrixTable({
+    people,
+    groupSections,
+    competencyByKey,
+    showSkillDescription,
+}: {
+    people: CompetencyMatrix["personnel"];
+    groupSections: { id: string; label: string; skills: CompetencyMatrix["skills"] }[];
+    competencyByKey: Map<string, Competency>;
+    showSkillDescription: boolean;
+}) {
+    return (
+        <>
+            <style>{columnHoverCss(people.length)}</style>
+            <Glorious.Table
+                data-column-hover
+                style={
+                    {
+                        "--column-hover": "color-mix(in oklab, var(--accent) 50%, transparent)",
+                    } as CSSProperties
+                }
+            >
+                <colgroup>
+                    <col style={{ width: SKILL_COL_WIDTH }} />
+                    {people.map((person) => (
+                        <col key={person.id} style={{ width: PERSON_COL_WIDTH }} />
+                    ))}
+                </colgroup>
+                <Glorious.TableHeader>
+                    <th className={cn(stickyFirstCol, "top-0 z-30 p-0")}>
+                        <DiagonalLeadColumnHeader
+                            label="Skill"
+                            headerHeight={PERSON_HEADER_HEIGHT}
+                            columnWidth={SKILL_COL_WIDTH}
+                        />
+                    </th>
+                    {people.map((person, i) => (
+                        <th
+                            key={person.id}
+                            data-col={i}
+                            className="sticky top-0 z-20 p-0 font-medium border-b"
+                        >
+                            <DiagonalColumnHeader
+                                label={person.name}
+                                headerHeight={PERSON_HEADER_HEIGHT}
+                                columnWidth={PERSON_COL_WIDTH}
+                            />
+                        </th>
+                    ))}
+                </Glorious.TableHeader>
+                {groupSections.map((section) => (
+                    <Glorious.GroupSection
+                        key={section.id}
+                        label={section.label}
+                        headerOffset={PERSON_HEADER_HEIGHT}
+                        colSpan={people.length + 1}
+                    >
+                        {section.skills.map((skill) => (
+                            <tr key={skill.id} className="group/row hover:bg-accent/50">
+                                <th
+                                    scope="row"
+                                    className={cn(
+                                        stickyFirstCol,
+                                        "border-r border-b p-0 align-top font-normal",
+                                    )}
+                                    title={skill.name}
+                                >
+                                    <SkillInfoTrigger
+                                        skill={skill}
+                                        className="block px-3 py-1.5 text-left hover:underline"
+                                    >
+                                        <div
+                                            style={{
+                                                width: SKILL_COL_WIDTH - SKILL_CELL_CHROME,
+                                            }}
+                                            className="max-w-full"
+                                        >
+                                            <div className="truncate">{skill.name}</div>
+                                            {showSkillDescription && skill.description && (
+                                                <div className="truncate text-xs text-muted-foreground">
+                                                    {skill.description}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </SkillInfoTrigger>
+                                </th>
+                                {people.map((person, i) => {
+                                    const competency = competencyByKey.get(
+                                        `${person.id}:${skill.id}`,
+                                    );
+                                    const status = deriveStatus(competency);
+                                    return (
+                                        <td
+                                            key={person.id}
+                                            data-col={i}
+                                            className={cn(
+                                                "border-b px-2 py-1.5 text-center",
+                                                i > 0 && "border-l",
+                                                i === people.length - 1 && "border-r",
+                                            )}
+                                        >
+                                            {competency ? (
+                                                <CheckDetailsTrigger
+                                                    competency={competency}
+                                                    className="mx-auto block cursor-pointer hover:opacity-80"
+                                                >
+                                                    <StatusIcon
+                                                        status={status}
+                                                        className="mx-auto"
+                                                    />
+                                                </CheckDetailsTrigger>
+                                            ) : (
+                                                <StatusIcon status={status} className="mx-auto" />
+                                            )}
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        ))}
+                    </Glorious.GroupSection>
+                ))}
+            </Glorious.Table>
+        </>
     );
 }

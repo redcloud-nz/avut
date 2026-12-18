@@ -6,9 +6,8 @@
  */
 
 import { connection } from "next/server";
-import { Suspense } from "react";
 
-import { PageLoadingSpinner } from "@/components/ui/loading";
+import { Std } from "@/components/blocks/std";
 import { syntheticChecksFlag } from "@/lib/flags";
 import { route } from "@/lib/routes";
 import { TeamId } from "@/lib/schemas/team";
@@ -56,7 +55,7 @@ export default async function SkillTrack_ReportsTeamCompetency_Page(
 
     return (
         <HydrateClient>
-            <Suspense fallback={<PageLoadingSpinner />}>
+            <Std.ScrollContainer>
                 <SkillTrack_TeamCompetencyReport
                     syntheticChecksEnabled={syntheticChecksEnabled}
                     breadcrumbs={[
@@ -66,7 +65,7 @@ export default async function SkillTrack_ReportsTeamCompetency_Page(
                         },
                     ]}
                 />
-            </Suspense>
+            </Std.ScrollContainer>
         </HydrateClient>
     );
 }
