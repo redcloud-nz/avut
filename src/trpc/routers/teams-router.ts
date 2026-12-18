@@ -538,6 +538,10 @@ export const teamsRouter = createTrpcRouter({
                     personId,
                     teamId,
                     status: { not: "Deleted" },
+                    // A deleted team keeps its memberships until it's purged. Leave them out of
+                    // a person's or the whole organization's list, but not the team's own (its
+                    // page in the Rubbish bin still shows who was on it).
+                    ...(teamId ? {} : { team: { status: { not: "Deleted" } } }),
                 },
                 include: teamMembershipRowInclude,
                 orderBy: {
