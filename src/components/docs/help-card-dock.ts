@@ -9,7 +9,8 @@ export const HELP_CARD_GAP = 8;
 
 /**
  * Whether the help card fits on the desk beside a standard page's sheet: the sidebar (or, hidden,
- * the gap left in its place), the sheet, then a gap, the card and a gap before the window's edge.
+ * the gap left in its place), the sheet, then a gap, the card and a gap before `viewportWidth`, the
+ * window's width less the page column's scrollbar.
  * `sheetWidth` is null when the page isn't a standard one, which leaves no desk beside it.
  */
 export function helpCardFits({

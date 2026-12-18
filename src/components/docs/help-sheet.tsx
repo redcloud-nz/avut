@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/sheet";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
+import { pageScrollbarWidth, usePageScrollbarWidth } from "@/hooks/use-page-scrollbar-width";
 import { cn } from "@/lib/utils";
 
 // Cards are short and read in a narrow sheet, so they get tighter spacing than
@@ -145,6 +146,7 @@ function HelpCard({
     children: ReactNode;
 }) {
     const { state: sidebarState } = useSidebar();
+    const scrollbarWidth = usePageScrollbarWidth();
     const ref = useRef<HTMLElement>(null);
 
     useEffect(() => {
@@ -161,11 +163,13 @@ function HelpCard({
             tabIndex={-1}
             aria-label={title}
             data-component="HelpCard"
+            // Clear of the page column's scrollbar, which runs down the window's right edge.
+            style={{ right: HELP_CARD_GAP + scrollbarWidth }}
             onKeyDown={(event) => {
                 if (event.key === "Escape") onClose();
             }}
             className={cn(
-                "fixed top-(--header-height) right-2 bottom-2 z-20 flex max-w-160 flex-col overflow-hidden rounded-xl border bg-page text-sm shadow-md outline-none",
+                "fixed top-(--header-height) bottom-2 z-20 flex max-w-160 flex-col overflow-hidden rounded-xl border bg-page text-sm shadow-md outline-none",
                 "transition-[left] duration-200 ease-linear",
                 // Past the sidebar (or the gap left when it's hidden), the sheet, and a gap the
                 // size of the sheet's own right margin. It takes the room up to the window's edge,
@@ -212,7 +216,7 @@ function useDocked(open: boolean) {
             setDocked(
                 !isMobile &&
                     helpCardFits({
-                        viewportWidth: window.innerWidth,
+                        viewportWidth: window.innerWidth - pageScrollbarWidth(),
                         sheetLeft:
                             sidebarState === "expanded"
                                 ? (sidebar?.offsetWidth ?? 0)
