@@ -54,7 +54,7 @@ export function SaratogaContents({
 
         // In the app shell the page scrolls inside `Std.ScrollContainer` (`overflow-y-auto`), not
         // the window, so measure against that ancestor when there is one; otherwise the window.
-        const container = nav.closest('[data-slot="scroll-container"]');
+        const container = nav.closest('[data-slot="page-scroller"]');
         const scrollTarget: HTMLElement | Window =
             container instanceof HTMLElement ? container : window;
 

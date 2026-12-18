@@ -23,9 +23,23 @@ import { cn } from "@/lib/utils";
  */
 function SidebarInset({ children, navbar }: { children: ReactNode; navbar?: ReactNode }) {
     return (
+        // EXPLORE(shell-design): the page column is what scrolls, so the sheet moves over the
+        // sticky navbar. A page that wants a page-width sheet says so with `data-sheet="standard"`
+        // (`Std.ScrollContainer`), read here with `:has()`. A page without it (Glorious, Hermes)
+        // is full height and scrolls inside itself, so the column keeps the sheet fixed for it.
         <div
             data-component="StdSidebarInset"
-            className="flex w-full min-w-0 h-[calc(100svh-var(--impersonation-h))] flex-1 flex-col bg-navbar"
+            data-slot="page-scroller"
+            className={cn(
+                "group/inset flex w-full min-w-0 h-[calc(100svh-var(--impersonation-h))] flex-1 flex-col bg-navbar",
+                // With the sidebar hidden, a gap on the left to match the sheet's right one, on
+                // the sidebar's curve (`ui/sidebar.tsx`). `peer` is the `<Sidebar>` beside it.
+                "transition-[padding] duration-200 ease-linear md:peer-data-[state=collapsed]:pl-2",
+                // Always a scroller with a reserved gutter, so nothing shifts between pages that
+                // overflow and pages that don't. A full-height page never overflows it (its sheet
+                // is `min-h-0`), but keeps the same gutter.
+                "overflow-y-auto [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)] [scrollbar-gutter:stable]",
+            )}
         >
             {navbar}
             {/* The page is a sheet on the frame: the sidebar and navbar are one grey surface, and
@@ -35,7 +49,15 @@ function SidebarInset({ children, navbar }: { children: ReactNode; navbar?: Reac
             <div
                 data-slot="page-sheet"
                 {...pageBackgroundAttributes}
-                className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-page md:rounded-tl-xl md:border-l"
+                className={cn(
+                    "relative isolate z-10 flex min-h-0 flex-1 flex-col overflow-hidden border-t bg-page md:mr-2 md:mb-2 md:rounded-xl md:border md:shadow-md",
+                    // Scrolling with the column: grow with the page (min-height auto), clip
+                    // without becoming a scroller.
+                    "has-[[data-sheet=standard]]:min-h-auto has-[[data-sheet=standard]]:overflow-clip",
+                    // EXPLORE(shell-design): `--sheet-width` wide, against the sidebar; the
+                    // spare desk is on the right.
+                    "md:has-[[data-sheet=standard]]:w-[min(100%_-_0.5rem,var(--sheet-width))]",
+                )}
             >
                 <PageBackground />
                 <Suspense fallback={<PageLoadingSpinner />}>{children}</Suspense>
@@ -54,6 +76,7 @@ function ScrollContainer({ children, className, ...props }: ComponentProps<"main
                         className,
                     )}
                     data-slot="scroll-container"
+                    data-sheet="standard"
                     {...props}
                 >
                     <RainbowSpinner />
@@ -61,11 +84,9 @@ function ScrollContainer({ children, className, ...props }: ComponentProps<"main
             }
         >
             <main
-                className={cn(
-                    "relative flex-1 px-2 py-4 md:px-4 overflow-y-auto [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)] [scrollbar-gutter:stable]",
-                    className,
-                )}
+                className={cn("relative flex-1 px-2 py-4 md:px-4", className)}
                 data-slot="scroll-container"
+                data-sheet="standard"
                 {...props}
             >
                 {children}

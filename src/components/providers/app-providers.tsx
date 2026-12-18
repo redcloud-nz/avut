@@ -25,12 +25,19 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
         <NuqsAdapter>
             <HotkeysProvider>
                 <TooltipProvider>
-                    <SidebarProvider>{children}</SidebarProvider>
+                    {/* EXPLORE(shell-design): `--sheet-width` is a standard page's sheet: a Saratoga page
+                        (max-w-5xl) + Std.ScrollContainer's px-4 + the sheet's border. The sidebar
+                        and the page column both read it. */}
+                    <SidebarProvider className="[--sheet-width:calc(var(--container-5xl)+2rem+2px)]">
+                        {children}
+                        {/* Inside the provider: docked beside the sheet, help reads the
+                            sidebar's state and `--sheet-width`. */}
+                        <Suspense fallback={null}>
+                            <HelpSheet />
+                        </Suspense>
+                    </SidebarProvider>
                 </TooltipProvider>
                 <HotkeyHelp />
-                <Suspense fallback={null}>
-                    <HelpSheet />
-                </Suspense>
             </HotkeysProvider>
         </NuqsAdapter>
     );

@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { PageHelpButton, PageHelpButton_Disabled } from "@/components/docs/help-button";
 import { ScopeSwitcher, type ScopeSwitcherCurrent } from "@/components/nav/scope-switcher";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 
 /**
  * The app's one navbar, rendered by each scope root's `ScopeShell` above the page's own
@@ -28,7 +29,12 @@ export function AppNavbar({ current }: { current: ScopeSwitcherCurrent }) {
     return (
         <header
             data-component="AppNavbar"
-            className="bg-navbar sticky top-0 flex h-(--header-height) shrink-0 items-center justify-between gap-1 px-1.5 z-5"
+            className={cn(
+                "bg-navbar sticky top-0 flex h-(--header-height) w-full shrink-0 items-center justify-between gap-1 px-1.5 z-0",
+                // EXPLORE(shell-design): as wide as the sheet below it (see `Std.SidebarInset`),
+                // so the sheet covers all of it when it scrolls over.
+                "md:group-has-[[data-sheet=standard]]/inset:w-[min(100%_-_0.5rem,var(--sheet-width))]",
+            )}
         >
             <div className="flex min-w-0 items-center gap-1">
                 <SidebarTrigger />
