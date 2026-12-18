@@ -88,6 +88,9 @@
 
   --button-height: 36px;
   --header-height: 40px;
+  /* A standard page's sheet (`Std.SidebarInset`): a Saratoga page (max-w-5xl), the px-4 of
+     `Std.ScrollContainer` either side, and the sheet's border. */
+  --sheet-width: calc(var(--container-5xl) + 2rem + 2px);
   --footer-height: 49px;
 
   --card-padding: var(--spacing) * 6;

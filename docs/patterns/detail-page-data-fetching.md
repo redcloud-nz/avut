@@ -124,33 +124,32 @@ Key points:
   (`$RC`) within that same static shell, so a viewer sees the frame. That's expected until
   #487 re-checks `loading.tsx`.
 
-### Variant: full-height pages (`Glorious` reports and matrices)
+### Variant: reports and matrices
 
-The skill-track reports (`skill-track/reports/*`) and the I3 bundle matrix render a
-`Glorious.Root`, which fills the page column and scrolls inside its own
-`Glorious.ScrollFrame`. They render **no `Std.ScrollContainer`**: the component goes
-straight under `HydrateClient`. The reports wrap it in their own
-`<Suspense fallback={<PageLoadingSpinner />}>` so the full-height layout gets a
-full-height fallback; keep it where it's already there.
+The skill-track reports (`skill-track/reports/*`) and the I3 bundle matrix are ordinary
+Saratoga pages inside `Std.ScrollContainer`. A matrix goes in `Glorious.Preview` below the
+header. If it's narrow enough for the page, it shows there whole and the page scrolls it; if
+not, the page shows its corner, and the button over it opens the matrix full screen
+(`?view=full`), where it scrolls both ways.
 
 ```tsx
 <HydrateClient>
-  <Suspense fallback={<PageLoadingSpinner />}>
+  <Std.ScrollContainer>
     <SkillTrack_SkillMatrixReport
       syntheticChecksEnabled={syntheticChecksEnabled}
       breadcrumbs={[
         { label: "Skills Reports", href: route("/orgs/[slug]/skill-track/reports", { slug }) },
       ]}
     />
-  </Suspense>
+  </Std.ScrollContainer>
 </HydrateClient>
 ```
 
 The reports' trail is static (their scope comes from a `?…=` search param, not a path
 segment), so `page.tsx` passes it as a `breadcrumbs` prop and the report renders it with
-`Glorious.Breadcrumbs`, first in `Glorious.Header`, in **every** branch that renders a
-header (the scope picker and the matrix). A Glorious component that reads the record its
-trail names (the I3 bundle matrix names its bundle) builds the trail itself instead.
+`Saratoga.Breadcrumbs` in **every** branch (the scope picker and the report). A component that
+reads the record its trail names (the I3 bundle matrix names its bundle) builds the trail
+itself instead.
 
 ---
 
@@ -244,8 +243,8 @@ Apply it to the page **and** to the content, list and Glorious components it ren
 3. **Place the trail** by the page's shape (table below).
 4. **Move `Std.ScrollContainer` into `page.tsx`**, around the component that rendered it,
    and delete it from the component. A `page.tsx` that renders its own `Std.SidebarInset`
-   (the playground pages) drops that too: the layout renders it. Glorious and Hermes
-   pages render no `ScrollContainer`, before or after.
+   (the playground pages) drops that too: the layout renders it. Hermes pages render no
+   `ScrollContainer`, before or after.
 5. **Tidy imports:** `Std` (unused in the component now, newly needed in `page.tsx`),
    `route` (often unused in an index or single-crumb `page.tsx` now), and
    `type SaratogaBreadcrumb` from `@/components/blocks/saratoga` where you add a prop.
@@ -256,10 +255,10 @@ Apply it to the page **and** to the content, list and Glorious components it ren
 | List component owns `Saratoga.Root`; the trail is static                 | None for a top-level list. Otherwise the list component takes `breadcrumbs?: SaratogaBreadcrumb[]` and renders `{breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}` first inside `Saratoga.Root`; `page.tsx` passes it |
 | List component owns `Saratoga.Root` and reads the record its trail names | `<Saratoga.Breadcrumbs items={[…]} />` first inside `Saratoga.Root`, in the list component, as for a content component                                                                                                            | `page.tsx`                                                              |
 | History page                                                             | The `breadcrumbs` prop on `ObjectHistory`, ending with the record                                                                                                                                                                 | `page.tsx`                                                              |
-| `Glorious`                                                               | `<Glorious.Breadcrumbs items={…} />` first inside `Glorious.Header`, in every branch with a header; a static trail arrives as a `breadcrumbs` prop from `page.tsx`                                                                | none                                                                    |
+| Report or matrix (`Glorious.Preview`)                                    | As for a list component: `Saratoga.Breadcrumbs`, a static trail arriving as a `breadcrumbs` prop from `page.tsx`                                                                                                                  | `page.tsx`                                                              |
 | `Hermes` (notes)                                                         | Detail pane only, from `notesBreadcrumbs()` (`src/components/notes/notes-breadcrumbs.ts`); none on the list pane or the index route                                                                                               | none                                                                    |
 | `Std.IndexPage`                                                          | None                                                                                                                                                                                                                              | `page.tsx` (unchanged)                                                  |
-| No Saratoga or Glorious header (a bare `Card`)                           | `<Saratoga.Breadcrumbs items={…} className="mb-2" />` directly above the content                                                                                                                                                  | `page.tsx`                                                              |
+| No Saratoga header (a bare `Card`)                                       | `<Saratoga.Breadcrumbs items={…} className="mb-2" />` directly above the content                                                                                                                                                  | `page.tsx`                                                              |
 | Playground                                                               | None                                                                                                                                                                                                                              | `page.tsx`                                                              |
 | The `ScrollContainer` `className` depends on the data                    | As for the page's shape                                                                                                                                                                                                           | `page.tsx`, plain; the content renders an inner wrapper for that branch |
 
@@ -452,67 +451,6 @@ last ancestor):
 
 `page.tsx` then wraps the History content in `Std.ScrollContainer`, as above. The
 `scope="own"` (user-scope) form of `ObjectHistory` takes the same prop.
-
-### Before/after: a `Glorious` page
-
-Before (`skill-track/reports/matrix/page.tsx`):
-
-```tsx
-<HydrateClient>
-  <>
-    <Navbar
-      breadcrumbs={[
-        { label: "Skill Track", href: route("/orgs/[slug]/skill-track", { slug }) },
-        { label: "Reports", href: route("/orgs/[slug]/skill-track/reports", { slug }) },
-        {
-          label: "Personnel × Skill Matrix",
-          href: route("/orgs/[slug]/skill-track/reports/matrix", { slug }),
-        },
-      ]}
-    />
-    <Suspense fallback={<PageLoadingSpinner />}>
-      <SkillTrack_SkillMatrixReport syntheticChecksEnabled={syntheticChecksEnabled} />
-    </Suspense>
-  </>
-</HydrateClient>
-```
-
-After: the trail keeps only "Reports", relabelled "Skills Reports" after the reports index heading ("Skill Track" is the module, and the report is
-the page). `page.tsx` is the one shown under
-[full-height pages](#variant-full-height-pages-glorious-reports-and-matrices) (a
-`breadcrumbs` prop, still no `ScrollContainer`), and the report renders the trail in both
-branches:
-
-```tsx
-export function SkillTrack_SkillMatrixReport({
-  syntheticChecksEnabled,
-  breadcrumbs,
-}: {
-  syntheticChecksEnabled: boolean;
-  /** The page's ancestors, shown above the title. */
-  breadcrumbs?: SaratogaBreadcrumb[];
-}) {
-  // ...
-  if (!team) {
-    return (
-      <Glorious.Root className="mx-auto w-full max-w-4xl">
-        <Glorious.Header>
-          {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
-          <Glorious.Title>Personnel × Skill Matrix Report</Glorious.Title>
-          {/* ... */}
-        </Glorious.Header>
-      </Glorious.Root>
-    );
-  }
-  return <SkillMatrixReportView /* ... */ breadcrumbs={breadcrumbs} />;
-}
-
-// in SkillMatrixReportView
-<Glorious.Root>
-  <Glorious.Header>
-    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
-    <Glorious.Title>Personnel × Skill Matrix Report</Glorious.Title>
-```
 
 ### Before/after: `Std.IndexPage`
 

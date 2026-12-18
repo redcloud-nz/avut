@@ -23,10 +23,10 @@ import { cn } from "@/lib/utils";
  */
 function SidebarInset({ children, navbar }: { children: ReactNode; navbar?: ReactNode }) {
     return (
-        // EXPLORE(shell-design): the page column is what scrolls, so the sheet moves over the
-        // sticky navbar. A page that wants a page-width sheet says so with `data-sheet="standard"`
-        // (`Std.ScrollContainer`), read here with `:has()`. A page without it (Glorious, Hermes)
-        // is full height and scrolls inside itself, so the column keeps the sheet fixed for it.
+        // The page column is what scrolls, so the sheet moves over the sticky navbar. A standard
+        // page says so with `data-sheet="standard"` (`Std.ScrollContainer`), read here with
+        // `:has()`. A page without it (Hermes) is full height and scrolls inside itself, so the
+        // column keeps the sheet fixed for it.
         <div
             data-component="StdSidebarInset"
             data-slot="page-scroller"
@@ -54,7 +54,7 @@ function SidebarInset({ children, navbar }: { children: ReactNode; navbar?: Reac
                     // Scrolling with the column: grow with the page (min-height auto), clip
                     // without becoming a scroller.
                     "has-[[data-sheet=standard]]:min-h-auto has-[[data-sheet=standard]]:overflow-clip",
-                    // EXPLORE(shell-design): `--sheet-width` wide, against the sidebar; the
+                    // `--sheet-width` wide (`globals.css`), against the sidebar; the
                     // spare desk is on the right.
                     "md:has-[[data-sheet=standard]]:w-[min(100%_-_0.5rem,var(--sheet-width))]",
                 )}

@@ -31,7 +31,7 @@ export function AppNavbar({ current }: { current: ScopeSwitcherCurrent }) {
             data-component="AppNavbar"
             className={cn(
                 "bg-navbar sticky top-0 flex h-(--header-height) w-full shrink-0 items-center justify-between gap-1 px-1.5 z-0",
-                // EXPLORE(shell-design): as wide as the sheet below it (see `Std.SidebarInset`),
+                // On a standard page, as wide as the sheet below it (see `Std.SidebarInset`),
                 // so the sheet covers all of it when it scrolls over.
                 "md:group-has-[[data-sheet=standard]]/inset:w-[min(100%_-_0.5rem,var(--sheet-width))]",
             )}
