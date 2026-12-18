@@ -11,8 +11,8 @@ import { PersonPicker_Sandbox } from "./sandbox";
 
 export default async function Playground_PersonPicker_Page() {
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <PersonPicker_Sandbox />
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

@@ -25,7 +25,7 @@ export default async function Team_SkillsTrack_Reports_Page(
 ) {
     const { slug } = await props.params;
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Std.IndexPage title="Skills Reports">
                 <ItemGroup>
                     {/* In team scope this one lists the team's roster for its picker, so it
@@ -97,6 +97,6 @@ export default async function Team_SkillsTrack_Reports_Page(
                     </Protect>
                 </ItemGroup>
             </Std.IndexPage>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

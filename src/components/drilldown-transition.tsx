@@ -13,7 +13,7 @@ const directions = { "drill-down": "drill-down", "drill-up": "drill-up", default
 
 /**
  * Wrap a page's outermost element (in its `page.tsx`, not a layout, which persists across
- * navigations; and outside `Std.ScrollContainer`, since enter/exit only fire when no DOM element
+ * navigations; and outside `Std.Page`, since enter/exit only fire when no DOM element
  * between here and the changed segment mounts with it) so
  * it slides out and in when a navigation is tagged `DRILL_DOWN` or `DRILL_UP`. Untagged
  * navigations, browser back included, swap instantly as before.

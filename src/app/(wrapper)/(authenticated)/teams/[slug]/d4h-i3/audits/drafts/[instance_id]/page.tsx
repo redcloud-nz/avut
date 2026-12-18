@@ -67,9 +67,9 @@ export default async function Team_D4HI3_DraftAudit_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_DraftAudit_Content formInstanceId={formInstanceId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

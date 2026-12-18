@@ -79,7 +79,7 @@ export default async function Admin_D4HAccessToken_EquipmentItems_Page(
     const successCount = items.filter((i) => i.parsed.success).length;
 
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Saratoga.Root>
                 <Saratoga.Breadcrumbs
                     items={[
@@ -185,6 +185,6 @@ export default async function Admin_D4HAccessToken_EquipmentItems_Page(
                     </CardContent>
                 </Card> */}
             </Saratoga.Root>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

@@ -58,9 +58,9 @@ export default async function D4HI3Module_AuditCampaign_RequestAudit_Page(props:
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_AuditCampaign_RequestAudit_Content requestId={requestId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

@@ -33,9 +33,9 @@ export default async function Team_D4H_Tasks_Page(props: PageProps<"/teams/[slug
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HModule_D4HTasks_List />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

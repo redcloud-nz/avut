@@ -49,9 +49,9 @@ export default async function Team_SkillTrack_Checks_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillTrack_ChecksList />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

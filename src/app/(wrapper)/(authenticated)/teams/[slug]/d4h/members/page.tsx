@@ -34,9 +34,9 @@ export default async function Team_D4H_Members_Page(props: PageProps<"/teams/[sl
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HModule_TeamMembers_List teamId={teamId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

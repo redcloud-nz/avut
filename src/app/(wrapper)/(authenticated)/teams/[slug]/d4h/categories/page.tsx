@@ -45,9 +45,9 @@ export default async function Team_D4H_Categories_Page(
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <D4HModule_Categories_List />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

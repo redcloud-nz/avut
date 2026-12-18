@@ -21,9 +21,9 @@ export default async function SystemAdmin_Groups_Page() {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SystemAdmin_Groups_List />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

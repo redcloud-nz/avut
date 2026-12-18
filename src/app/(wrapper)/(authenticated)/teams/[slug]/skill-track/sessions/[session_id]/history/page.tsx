@@ -62,9 +62,9 @@ export default async function Team_SkillTrack_SessionHistory_Page(props: Props) 
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillTrack_SessionHistory_Content sessionId={skillCheckSessionId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

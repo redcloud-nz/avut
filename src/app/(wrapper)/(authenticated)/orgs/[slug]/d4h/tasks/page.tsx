@@ -25,9 +25,9 @@ export default async function D4HModule_D4HTasks_Page(props: PageProps<"/orgs/[s
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HModule_D4HTasks_List />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

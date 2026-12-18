@@ -55,7 +55,7 @@ export default async function SkillTrack_ReportsTeamCompetency_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillTrack_TeamCompetencyReport
                     syntheticChecksEnabled={syntheticChecksEnabled}
                     breadcrumbs={[
@@ -65,7 +65,7 @@ export default async function SkillTrack_ReportsTeamCompetency_Page(
                         },
                     ]}
                 />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

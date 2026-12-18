@@ -44,9 +44,9 @@ export default async function D4HI3Module_Return_FormInstance_Page(
 
         return (
             <HydrateClient>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <D4HI3Module_ReturnItems_SubmittedView instanceId={instanceId} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </HydrateClient>
         );
     }
@@ -80,9 +80,9 @@ export default async function D4HI3Module_Return_FormInstance_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_ReturnItems_FormInstance_Content instanceId={instanceId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

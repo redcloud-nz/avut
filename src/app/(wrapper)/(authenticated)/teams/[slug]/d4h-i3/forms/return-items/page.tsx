@@ -56,9 +56,9 @@ export default async function Team_D4HI3_ReturnItems_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_ReturnItems_FormInstanceList teamId={teamId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

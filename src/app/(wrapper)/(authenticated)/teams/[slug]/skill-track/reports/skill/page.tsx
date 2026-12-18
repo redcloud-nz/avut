@@ -57,7 +57,7 @@ export default async function Team_SkillTrack_ReportsSkillCoverage_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillTrack_SkillCoverageReport
                     syntheticChecksEnabled={syntheticChecksEnabled}
                     team={{ id: team.id, name: team.name }}
@@ -68,7 +68,7 @@ export default async function Team_SkillTrack_ReportsSkillCoverage_Page(
                         },
                     ]}
                 />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

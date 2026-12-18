@@ -48,9 +48,9 @@ export default async function D4HI3Module_Template_Page(props: Props) {
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <D4HI3Module_Template_Content templateId={templateId} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

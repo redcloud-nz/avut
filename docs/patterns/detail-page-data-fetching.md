@@ -64,9 +64,9 @@ export default async function AdminModule_Team_Page(props: Props) {
 
   return (
     <HydrateClient>
-      <Std.ScrollContainer>
+      <Std.Page>
         <AdminModule_Team_Content teamId={teamId} />
-      </Std.ScrollContainer>
+      </Std.Page>
     </HydrateClient>
   );
 }
@@ -99,21 +99,21 @@ Key points:
   `teams.listTeamMemberships`) is `prefetch`-only, never
   awaited in `page.tsx` at all. The exception is data read with plain `useQuery`
   (`personnel.getLinkedUser`), which is awaited so it can't mismatch on hydration.
-- **`page.tsx` renders `Std.ScrollContainer`, and nothing else of the shell.** The
+- **`page.tsx` renders `Std.Page`, and nothing else of the shell.** The
   scope's frame (`ScopeShell`, rendered by each scope's layout) already renders
   `Std.SidebarInset` and the one navbar (`AppNavbar`), so a page renders neither, and there's no page-level navbar or
   breadcrumb strip: the trail is part of the page body (see
-  [Page shell](#page-shell-scrollcontainer-and-the-trail)).
-- **No `<Suspense>` wrapper here.** `Std.ScrollContainer` wraps its children in its own
+  [Page shell](#page-shell-stdpage-and-the-trail)).
+- **No `<Suspense>` wrapper here.** `Std.Page` wraps its children in its own
   `<Suspense>` (a spinner inside the scroll area), so when the content component suspends,
   the navbar and page background are already up and only the scroll area waits. Behind
   it, `Std.SidebarInset`'s `<Suspense fallback={<PageLoadingSpinner />}>` catches anything
-  that suspends outside a `ScrollContainer` (see `src/components/blocks/std.tsx`). Don't
+  that suspends outside a `Std.Page` (see `src/components/blocks/std.tsx`). Don't
   add a third.
 - **The layouts above the page don't wait.** The current user and the org reach the page as
   promises from their layouts, so the frame is already painted when the page's data
   suspends. An unconverted page like this one falls back to its `loading.tsx` (or the
-  `Std.ScrollContainer` spinner) inside that frame. Read the current user with suspense
+  `Std.Page` spinner) inside that frame. Read the current user with suspense
   (`useCurrentUser()`, `useSuspenseQuery`), never plain `useSession()`, which renders its
   pending state on the server and mismatches on hydration. Every reader of the org's keys
   (`getOrganization`, `getOrganizationSettings`, `getMyRoles`) goes through
@@ -127,21 +127,21 @@ Key points:
 ### Variant: reports and matrices
 
 The skill-track reports (`skill-track/reports/*`) and the I3 bundle matrix are ordinary
-Saratoga pages inside `Std.ScrollContainer`. A matrix goes in `Glorious.Preview` below the
+Saratoga pages inside `Std.Page`. A matrix goes in `Glorious.Preview` below the
 header. If it's narrow enough for the page, it shows there whole and the page scrolls it; if
 not, the page shows its corner, and the button over it opens the matrix full screen
 (`?view=full`), where it scrolls both ways.
 
 ```tsx
 <HydrateClient>
-  <Std.ScrollContainer>
+  <Std.Page>
     <SkillTrack_SkillMatrixReport
       syntheticChecksEnabled={syntheticChecksEnabled}
       breadcrumbs={[
         { label: "Skills Reports", href: route("/orgs/[slug]/skill-track/reports", { slug }) },
       ]}
     />
-  </Std.ScrollContainer>
+  </Std.Page>
 </HydrateClient>
 ```
 
@@ -187,20 +187,20 @@ Key points:
 - **Reads everything via `useSuspenseQuery`** (or `useSuspenseQueries` for more than
   one — see the personnel page, which combines `getPerson` and `getLinkedUser`). No
   props carry entity data in; only the id(s) needed to build the query key.
-- **Renders only the page body**, starting at `Saratoga.Root`: no `Std.ScrollContainer`
+- **Renders only the page body**, starting at `Saratoga.Root`: no `Std.Page`
   (that's `page.tsx`'s) and no navbar (that's the layout's).
 - **Owns the trail.** `Saratoga.Breadcrumbs` comes first inside `Saratoga.Root`. When the
   trail names a fetched record (the record's name on its History page), it's read from
   the same `useSuspenseQuery` call as everything else on the page, so a cache write
   updates it along with the rest of the content. The suspense point is at the top of this
   component, before any JSX is produced, so the whole body, trail included, suspends
-  together, and `Std.ScrollContainer`'s boundary in `page.tsx` catches it.
+  together, and `Std.Page`'s boundary in `page.tsx` catches it.
 - Organization id and slug come from `useOrganization()`, not from props — `page.tsx`
   only passes the route param(s) it can't get any other way (e.g. `teamId`).
 
 ---
 
-## Page shell: `ScrollContainer` and the trail
+## Page shell: `Std.Page` and the trail
 
 How a page that rendered its own navbar (the old `Navbar` member of `Std`, since removed,
 written `<Navbar …>` in the "before" snippets below) was converted to the current shape.
@@ -241,15 +241,15 @@ Apply it to the page **and** to the content, list and Glorious components it ren
    pane.
 
 3. **Place the trail** by the page's shape (table below).
-4. **Move `Std.ScrollContainer` into `page.tsx`**, around the component that rendered it,
+4. **Move `Std.Page` into `page.tsx`**, around the component that rendered it,
    and delete it from the component. A `page.tsx` that renders its own `Std.SidebarInset`
    (the playground pages) drops that too: the layout renders it. Hermes pages render no
-   `ScrollContainer`, before or after.
+   `Std.Page`, before or after.
 5. **Tidy imports:** `Std` (unused in the component now, newly needed in `page.tsx`),
    `route` (often unused in an index or single-crumb `page.tsx` now), and
    `type SaratogaBreadcrumb` from `@/components/blocks/saratoga` where you add a prop.
 
-| Page shape                                                               | Trail                                                                                                                                                                                                                             | `Std.ScrollContainer`                                                   |
+| Page shape                                                               | Trail                                                                                                                                                                                                                             | `Std.Page`                                                              |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Content component owns `Saratoga.Root`                                   | `<Saratoga.Breadcrumbs items={[…]} />` first inside `Saratoga.Root`, in the content component                                                                                                                                     | `page.tsx`                                                              |
 | List component owns `Saratoga.Root`; the trail is static                 | None for a top-level list. Otherwise the list component takes `breadcrumbs?: SaratogaBreadcrumb[]` and renders `{breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}` first inside `Saratoga.Root`; `page.tsx` passes it |
@@ -260,7 +260,7 @@ Apply it to the page **and** to the content, list and Glorious components it ren
 | `Std.IndexPage`                                                          | None                                                                                                                                                                                                                              | `page.tsx` (unchanged)                                                  |
 | No Saratoga header (a bare `Card`)                                       | `<Saratoga.Breadcrumbs items={…} className="mb-2" />` directly above the content                                                                                                                                                  | `page.tsx`                                                              |
 | Playground                                                               | None                                                                                                                                                                                                                              | `page.tsx`                                                              |
-| The `ScrollContainer` `className` depends on the data                    | As for the page's shape                                                                                                                                                                                                           | `page.tsx`, plain; the content renders an inner wrapper for that branch |
+| The `Std.Page` `className` depends on the data                           | As for the page's shape                                                                                                                                                                                                           | `page.tsx`, plain; the content renders an inner wrapper for that branch |
 
 ### Before/after: content component owns `Saratoga.Root`
 
@@ -279,14 +279,14 @@ return (
         person.name,
       ]}
     />
-    <Std.ScrollContainer>
+    <Std.Page>
       <Saratoga.Root>
         <Saratoga.Header>
           <Saratoga.Title>{person.name}</Saratoga.Title>
         </Saratoga.Header>
         {/* ... */}
       </Saratoga.Root>
-    </Std.ScrollContainer>
+    </Std.Page>
   </>
 );
 ```
@@ -317,9 +317,9 @@ and `page.tsx` goes from
 
 ```tsx
 <HydrateClient>
-  <Std.ScrollContainer>
+  <Std.Page>
     <AdminModule_Person_Content personId={personId} />
-  </Std.ScrollContainer>
+  </Std.Page>
 </HydrateClient>
 ```
 
@@ -336,9 +336,9 @@ Before (`admin/personnel/page.tsx`):
         { label: "Personnel", href: route("/orgs/[slug]/admin/personnel", { slug }) },
       ]}
     />
-    <Std.ScrollContainer>
+    <Std.Page>
       <AdminModule_Personnel_List organization={organization} />
-    </Std.ScrollContainer>
+    </Std.Page>
   </>
 </HydrateClient>
 ```
@@ -349,9 +349,9 @@ prop, and `route` drops out of `page.tsx`:
 
 ```tsx
 <HydrateClient>
-  <Std.ScrollContainer>
+  <Std.Page>
     <AdminModule_Personnel_List organization={organization} />
-  </Std.ScrollContainer>
+  </Std.Page>
 </HydrateClient>
 ```
 
@@ -419,9 +419,9 @@ Before (`person-history-content.tsx`):
       "History",
     ]}
   />
-  <Std.ScrollContainer>
+  <Std.Page>
     <ObjectHistory objectType="Person" objectId={personId} title={`${person.name} — History`} />
-  </Std.ScrollContainer>
+  </Std.Page>
 </>
 ```
 
@@ -449,7 +449,7 @@ last ancestor):
 />
 ```
 
-`page.tsx` then wraps the History content in `Std.ScrollContainer`, as above. The
+`page.tsx` then wraps the History content in `Std.Page`, as above. The
 `scope="own"` (user-scope) form of `ObjectHistory` takes the same prop.
 
 ### Before/after: `Std.IndexPage`
@@ -460,24 +460,24 @@ An index page just drops its navbar (and the `route` import, if that was its onl
 // Before
 <>
   <Navbar breadcrumbs={["Admin"]} />
-  <Std.ScrollContainer>
+  <Std.Page>
     <Std.IndexPage title="Admin Module">{/* ... */}</Std.IndexPage>
-  </Std.ScrollContainer>
+  </Std.Page>
 </>
 
 // After
 <>
-  <Std.ScrollContainer>
+  <Std.Page>
     <Std.IndexPage title="Admin Module">{/* ... */}</Std.IndexPage>
-  </Std.ScrollContainer>
+  </Std.Page>
 </>
 ```
 
-### A data-dependent `ScrollContainer` `className`
+### A data-dependent `Std.Page` `className`
 
-The two session recording pages rendered `<Std.ScrollContainer className="flex">` only in
+The two session recording pages rendered `<Std.Page className="flex">` only in
 their approved branch, so the empty state centres in the scroll area. `page.tsx` can't
-know which branch the content takes, so it renders a plain `Std.ScrollContainer`, and in
+know which branch the content takes, so it renders a plain `Std.Page`, and in
 that branch the content renders a full-height column, with the trail above the empty
 state (`session-by-person-content.tsx`):
 

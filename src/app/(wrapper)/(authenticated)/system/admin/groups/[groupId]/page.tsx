@@ -37,9 +37,9 @@ export default async function SystemAdmin_Group_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SystemAdmin_Group_Content groupId={groupId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

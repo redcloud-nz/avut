@@ -58,7 +58,7 @@ export default async function Team_SkillTrack_ReportsPersonCompetency_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillTrack_PersonCompetencyReport
                     syntheticChecksEnabled={syntheticChecksEnabled}
                     team={{ id: team.id, name: team.name }}
@@ -69,7 +69,7 @@ export default async function Team_SkillTrack_ReportsPersonCompetency_Page(
                         },
                     ]}
                 />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

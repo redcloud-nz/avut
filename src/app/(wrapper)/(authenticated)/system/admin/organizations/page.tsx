@@ -21,9 +21,9 @@ export default async function SystemAdmin_Organizations_Page() {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SystemAdmin_Organizations_List />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

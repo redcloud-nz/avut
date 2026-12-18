@@ -24,7 +24,7 @@ export default async function SystemAdmin_Index_Page() {
 
     return (
         <>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <Std.IndexPage title="System Administration">
                     <ItemGroup>
                         <Item variant="outline" asChild>
@@ -69,7 +69,7 @@ export default async function SystemAdmin_Index_Page() {
                         </Item>
                     </ItemGroup>
                 </Std.IndexPage>
-            </Std.ScrollContainer>
+            </Std.Page>
         </>
     );
 }

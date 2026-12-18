@@ -25,7 +25,7 @@ export default async function SkillsTrack_Reports_Page(
 ) {
     const { slug } = await props.params;
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Std.IndexPage title="Skills Reports">
                 <ItemGroup>
                     <Protect permissions={{ skillCheck: ["view"] }}>
@@ -98,6 +98,6 @@ export default async function SkillsTrack_Reports_Page(
                     </Protect>
                 </ItemGroup>
             </Std.IndexPage>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

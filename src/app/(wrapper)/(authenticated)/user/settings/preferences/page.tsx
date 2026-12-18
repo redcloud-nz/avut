@@ -14,9 +14,9 @@ export default async function UserSettings_Preferences_Page() {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <UserSettings_PreferencesContent />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

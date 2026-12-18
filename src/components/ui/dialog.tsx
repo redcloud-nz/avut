@@ -123,7 +123,7 @@ function DialogContent({
  * and footer never scroll away and a tall form never pushes them off a small screen — with no
  * height guess of its own. Owns the horizontal and bottom padding around the content (the
  * header above supplies the space at the top) and lays its children out as a `gap-4` column.
- * A thin styled scrollbar (`scrollbar-color`, matching `Std.ScrollContainer`) appears when it
+ * A thin styled scrollbar (`scrollbar-color`, matching `Std.Page`) appears when it
  * overflows; `scrollbar-gutter: stable` keeps the content from shifting when it does. It never
  * scrolls sideways: horizontal overflow is clipped (the `px-4` leaves room for focus rings), so a
  * child that pokes past the edge — `input-otp` widening its hidden input by 40px to clear a

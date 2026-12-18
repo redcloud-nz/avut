@@ -55,7 +55,7 @@ export default async function SkillTrack_ReportsSkillMatrix_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillTrack_SkillMatrixReport
                     syntheticChecksEnabled={syntheticChecksEnabled}
                     breadcrumbs={[
@@ -65,7 +65,7 @@ export default async function SkillTrack_ReportsSkillMatrix_Page(
                         },
                     ]}
                 />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

@@ -61,9 +61,9 @@ export default async function SkillPackageBuilder_PackageContents_Page(props: Pr
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillPackageBuilder_PackageContents_Content skillPackageId={skillPackageId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

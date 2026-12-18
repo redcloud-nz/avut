@@ -57,12 +57,12 @@ export default async function AdminModule_Team_Page(props: Props) {
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <AdminModule_Team_Content
                         teamId={teamId}
                         actionCards={<SkillTrack_Team_ActionsCard teamId={teamId} />}
                     />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

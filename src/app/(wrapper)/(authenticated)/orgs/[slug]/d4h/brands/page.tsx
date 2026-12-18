@@ -28,9 +28,9 @@ export default async function D4HModule_Brands_Page(props: PageProps<"/orgs/[slu
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <D4HModule_Brands_List />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

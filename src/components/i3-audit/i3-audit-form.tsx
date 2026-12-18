@@ -506,7 +506,7 @@ export function I3Audit_Form({
             <div
                 className={cn(
                     "sticky bottom-0 -mx-4 flex items-center justify-between gap-4 border-t bg-background/95 px-4 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur",
-                    // In the app it sticks inside `Std.ScrollContainer`'s own bottom padding.
+                    // In the app it sticks inside `Std.Page`'s own bottom padding.
                     voice === "officer" && "-bottom-4",
                 )}
             >

@@ -11,8 +11,8 @@ import { BottomSheet_Sandbox } from "./sandbox";
 
 export default async function Playground_BottomSheet_Page() {
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <BottomSheet_Sandbox />
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

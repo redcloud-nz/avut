@@ -5,8 +5,8 @@
  * Std page shell components.
  *
  * The outer shell for a page within a sidebar layout: the page column beside the sidebar
- * (rendered by each scope root's `ScopeShell`, with `AppNavbar` above it), a scrollable main
- * content area, and nav-list index pages. Breadcrumb trails live in the page itself, not here.
+ * (rendered by each scope root's `ScopeShell`, with `AppNavbar` above it), the standard page inside
+ * it, and nav-list index pages. Breadcrumb trails live in the page itself, not here.
  */
 
 import { ComponentProps, ReactNode, Suspense } from "react";
@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 function SidebarInset({ children, navbar }: { children: ReactNode; navbar?: ReactNode }) {
     return (
         // The page column is what scrolls, so the sheet moves over the sticky navbar. A standard
-        // page says so with `data-sheet="standard"` (`Std.ScrollContainer`), read here with
+        // page says so with `data-sheet="standard"` (`Std.Page`), read here with
         // `:has()`. A page without it (Hermes) is full height and scrolls inside itself, so the
         // column keeps the sheet fixed for it.
         <div
@@ -68,7 +68,12 @@ function SidebarInset({ children, navbar }: { children: ReactNode; navbar?: Reac
     );
 }
 
-function ScrollContainer({ children, className, ...props }: ComponentProps<"main">) {
+/**
+ * A standard page, rendered by `page.tsx` around its content: the page's `<main>`, padded, with a
+ * spinner while it suspends. It marks the page `data-sheet="standard"`, which gives the sheet its
+ * `--sheet-width` and lets the page column scroll it (`SidebarInset`).
+ */
+function Page({ children, className, ...props }: ComponentProps<"main">) {
     return (
         <Suspense
             fallback={
@@ -77,7 +82,7 @@ function ScrollContainer({ children, className, ...props }: ComponentProps<"main
                         "flex items-center justify-center flex-1 px-2 py-4 md:px-4",
                         className,
                     )}
-                    data-slot="scroll-container"
+                    data-slot="std-page"
                     data-sheet="standard"
                     {...props}
                 >
@@ -87,7 +92,7 @@ function ScrollContainer({ children, className, ...props }: ComponentProps<"main
         >
             <main
                 className={cn("relative flex-1 px-2 py-4 md:px-4", className)}
-                data-slot="scroll-container"
+                data-slot="std-page"
                 data-sheet="standard"
                 {...props}
             >
@@ -126,6 +131,6 @@ function IndexPage({
 
 export const Std = {
     SidebarInset,
-    ScrollContainer,
+    Page,
     IndexPage,
 };

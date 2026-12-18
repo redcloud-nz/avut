@@ -60,7 +60,7 @@ export default async function SkillTrack_ReportsSkillCoverage_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillTrack_SkillCoverageReport
                     syntheticChecksEnabled={syntheticChecksEnabled}
                     breadcrumbs={[
@@ -70,7 +70,7 @@ export default async function SkillTrack_ReportsSkillCoverage_Page(
                         },
                     ]}
                 />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

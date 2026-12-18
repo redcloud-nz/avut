@@ -45,9 +45,9 @@ export default async function Team_D4HI3_BundleMatrix_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_BundleMatrix bundleId={bundleId} teamId={teamId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

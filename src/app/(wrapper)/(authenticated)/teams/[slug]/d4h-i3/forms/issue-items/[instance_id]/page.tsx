@@ -56,9 +56,9 @@ export default async function Team_D4HI3_IssueItems_Form_Page(
 
         return (
             <HydrateClient>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <D4HI3Module_IssueItems_SubmittedView instanceId={instanceId} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </HydrateClient>
         );
     }
@@ -77,12 +77,12 @@ export default async function Team_D4HI3_IssueItems_Form_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_IssueItems_FormInstance_Content
                     instanceId={instanceId}
                     teamId={teamId}
                 />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

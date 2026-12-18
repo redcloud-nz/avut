@@ -53,7 +53,7 @@ export default async function Admin_D4HAccessToken_Whoami_Page(
     };
 
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Saratoga.Root>
                 <Saratoga.Breadcrumbs
                     items={[
@@ -77,6 +77,6 @@ export default async function Admin_D4HAccessToken_Whoami_Page(
                     <Eagle.Content raw={whoami.raw} parsed={whoami.parsed} />
                 </Eagle.Section>
             </Saratoga.Root>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

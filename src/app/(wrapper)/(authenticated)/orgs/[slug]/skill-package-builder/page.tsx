@@ -27,13 +27,13 @@ export default async function SkillPackageBuilder_Index_Page(
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <div className="flex flex-col items-center my-4 gap-4">
                         <AVUTWordmark className="text-4xl" />
                         <div className="font-semibold">Skill Package Builder Module</div>
                     </div>
                     <SkillPackageBuilder_Packages_List organization={organization} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

@@ -39,9 +39,9 @@ export default async function D4HI3Module_Return_FormInstanceList_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_ReturnItems_FormInstanceList />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }
