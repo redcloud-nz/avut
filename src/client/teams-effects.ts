@@ -7,6 +7,15 @@ import { trpc } from "@/trpc/client";
 import { createEffects, invalidate, write } from "@/trpc/mutation-effector";
 
 /**
+ * Every cached `listTeamMemberships` list in the organization: a team's, a person's and the
+ * organization-wide one (Skill Track's change personnel dialog). A filter with only
+ * `organizationId` matches all of them; one with `teamId` or `personId` added misses the
+ * organization-wide list, which has neither.
+ */
+const teamMemberships = (vars: { organizationId: string }) =>
+    invalidate(trpc.teams.listTeamMemberships.queryFilter({ organizationId: vars.organizationId }));
+
+/**
  * Cache effects for `teams` router mutations, keyed by procedure name.
  *
  * Passed as `meta.effects` on the corresponding `useMutation` call — see `useMutationEffector`.
@@ -19,12 +28,8 @@ const teamCaches = (vars: { organizationId: string; teamId: string }) => [
             teamId: vars.teamId,
         }),
     ),
-    invalidate(
-        trpc.teams.listTeamMemberships.queryFilter({
-            organizationId: vars.organizationId,
-            teamId: vars.teamId,
-        }),
-    ),
+    // A D4H sync adds and withdraws memberships, so people's lists change too.
+    teamMemberships(vars),
     // A D4H sync adds and withdraws memberships, which drive the access list's "Team member" badge.
     invalidate(
         trpc.teamUsers.listTeamUsers.queryFilter({
@@ -77,6 +82,8 @@ export const teamsEffects = createEffects<"teams">()({
             updated,
         ),
         invalidate(trpc.teams.listTeams.queryFilter({ organizationId: vars.organizationId })),
+        // People's and the organization's membership lists leave out a team in the Rubbish bin.
+        teamMemberships(vars),
         // `listUserTeams` leaves out teams in the Rubbish bin, so a recovered team reappears there.
         invalidate(
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
@@ -90,6 +97,8 @@ export const teamsEffects = createEffects<"teams">()({
     ],
     deleteTeam: (vars) => [
         invalidate(trpc.teams.listTeams.queryFilter({ organizationId: vars.organizationId })),
+        // People's and the organization's membership lists leave out a team in the Rubbish bin.
+        teamMemberships(vars),
         invalidate(
             trpc.teamUsers.listUserTeams.queryFilter({ organizationId: vars.organizationId }),
         ),
@@ -125,18 +134,7 @@ export const teamsEffects = createEffects<"teams">()({
         ),
     ],
     createTeamMembership: (vars) => [
-        invalidate(
-            trpc.teams.listTeamMemberships.queryFilter({
-                organizationId: vars.organizationId,
-                teamId: vars.teamId,
-            }),
-        ),
-        invalidate(
-            trpc.teams.listTeamMemberships.queryFilter({
-                organizationId: vars.organizationId,
-                personId: vars.personId,
-            }),
-        ),
+        teamMemberships(vars),
         // The team's access list shows a "Team member" badge per user.
         invalidate(
             trpc.teamUsers.listTeamUsers.queryFilter({
@@ -146,18 +144,7 @@ export const teamsEffects = createEffects<"teams">()({
         ),
     ],
     deleteTeamMembership: (vars) => [
-        invalidate(
-            trpc.teams.listTeamMemberships.queryFilter({
-                organizationId: vars.organizationId,
-                teamId: vars.teamId,
-            }),
-        ),
-        invalidate(
-            trpc.teams.listTeamMemberships.queryFilter({
-                organizationId: vars.organizationId,
-                personId: vars.personId,
-            }),
-        ),
+        teamMemberships(vars),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
         // The team's access list shows a "Team member" badge per user.
         invalidate(
@@ -168,18 +155,7 @@ export const teamsEffects = createEffects<"teams">()({
         ),
     ],
     recoverTeamMembership: (vars) => [
-        invalidate(
-            trpc.teams.listTeamMemberships.queryFilter({
-                organizationId: vars.organizationId,
-                teamId: vars.teamId,
-            }),
-        ),
-        invalidate(
-            trpc.teams.listTeamMemberships.queryFilter({
-                organizationId: vars.organizationId,
-                personId: vars.personId,
-            }),
-        ),
+        teamMemberships(vars),
         invalidate(trpc.trash.listTrash.queryFilter({ organizationId: vars.organizationId })),
         // The team's access list shows a "Team member" badge per user.
         invalidate(
