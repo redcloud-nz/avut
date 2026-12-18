@@ -8,13 +8,14 @@
 import { ArrowUpRightIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { MDXContent } from "@content-collections/mdx/react";
 import { useQuery } from "@tanstack/react-query";
 
 import type { HelpCardPayload } from "@/app/(public)/(docs)/docs/help/[...slug]/route";
 import { DocsFlagsProvider } from "@/components/docs/docs-flags-context";
+import { HELP_CARD_GAP, helpCardFits } from "@/components/docs/help-card-dock";
 import { KeyTerms } from "@/components/docs/key-terms";
 import { docsMdxComponents } from "@/components/docs/mdx-components";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,6 @@ export function HelpSheet() {
     }
 
     const docked = useDocked(open);
-    const { state: sidebarState } = useSidebar();
 
     const title = query.data?.title ?? "Help";
 
@@ -102,39 +102,13 @@ export function HelpSheet() {
         </Link>
     ) : null;
 
-    // EXPLORE(shell-design): on a wide screen, beside a standard page's sheet, help is a card on
-    // the desk to the sheet's right rather than an overlay. It isn't modal: the page stays live.
+    // Beside a standard page with room on the desk to its right, help is a card there rather than
+    // an overlay. It isn't modal: the page stays live beside it.
     if (open && docked) {
         return (
-            <aside
-                aria-label={title}
-                data-component="HelpCard"
-                className={cn(
-                    "fixed top-(--header-height) bottom-2 z-20 flex w-96 flex-col overflow-hidden rounded-xl border bg-page text-sm shadow-md",
-                    "transition-[left] duration-200 ease-linear",
-                    // Beside the sheet: past the sidebar (or the gap left when it's hidden), the
-                    // sheet, and a gap the size of the sheet's own right margin.
-                    sidebarState === "expanded"
-                        ? "left-[calc(var(--sidebar-width)+var(--sheet-width)+0.5rem)]"
-                        : "left-[calc(0.5rem+var(--sheet-width)+0.5rem)]",
-                )}
-            >
-                <header className="relative border-b px-4 py-3 pr-10">
-                    <h2 className="font-heading text-base font-medium">{title}</h2>
-                    <p className="text-muted-foreground text-sm">Quick Guide</p>
-                    <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="absolute top-2 right-2"
-                        onClick={() => onOpenChange(false)}
-                    >
-                        <XIcon />
-                        <span className="sr-only">Close help</span>
-                    </Button>
-                </header>
+            <HelpCard title={title} footer={guideLink} onClose={() => onOpenChange(false)}>
                 {body}
-                {guideLink ? <footer className="border-t px-4 py-3">{guideLink}</footer> : null}
-            </aside>
+            </HelpCard>
         );
     }
 
@@ -154,32 +128,115 @@ export function HelpSheet() {
     );
 }
 
-/** Wide enough for the sidebar, a standard sheet and a 24rem card beside it, with gaps. */
-const DOCKED_QUERY = "(min-width: 1760px)";
+/**
+ * The docked help card: fixed on the desk beside the sheet, following it as the sidebar opens and
+ * closes (on the sidebar's curve, `ui/sidebar.tsx`). It takes focus when it opens and gives it
+ * back when it closes; Escape inside it closes it.
+ */
+function HelpCard({
+    title,
+    footer,
+    onClose,
+    children,
+}: {
+    title: string;
+    footer: ReactNode;
+    onClose: () => void;
+    children: ReactNode;
+}) {
+    const { state: sidebarState } = useSidebar();
+    const ref = useRef<HTMLElement>(null);
+
+    useEffect(() => {
+        const previous = document.activeElement;
+        ref.current?.focus();
+        return () => {
+            if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+        };
+    }, []);
+
+    return (
+        <aside
+            ref={ref}
+            tabIndex={-1}
+            aria-label={title}
+            data-component="HelpCard"
+            onKeyDown={(event) => {
+                if (event.key === "Escape") onClose();
+            }}
+            className={cn(
+                "fixed top-(--header-height) bottom-2 z-20 flex w-96 flex-col overflow-hidden rounded-xl border bg-page text-sm shadow-md outline-none",
+                "transition-[left] duration-200 ease-linear",
+                // Past the sidebar (or the gap left when it's hidden), the sheet, and a gap the
+                // size of the sheet's own right margin.
+                sidebarState === "expanded"
+                    ? "left-[calc(var(--sidebar-width)+var(--sheet-width)+0.5rem)]"
+                    : "left-[calc(0.5rem+var(--sheet-width)+0.5rem)]",
+            )}
+        >
+            <header className="relative border-b px-4 py-3 pr-10">
+                <h2 className="font-heading text-base font-medium">{title}</h2>
+                <p className="text-muted-foreground text-sm">Quick Guide</p>
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="absolute top-2 right-2"
+                    onClick={onClose}
+                >
+                    <XIcon />
+                    <span className="sr-only">Close help</span>
+                </Button>
+            </header>
+            {children}
+            {footer ? <footer className="border-t px-4 py-3">{footer}</footer> : null}
+        </aside>
+    );
+}
 
 /**
- * Whether help docks beside the page: a wide screen, and a standard page (one that marks itself
- * `data-sheet="standard"`; full-width pages leave no desk beside the sheet). Watched only while
- * help is open, since the page can change under it.
+ * Whether help docks beside the page (`helpCardFits`). Worked out from the sidebar's state rather
+ * than measured, so it settles at once instead of following the sidebar's animation. Watched only
+ * while help is open, since the window, the sidebar and the page can all change under it.
  */
 function useDocked(open: boolean) {
+    const { state: sidebarState, isMobile } = useSidebar();
     const [docked, setDocked] = useState(false);
 
     useEffect(() => {
         if (!open) return;
-        const mql = window.matchMedia(DOCKED_QUERY);
-        const scroller = document.querySelector('[data-slot="page-scroller"]');
-        const update = () =>
-            setDocked(mql.matches && !!scroller?.querySelector('[data-sheet="standard"]'));
+        const update = () => {
+            const sheet = document.querySelector<HTMLElement>('[data-slot="page-sheet"]');
+            const standard = !!sheet?.querySelector('[data-sheet="standard"]');
+            const sidebar = document.querySelector<HTMLElement>('[data-slot="sidebar-container"]');
+            setDocked(
+                !isMobile &&
+                    helpCardFits({
+                        viewportWidth: window.innerWidth,
+                        sheetLeft:
+                            sidebarState === "expanded"
+                                ? (sidebar?.offsetWidth ?? 0)
+                                : HELP_CARD_GAP,
+                        sheetWidth: sheet && standard ? sheet.offsetWidth : null,
+                    }),
+            );
+        };
+        // At most one measurement a frame, however busy the page is.
+        let frame = 0;
+        const schedule = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(update);
+        };
         update();
-        mql.addEventListener("change", update);
-        const observer = new MutationObserver(update);
-        if (scroller) observer.observe(scroller, { childList: true, subtree: true });
+        window.addEventListener("resize", schedule);
+        // The page can change under an open card (a client navigation that keeps `?help=`).
+        const observer = new MutationObserver(schedule);
+        observer.observe(document.body, { childList: true, subtree: true });
         return () => {
-            mql.removeEventListener("change", update);
+            cancelAnimationFrame(frame);
+            window.removeEventListener("resize", schedule);
             observer.disconnect();
         };
-    }, [open]);
+    }, [open, sidebarState, isMobile]);
 
     return docked;
 }
