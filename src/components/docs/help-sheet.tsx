@@ -114,7 +114,7 @@ export function HelpSheet() {
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent side="right" className="w-full gap-0 sm:max-w-lg">
+            <SheetContent side="right" className="w-full gap-0 data-[side=right]:sm:max-w-160">
                 <SheetHeader className="border-b px-4 py-3">
                     <SheetTitle>{title}</SheetTitle>
                     <SheetDescription>Quick Guide</SheetDescription>
@@ -129,7 +129,7 @@ export function HelpSheet() {
 }
 
 /**
- * The docked help card: fixed on the desk beside the sheet, following it as the sidebar opens and
+ * The docked help card: fixed on the desk beside the sheet, as wide as the room there allows, following it as the sidebar opens and
  * closes (on the sidebar's curve, `ui/sidebar.tsx`). It takes focus when it opens and gives it
  * back when it closes; Escape inside it closes it.
  */
@@ -165,10 +165,11 @@ function HelpCard({
                 if (event.key === "Escape") onClose();
             }}
             className={cn(
-                "fixed top-(--header-height) bottom-2 z-20 flex w-96 flex-col overflow-hidden rounded-xl border bg-page text-sm shadow-md outline-none",
+                "fixed top-(--header-height) right-2 bottom-2 z-20 flex max-w-160 flex-col overflow-hidden rounded-xl border bg-page text-sm shadow-md outline-none",
                 "transition-[left] duration-200 ease-linear",
                 // Past the sidebar (or the gap left when it's hidden), the sheet, and a gap the
-                // size of the sheet's own right margin.
+                // size of the sheet's own right margin. It takes the room up to the window's edge,
+                // at least `HELP_CARD_WIDTH` (the docking rule) and at most `max-w-160`.
                 sidebarState === "expanded"
                     ? "left-[calc(var(--sidebar-width)+var(--sheet-width)+0.5rem)]"
                     : "left-[calc(0.5rem+var(--sheet-width)+0.5rem)]",

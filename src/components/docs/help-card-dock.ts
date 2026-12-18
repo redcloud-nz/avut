@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
-/** The docked help card's width (`w-96`) and the gap either side of it (the sheet's own margin). */
+/** The docked help card's narrowest width and the gap either side of it (the sheet's own margin). */
 export const HELP_CARD_WIDTH = 384;
 export const HELP_CARD_GAP = 8;
 
