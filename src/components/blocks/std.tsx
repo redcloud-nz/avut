@@ -11,6 +11,7 @@
 
 import { ComponentProps, ReactNode, Suspense } from "react";
 
+import { DeskMascot } from "@/components/desk-mascot";
 import { GlyphPage } from "@/components/glyph-page";
 import { PageBackground, pageBackgroundAttributes } from "@/components/page-background";
 import { PageLoadingSpinner, RainbowSpinner } from "@/components/ui/loading";
@@ -62,6 +63,7 @@ function SidebarInset({ children, navbar }: { children: ReactNode; navbar?: Reac
                 <PageBackground />
                 <Suspense fallback={<PageLoadingSpinner />}>{children}</Suspense>
             </div>
+            <DeskMascot />
         </div>
     );
 }
