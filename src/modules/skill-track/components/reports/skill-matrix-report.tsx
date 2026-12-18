@@ -5,8 +5,7 @@
 
 "use client";
 
-import { Maximize2Icon } from "lucide-react";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { useQueryState } from "nuqs";
 import { useState, type CSSProperties } from "react";
 import * as R from "remeda";
 
@@ -21,13 +20,6 @@ import {
     diagonalHeaderOverhang,
     DiagonalLeadColumnHeader,
 } from "@/components/ui/diagonal-column-header";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -284,19 +276,6 @@ function SkillMatrixReportView({
 
     const isEmpty = people.length === 0 || skills.length === 0;
 
-    // EXPLORE(shell-design): the page shows a preview of the matrix on a standard sheet;
-    // `?view=full` opens it full screen, where it scrolls both ways.
-    const [view, setView] = useQueryState("view", parseAsStringLiteral(["full"] as const));
-
-    const table = (
-        <SkillMatrixTable
-            people={people}
-            groupSections={groupSections}
-            competencyByKey={competencyByKey}
-            showSkillDescription={showSkillDescription}
-        />
-    );
-
     return (
         <ReportCellPopoversProvider isSynthetic={isSynthetic}>
             <Saratoga.Root>
@@ -363,62 +342,26 @@ function SkillMatrixReportView({
                         </EmptyDescription>
                     </Empty>
                 ) : (
-                    <div className="relative h-125 overflow-hidden rounded-md border bg-card">
-                        {/* Inert: a preview, so its cells open nothing; the button over it opens
-                            the matrix full screen. */}
-                        <div inert className="w-max">
-                            {view === "full" ? null : table}
-                        </div>
-                        <div
-                            aria-hidden
-                            className="pointer-events-none absolute inset-y-0 right-0 w-32 bg-linear-to-l from-card to-transparent"
+                    <Glorious.Preview
+                        title="Personnel × Skill Matrix"
+                        description={
+                            <>
+                                {scopeLabel} ({people.length}{" "}
+                                {people.length === 1 ? "person" : "people"}) · {skills.length}{" "}
+                                {skills.length === 1 ? "skill" : "skills"}
+                            </>
+                        }
+                        rightInset={diagonalHeaderOverhang(PERSON_HEADER_HEIGHT) + 16}
+                    >
+                        <SkillMatrixTable
+                            people={people}
+                            groupSections={groupSections}
+                            competencyByKey={competencyByKey}
+                            showSkillDescription={showSkillDescription}
                         />
-                        <div
-                            aria-hidden
-                            className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-card to-transparent"
-                        />
-                        <button
-                            type="button"
-                            onClick={() => setView("full", { history: "push" })}
-                            className="group absolute inset-0 flex cursor-zoom-in items-end justify-center pb-6 outline-none"
-                        >
-                            <span className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-sm font-medium shadow-sm group-hover:bg-accent group-focus-visible:ring-[3px] group-focus-visible:ring-ring/50">
-                                <Maximize2Icon className="size-4" />
-                                Open full screen
-                            </span>
-                        </button>
-                    </div>
+                    </Glorious.Preview>
                 )}
             </Saratoga.Root>
-            <Dialog
-                open={view === "full"}
-                onOpenChange={(open) => {
-                    if (!open) setView(null, { history: "replace" });
-                }}
-            >
-                <DialogContent className="sm:h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-none">
-                    <DialogHeader>
-                        <DialogTitle>Personnel × Skill Matrix</DialogTitle>
-                        <DialogDescription>
-                            {scopeLabel} ({people.length}{" "}
-                            {people.length === 1 ? "person" : "people"}) · {skills.length}{" "}
-                            {skills.length === 1 ? "skill" : "skills"}
-                        </DialogDescription>
-                    </DialogHeader>
-                    {/* Scrolls both ways; the sticky header row and skill column pin to it. */}
-                    <div className="min-h-0 flex-1 overflow-auto border-t [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)]">
-                        {/* Room on the right for the last name, which leans out past the table. */}
-                        <div
-                            className="w-max"
-                            style={{
-                                paddingRight: diagonalHeaderOverhang(PERSON_HEADER_HEIGHT) + 16,
-                            }}
-                        >
-                            {table}
-                        </div>
-                    </div>
-                </DialogContent>
-            </Dialog>
         </ReportCellPopoversProvider>
     );
 }

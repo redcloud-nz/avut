@@ -12,10 +12,12 @@ import { Fragment, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Glorious } from "@/components/blocks/glorious";
+import { Saratoga } from "@/components/blocks/saratoga";
 import { I3TemplateLink } from "@/components/entity-links/i3-template-link";
 import { AlertWarningIcon } from "@/components/icons";
 import {
     DiagonalColumnHeader,
+    diagonalHeaderOverhang,
     DiagonalLeadColumnHeader,
 } from "@/components/ui/diagonal-column-header";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -101,31 +103,31 @@ export function D4HI3Module_BundleMatrix({
     const categoryStarts = new Set(categoryGroups.map((group) => group.start));
 
     const memberCount = rows.length;
+    const summary = `${memberCount} ${memberCount === 1 ? "member" : "members"} · ${columns.length} ${columns.length === 1 ? "template" : "templates"}`;
 
     return (
-        <Glorious.Root scroll="page">
-            <Glorious.Header>
-                <Glorious.Breadcrumbs
-                    items={[
-                        {
-                            label: "Bundles",
-                            href: route("/teams/[slug]/d4h-i3/bundles", { slug: teamSlug }),
-                        },
-                        {
-                            label: bundle.name,
-                            href: route("/teams/[slug]/d4h-i3/bundles/[bundle_id]", {
-                                slug: teamSlug,
-                                bundle_id: bundle.id,
-                            }),
-                        },
-                    ]}
-                />
-                <Glorious.Title>Bundle Comparison</Glorious.Title>
-                <Glorious.Subtitle>
-                    {memberCount} {memberCount === 1 ? "member" : "members"} · {columns.length}{" "}
-                    {columns.length === 1 ? "template" : "templates"}
-                </Glorious.Subtitle>
-            </Glorious.Header>
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                items={[
+                    {
+                        label: "Bundles",
+                        href: route("/teams/[slug]/d4h-i3/bundles", { slug: teamSlug }),
+                    },
+                    {
+                        label: bundle.name,
+                        href: route("/teams/[slug]/d4h-i3/bundles/[bundle_id]", {
+                            slug: teamSlug,
+                            bundle_id: bundle.id,
+                        }),
+                    },
+                ]}
+            />
+            <Saratoga.Header>
+                <div className="min-w-0">
+                    <Saratoga.Title>Bundle Comparison</Saratoga.Title>
+                    <Saratoga.Subtitle>{summary}</Saratoga.Subtitle>
+                </div>
+            </Saratoga.Header>
 
             {columns.length > 0 && rows.length > 0 && <CellMarkLegend />}
 
@@ -150,7 +152,11 @@ export function D4HI3Module_BundleMatrix({
                     </EmptyHeader>
                 </Empty>
             ) : (
-                <Glorious.ScrollFrame className="mr-4 w-max min-w-full overflow-visible">
+                <Glorious.Preview
+                    title="Bundle Comparison"
+                    description={`${bundle.name} · ${team.title} · ${summary}`}
+                    rightInset={diagonalHeaderOverhang(HEADER_HEIGHT) + 16}
+                >
                     {/* An explicit width, so the fixed layout holds each column to its <col>: an auto-width table widens a column to fit its category label, past its diagonal header. */}
                     <Glorious.Table
                         style={{ width: MEMBER_COL_WIDTH + columns.length * LINE_COL_WIDTH }}
@@ -291,9 +297,9 @@ export function D4HI3Module_BundleMatrix({
                             </tr>
                         </tfoot>
                     </Glorious.Table>
-                </Glorious.ScrollFrame>
+                </Glorious.Preview>
             )}
-        </Glorious.Root>
+        </Saratoga.Root>
     );
 }
 
