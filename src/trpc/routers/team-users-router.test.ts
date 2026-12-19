@@ -301,9 +301,14 @@ describe("teamUsersRouter", () => {
             });
 
             it("rolls back the grant and its log entry with it", async () => {
-                // Fails when the transaction runs it, after the grant's own writes.
+                // Fails only when the transaction awaits it, after the grant's own writes, as a
+                // real PrismaPromise would.
                 vi.spyOn(db.organizationUser, "update").mockImplementationOnce(
-                    () => Promise.reject(new Error("connection lost")) as never,
+                    () =>
+                        ({
+                            then: (_resolve: unknown, reject: (error: Error) => void) =>
+                                reject(new Error("connection lost")),
+                        }) as never,
                 );
 
                 await expect(grant(T.gus, ["member", "i3-editor"])).rejects.toThrow();

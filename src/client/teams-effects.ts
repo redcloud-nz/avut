@@ -28,7 +28,7 @@ const teamCaches = (vars: { organizationId: string; teamId: string }) => [
             teamId: vars.teamId,
         }),
     ),
-    // A D4H sync adds and withdraws memberships, so people's lists change too.
+    // People's and the organization's membership lists change too.
     teamMemberships(vars),
     // A D4H sync adds and withdraws memberships, which drive the access list's "Team member" badge.
     invalidate(
