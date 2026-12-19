@@ -7,7 +7,9 @@
 
 import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 
+import { IndexListSkeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { Protect } from "@/components/protect";
 import {
@@ -21,126 +23,130 @@ import {
 import { route } from "@/lib/routes";
 import { RubbishNavGate } from "@/modules/org-admin/components/trash/rubbish-nav-gate";
 
-export default async function AdminIndex_Page(props: PageProps<`/orgs/[slug]/admin`>) {
-    const { slug } = await props.params;
+type Props = PageProps<"/orgs/[slug]/admin">;
+
+export const instant = true;
+
+export default function AdminIndex_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Std.IndexPage title="Admin Module">
+                <Suspense fallback={<IndexListSkeleton items={7} />}>
+                    <AdminIndex_Links params={props.params} />
+                </Suspense>
+            </Std.IndexPage>
+        </Std.Page>
+    );
+}
+
+/** The module's links: they need the slug, and most are gated by the current user's roles. */
+async function AdminIndex_Links({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
 
     return (
-        <>
-            <Std.Page>
-                <Std.IndexPage title="Admin Module">
-                    <ItemGroup>
-                        <Protect permissions={{ organization: ["update"] }}>
-                            <Item variant="outline" asChild>
-                                <Link
-                                    href={route("/orgs/[slug]/admin/d4h-access-tokens", { slug })}
-                                >
-                                    <ItemContent>
-                                        <ItemTitle>D4H Access Tokens</ItemTitle>
-                                        <ItemDescription>
-                                            Manage the shared D4H access tokens for your
-                                            organisation.
-                                        </ItemDescription>
-                                    </ItemContent>
-                                    <ItemActions>
-                                        <ChevronRightIcon className="size-4" />
-                                    </ItemActions>
-                                </Link>
-                            </Item>
-                        </Protect>
-                        <Item variant="outline" asChild>
-                            <Link href={route("/orgs/[slug]/admin/organization", { slug })}>
-                                <ItemContent>
-                                    <ItemTitle>Organisation</ItemTitle>
-                                    <ItemDescription>
-                                        Manage your organisation&apos;s details.
-                                    </ItemDescription>
-                                </ItemContent>
-                                <ItemActions>
-                                    <ChevronRightIcon className="size-4" />
-                                </ItemActions>
-                            </Link>
-                        </Item>
-                        <Item variant="outline" asChild>
-                            <Link
-                                href={route("/orgs/[slug]/admin/organization-settings", {
-                                    slug,
-                                })}
-                            >
-                                <ItemContent>
-                                    <ItemTitle>Organisation Settings</ItemTitle>
-                                    <ItemDescription>
-                                        Configure your organisation&apos;s settings and modules.
-                                    </ItemDescription>
-                                </ItemContent>
-                                <ItemActions>
-                                    <ChevronRightIcon className="size-4" />
-                                </ItemActions>
-                            </Link>
-                        </Item>
+        <ItemGroup>
+            <Protect permissions={{ organization: ["update"] }}>
+                <Item variant="outline" asChild>
+                    <Link href={route("/orgs/[slug]/admin/d4h-access-tokens", { slug })}>
+                        <ItemContent>
+                            <ItemTitle>D4H Access Tokens</ItemTitle>
+                            <ItemDescription>
+                                Manage the shared D4H access tokens for your organisation.
+                            </ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                            <ChevronRightIcon className="size-4" />
+                        </ItemActions>
+                    </Link>
+                </Item>
+            </Protect>
+            <Item variant="outline" asChild>
+                <Link href={route("/orgs/[slug]/admin/organization", { slug })}>
+                    <ItemContent>
+                        <ItemTitle>Organisation</ItemTitle>
+                        <ItemDescription>Manage your organisation&apos;s details.</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                        <ChevronRightIcon className="size-4" />
+                    </ItemActions>
+                </Link>
+            </Item>
+            <Item variant="outline" asChild>
+                <Link
+                    href={route("/orgs/[slug]/admin/organization-settings", {
+                        slug,
+                    })}
+                >
+                    <ItemContent>
+                        <ItemTitle>Organisation Settings</ItemTitle>
+                        <ItemDescription>
+                            Configure your organisation&apos;s settings and modules.
+                        </ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                        <ChevronRightIcon className="size-4" />
+                    </ItemActions>
+                </Link>
+            </Item>
 
-                        <Protect permissions={{ person: ["view"] }}>
-                            <Item variant="outline" asChild>
-                                <Link href={route("/orgs/[slug]/admin/personnel", { slug })}>
-                                    <ItemContent>
-                                        <ItemTitle>Personnel</ItemTitle>
-                                        <ItemDescription>
-                                            Manage your organisation&apos;s personnel.
-                                        </ItemDescription>
-                                    </ItemContent>
-                                    <ItemActions>
-                                        <ChevronRightIcon className="size-4" />
-                                    </ItemActions>
-                                </Link>
-                            </Item>
-                        </Protect>
-                        <Protect permissions={{ team: ["view"] }}>
-                            <Item variant="outline" asChild>
-                                <Link href={route("/orgs/[slug]/admin/teams", { slug })}>
-                                    <ItemContent>
-                                        <ItemTitle>Teams</ItemTitle>
-                                        <ItemDescription>
-                                            Manage your organisation&apos;s teams.
-                                        </ItemDescription>
-                                    </ItemContent>
-                                    <ItemActions>
-                                        <ChevronRightIcon className="size-4" />
-                                    </ItemActions>
-                                </Link>
-                            </Item>
-                        </Protect>
-                        <Protect permissions={{ member: ["view"] }}>
-                            <Item variant="outline" asChild>
-                                <Link href={route("/orgs/[slug]/admin/users", { slug })}>
-                                    <ItemContent>
-                                        <ItemTitle>Users</ItemTitle>
-                                        <ItemDescription>
-                                            Manage your organisation&apos;s users and invitations.
-                                        </ItemDescription>
-                                    </ItemContent>
-                                    <ItemActions>
-                                        <ChevronRightIcon className="size-4" />
-                                    </ItemActions>
-                                </Link>
-                            </Item>
-                        </Protect>
-                        <RubbishNavGate>
-                            <Item variant="outline" asChild>
-                                <Link href={route("/orgs/[slug]/admin/rubbish-bin", { slug })}>
-                                    <ItemContent>
-                                        <ItemTitle>Rubbish</ItemTitle>
-                                        <ItemDescription>
-                                            Restore deleted personnel and teams.
-                                        </ItemDescription>
-                                    </ItemContent>
-                                    <ItemActions>
-                                        <ChevronRightIcon className="size-4" />
-                                    </ItemActions>
-                                </Link>
-                            </Item>
-                        </RubbishNavGate>
-                    </ItemGroup>
-                </Std.IndexPage>
-            </Std.Page>
-        </>
+            <Protect permissions={{ person: ["view"] }}>
+                <Item variant="outline" asChild>
+                    <Link href={route("/orgs/[slug]/admin/personnel", { slug })}>
+                        <ItemContent>
+                            <ItemTitle>Personnel</ItemTitle>
+                            <ItemDescription>
+                                Manage your organisation&apos;s personnel.
+                            </ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                            <ChevronRightIcon className="size-4" />
+                        </ItemActions>
+                    </Link>
+                </Item>
+            </Protect>
+            <Protect permissions={{ team: ["view"] }}>
+                <Item variant="outline" asChild>
+                    <Link href={route("/orgs/[slug]/admin/teams", { slug })}>
+                        <ItemContent>
+                            <ItemTitle>Teams</ItemTitle>
+                            <ItemDescription>
+                                Manage your organisation&apos;s teams.
+                            </ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                            <ChevronRightIcon className="size-4" />
+                        </ItemActions>
+                    </Link>
+                </Item>
+            </Protect>
+            <Protect permissions={{ member: ["view"] }}>
+                <Item variant="outline" asChild>
+                    <Link href={route("/orgs/[slug]/admin/users", { slug })}>
+                        <ItemContent>
+                            <ItemTitle>Users</ItemTitle>
+                            <ItemDescription>
+                                Manage your organisation&apos;s users and invitations.
+                            </ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                            <ChevronRightIcon className="size-4" />
+                        </ItemActions>
+                    </Link>
+                </Item>
+            </Protect>
+            <RubbishNavGate>
+                <Item variant="outline" asChild>
+                    <Link href={route("/orgs/[slug]/admin/rubbish-bin", { slug })}>
+                        <ItemContent>
+                            <ItemTitle>Rubbish</ItemTitle>
+                            <ItemDescription>Restore deleted personnel and teams.</ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                            <ChevronRightIcon className="size-4" />
+                        </ItemActions>
+                    </Link>
+                </Item>
+            </RubbishNavGate>
+        </ItemGroup>
     );
 }

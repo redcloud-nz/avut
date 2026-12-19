@@ -6,27 +6,32 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
-import { hasAnyRoleWithPermissions } from "@/lib/permissions";
 import { TeamId } from "@/lib/schemas/team";
 import { AdminModule_Team_Content } from "@/modules/org-admin/components/teams/team-content";
 import { SkillTrack_Team_ActionsCard } from "@/modules/skill-track/components/team-actions-card";
 import { getOrganizationBySlug } from "@/server/cache/organization";
-import { requireOrganization } from "@/server/organization-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/admin/teams/[team_id]">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, team_id } = await props.params;
-    const organization = await getOrganizationBySlug(slug);
+    // A throw here surfaces as a bare React error in production; the loader gives the response.
+    const parsed = TeamId.schema.safeParse(team_id);
+    if (!parsed.success) return {};
 
-    const teamId = TeamId.schema.parse(team_id);
+    const organization = await getOrganizationBySlug(slug);
     const team = await fetchQuery(
-        trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }),
+        trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId: parsed.data }),
     );
 
     return {
@@ -34,36 +39,40 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     };
 }
 
-export default async function AdminModule_Team_Page(props: Props) {
-    const { slug, team_id } = await props.params;
-    // Cached per request, and already loaded by the org layout. Only for the roles here: it
-    // guards nothing, since `listTeamUsers` checks `member: ["view"]` itself.
-    const { organization, roles } = await requireOrganization(slug);
+export default function AdminModule_Team_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaDetail_Skeleton mainCards={2} secondaryCards={1} />}>
+                    <TeamLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
 
-    const teamId = TeamId.schema.parse(team_id);
+/**
+ * Loads what the page always shows: the team and its members. The Users section is gated
+ * (`member: ["view"]`), so it loads in the browser (`AdminModule_Team_Content`).
+ */
+async function TeamLoader({ params }: Pick<Props, "params">) {
+    const { slug, team_id } = await params;
+    const parsed = TeamId.schema.safeParse(team_id);
+    if (!parsed.success) notFound();
+    const teamId = parsed.data;
 
-    prefetch(trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }));
+    const organization = await getOrganizationBySlug(slug);
+    await fetchQuery(trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }));
     prefetch(
         trpc.teams.listTeamMemberships.queryOptions({ organizationId: organization.id, teamId }),
     );
-    // The Users section shows only behind `member: ["view"]`. Without it the
-    // prefetch would fail FORBIDDEN on every visit, for a query nothing on the page reads.
-    if (hasAnyRoleWithPermissions(roles, { member: ["view"] })) {
-        prefetch(
-            trpc.teamUsers.listTeamUsers.queryOptions({ organizationId: organization.id, teamId }),
-        );
-    }
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <AdminModule_Team_Content
-                        teamId={teamId}
-                        actionCards={<SkillTrack_Team_ActionsCard teamId={teamId} />}
-                    />
-                </Std.Page>
-            </DrilldownTransition>
+            <AdminModule_Team_Content
+                teamId={teamId}
+                actionCards={<SkillTrack_Team_ActionsCard teamId={teamId} />}
+            />
         </HydrateClient>
     );
 }

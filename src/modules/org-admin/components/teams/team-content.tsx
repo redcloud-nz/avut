@@ -5,11 +5,13 @@
 "use client";
 
 import type { Route } from "next";
-import { useRef, type ReactNode } from "react";
+import { Suspense, useRef, type ReactNode } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SectionSkeleton } from "@/components/blocks/saratoga-skeleton";
+import { ClientOnly } from "@/components/client-only";
 import { SharedName } from "@/components/drilldown-transition";
 import { Protect } from "@/components/protect";
 import { Teams_D4HCard, Teams_D4HLink_ActionsCard } from "@/components/teams/d4h-link-card";
@@ -90,7 +92,12 @@ export function AdminModule_Team_Content({
 
             <AdminModule_Team_Members_Section team={team} />
             <Protect permissions={{ member: ["view"] }}>
-                <AdminModule_Team_Users_Section team={team} />
+                {/* Gated, so the loader doesn't prefetch it: it loads in the browser. */}
+                <ClientOnly fallback={<SectionSkeleton title="Users" />}>
+                    <Suspense fallback={<SectionSkeleton title="Users" />}>
+                        <AdminModule_Team_Users_Section team={team} />
+                    </Suspense>
+                </ClientOnly>
             </Protect>
         </Saratoga.Root>
     );
