@@ -67,28 +67,44 @@ export async function setRoles(
     userId: UserId,
     roles: OrganizationRole[],
 ): Promise<{ id: string; roles: OrganizationRole[] }> {
-    const { membershipId, stored } = await checkRoles(ctx, userId, roles);
+    const check = await checkRoles(ctx, userId, roles);
+
+    const [updated] = await ctx.prisma.$transaction(roleWrites(ctx, userId, check, roles));
+
+    await revalidateOrganizationUser(userId);
+
+    return { id: updated.id, roles };
+}
+
+/**
+ * The writes that replace a member's non-owner roles (the membership update and its log entry),
+ * built but not run, for a caller to put in its own `$transaction` beside other writes. `check`
+ * is what `checkRoles` returned for the same `userId` and `roles`. An existing `owner` grant is
+ * kept. The caller runs `revalidateOrganizationUser(userId)` once the transaction commits.
+ */
+export function roleWrites(
+    ctx: OrgServiceContext,
+    userId: UserId,
+    check: RoleCheck,
+    roles: OrganizationRole[],
+) {
+    const { membershipId, stored } = check;
 
     // Ownership is out-of-band here — preserve it if the member already has it.
     const role = hasOwnerRole(stored)
         ? ["owner", ...roles].join(",")
         : OrganizationRole.serialize(roles);
 
-    const [updated] = await ctx.prisma.$transaction([
-        ctx.prisma.organizationUser.update({
-            where: { id: membershipId },
-            data: { role },
-        }),
-        ctx.logEvent({
-            action: "Update",
-            objectType: "OrganizationMembership",
-            objectId: membershipId,
-            changes: [],
-            description: `Changed user ${userId} role from ${stored} to ${role}`,
-        }),
-    ]);
-
-    await revalidateOrganizationUser(userId);
-
-    return { id: updated.id, roles };
+    const update = ctx.prisma.organizationUser.update({
+        where: { id: membershipId },
+        data: { role },
+    });
+    const log = ctx.logEvent({
+        action: "Update",
+        objectType: "OrganizationMembership",
+        objectId: membershipId,
+        changes: [],
+        description: `Changed user ${userId} role from ${stored} to ${role}`,
+    });
+    return [update, log] as [typeof update, typeof log];
 }

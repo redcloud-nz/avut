@@ -499,20 +499,23 @@ async function linkD4H(
         }),
     });
 
-    await prisma.teamUser.create({
-        data: {
+    // Every demo login gets team access. Since #670 `skills-assessor` and `member` can't open the
+    // org, so for assessor@, responder@ and member@ the team space is the only way in; owner@ and
+    // skillsadmin@ need it for the team-scope pages (recording views, team D4H pages).
+    await prisma.teamUser.createMany({
+        data: [...userIdByEmail.values()].map((userId) => ({
             id: TeamUserId.create(),
             organizationId,
             teamId: team.id,
-            userId: ownerUserId,
-        },
+            userId,
+        })),
     });
 
     console.log(
         `  D4H (fake "demo" server): org token "Demo D4H" + personal token for ${DEMO_OWNER_EMAIL}; ` +
             `org linked to "${DEMO_D4H_ORGANISATION.title}" (${DEMO_D4H_ORGANISATION.id}), ` +
             `team to "${DEMO_D4H_TEAM.title}" (${DEMO_D4H_TEAM.id}), ` +
-            `${demoD4HMembers.filter((m) => m.status !== "RETIRED").length} D4H memberships (retired members stay unlinked); ${DEMO_OWNER_EMAIL} granted team access`,
+            `${demoD4HMembers.filter((m) => m.status !== "RETIRED").length} D4H memberships (retired members stay unlinked); every demo login granted team access`,
     );
 }
 

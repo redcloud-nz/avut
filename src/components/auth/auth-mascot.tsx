@@ -67,8 +67,8 @@ export function AuthMascot({ pose }: { pose: AuthMascotPose }) {
 }
 
 /**
- * Picks the pose from the path, for a layout that can't see which page it wraps. Only for
- * layouts whose routes are all static: on a dynamic route, reading the path blocks prerendering.
+ * Picks the pose from the path, for a layout that can't see which page it wraps. Render it inside
+ * `<Suspense>`: on a dynamic route, reading the path blocks prerendering and fails the build.
  */
 export function AuthMascot_FromPath() {
     const pathname = usePathname();
