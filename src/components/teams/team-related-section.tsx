@@ -11,6 +11,7 @@ import { useId, type ReactNode } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
+import { ClientSuspense } from "@/components/client-only";
 import { Protect } from "@/components/protect";
 import {
     Item,
@@ -20,6 +21,7 @@ import {
     ItemGroup,
     ItemTitle,
 } from "@/components/ui/item";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useOrganization } from "@/hooks/use-organization";
 import type { TeamId } from "@/lib/schemas/team";
 import { isActiveTeamMembership } from "@/lib/schemas/team-membership";
@@ -65,7 +67,10 @@ export function Teams_Related_Section({
                     description="assigned to this team"
                 />
                 <Protect permissions={{ member: ["view"] }}>
-                    <UsersTile teamId={teamId} href={usersHref} />
+                    {/* Gated, so the page doesn't prefetch it: it loads in the browser. */}
+                    <ClientSuspense fallback={<Skeleton className="h-[66px] w-full rounded-md" />}>
+                        <UsersTile teamId={teamId} href={usersHref} />
+                    </ClientSuspense>
                 </Protect>
             </ItemGroup>
         </section>

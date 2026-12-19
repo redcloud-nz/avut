@@ -6,36 +6,44 @@
  */
 
 import { Metadata } from "next";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
-import { hasAnyRoleWithPermissions } from "@/lib/permissions";
 import { TeamAdmin_Team_Content } from "@/modules/team-admin/components/team-content";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/teams/[slug]/admin/team">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+
 // The team layout's title template adds the team's name.
 export const metadata: Metadata = { title: "Team" };
 
-export default async function TeamAdmin_Team_Page(props: PageProps<"/teams/[slug]/admin/team">) {
-    const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids and roles;
-    // it guards nothing, since `getTeam` checks `team: ["view"]` itself.
-    const { organization, team, roles } = await requireTeam(slug);
+export default function TeamAdmin_Team_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaDetail_Skeleton title="Team" />}>
+                <TeamLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+/** The Related section's Users tile is gated (`member: ["view"]`), so it loads in the browser. */
+async function TeamLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
+    // Cached per request, and already run by the team layout. Read here for the ids.
+    const { organization, team } = await requireTeam(slug);
     const ids = { organizationId: organization.id, teamId: team.id };
 
     prefetch(trpc.teams.getTeam.queryOptions(ids));
     prefetch(trpc.teams.listTeamMemberships.queryOptions(ids));
-    // The Related section's Users tile shows only behind `member: ["view"]`. Without it the
-    // prefetch would fail FORBIDDEN on every visit, for a query nothing on the page reads.
-    if (hasAnyRoleWithPermissions(roles, { member: ["view"] })) {
-        prefetch(trpc.teamUsers.listTeamUsers.queryOptions(ids));
-    }
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <TeamAdmin_Team_Content />
-            </Std.Page>
+            <TeamAdmin_Team_Content />
         </HydrateClient>
     );
 }
