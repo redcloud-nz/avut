@@ -5,6 +5,10 @@
  * Page-shaped fallbacks for a page's loader (frame plus loader, #593). Each is shaped like what
  * replaces it, so the swap moves nothing. They're static, so they're part of the frame: on a hard
  * load they're in the prerendered HTML, and on a click the App Shell carries them.
+ *
+ * A page's fallback is `SaratogaDetail_Skeleton` or `SaratogaList_Skeleton`; a `Std.IndexPage`'s
+ * gated links use `IndexListSkeleton`. `SectionSkeleton` stands in for a titled section that
+ * loads on its own in the browser (a gated one), so its heading doesn't jump.
  */
 
 import { Saratoga } from "@/components/blocks/saratoga";
@@ -103,7 +107,7 @@ export function SaratogaList_Skeleton({
 }
 
 /** The rows of a table or list while it loads, in its border. */
-export function TableSkeleton({ rows = 8 }: { rows?: number }) {
+function TableSkeleton({ rows = 8 }: { rows?: number }) {
     return (
         <div className="flex flex-col divide-y rounded-md border bg-card">
             {Array.from({ length: rows }, (_, i) => (
@@ -128,7 +132,7 @@ export function SectionSkeleton({ title, rows = 3 }: { title: string; rows?: num
 }
 
 /** A record card while it loads: the header line and three rows. */
-export function CardSkeleton() {
+function CardSkeleton() {
     return (
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
             <Skeleton className="h-5 w-32" />
