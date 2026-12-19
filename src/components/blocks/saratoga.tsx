@@ -161,7 +161,8 @@ function SaratogaActions({ children, className, ...props }: ComponentProps<"div"
 }
 
 const columnsVariants = tv({
-    base: "grid grid-cols-1  gap-4",
+    // With nothing in the secondary column, the main one takes the full width.
+    base: "grid grid-cols-1 gap-4 has-[>[data-slot=secondary]:empty]:grid-cols-1",
     variants: {
         variant: {
             "2-1": "lg:grid-cols-[2fr_1fr]",
@@ -201,7 +202,7 @@ function SaratogaColumn({
         <div
             data-component="SaratogaColumn"
             data-slot={slot}
-            className={cn("space-y-4", className)}
+            className={cn("space-y-4", slot === "secondary" && "empty:hidden", className)}
             {...props}
         >
             {children}

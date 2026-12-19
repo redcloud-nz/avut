@@ -68,8 +68,7 @@ export function AdminModule_Team_Content({
                 </Saratoga.Title>
             </Saratoga.Header>
 
-            {/* Every card in the secondary column can be absent: full width then. */}
-            <Saratoga.Columns className="has-[>[data-slot=secondary]:empty]:grid-cols-1">
+            <Saratoga.Columns>
                 <Saratoga.Column slot="main">
                     <Teams_Details_Card
                         team={team}
@@ -84,7 +83,7 @@ export function AdminModule_Team_Content({
                     <Teams_D4HCard team={team} returnFocusRef={editButtonRef} />
                 </Saratoga.Column>
 
-                <Saratoga.Column slot="secondary" className="empty:hidden">
+                <Saratoga.Column slot="secondary">
                     <Teams_D4HLink_ActionsCard team={team} />
                     {actionCards}
                 </Saratoga.Column>
