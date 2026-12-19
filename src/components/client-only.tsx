@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { ReactNode, useSyncExternalStore } from "react";
+import { ReactNode, Suspense, useSyncExternalStore } from "react";
 
 const subscribe = () => () => {};
 
@@ -29,4 +29,24 @@ export function ClientOnly({
     );
 
     return isClient ? children : fallback;
+}
+
+/**
+ * A `<Suspense>` that renders its children only in the browser, with the same `fallback` on the
+ * server and while they load. For gated secondary data (a card behind `<Protect>`): the page's
+ * loader doesn't prefetch it, so it fetches in the browser, and the server sends the fallback
+ * rather than failing the read into a client retry.
+ */
+export function ClientSuspense({
+    children,
+    fallback,
+}: {
+    children: ReactNode;
+    fallback: ReactNode;
+}) {
+    return (
+        <ClientOnly fallback={fallback}>
+            <Suspense fallback={fallback}>{children}</Suspense>
+        </ClientOnly>
+    );
 }
