@@ -190,6 +190,8 @@ Inside a dropdown/menu of actions, and for verifying a given `<Protect>`'s `perm
 
 Create record IDs with `<Model>Id.create()` from the model's schema file in `src/lib/schemas/` (`PersonId.create()`, `TeamId.create()`, …). `nanoId16()` is only called inside those files (lint) — add an `Id` to the schema if a model lacks one.
 
+Read an id from a route param with `<Model>Id.parse(value)`, which returns `null` for a malformed one: `const teamId = TeamId.parse(team_id) ?? notFound();`, in `generateMetadata` and the page alike.
+
 ## D4H Integration
 
 - D4H is an optional feature — code that depends on a D4H access token must handle the case where none is configured

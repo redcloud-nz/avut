@@ -18,6 +18,8 @@ export const SkillCheckSessionId = {
     schema: zodNanoId16("SkillCheckSessionId expected").brand<"SkillCheckSessionId">(),
 
     create: () => SkillCheckSessionId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => SkillCheckSessionId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type SkillCheckSessionId = string & z.BRAND<"SkillCheckSessionId">;

@@ -18,6 +18,8 @@ export const OrganizationNoteId = {
     schema: zodNanoId16("OrganizationNoteId expected").brand<"OrganizationNoteId">(),
 
     create: (): OrganizationNoteId => OrganizationNoteId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => OrganizationNoteId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type OrganizationNoteId = string & z.BRAND<"OrganizationNoteId">;

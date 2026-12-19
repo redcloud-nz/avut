@@ -16,6 +16,8 @@ export const D4HTaskId = {
     schema: zodNanoId16("D4HTaskId expected").brand<"D4HTaskId">(),
 
     create: (): D4HTaskId => D4HTaskId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => D4HTaskId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type D4HTaskId = string & z.BRAND<"D4HTaskId">;

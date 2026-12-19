@@ -29,6 +29,8 @@ export const D4HNagRuleId = {
     schema: zodNanoId16("D4HNagRuleId expected").brand<"D4HNagRuleId">(),
 
     create: (): D4HNagRuleId => D4HNagRuleId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => D4HNagRuleId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type D4HNagRuleId = string & z.BRAND<"D4HNagRuleId">;
@@ -37,6 +39,8 @@ export const D4HNagRunId = {
     schema: zodNanoId16("D4HNagRunId expected").brand<"D4HNagRunId">(),
 
     create: (): D4HNagRunId => D4HNagRunId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => D4HNagRunId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type D4HNagRunId = string & z.BRAND<"D4HNagRunId">;
@@ -45,6 +49,8 @@ export const D4HNagRecipientId = {
     schema: zodNanoId16("D4HNagRecipientId expected").brand<"D4HNagRecipientId">(),
 
     create: (): D4HNagRecipientId => D4HNagRecipientId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => D4HNagRecipientId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type D4HNagRecipientId = string & z.BRAND<"D4HNagRecipientId">;
@@ -53,6 +59,8 @@ export const D4HNagOptOutId = {
     schema: zodNanoId16("D4HNagOptOutId expected").brand<"D4HNagOptOutId">(),
 
     create: (): D4HNagOptOutId => D4HNagOptOutId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => D4HNagOptOutId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type D4HNagOptOutId = string & z.BRAND<"D4HNagOptOutId">;

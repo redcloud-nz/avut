@@ -17,6 +17,8 @@ export const TeamId = {
     schema: zodNanoId16("TeamId expected").brand<"TeamId">(),
 
     create: (): TeamId => TeamId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => TeamId.schema.safeParse(value).data ?? null,
 };
 
 export type TeamId = string & z.BRAND<"TeamId">;

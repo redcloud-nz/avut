@@ -20,6 +20,8 @@ export const FormInstanceId = {
     schema: zodNanoId16("FormInstanceId expected").brand<"FormInstanceId">(),
 
     create: () => FormInstanceId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => FormInstanceId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type FormInstanceId = string & z.BRAND<"FormInstanceId">;
@@ -72,6 +74,8 @@ export const FormInstanceItemId = {
     schema: zodNanoId16("FormInstanceItemId expected").brand<"FormInstanceItemId">(),
 
     create: () => FormInstanceItemId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => FormInstanceItemId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type FormInstanceItemId = string & z.BRAND<"FormInstanceItemId">;

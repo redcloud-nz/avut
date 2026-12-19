@@ -22,6 +22,8 @@ export const I3AuditId = {
     schema: zodNanoId16("I3AuditId expected").brand<"I3AuditId">(),
 
     create: (): I3AuditId => I3AuditId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => I3AuditId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type I3AuditId = string & z.BRAND<"I3AuditId">;
@@ -30,6 +32,8 @@ export const I3AuditCampaignId = {
     schema: zodNanoId16("I3AuditCampaignId expected").brand<"I3AuditCampaignId">(),
 
     create: (): I3AuditCampaignId => I3AuditCampaignId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => I3AuditCampaignId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type I3AuditCampaignId = string & z.BRAND<"I3AuditCampaignId">;
@@ -38,6 +42,8 @@ export const I3AuditRequestId = {
     schema: zodNanoId16("I3AuditRequestId expected").brand<"I3AuditRequestId">(),
 
     create: (): I3AuditRequestId => I3AuditRequestId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => I3AuditRequestId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type I3AuditRequestId = string & z.BRAND<"I3AuditRequestId">;

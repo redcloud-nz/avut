@@ -16,6 +16,8 @@ export const I3BundleId = {
     schema: zodNanoId16("I3BundleId expected").brand<"I3BundleId">(),
 
     create: () => I3BundleId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => I3BundleId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type I3BundleId = string & z.BRAND<"I3BundleId">;

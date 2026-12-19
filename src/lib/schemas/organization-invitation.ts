@@ -20,6 +20,8 @@ export const InvitationId = {
     schema: zodNanoId16("InvitationId expected").brand<"InvitationId">(),
 
     create: () => InvitationId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => InvitationId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type InvitationId = z.infer<typeof InvitationId.schema>;

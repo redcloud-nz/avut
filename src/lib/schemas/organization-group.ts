@@ -19,6 +19,8 @@ export const OrganizationGroupId = {
     schema: zodNanoId16("OrganizationGroupId expected").brand<"OrganizationGroupId">(),
 
     create: () => OrganizationGroupId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => OrganizationGroupId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type OrganizationGroupId = z.infer<typeof OrganizationGroupId.schema>;
@@ -29,6 +31,8 @@ export const OrganizationGroupMembershipId = {
     ).brand<"OrganizationGroupMembershipId">(),
 
     create: () => OrganizationGroupMembershipId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => OrganizationGroupMembershipId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type OrganizationGroupMembershipId = z.infer<typeof OrganizationGroupMembershipId.schema>;
