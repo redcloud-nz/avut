@@ -14,10 +14,13 @@ import { toast } from "sonner";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
+import { Saratoga } from "@/components/blocks/saratoga";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FieldValue } from "@/components/ui/field-value";
 import { Input } from "@/components/ui/input";
+import { useOrganization } from "@/hooks/use-organization";
 import { route } from "@/lib/routes";
 import {
     ModifiableOrganizationData,
@@ -25,6 +28,35 @@ import {
     OrganizationId,
 } from "@/lib/schemas/organization";
 import { trpc } from "@/trpc/client";
+
+/** The Update Organisation page's content: its trail and the form in a card. */
+export function AdminModule_UpdateOrganization_Content() {
+    const organization = useOrganization();
+
+    return (
+        <>
+            <Saratoga.Breadcrumbs
+                items={[
+                    {
+                        label: "Organisation",
+                        href: route("/orgs/[slug]/admin/organization", {
+                            slug: organization.slug,
+                        }),
+                    },
+                ]}
+                className="mb-2"
+            />
+            <Card>
+                <CardHeader>
+                    <CardTitle>Update Organisation</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <AdminModule_UpdateOrganization_Form organizationId={organization.id} />
+                </CardContent>
+            </Card>
+        </>
+    );
+}
 
 export function AdminModule_UpdateOrganization_Form({
     organizationId,

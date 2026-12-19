@@ -5,8 +5,10 @@
 
 import { cacheLife, cacheTag } from "next/cache";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { env } from "@/lib/env";
@@ -55,19 +57,31 @@ async function fetchEquipmentLocations(ref: D4HCredentialRef) {
     return items;
 }
 
+type Props = PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]/equipment-locations`>;
+
+export const instant = true;
+
+export default function Admin_D4HAccessToken_EquipmentLocations_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton breadcrumbs={2} />}>
+                <Admin_D4HAccessToken_EquipmentLocations_Loader {...props} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
 /**
  * DEVELOPMENT ONLY PAGE
  */
-export default async function Admin_D4HAccessToken_EquipmentLocations_Page(
-    props: PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]/equipment-locations`>,
-) {
+async function Admin_D4HAccessToken_EquipmentLocations_Loader(props: Props) {
     if (!env.isDevelopment()) notFound();
 
     const { slug, token_id } = await props.params;
     const { organization } = await requireOrganizationWith(slug, { organization: ["update"] });
 
     const accessToken = await getOrganizationD4HAccessToken({
-        tokenId: ProviderCredentialId.schema.parse(token_id),
+        tokenId: ProviderCredentialId.parse(token_id) ?? notFound(),
         organizationId: organization.id,
     });
 
@@ -83,51 +97,49 @@ export default async function Admin_D4HAccessToken_EquipmentLocations_Page(
     const successCount = locations.filter((i) => i.parsed.success).length;
 
     return (
-        <Std.Page>
-            <Saratoga.Root>
-                <Saratoga.Breadcrumbs
-                    items={[
-                        {
-                            label: "D4H Access Tokens",
-                            href: route("/orgs/[slug]/admin/d4h-access-tokens", { slug }),
-                        },
-                        {
-                            label: accessToken.label || accessToken.id,
-                            href: route("/orgs/[slug]/admin/d4h-access-tokens/[token_id]", {
-                                slug,
-                                token_id,
-                            }),
-                        },
-                    ]}
-                />
-                <Saratoga.Header>
-                    <Saratoga.Title>
-                        Equipment Locations ({successCount} of {locations.length})
-                    </Saratoga.Title>
-                </Saratoga.Header>
-                {locations.map((item) => (
-                    <div key={item.raw.id} className="grid grid-cols-2 border-b py-2">
-                        <div className="col-span-full py-2 font-semibold text-center">
-                            {item.raw.id}
-                        </div>
-                        <div className="px-2 max-h-[50vh] overflow-y-auto">
-                            <pre className="text-xs">{JSON.stringify(item.raw, null, 2)}</pre>
-                        </div>
-                        <div className="px-2 max-h-[50vh] overflow-y-auto">
-                            {item.parsed.success ? (
-                                <pre className="text-xs">
-                                    {JSON.stringify(item.parsed.data, null, 2)}
-                                </pre>
-                            ) : (
-                                <Alert>
-                                    <AlertTitle>Failed to parse equipment category data</AlertTitle>
-                                    <AlertDescription>{item.parsed.error.message}</AlertDescription>
-                                </Alert>
-                            )}
-                        </div>
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                items={[
+                    {
+                        label: "D4H Access Tokens",
+                        href: route("/orgs/[slug]/admin/d4h-access-tokens", { slug }),
+                    },
+                    {
+                        label: accessToken.label || accessToken.id,
+                        href: route("/orgs/[slug]/admin/d4h-access-tokens/[token_id]", {
+                            slug,
+                            token_id,
+                        }),
+                    },
+                ]}
+            />
+            <Saratoga.Header>
+                <Saratoga.Title>
+                    Equipment Locations ({successCount} of {locations.length})
+                </Saratoga.Title>
+            </Saratoga.Header>
+            {locations.map((item) => (
+                <div key={item.raw.id} className="grid grid-cols-2 border-b py-2">
+                    <div className="col-span-full py-2 font-semibold text-center">
+                        {item.raw.id}
                     </div>
-                ))}
-            </Saratoga.Root>
-        </Std.Page>
+                    <div className="px-2 max-h-[50vh] overflow-y-auto">
+                        <pre className="text-xs">{JSON.stringify(item.raw, null, 2)}</pre>
+                    </div>
+                    <div className="px-2 max-h-[50vh] overflow-y-auto">
+                        {item.parsed.success ? (
+                            <pre className="text-xs">
+                                {JSON.stringify(item.parsed.data, null, 2)}
+                            </pre>
+                        ) : (
+                            <Alert>
+                                <AlertTitle>Failed to parse equipment category data</AlertTitle>
+                                <AlertDescription>{item.parsed.error.message}</AlertDescription>
+                            </Alert>
+                        )}
+                    </div>
+                </div>
+            ))}
+        </Saratoga.Root>
     );
 }

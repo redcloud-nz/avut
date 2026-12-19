@@ -4,43 +4,22 @@
  *
  * Path: /orgs/[slug]/admin/organization/--update
  */
-"use client";
+import { Suspense } from "react";
 
-import { use } from "react";
-
-import { Saratoga } from "@/components/blocks/saratoga";
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useOrganization } from "@/hooks/use-organization";
-import { route } from "@/lib/routes";
-import { AdminModule_UpdateOrganization_Form } from "@/modules/org-admin/components/organization/update-organization";
+import { DynamicMarker } from "@/components/dynamic-marker";
+import { AdminModule_UpdateOrganization_Content } from "@/modules/org-admin/components/organization/update-organization";
 
-export default function AdminModule_OrganizationUpdate_Page(
-    props: PageProps<`/orgs/[slug]/admin/organization/--update`>,
-) {
-    const { slug } = use(props.params);
+export const instant = true;
 
-    const organization = useOrganization();
-
+export default function AdminModule_OrganizationUpdate_Page() {
     return (
         <Std.Page>
-            <Saratoga.Breadcrumbs
-                items={[
-                    {
-                        label: "Organisation",
-                        href: route("/orgs/[slug]/admin/organization", { slug }),
-                    },
-                ]}
-                className="mb-2"
-            />
-            <Card>
-                <CardHeader>
-                    <CardTitle>Update Organisation</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <AdminModule_UpdateOrganization_Form organizationId={organization.id} />
-                </CardContent>
-            </Card>
+            <Suspense fallback={<SaratogaDetail_Skeleton mainCards={1} secondaryCards={0} />}>
+                <AdminModule_UpdateOrganization_Content />
+            </Suspense>
+            <DynamicMarker />
         </Std.Page>
     );
 }

@@ -6,9 +6,11 @@
  */
 
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { Eagle } from "@/components/blocks/eagle";
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { env } from "@/lib/env";
 import { route } from "@/lib/routes";
@@ -27,19 +29,31 @@ async function fetchWhoami(accessToken: D4HAccessToken_ServerOnly) {
     return data;
 }
 
+type Props = PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]/whoami`>;
+
+export const instant = true;
+
+export default function Admin_D4HAccessToken_Whoami_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton breadcrumbs={2} />}>
+                <Admin_D4HAccessToken_Whoami_Loader {...props} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
 /**
  * DEVELOPMENT ONLY PAGE
  */
-export default async function Admin_D4HAccessToken_Whoami_Page(
-    props: PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]/whoami`>,
-) {
+async function Admin_D4HAccessToken_Whoami_Loader(props: Props) {
     if (!env.isDevelopment()) notFound();
 
     const { slug, token_id } = await props.params;
     const { organization } = await requireOrganizationWith(slug, { organization: ["update"] });
 
     const accessToken = await getOrganizationD4HAccessToken({
-        tokenId: ProviderCredentialId.schema.parse(token_id),
+        tokenId: ProviderCredentialId.parse(token_id) ?? notFound(),
         organizationId: organization.id,
     });
 
@@ -53,30 +67,28 @@ export default async function Admin_D4HAccessToken_Whoami_Page(
     };
 
     return (
-        <Std.Page>
-            <Saratoga.Root>
-                <Saratoga.Breadcrumbs
-                    items={[
-                        {
-                            label: "D4H Access Tokens",
-                            href: route("/orgs/[slug]/admin/d4h-access-tokens", { slug }),
-                        },
-                        {
-                            label: accessToken.label || accessToken.id,
-                            href: route("/orgs/[slug]/admin/d4h-access-tokens/[token_id]", {
-                                slug,
-                                token_id,
-                            }),
-                        },
-                    ]}
-                />
-                <Saratoga.Header>
-                    <Saratoga.Title>Whoami</Saratoga.Title>
-                </Saratoga.Header>
-                <Eagle.Section>
-                    <Eagle.Content raw={whoami.raw} parsed={whoami.parsed} />
-                </Eagle.Section>
-            </Saratoga.Root>
-        </Std.Page>
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                items={[
+                    {
+                        label: "D4H Access Tokens",
+                        href: route("/orgs/[slug]/admin/d4h-access-tokens", { slug }),
+                    },
+                    {
+                        label: accessToken.label || accessToken.id,
+                        href: route("/orgs/[slug]/admin/d4h-access-tokens/[token_id]", {
+                            slug,
+                            token_id,
+                        }),
+                    },
+                ]}
+            />
+            <Saratoga.Header>
+                <Saratoga.Title>Whoami</Saratoga.Title>
+            </Saratoga.Header>
+            <Eagle.Section>
+                <Eagle.Content raw={whoami.raw} parsed={whoami.parsed} />
+            </Eagle.Section>
+        </Saratoga.Root>
     );
 }

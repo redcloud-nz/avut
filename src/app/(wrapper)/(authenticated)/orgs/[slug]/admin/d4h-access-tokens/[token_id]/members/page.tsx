@@ -4,8 +4,10 @@
  */
 
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { env } from "@/lib/env";
@@ -16,19 +18,31 @@ import { getOrganizationD4HAccessToken, toD4HCredentialRef } from "@/server/d4h-
 import { getD4HFetchClient, getD4HTeamsAccessibleWithToken } from "@/server/d4h-api/client";
 import { requireOrganizationWith } from "@/server/organization-access";
 
+type Props = PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]/members`>;
+
+export const instant = true;
+
+export default function Admin_D4HAccessToken_Members_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton breadcrumbs={2} />}>
+                <Admin_D4HAccessToken_Members_Loader {...props} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
 /**
  * DEVELOPMENT ONLY PAGE
  */
-export default async function Admin_D4HAccessToken_Members_Page(
-    props: PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]/members`>,
-) {
+async function Admin_D4HAccessToken_Members_Loader(props: Props) {
     if (!env.isDevelopment()) notFound();
 
     const { slug, token_id } = await props.params;
     const { organization } = await requireOrganizationWith(slug, { organization: ["update"] });
 
     const accessToken = await getOrganizationD4HAccessToken({
-        tokenId: ProviderCredentialId.schema.parse(token_id),
+        tokenId: ProviderCredentialId.parse(token_id) ?? notFound(),
         organizationId: organization.id,
     });
 
@@ -62,52 +76,49 @@ export default async function Admin_D4HAccessToken_Members_Page(
     ).flat();
 
     return (
-        <Std.Page>
-            <Saratoga.Root>
-                <Saratoga.Breadcrumbs
-                    items={[
-                        {
-                            label: "D4H Access Tokens",
-                            href: route("/orgs/[slug]/admin/d4h-access-tokens", { slug }),
-                        },
-                        {
-                            label: accessToken.label || accessToken.id,
-                            href: route("/orgs/[slug]/admin/d4h-access-tokens/[token_id]", {
-                                slug,
-                                token_id,
-                            }),
-                        },
-                    ]}
-                />
-                <Saratoga.Header>
-                    <Saratoga.Title>Teams with Members</Saratoga.Title>
-                </Saratoga.Header>
-                {members.map((member) => (
-                    <div key={member.raw.id} className="grid grid-cols-2 border-b py-2">
-                        <div className="col-span-full py-2 font-semibold text-center">
-                            {member.raw.id}
-                        </div>
-                        <div className="px-2 max-h-[50vh] overflow-y-auto">
-                            <pre className="text-xs">{JSON.stringify(member.raw, null, 2)}</pre>
-                        </div>
-                        <div className="px-2 max-h-[50vh] overflow-y-auto">
-                            {member.parsed.success ? (
-                                <pre className="text-xs">
-                                    {JSON.stringify(member.parsed.data, null, 2)}
-                                </pre>
-                            ) : (
-                                <Alert>
-                                    <AlertTitle>Failed to parse member data</AlertTitle>
-                                    <AlertDescription>
-                                        {member.parsed.error.message}
-                                    </AlertDescription>
-                                </Alert>
-                            )}
-                        </div>
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                items={[
+                    {
+                        label: "D4H Access Tokens",
+                        href: route("/orgs/[slug]/admin/d4h-access-tokens", { slug }),
+                    },
+                    {
+                        label: accessToken.label || accessToken.id,
+                        href: route("/orgs/[slug]/admin/d4h-access-tokens/[token_id]", {
+                            slug,
+                            token_id,
+                        }),
+                    },
+                ]}
+            />
+            <Saratoga.Header>
+                <Saratoga.Title>Teams with Members</Saratoga.Title>
+            </Saratoga.Header>
+            {members.map((member) => (
+                <div key={member.raw.id} className="grid grid-cols-2 border-b py-2">
+                    <div className="col-span-full py-2 font-semibold text-center">
+                        {member.raw.id}
                     </div>
-                ))}
+                    <div className="px-2 max-h-[50vh] overflow-y-auto">
+                        <pre className="text-xs">{JSON.stringify(member.raw, null, 2)}</pre>
+                    </div>
+                    <div className="px-2 max-h-[50vh] overflow-y-auto">
+                        {member.parsed.success ? (
+                            <pre className="text-xs">
+                                {JSON.stringify(member.parsed.data, null, 2)}
+                            </pre>
+                        ) : (
+                            <Alert>
+                                <AlertTitle>Failed to parse member data</AlertTitle>
+                                <AlertDescription>{member.parsed.error.message}</AlertDescription>
+                            </Alert>
+                        )}
+                    </div>
+                </div>
+            ))}
 
-                {/* {teams.map((team) => (
+            {/* {teams.map((team) => (
                     <Card key={team.id}>
                         <CardHeader>
                             <CardTitle>{team.title}</CardTitle>
@@ -159,7 +170,7 @@ export default async function Admin_D4HAccessToken_Members_Page(
                     <Alert title="No teams found." />
                 )} */}
 
-                {/* <Card>
+            {/* <Card>
                     <CardHeader>
                         <CardTitle>Whoami</CardTitle>
                     </CardHeader>
@@ -167,7 +178,6 @@ export default async function Admin_D4HAccessToken_Members_Page(
                         <pre>{JSON.stringify(whoami, null, 2)}</pre>
                     </CardContent>
                 </Card> */}
-            </Saratoga.Root>
-        </Std.Page>
+        </Saratoga.Root>
     );
 }
