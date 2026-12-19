@@ -25,13 +25,11 @@ export const instant = true;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, team_id } = await props.params;
-    // A throw here surfaces as a bare React error in production; the loader gives the response.
-    const parsed = TeamId.schema.safeParse(team_id);
-    if (!parsed.success) return {};
+    const teamId = TeamId.parse(team_id) ?? notFound();
 
     const organization = await getOrganizationBySlug(slug);
     const team = await fetchQuery(
-        trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId: parsed.data }),
+        trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }),
     );
 
     return {
@@ -57,9 +55,7 @@ export default function AdminModule_Team_Page(props: Props) {
  */
 async function TeamLoader({ params }: Pick<Props, "params">) {
     const { slug, team_id } = await params;
-    const parsed = TeamId.schema.safeParse(team_id);
-    if (!parsed.success) notFound();
-    const teamId = parsed.data;
+    const teamId = TeamId.parse(team_id) ?? notFound();
 
     const organization = await getOrganizationBySlug(slug);
     await fetchQuery(trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }));
