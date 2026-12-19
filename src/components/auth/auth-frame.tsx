@@ -6,7 +6,7 @@
  * with the tagline on the right from `lg`.
  */
 
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import {
     AuthMascot,
@@ -34,7 +34,16 @@ export function AuthFrame({
             <aside className="hidden flex-col items-start justify-center py-10 lg:flex">
                 {/* Artie centred over the tagline, whichever is wider. */}
                 <div className="flex flex-col items-center gap-6">
-                    {pose ? <AuthMascot pose={pose} /> : <AuthMascot_FromPath />}
+                    {pose ? (
+                        <AuthMascot pose={pose} />
+                    ) : (
+                        // Reading the path blocks prerendering on a dynamic route
+                        // (/auth/verify-email/[email]), so it streams in there. Static routes
+                        // still prerender the right pose.
+                        <Suspense fallback={<AuthMascot pose="login" />}>
+                            <AuthMascot_FromPath />
+                        </Suspense>
+                    )}
                     <p className="max-w-[22ch] font-display text-3xl leading-tight font-semibold tracking-tight text-balance">
                         Assorted, vaguely useful tools for volunteer response teams.
                     </p>
