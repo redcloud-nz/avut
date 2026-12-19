@@ -51,10 +51,12 @@ function HeaderSkeleton({ title, actions }: { title?: string; actions: number })
 
 /** A detail page: trail, title, then the main and secondary columns of cards. */
 export function SaratogaDetail_Skeleton({
+    title,
     breadcrumbs = 1,
     mainCards = 2,
     secondaryCards = 1,
 }: {
+    title?: string;
     breadcrumbs?: number;
     mainCards?: number;
     secondaryCards?: number;
@@ -62,7 +64,7 @@ export function SaratogaDetail_Skeleton({
     return (
         <Saratoga.Root aria-busy="true">
             <BreadcrumbsSkeleton count={breadcrumbs} />
-            <HeaderSkeleton actions={0} />
+            <HeaderSkeleton title={title} actions={0} />
             <Saratoga.Columns>
                 <Saratoga.Column slot="main">
                     {Array.from({ length: mainCards }, (_, i) => (
