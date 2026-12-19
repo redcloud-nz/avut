@@ -15,7 +15,7 @@ import { playgroundRegistry } from "./_registry";
 export default async function Playground_Index_Page(props: PageProps<"/orgs/[slug]/playground">) {
     const { slug } = await props.params;
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <div className="mx-auto w-full max-w-3xl space-y-4">
                 <header className="space-y-0.5">
                     <h1 className="text-xl font-semibold">UI component playground</h1>
@@ -41,6 +41,6 @@ export default async function Playground_Index_Page(props: PageProps<"/orgs/[slu
                     ))}
                 </ul>
             </div>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

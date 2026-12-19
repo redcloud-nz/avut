@@ -34,9 +34,9 @@ export default async function UserSettings_D4HAccessToken_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <UserSettings_D4HAccessTokenContent tokenId={tokenId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

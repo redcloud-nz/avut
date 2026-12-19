@@ -7,6 +7,7 @@
 
 import { Metadata } from "next";
 
+import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { I3BundleId } from "@/lib/schemas/i3-bundle";
 import { D4HI3Module_BundleMatrix } from "@/modules/d4h-i3/components/bundles/bundle-matrix";
@@ -20,7 +21,6 @@ export const metadata: Metadata = { title: `Bundle Comparison ${TITLE_SEPARATOR}
 /**
  * A bundle compared against the members of the team's linked D4H team. It reads D4H, so without
  * a D4H token the queries fail and the module's error boundary explains, as on Issued Types.
- * Glorious is full height, so no `Std.ScrollContainer`.
  */
 export default async function Team_D4HI3_BundleMatrix_Page(
     props: PageProps<"/teams/[slug]/d4h-i3/bundles/[bundle_id]/compare">,
@@ -45,7 +45,9 @@ export default async function Team_D4HI3_BundleMatrix_Page(
 
     return (
         <HydrateClient>
-            <D4HI3Module_BundleMatrix bundleId={bundleId} teamId={teamId} />
+            <Std.Page>
+                <D4HI3Module_BundleMatrix bundleId={bundleId} teamId={teamId} />
+            </Std.Page>
         </HydrateClient>
     );
 }

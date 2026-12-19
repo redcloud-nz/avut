@@ -64,9 +64,9 @@ export default async function D4HModule_Type_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HModule_Type_Content typeId={typeId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

@@ -86,9 +86,9 @@ export default async function SkillTrack_SessionByPerson_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillTrack_SessionByPerson_Content sessionId={skillCheckSessionId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

@@ -18,9 +18,9 @@ export default async function UserSettings_Organizations_Page() {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <UserSettings_Organizations_List />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

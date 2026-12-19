@@ -23,7 +23,7 @@ export default function AdminModule_OrganizationUpdate_Page(
     const organization = useOrganization();
 
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Saratoga.Breadcrumbs
                 items={[
                     {
@@ -41,6 +41,6 @@ export default function AdminModule_OrganizationUpdate_Page(
                     <AdminModule_UpdateOrganization_Form organizationId={organization.id} />
                 </CardContent>
             </Card>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

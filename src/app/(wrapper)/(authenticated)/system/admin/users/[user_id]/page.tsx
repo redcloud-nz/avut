@@ -39,9 +39,9 @@ export default async function SystemAdmin_User_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SystemAdmin_User_Content userId={userId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

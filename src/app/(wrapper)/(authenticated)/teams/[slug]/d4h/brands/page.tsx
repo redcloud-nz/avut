@@ -40,9 +40,9 @@ export default async function Team_D4H_Brands_Page(props: PageProps<"/teams/[slu
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <D4HModule_Brands_List />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

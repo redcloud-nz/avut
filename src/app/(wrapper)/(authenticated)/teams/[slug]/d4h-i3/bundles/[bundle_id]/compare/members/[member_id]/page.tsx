@@ -50,13 +50,13 @@ export default async function Team_D4HI3_BundleMemberComparison_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_BundleMemberComparison
                     bundleId={bundleId}
                     teamId={teamId}
                     memberId={memberId}
                 />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

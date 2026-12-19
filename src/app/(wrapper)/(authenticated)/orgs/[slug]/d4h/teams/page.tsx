@@ -31,9 +31,9 @@ export default async function D4HModule_Teams_Page(props: PageProps<"/orgs/[slug
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HModule_Teams_List />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

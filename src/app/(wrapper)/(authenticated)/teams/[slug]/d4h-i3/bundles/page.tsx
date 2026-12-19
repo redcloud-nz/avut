@@ -36,14 +36,14 @@ export default async function Team_D4HI3_Bundles_Page(
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <Saratoga.Root>
                         <Saratoga.Header>
                             <Saratoga.Title>Bundles</Saratoga.Title>
                         </Saratoga.Header>
                         <D4HI3Module_BundleList />
                     </Saratoga.Root>
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

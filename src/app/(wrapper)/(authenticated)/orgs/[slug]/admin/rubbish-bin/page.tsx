@@ -24,9 +24,9 @@ export default async function AdminModule_Trash_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <AdminModule_Trash_List />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

@@ -34,9 +34,9 @@ export default async function UserSettings_Organization_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <UserSettings_OrganizationContent organizationId={organizationId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

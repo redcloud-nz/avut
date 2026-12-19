@@ -61,9 +61,9 @@ export default async function SkillPackageBuilder_SkillHistory_Page(props: Props
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillPackageBuilder_SkillHistory_Content skillId={skillId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

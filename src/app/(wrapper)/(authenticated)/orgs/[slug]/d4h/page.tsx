@@ -25,7 +25,7 @@ export default async function D4H_Index_Page(props: PageProps<`/orgs/[slug]/d4h`
 
     return (
         <>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <Std.IndexPage title="D4H">
                     <ItemGroup>
                         <Item variant="outline" asChild>
@@ -87,7 +87,7 @@ export default async function D4H_Index_Page(props: PageProps<`/orgs/[slug]/d4h`
                         </Protect>
                     </ItemGroup>
                 </Std.IndexPage>
-            </Std.ScrollContainer>
+            </Std.Page>
         </>
     );
 }

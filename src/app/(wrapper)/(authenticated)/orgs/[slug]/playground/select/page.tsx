@@ -11,8 +11,8 @@ import { Select_Sandbox } from "./sandbox";
 
 export default async function Playground_Select_Page() {
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Select_Sandbox />
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

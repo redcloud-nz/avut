@@ -24,7 +24,7 @@ export default async function SkillTrack_Index_Page(props: PageProps<`/orgs/[slu
     const { slug } = await props.params;
     return (
         <>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <Std.IndexPage title="Skill Track">
                     <ItemGroup>
                         <Protect permissions={{ roleGrant: ["skills-assessor"] }}>
@@ -119,7 +119,7 @@ export default async function SkillTrack_Index_Page(props: PageProps<`/orgs/[slu
                         </Protect>
                     </ItemGroup>
                 </Std.IndexPage>
-            </Std.ScrollContainer>
+            </Std.Page>
         </>
     );
 }

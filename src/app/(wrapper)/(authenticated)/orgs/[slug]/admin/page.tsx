@@ -26,7 +26,7 @@ export default async function AdminIndex_Page(props: PageProps<`/orgs/[slug]/adm
 
     return (
         <>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <Std.IndexPage title="Admin Module">
                     <ItemGroup>
                         <Protect permissions={{ organization: ["update"] }}>
@@ -140,7 +140,7 @@ export default async function AdminIndex_Page(props: PageProps<`/orgs/[slug]/adm
                         </RubbishNavGate>
                     </ItemGroup>
                 </Std.IndexPage>
-            </Std.ScrollContainer>
+            </Std.Page>
         </>
     );
 }

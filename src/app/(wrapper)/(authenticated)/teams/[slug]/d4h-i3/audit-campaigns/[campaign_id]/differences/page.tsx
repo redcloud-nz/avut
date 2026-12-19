@@ -80,9 +80,9 @@ export default async function Team_D4HI3_AuditCampaignDifferences_Page(props: Pr
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_AuditCampaignDifferences campaignId={campaignId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

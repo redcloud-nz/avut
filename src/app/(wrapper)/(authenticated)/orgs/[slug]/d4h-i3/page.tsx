@@ -25,7 +25,7 @@ export default async function D4HI3_Index_Page(props: PageProps<`/orgs/[slug]/d4
 
     return (
         <>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <Std.IndexPage title="D4H I3">
                     <ItemGroup>
                         <Protect permissions={{ i3Item: ["issue"] }}>
@@ -126,7 +126,7 @@ export default async function D4HI3_Index_Page(props: PageProps<`/orgs/[slug]/d4
                         </Protect>
                     </ItemGroup>
                 </Std.IndexPage>
-            </Std.ScrollContainer>
+            </Std.Page>
         </>
     );
 }

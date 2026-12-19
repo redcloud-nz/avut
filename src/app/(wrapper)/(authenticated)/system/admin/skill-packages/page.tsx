@@ -21,9 +21,9 @@ export default async function SystemAdmin_SkillPackages_Page() {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SystemAdmin_SkillPackageImport_Content />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

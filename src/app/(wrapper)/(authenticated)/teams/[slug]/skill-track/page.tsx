@@ -30,7 +30,7 @@ export default async function Team_SkillTrack_Index_Page(
     const { slug } = await props.params;
     return (
         <>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <Std.IndexPage title="Skill Track">
                     <ItemGroup>
                         <Protect permissions={{ skillPackageSubscription: ["view"] }}>
@@ -110,7 +110,7 @@ export default async function Team_SkillTrack_Index_Page(
                         </Protect>
                     </ItemGroup>
                 </Std.IndexPage>
-            </Std.ScrollContainer>
+            </Std.Page>
         </>
     );
 }

@@ -7,7 +7,7 @@
  * A list pane beside a detail pane, filling what's left of `Std.SidebarInset` under the navbar.
  * Render `Hermes.Root` from the route's `layout.tsx`, with the list in `Hermes.List` and the
  * layout's `children` (the selected record, or `Hermes.Placeholder` on the index route) in
- * `Hermes.Detail`. Each pane scrolls on its own, and together they replace `Std.ScrollContainer`.
+ * `Hermes.Detail`. Each pane scrolls on its own, and together they replace `Std.Page`.
  *
  * At `md` and up both panes show side by side. Below `md` only the active one does: the list
  * when nothing is selected, the detail when a record is.

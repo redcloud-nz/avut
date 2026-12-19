@@ -13,7 +13,7 @@ import * as R from "remeda";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Glorious } from "@/components/blocks/glorious";
-import type { SaratogaBreadcrumb } from "@/components/blocks/saratoga";
+import { Saratoga, type SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { DropdownMenuTriggerIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -130,20 +130,20 @@ function PersonCompetencyReportPicker({
     team?: { id: TeamId; name: string };
 }) {
     return (
-        <Glorious.Root className="mx-auto w-full max-w-4xl">
-            <Glorious.Header>
-                {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
-                <Glorious.Title>Personnel Competency Report</Glorious.Title>
-                <Glorious.Actions>
+        <Saratoga.Root>
+            {breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}
+            <Saratoga.Header>
+                <Saratoga.Title>Personnel Competency Report</Saratoga.Title>
+                <Saratoga.Actions>
                     <SkillTrack_PersonScopeDialog forceOpen label="Select a person" team={team} />
-                </Glorious.Actions>
-            </Glorious.Header>
+                </Saratoga.Actions>
+            </Saratoga.Header>
             <Empty>
                 <EmptyDescription>
                     Select a person to view their competency report.
                 </EmptyDescription>
             </Empty>
-        </Glorious.Root>
+        </Saratoga.Root>
     );
 }
 
@@ -239,14 +239,14 @@ function PersonCompetencyReportView({
 
     if (!person) {
         return (
-            <Glorious.Root className="mx-auto w-full max-w-4xl">
-                <Glorious.Header>
-                    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
-                    <Glorious.Title>Personnel Competency Report</Glorious.Title>
-                    <Glorious.Actions>
+            <Saratoga.Root>
+                {breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}
+                <Saratoga.Header>
+                    <Saratoga.Title>Personnel Competency Report</Saratoga.Title>
+                    <Saratoga.Actions>
                         <SkillTrack_PersonScopeDialog label="Select a person" team={team} />
-                    </Glorious.Actions>
-                </Glorious.Header>
+                    </Saratoga.Actions>
+                </Saratoga.Header>
                 <Empty>
                     <EmptyMedia>
                         <UserXIcon className="size-12 text-muted-foreground" />
@@ -255,28 +255,30 @@ function PersonCompetencyReportView({
                         This person is not an active member of the organisation.
                     </EmptyDescription>
                 </Empty>
-            </Glorious.Root>
+            </Saratoga.Root>
         );
     }
 
     return (
         <ReportCellPopoversProvider isSynthetic={isSynthetic}>
-            <Glorious.Root scroll="page">
-                <Glorious.Header>
-                    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
-                    <Glorious.Title>Personnel Competency Report</Glorious.Title>
-                    <Glorious.Subtitle>
-                        <div>
-                            {person.name}
-                            {" · "}
-                            {rows.length} {rows.length === 1 ? "skill" : "skills"}
-                        </div>
+            <Saratoga.Root>
+                {breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}
+                <Saratoga.Header>
+                    <div className="min-w-0">
+                        <Saratoga.Title>Personnel Competency Report</Saratoga.Title>
+                        <Saratoga.Subtitle>
+                            <div>
+                                {person.name}
+                                {" · "}
+                                {rows.length} {rows.length === 1 ? "skill" : "skills"}
+                            </div>
 
-                        {showStatusCounts && (
-                            <StatusLegend counts={counts} mark="badge" className="mt-1" />
-                        )}
-                    </Glorious.Subtitle>
-                    <Glorious.Actions>
+                            {showStatusCounts && (
+                                <StatusLegend counts={counts} mark="badge" className="mt-1" />
+                            )}
+                        </Saratoga.Subtitle>
+                    </div>
+                    <Saratoga.Actions className="self-start">
                         <SkillTrack_PersonScopeDialog compact team={team} />
                         {syntheticActions}
                         <DropdownMenu>
@@ -314,8 +316,8 @@ function PersonCompetencyReportView({
                                 <DropdownMenuGroup>{syntheticMenuItem}</DropdownMenuGroup>
                             </DropdownMenuContent>
                         </DropdownMenu>
-                    </Glorious.Actions>
-                </Glorious.Header>
+                    </Saratoga.Actions>
+                </Saratoga.Header>
 
                 {groupSections.length === 0 ? (
                     <Empty>
@@ -326,7 +328,9 @@ function PersonCompetencyReportView({
                         </EmptyDescription>
                     </Empty>
                 ) : (
-                    <Glorious.ScrollFrame>
+                    // Clipped to round its corners without becoming a scroller, so the sticky
+                    // header row pins to the top of the window.
+                    <div className="overflow-clip rounded-md border bg-card">
                         <Glorious.Table className="w-full">
                             <colgroup>
                                 <col className="w-[60%] sm:w-[55%]" />
@@ -411,9 +415,9 @@ function PersonCompetencyReportView({
                                 </Glorious.GroupSection>
                             ))}
                         </Glorious.Table>
-                    </Glorious.ScrollFrame>
+                    </div>
                 )}
-            </Glorious.Root>
+            </Saratoga.Root>
         </ReportCellPopoversProvider>
     );
 }

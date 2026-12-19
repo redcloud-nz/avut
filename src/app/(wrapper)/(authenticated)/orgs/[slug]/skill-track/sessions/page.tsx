@@ -29,9 +29,9 @@ export default async function SkillTrack_Sessions_Page(
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <SkillTrack_Sessions_List />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

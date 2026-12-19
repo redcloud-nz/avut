@@ -47,9 +47,9 @@ export default async function AdminModule_D4HAccessToken_Page(props: Props) {
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <AdminModule_D4HAccessToken_Content tokenId={tokenId} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

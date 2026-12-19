@@ -31,9 +31,9 @@ export default async function D4HNag_Rules_Page(props: PageProps<"/orgs/[slug]/d
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <D4HNag_Rules_List />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

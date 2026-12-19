@@ -6,9 +6,8 @@
  */
 
 import { connection } from "next/server";
-import { Suspense } from "react";
 
-import { PageLoadingSpinner } from "@/components/ui/loading";
+import { Std } from "@/components/blocks/std";
 import { syntheticChecksFlag } from "@/lib/flags";
 import { route } from "@/lib/routes";
 import { SkillTrack_SkillMatrixReport } from "@/modules/skill-track/components/reports/skill-matrix-report";
@@ -40,7 +39,7 @@ export default async function Team_SkillTrack_ReportsSkillMatrix_Page(
 
     return (
         <HydrateClient>
-            <Suspense fallback={<PageLoadingSpinner />}>
+            <Std.Page>
                 <SkillTrack_SkillMatrixReport
                     syntheticChecksEnabled={syntheticChecksEnabled}
                     team={{ id: team.id, name: team.name }}
@@ -51,7 +50,7 @@ export default async function Team_SkillTrack_ReportsSkillMatrix_Page(
                         },
                     ]}
                 />
-            </Suspense>
+            </Std.Page>
         </HydrateClient>
     );
 }

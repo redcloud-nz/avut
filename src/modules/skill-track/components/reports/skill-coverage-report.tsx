@@ -12,7 +12,7 @@ import * as R from "remeda";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Glorious } from "@/components/blocks/glorious";
-import type { SaratogaBreadcrumb } from "@/components/blocks/saratoga";
+import { Saratoga, type SaratogaBreadcrumb } from "@/components/blocks/saratoga";
 import { DropdownMenuTriggerIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,24 +70,24 @@ export function SkillTrack_SkillCoverageReport({
     // shell with the scope dialog forced open.
     if (!parsedSkillId?.success) {
         return (
-            <Glorious.Root className="mx-auto w-full max-w-4xl">
-                <Glorious.Header>
-                    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
-                    <Glorious.Title>Skill Coverage Report</Glorious.Title>
-                    <Glorious.Actions>
+            <Saratoga.Root>
+                {breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}
+                <Saratoga.Header>
+                    <Saratoga.Title>Skill Coverage Report</Saratoga.Title>
+                    <Saratoga.Actions>
                         <SkillTrack_SkillScopeDialog
                             forceOpen
                             label="Select a skill"
                             hideTeamSelect={!!team}
                         />
-                    </Glorious.Actions>
-                </Glorious.Header>
+                    </Saratoga.Actions>
+                </Saratoga.Header>
                 <Empty>
                     <EmptyDescription>
                         Select a skill to see who currently holds it.
                     </EmptyDescription>
                 </Empty>
-            </Glorious.Root>
+            </Saratoga.Root>
         );
     }
 
@@ -216,22 +216,25 @@ function SkillCoverageReportView({
 
     return (
         <ReportCellPopoversProvider isSynthetic={isSynthetic}>
-            <Glorious.Root scroll="page">
-                <Glorious.Header>
-                    {breadcrumbs && <Glorious.Breadcrumbs items={breadcrumbs} />}
-                    <Glorious.Title>Skill Coverage Report</Glorious.Title>
-                    <Glorious.Subtitle>
-                        <div>
-                            {skill ? skill.name : "Unknown Skill"}
-                            <span className="hidden sm:inline">{" · "}</span>
-                            <br className="inline sm:hidden" />
-                            {scopeLabel} ({rows.length} {rows.length === 1 ? "person" : "people"})
-                        </div>
-                        {showStatusCounts && (
-                            <StatusLegend counts={counts} mark="badge" className="mt-1" />
-                        )}
-                    </Glorious.Subtitle>
-                    <Glorious.Actions>
+            <Saratoga.Root>
+                {breadcrumbs && <Saratoga.Breadcrumbs items={breadcrumbs} />}
+                <Saratoga.Header>
+                    <div className="min-w-0">
+                        <Saratoga.Title>Skill Coverage Report</Saratoga.Title>
+                        <Saratoga.Subtitle>
+                            <div>
+                                {skill ? skill.name : "Unknown Skill"}
+                                <span className="hidden sm:inline">{" · "}</span>
+                                <br className="inline sm:hidden" />
+                                {scopeLabel} ({rows.length}{" "}
+                                {rows.length === 1 ? "person" : "people"})
+                            </div>
+                            {showStatusCounts && (
+                                <StatusLegend counts={counts} mark="badge" className="mt-1" />
+                            )}
+                        </Saratoga.Subtitle>
+                    </div>
+                    <Saratoga.Actions className="self-start">
                         <SkillTrack_SkillScopeDialog compact hideTeamSelect={fixedTeam} />
                         {syntheticActions}
                         <DropdownMenu>
@@ -257,8 +260,8 @@ function SkillCoverageReportView({
                                 <DropdownMenuGroup>{syntheticMenuItem}</DropdownMenuGroup>
                             </DropdownMenuContent>
                         </DropdownMenu>
-                    </Glorious.Actions>
-                </Glorious.Header>
+                    </Saratoga.Actions>
+                </Saratoga.Header>
 
                 {!skill ? (
                     <Empty>
@@ -274,7 +277,9 @@ function SkillCoverageReportView({
                         </EmptyDescription>
                     </Empty>
                 ) : (
-                    <Glorious.ScrollFrame>
+                    // Clipped to round its corners without becoming a scroller, so the sticky
+                    // header row pins to the top of the window.
+                    <div className="overflow-clip rounded-md border bg-card">
                         <Glorious.Table className="w-full">
                             <colgroup>
                                 <col className="w-[60%] sm:w-[50%]" />
@@ -340,9 +345,9 @@ function SkillCoverageReportView({
                                 ))}
                             </tbody>
                         </Glorious.Table>
-                    </Glorious.ScrollFrame>
+                    </div>
                 )}
-            </Glorious.Root>
+            </Saratoga.Root>
         </ReportCellPopoversProvider>
     );
 }

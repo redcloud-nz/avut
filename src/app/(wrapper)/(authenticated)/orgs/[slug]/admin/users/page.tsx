@@ -34,9 +34,9 @@ export default async function AdminModule_Users_Page(props: PageProps<"/orgs/[sl
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <AdminModule_Users_List />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

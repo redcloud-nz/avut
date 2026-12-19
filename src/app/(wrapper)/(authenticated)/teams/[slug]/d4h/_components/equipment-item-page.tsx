@@ -129,7 +129,7 @@ export async function D4HEquipmentItemPage({ slug, item_id, member_id }: ItemPag
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HModule_EquipmentItem_Content
                     teamId={teamId}
                     itemId={itemId}
@@ -145,7 +145,7 @@ export async function D4HEquipmentItemPage({ slug, item_id, member_id }: ItemPag
                         ) : null
                     }
                 />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }
