@@ -28,9 +28,9 @@ export default async function D4HI3Module_AuditList_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_AuditList />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

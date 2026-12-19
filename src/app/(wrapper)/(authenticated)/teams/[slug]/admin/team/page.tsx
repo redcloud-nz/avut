@@ -33,9 +33,9 @@ export default async function TeamAdmin_Team_Page(props: PageProps<"/teams/[slug
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <TeamAdmin_Team_Content />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

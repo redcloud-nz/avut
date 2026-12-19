@@ -11,7 +11,7 @@ import { UserSettings_Account } from "@/modules/user-settings/components/user-ac
 
 export default async function UserSettings_Account_Page() {
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Saratoga.Root>
                 <Saratoga.Header>
                     <Saratoga.Title>Account</Saratoga.Title>
@@ -23,6 +23,6 @@ export default async function UserSettings_Account_Page() {
                     <Saratoga.Column slot="secondary" />
                 </Saratoga.Columns>
             </Saratoga.Root>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

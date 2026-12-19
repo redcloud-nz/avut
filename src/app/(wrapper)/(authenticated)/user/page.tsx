@@ -39,7 +39,7 @@ export default function UserDashboard_Page() {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 {/* space-y-4 overrides Saratoga.Root's shared space-y-2 so the gap above and
                     below the Signed-in-as card matches the 16px gap used everywhere else on
                     this page (Saratoga.Column's space-y-4, Saratoga.Columns' gap-4). */}
@@ -66,7 +66,7 @@ export default function UserDashboard_Page() {
                         </Saratoga.Column>
                     </Saratoga.Columns>
                 </Saratoga.Root>
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

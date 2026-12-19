@@ -21,9 +21,9 @@ export default async function AdminModule_Settings_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <AdminModule_Settings_Content />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

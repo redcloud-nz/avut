@@ -62,7 +62,7 @@ export default async function Admin_D4HAccessToken_Members_Page(
     ).flat();
 
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Saratoga.Root>
                 <Saratoga.Breadcrumbs
                     items={[
@@ -168,6 +168,6 @@ export default async function Admin_D4HAccessToken_Members_Page(
                     </CardContent>
                 </Card> */}
             </Saratoga.Root>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

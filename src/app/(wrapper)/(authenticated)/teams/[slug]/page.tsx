@@ -65,9 +65,9 @@ export default async function Team_Index_Page(props: PageProps<"/teams/[slug]">)
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <Team_Dashboard_Content d4hTasks={d4hTasks} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

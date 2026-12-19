@@ -45,9 +45,9 @@ export default async function D4HI3Module_Bundle_Page(props: Props) {
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <D4HI3Module_Bundle_Content bundleId={bundleId} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

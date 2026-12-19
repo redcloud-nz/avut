@@ -68,7 +68,7 @@ export default async function Admin_D4HAccessToken_Organisation_Page(
     };
 
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Saratoga.Root>
                 <Saratoga.Breadcrumbs
                     items={[
@@ -92,6 +92,6 @@ export default async function Admin_D4HAccessToken_Organisation_Page(
                     <Eagle.Content raw={organisation.raw} parsed={organisation.parsed} />
                 </Eagle.Section>
             </Saratoga.Root>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

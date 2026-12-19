@@ -97,9 +97,9 @@ export default async function Team_D4H_Member_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HModule_Member_Content teamId={teamId} memberId={memberId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

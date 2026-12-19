@@ -30,9 +30,9 @@ export default async function AdminModule_D4HAccessTokens_Page(
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <AdminModule_D4HAccessTokensList organization={organization} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

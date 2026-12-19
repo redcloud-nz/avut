@@ -2,170 +2,152 @@
  *  Copyright (c) 2026 A.V.U.T. Project.
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  *
- * Glorious layout components — a full-height, edge-to-edge scrolling matrix table.
+ * Glorious — wide matrix tables on a standard page.
  *
- * Extracted from the skill-matrix report: a fixed-layout table inside a single scroll
- * frame, with sticky column headers and per-group <tbody> sections whose sticky heading
- * releases at the section boundary. A list-shaped report passes `scroll="page"` to `Root` so
- * the page scrolls instead of the frame (see `GloriousRoot`).
+ * Extracted from the skill-matrix report: a fixed-layout table with sticky column headers and
+ * per-group <tbody> sections whose sticky heading releases at the section boundary. The page
+ * itself is an ordinary Saratoga page; a matrix goes in a `Preview`, which shows it live when it fits
+ * and otherwise shows its corner and opens it full screen to scroll both ways.
  */
 
 "use client";
 
-import { ChevronDownIcon } from "lucide-react";
-import { ComponentProps, createContext, ReactNode, use, useState } from "react";
+import { ChevronDownIcon, Maximize2Icon } from "lucide-react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { ComponentProps, ReactNode, useLayoutEffect, useRef, useState } from "react";
 
-import { Saratoga, type SaratogaBreadcrumb } from "@/components/blocks/saratoga";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-type GloriousScroll = "frame" | "page";
-
-const GloriousScrollContext = createContext<GloriousScroll>("frame");
-
 /**
- * `scroll` says what scrolls:
+ * A matrix on the page. When it's narrow enough for the page (its width plus `rightInset`) it shows
+ * live and whole, however tall, and its sticky header pins as the page scrolls. Otherwise the box
+ * shows its top-left corner, inert and faded at the right and bottom
+ * edges, with a button over it that opens the matrix full screen (`?view=full`, pushed on open and
+ * replaced on close, so Back closes it). Full screen, the matrix scrolls both ways and its sticky
+ * header row and first column pin to the dialog's scroller.
  *
- * - `"frame"` (default): the report fills the page and only `ScrollFrame` scrolls, both ways.
- *   For a wide grid like the skill matrix.
- * - `"page"`: the root is the page's scroller, both ways, and the content is held to the width
- *   of a Saratoga page; `ScrollFrame` is a plain bordered box that grows with the table. Sticky
- *   header rows pin to the top of the page and a sticky first column to its left edge. A table
- *   wider than the page runs off to the right: give its `ScrollFrame` `w-max min-w-full`.
+ * `children` is the table. It renders in one place at a time, so its popovers and ids don't
+ * double up. `rightInset` is extra room (px) after the table, for a diagonal header leaning out
+ * past its last column (`diagonalHeaderOverhang`).
  */
-function GloriousRoot({
+function GloriousPreview({
+    title,
+    description,
+    rightInset = 0,
     children,
-    className,
-    scroll = "frame",
-    ...props
-}: ComponentProps<"main"> & { scroll?: GloriousScroll }) {
-    return (
-        <GloriousScrollContext value={scroll}>
-            <main
-                data-component="GloriousRoot"
-                data-scroll={scroll}
-                className={cn(
-                    "relative flex min-h-0 min-w-0 flex-1 flex-col",
-                    scroll === "frame"
-                        ? "gap-3 p-4"
-                        : "overflow-auto [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)] [scrollbar-gutter:stable]",
-                    className,
-                )}
-                {...props}
-            >
-                {/* The padding is on the wrapper, not the scroller: sticky cells pin inside
-                    the scroller's padding, which would leave a strip above or beside them. */}
-                {scroll === "frame" ? (
-                    children
-                ) : (
-                    <div className="mx-auto flex w-full max-w-[calc(var(--container-5xl)+--spacing(8))] flex-col gap-3 px-2 py-4 md:px-4">
-                        {children}
-                    </div>
-                )}
-            </main>
-        </GloriousScrollContext>
-    );
-}
-
-/**
- * Grid header, laid out like the shadcn `CardHeader`: title and subtitle stack in
- * column 1 (each pins itself there, so a trail before the title can't push it into column 2
- * when there are no actions), `GloriousActions` pins to column 2 spanning both rows so it stays beside
- * the title at every width instead of wrapping. Title/Subtitle/Actions must be direct
- * children (no wrapper element) for the grid placement to work.
- */
-function GloriousHeader({ children, className, ...props }: ComponentProps<"header">) {
-    return (
-        <header
-            data-component="GloriousHeader"
-            className={cn(
-                "grid auto-rows-min grid-cols-[1fr_auto] items-start gap-x-2 gap-y-1",
-                className,
-            )}
-            {...props}
-        >
-            {children}
-        </header>
-    );
-}
-
-/**
- * The page's breadcrumb trail (ancestors only), the same component as `Saratoga.Breadcrumbs`.
- * Place it inside `Glorious.Header`, before `Glorious.Title`: it takes the first row of the
- * title column, beside `Glorious.Actions`.
- */
-function GloriousBreadcrumbs({
-    items,
-    className,
 }: {
-    items: SaratogaBreadcrumb[];
-    className?: string;
+    title: ReactNode;
+    description?: ReactNode;
+    rightInset?: number;
+    children: ReactNode;
 }) {
-    return <Saratoga.Breadcrumbs items={items} className={cn("col-start-1", className)} />;
-}
+    const [view, setView] = useQueryState("view", parseAsStringLiteral(["full"] as const));
+    const open = view === "full";
 
-function GloriousTitle({ children, className, ...props }: ComponentProps<"h1">) {
-    return (
-        <h1
-            data-component="GloriousTitle"
-            className={cn(
-                "col-start-1 font-heading text-2xl font-semibold tracking-tight",
-                className,
-            )}
-            {...props}
-        >
-            {children}
-        </h1>
-    );
-}
+    // Measured before paint, so on a client navigation a matrix that fits never flashes the
+    // preview (a server render shows it until hydration). Measured against the
+    // box's container, since the box itself shrinks to the table when it fits. While the dialog is
+    // open the box is empty, so keep the last answer.
+    const boxRef = useRef<HTMLDivElement>(null);
+    const tableRef = useRef<HTMLDivElement>(null);
+    const [fits, setFits] = useState(false);
+    useLayoutEffect(() => {
+        const container = boxRef.current?.parentElement;
+        const table = tableRef.current;
+        if (open || !container || !table) return;
+        const measure = () => {
+            const style = getComputedStyle(container);
+            const available =
+                container.clientWidth -
+                parseFloat(style.paddingLeft) -
+                parseFloat(style.paddingRight) -
+                2; // the box's border
+            setFits(table.offsetWidth + rightInset <= available);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(container);
+        observer.observe(table);
+        return () => observer.disconnect();
+    }, [open, rightInset]);
 
-// A header slot rather than a paragraph: reports pass block children (stacked <div>
-// lines, responsive <br>), so this must not be a <p> — a <div> inside <p> is invalid
-// markup and desyncs SSR/hydration.
-function GloriousSubtitle({ children, className, ...props }: ComponentProps<"div">) {
     return (
-        <div
-            data-component="GloriousSubtitle"
-            className={cn("col-start-1 text-sm text-muted-foreground", className)}
-            {...props}
-        >
-            {children}
-        </div>
-    );
-}
-
-function GloriousActions({ children, className, ...props }: ComponentProps<"div">) {
-    return (
-        <div
-            data-component="GloriousActions"
-            className={cn(
-                "col-start-2 row-span-2 row-start-1 flex items-center gap-2 self-start justify-self-end",
-                className,
-            )}
-            {...props}
-        >
-            {children}
-        </div>
-    );
-}
-
-function GloriousScrollFrame({ children, className, ...props }: ComponentProps<"div">) {
-    const scroll = use(GloriousScrollContext);
-    return (
-        <div
-            data-component="GloriousScrollFrame"
-            className={cn(
-                "min-w-0 rounded-md border bg-card",
-                // In page mode `overflow-clip` rounds the corners without making the frame a
-                // scroll container, so the sticky header rows still pin to the page.
-                scroll === "frame"
-                    ? "min-h-0 flex-1 overflow-auto [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)]"
-                    : "overflow-clip",
-                className,
-            )}
-            {...props}
-        >
-            {children}
-        </div>
+        <>
+            <div
+                ref={boxRef}
+                data-component="GloriousPreview"
+                data-fits={fits || undefined}
+                className={cn(
+                    "relative rounded-md border bg-card",
+                    fits ? "w-fit max-w-full" : "max-h-125 overflow-hidden",
+                )}
+                // Hugging the table, the box keeps room for the overhang.
+                style={fits ? { paddingRight: rightInset } : undefined}
+            >
+                {/* `isolate` keeps the table's sticky z-indexes below the fades and the button. */}
+                <div ref={tableRef} inert={!fits} className="isolate w-max">
+                    {open ? null : children}
+                </div>
+                {!fits && (
+                    <>
+                        <div
+                            aria-hidden
+                            className="pointer-events-none absolute inset-y-0 right-0 w-32 bg-linear-to-l from-card to-transparent"
+                        />
+                        <div
+                            aria-hidden
+                            className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-card to-transparent"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setView("full", { history: "push" })}
+                            className="group absolute inset-0 flex cursor-zoom-in items-end justify-center pb-6 outline-none"
+                        >
+                            <span className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-sm font-medium shadow-sm group-hover:bg-accent group-focus-visible:ring-[3px] group-focus-visible:ring-ring/50">
+                                <Maximize2Icon className="size-4" />
+                                Open full screen
+                            </span>
+                        </button>
+                    </>
+                )}
+            </div>
+            <Dialog
+                open={open}
+                onOpenChange={(next) => {
+                    if (!next) setView(null, { history: "replace" });
+                }}
+            >
+                <DialogContent
+                    className="sm:h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-none"
+                    // A cell's popover renders outside the dialog's React tree (the report's
+                    // popover provider), so a click in it would count as outside and close this.
+                    onPointerDownOutside={(event) => {
+                        if (
+                            event.target instanceof Element &&
+                            event.target.closest("[data-radix-popper-content-wrapper]")
+                        )
+                            event.preventDefault();
+                    }}
+                >
+                    <DialogHeader>
+                        <DialogTitle>{title}</DialogTitle>
+                        {description && <DialogDescription>{description}</DialogDescription>}
+                    </DialogHeader>
+                    <div className="min-h-0 flex-1 overflow-auto border-t [scrollbar-color:var(--scrollbar-thumb)_var(--scrollbar-track)]">
+                        <div className="w-max" style={{ paddingRight: rightInset }}>
+                            {children}
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
 
@@ -248,13 +230,7 @@ function GloriousGroupSection({
 }
 
 export const Glorious = {
-    Root: GloriousRoot,
-    Header: GloriousHeader,
-    Breadcrumbs: GloriousBreadcrumbs,
-    Title: GloriousTitle,
-    Subtitle: GloriousSubtitle,
-    Actions: GloriousActions,
-    ScrollFrame: GloriousScrollFrame,
+    Preview: GloriousPreview,
     Table: GloriousTable,
     TableHeader: GloriousTableHeader,
     GroupSection: GloriousGroupSection,

@@ -47,9 +47,9 @@ export default async function AdminModule_PersonHistory_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <AdminModule_PersonHistory_Content personId={personId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

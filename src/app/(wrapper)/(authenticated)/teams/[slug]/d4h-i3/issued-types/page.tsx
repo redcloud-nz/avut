@@ -42,9 +42,9 @@ export default async function Team_D4HI3_IssuedTypes_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_TeamIssuedTypes teamId={teamId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

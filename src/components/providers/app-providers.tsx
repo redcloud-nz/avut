@@ -25,12 +25,16 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
         <NuqsAdapter>
             <HotkeysProvider>
                 <TooltipProvider>
-                    <SidebarProvider>{children}</SidebarProvider>
+                    <SidebarProvider>
+                        {children}
+                        {/* Inside the provider: docked beside the sheet, help reads the
+                            sidebar's state. */}
+                        <Suspense fallback={null}>
+                            <HelpSheet />
+                        </Suspense>
+                    </SidebarProvider>
                 </TooltipProvider>
                 <HotkeyHelp />
-                <Suspense fallback={null}>
-                    <HelpSheet />
-                </Suspense>
             </HotkeysProvider>
         </NuqsAdapter>
     );

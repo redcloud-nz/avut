@@ -26,9 +26,9 @@ export default async function AdminModule_TeamsList_Page(
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <AdminModule_Teams_List />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

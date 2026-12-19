@@ -8,7 +8,7 @@
  * gets more value from an empty secondary column than a one-item list pointing at itself, so
  * this renders nothing once there are fewer than two entries (counting nested `children`).
  *
- * Works in two scroll modes: inside a `Std.ScrollContainer` (the app shell, where the page
+ * Works in two scroll modes: inside a `Std.Page` (the app shell, where the page
  * scrolls in that `overflow-y-auto` element) it measures against that container; with no such
  * ancestor (e.g. the public docs pages) it measures against the window. Either way the trigger
  * line sits `offset` px below the top of what scrolls — pass a larger `offset` when a sticky
@@ -52,9 +52,9 @@ export function SaratogaContents({
         const nav = navRef.current;
         if (!nav) return;
 
-        // In the app shell the page scrolls inside `Std.ScrollContainer` (`overflow-y-auto`), not
+        // In the app shell the page scrolls inside `Std.Page` (`overflow-y-auto`), not
         // the window, so measure against that ancestor when there is one; otherwise the window.
-        const container = nav.closest('[data-slot="scroll-container"]');
+        const container = nav.closest('[data-slot="page-scroller"]');
         const scrollTarget: HTMLElement | Window =
             container instanceof HTMLElement ? container : window;
 

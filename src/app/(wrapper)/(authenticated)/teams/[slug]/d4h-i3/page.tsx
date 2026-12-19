@@ -40,7 +40,7 @@ export default async function Team_D4HI3_Index_Page(props: PageProps<"/teams/[sl
     if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return null;
 
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Std.IndexPage title="D4H I3">
                 <ItemGroup>
                     <Protect permissions={{ i3Item: ["issue"] }}>
@@ -154,6 +154,6 @@ export default async function Team_D4HI3_Index_Page(props: PageProps<"/teams/[sl
                     </Protect>
                 </ItemGroup>
             </Std.IndexPage>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

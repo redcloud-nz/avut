@@ -33,7 +33,7 @@ export function TeamD4H_NotLinked({
     const slug = useTeamSlug();
 
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Empty>
                 <EmptyHeader>
                     <EmptyTitle>This team isn&apos;t linked to a D4H team</EmptyTitle>
@@ -49,6 +49,6 @@ export function TeamD4H_NotLinked({
                     </EmptyContent>
                 </Protect>
             </Empty>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

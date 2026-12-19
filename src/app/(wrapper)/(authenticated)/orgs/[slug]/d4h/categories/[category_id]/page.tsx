@@ -61,9 +61,9 @@ export default async function D4HModule_Category_Page(props: Props) {
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <D4HModule_Category_Content categoryId={categoryId} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

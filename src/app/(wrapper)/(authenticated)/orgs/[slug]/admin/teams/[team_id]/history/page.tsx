@@ -47,9 +47,9 @@ export default async function AdminModule_TeamHistory_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <AdminModule_TeamHistory_Content teamId={teamId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

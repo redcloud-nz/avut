@@ -37,8 +37,8 @@ Design: #634.
 
 For the list and the record's page to slide into each other:
 
-1. Wrap `Std.ScrollContainer` in `DrilldownTransition` in **both** `page.tsx` files. It has to be outside
-   the scroll container, or nothing animates.
+1. Wrap `Std.Page` in `DrilldownTransition` in **both** `page.tsx` files. It has to be outside
+   `Std.Page`, or nothing animates.
 2. Give the page's title a `SharedName` with the same `name` as `rowLink`'s `sharedName`.
 3. Pass `rowLink`'s `queryKey` and the list's `recordsUpdatedAt` when the list and the page read the same
    type of record. The page then renders at once from the list's copy while the server's is on its way.

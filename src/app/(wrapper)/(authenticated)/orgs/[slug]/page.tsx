@@ -51,9 +51,9 @@ export default async function Organization_Index_Page(props: PageProps<"/orgs/[s
     return (
         <HydrateClient>
             <GlyphPage />
-            <Std.ScrollContainer>
+            <Std.Page>
                 <Organization_Dashboard_Content />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

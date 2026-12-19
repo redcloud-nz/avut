@@ -19,9 +19,9 @@ export default async function UserSettings_D4H_Page() {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <UserSettings_D4HAccessTokens_List />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

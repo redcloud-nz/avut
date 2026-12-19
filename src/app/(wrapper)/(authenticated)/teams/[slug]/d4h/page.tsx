@@ -37,7 +37,7 @@ export default async function Team_D4H_Page(props: PageProps<"/teams/[slug]/d4h"
     if (!(await isTeamModuleUsable(settings, "d4h"))) return null;
 
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Std.IndexPage title="D4H">
                 <ItemGroup>
                     <Protect permissions={{ d4hEquipment: ["view"] }}>
@@ -101,6 +101,6 @@ export default async function Team_D4H_Page(props: PageProps<"/teams/[slug]/d4h"
                     </Protect>
                 </ItemGroup>
             </Std.IndexPage>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

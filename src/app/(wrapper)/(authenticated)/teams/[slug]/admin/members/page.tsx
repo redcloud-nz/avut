@@ -29,9 +29,9 @@ export default async function TeamAdmin_Members_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <TeamAdmin_Members_List />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

@@ -51,9 +51,9 @@ export default async function Team_SkillTrack_Package_Page(props: Props) {
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <SkillTrack_Package_Content skillPackageId={skillPackageId} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

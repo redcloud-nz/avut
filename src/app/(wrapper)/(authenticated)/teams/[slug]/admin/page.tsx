@@ -29,7 +29,7 @@ export default async function TeamAdmin_Index_Page(props: PageProps<"/teams/[slu
     const { slug } = await props.params;
 
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Std.IndexPage title="Team Admin">
                 <ItemGroup>
                     <Protect permissions={{ team: ["view"] }}>
@@ -76,6 +76,6 @@ export default async function TeamAdmin_Index_Page(props: PageProps<"/teams/[slu
                     </Protect>
                 </ItemGroup>
             </Std.IndexPage>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

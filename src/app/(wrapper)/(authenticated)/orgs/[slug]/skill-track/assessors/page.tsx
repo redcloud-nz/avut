@@ -29,9 +29,9 @@ export default async function SkillTrack_Assessors_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillTrack_AssessorsList />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

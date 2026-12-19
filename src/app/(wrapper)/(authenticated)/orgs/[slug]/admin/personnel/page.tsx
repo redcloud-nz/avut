@@ -26,9 +26,9 @@ export default async function AdminModule_PersonnelList_Page(
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <AdminModule_Personnel_List organization={organization} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

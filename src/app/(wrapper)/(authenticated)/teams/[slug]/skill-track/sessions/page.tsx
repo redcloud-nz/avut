@@ -33,9 +33,9 @@ export default async function Team_SkillTrack_Sessions_Page(
     return (
         <HydrateClient>
             <DrilldownTransition>
-                <Std.ScrollContainer>
+                <Std.Page>
                     <SkillTrack_Sessions_List teamId={team.id} />
-                </Std.ScrollContainer>
+                </Std.Page>
             </DrilldownTransition>
         </HydrateClient>
     );

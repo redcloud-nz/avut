@@ -45,12 +45,12 @@ export default async function SystemAdmin_Organization_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SystemAdmin_Organization_Content
                     organizationId={organizationId}
                     moduleFlags={moduleFlags}
                 />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

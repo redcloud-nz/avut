@@ -15,6 +15,14 @@ export interface DiagonalColumnHeaderProps {
 }
 
 /**
+ * How far the last column's label leans out past the table's right edge: a rotated label
+ * takes no room in the layout, so whatever holds the table must leave this much space.
+ */
+export function diagonalHeaderOverhang(headerHeight: number, angleDeg = 60) {
+    return headerHeight / Math.tan((angleDeg * Math.PI) / 180);
+}
+
+/**
  * A table column-header label that runs diagonally across a narrow, uniform-width column,
  * clipped with an ellipsis if too long. Unlike `RotatedColumnHeader` (a rotated label
  * inside a plain rectangular column) or `SkewedColumnHeader` (a `skewX`'d cell), the

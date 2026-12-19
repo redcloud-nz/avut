@@ -17,7 +17,7 @@ export default async function AdminModule_Organization_Page(
     const organization = await getOrganizationBySlug(slug);
 
     return (
-        <Std.ScrollContainer>
+        <Std.Page>
             <Saratoga.Root>
                 <Saratoga.Header>
                     <Saratoga.Title>Organisation</Saratoga.Title>
@@ -30,6 +30,6 @@ export default async function AdminModule_Organization_Page(
                     }}
                 />
             </Saratoga.Root>
-        </Std.ScrollContainer>
+        </Std.Page>
     );
 }

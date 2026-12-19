@@ -35,9 +35,9 @@ export default async function D4HToday_Page(props: PageProps<"/orgs/[slug]/d4h-t
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HToday_Content availability={availability} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

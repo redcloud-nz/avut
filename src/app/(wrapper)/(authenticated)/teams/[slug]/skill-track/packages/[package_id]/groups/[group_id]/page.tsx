@@ -54,12 +54,12 @@ export default async function Team_SkillTrack_SkillGroup_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <SkillTrack_SkillGroup_Content
                     skillPackageId={skillPackageId}
                     skillGroupId={skillGroupId}
                 />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

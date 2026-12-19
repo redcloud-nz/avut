@@ -56,9 +56,9 @@ export default async function AdminModule_D4HAccessTokenHistory_Page(props: Prop
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <AdminModule_D4HAccessTokenHistory_Content tokenId={tokenId} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }

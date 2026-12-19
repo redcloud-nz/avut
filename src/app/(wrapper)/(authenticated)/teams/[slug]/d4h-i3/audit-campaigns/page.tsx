@@ -38,9 +38,9 @@ export default async function Team_D4HI3_AuditCampaignList_Page(
 
     return (
         <HydrateClient>
-            <Std.ScrollContainer>
+            <Std.Page>
                 <D4HI3Module_AuditCampaignList teamId={team.id} />
-            </Std.ScrollContainer>
+            </Std.Page>
         </HydrateClient>
     );
 }
