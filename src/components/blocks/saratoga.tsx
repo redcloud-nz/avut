@@ -6,10 +6,10 @@
  *
  */
 
+import { cva, type VariantProps } from "class-variance-authority";
 import type { Route } from "next";
 import Link from "next/link";
 import { ComponentProps, Fragment, ReactNode } from "react";
-import { tv, VariantProps } from "tailwind-variants";
 
 import { DRILL_UP } from "@/components/drilldown-transition";
 import {
@@ -160,20 +160,22 @@ function SaratogaActions({ children, className, ...props }: ComponentProps<"div"
     );
 }
 
-const columnsVariants = tv({
-    // With nothing in the secondary column, the main one takes the full width.
-    base: "grid grid-cols-1 gap-4 has-[>[data-slot=secondary]:empty]:grid-cols-1",
-    variants: {
-        variant: {
-            "2-1": "lg:grid-cols-[2fr_1fr]",
-            "1-1": "lg:grid-cols-[1fr_1fr]",
-            "1-2": "lg:grid-cols-[1fr_2fr]",
+// With nothing in the secondary column, the main one takes the full width.
+const columnsVariants = cva(
+    "grid grid-cols-1 gap-4 has-[>[data-slot=secondary]:empty]:grid-cols-1",
+    {
+        variants: {
+            variant: {
+                "2-1": "lg:grid-cols-[2fr_1fr]",
+                "1-1": "lg:grid-cols-[1fr_1fr]",
+                "1-2": "lg:grid-cols-[1fr_2fr]",
+            },
+        },
+        defaultVariants: {
+            variant: "2-1",
         },
     },
-    defaultVariants: {
-        variant: "2-1",
-    },
-});
+);
 
 function SaratogaColumns({
     children,

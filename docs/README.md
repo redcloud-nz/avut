@@ -20,3 +20,7 @@ Where things live. Each folder with conventions of its own has a README.
 - [`releases/`](releases/README.md) — one hand-written note per release, `v{version}.md`. It must exist before `production` is pushed.
 - [`version-names.md`](version-names.md) — proposed codenames for releases, in the order they're used.
 - [`branch-protection.md`](branch-protection.md) — the branch rules for `integration` and `production`.
+
+## Dependencies
+
+- [`dependencies.md`](dependencies.md) — why each `package.json` override and `.npmrc` setting exists, the direct dependencies whose reason isn't obvious, and what to check before removing one.
