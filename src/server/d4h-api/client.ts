@@ -1,6 +1,12 @@
 /*
  *  Copyright (c) 2026 A.V.U.T. Project.
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
+ *
+ * The paths and types come from `schema.d.ts`, generated from D4H's OpenAPI spec, which is
+ * committed at `resources/d4h-api-schema-<version>.json`. To regenerate it after saving a newer
+ * spec there (openapi-typescript isn't a dependency; npx fetches it):
+ *
+ *     npx openapi-typescript@7 resources/d4h-api-schema-<version>.json -o src/server/d4h-api/schema.d.ts
  */
 
 import "server-only";
