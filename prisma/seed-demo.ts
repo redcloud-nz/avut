@@ -30,8 +30,6 @@
  * `DB_ENCRYPTION_SECRET` from `.env.local`.
  */
 
-import "dotenv/config";
-
 import { hashPassword } from "better-auth/crypto";
 import { addYears } from "date-fns";
 

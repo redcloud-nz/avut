@@ -2,14 +2,11 @@
  *  Copyright (c) 2025 A.V.U.T. Project
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
-import { env } from "@/lib/env";
-
-import "dotenv/config";
-
 import { PrismaPg } from "@prisma/adapter-pg";
 
 import { PrismaClient } from "@/generated/prisma/client";
 import { withArtificialLatency } from "@/lib/artificial-latency";
+import { env } from "@/lib/env";
 
 /**
  * Wraps a `PrismaClient` instance to introduce artificial query latency in development mode.
