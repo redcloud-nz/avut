@@ -27,6 +27,7 @@ describe("classify", () => {
                 { file: "src/server/services/a.ts", text: "    await sendEmail({ to })" },
                 { file: "src/server/services/a.ts", text: "    await client.PATCH('/v3/x')" },
                 { file: "src/server/services/a.ts", text: "    ctx.prisma.note.deleteMany({})" },
+                { file: "src/server/services/a.ts", text: "    const r = await (fetchClient.PATCH as Fn)(" },
                 { file: "src/server/services/a.ts", text: "    await requireTeam(slug)" },
             ],
         );
@@ -36,6 +37,35 @@ describe("classify", () => {
             "deletes and purges",
             "auth or route access",
         ]);
+    });
+
+    it("is Thorough for the real auth and access files", () => {
+        const { reasons } = classify(["src/server/auth.ts", "src/server/organization-access.ts"]);
+        expect(reasons.map((r) => r.where)).toEqual(["src/server/auth.ts", "src/server/organization-access.ts"]);
+    });
+
+    it("is Thorough for a call to a D4H write helper", () => {
+        expect(
+            classify([], [{ file: "src/server/services/i3.ts", text: "await patchD4HEquipmentItem(token, id, body)" }])
+                .reasons,
+        ).toEqual([{ area: "D4H writes", where: "src/server/services/i3.ts" }]);
+    });
+
+    it("leaves Set and Map deletes alone", () => {
+        expect(classify([], [{ file: "src/modules/x/list.tsx", text: "next.delete(id)" }]).level).toBe("Standard");
+    });
+
+    it("is Thorough when an access check or a procedure line is removed, not when one is added", () => {
+        const file = "src/trpc/routers/notes.ts";
+        expect(classify([], [{ file, text: "list: organizationProcedure({ note: ['view'] })" }]).level).toBe(
+            "Standard",
+        );
+        expect(classify([], [], [{ file, text: "list: organizationProcedure({ note: ['view'] })" }]).reasons).toEqual([
+            { area: "auth or route access", where: file },
+        ]);
+        expect(classify([], [], [{ file: "src/app/x/page.tsx", text: "await requireOrganizationWith(slug)" }]).level).toBe(
+            "Thorough",
+        );
     });
 
     it("ignores tests, docs and the fake D4H server", () => {
@@ -55,8 +85,8 @@ describe("classify", () => {
         const { reasons } = classify(
             [],
             [
-                { file: "src/a.ts", text: "x.delete()" },
-                { file: "src/a.ts", text: "y.delete()" },
+                { file: "src/a.ts", text: "prisma.a.delete()" },
+                { file: "src/a.ts", text: "tx.b.delete()" },
             ],
         );
         expect(reasons).toEqual([{ area: "deletes and purges", where: "src/a.ts" }]);
@@ -64,7 +94,7 @@ describe("classify", () => {
 });
 
 describe("parseDiff", () => {
-    it("reads paths and added lines, including a deleted file's path", () => {
+    it("reads paths, added and removed lines, including a deleted file's path", () => {
         const diff = [
             "diff --git a/src/a.ts b/src/a.ts",
             "--- a/src/a.ts",
@@ -88,6 +118,10 @@ describe("parseDiff", () => {
             added: [
                 { file: "src/a.ts", text: "new line" },
                 { file: "src/c.ts", text: "added" },
+            ],
+            removed: [
+                { file: "src/a.ts", text: "old" },
+                { file: "src/b.ts", text: "gone" },
             ],
         });
     });

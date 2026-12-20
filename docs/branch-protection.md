@@ -25,7 +25,7 @@ soon as CI goes green (`gh pr merge --auto --merge`).
   - Required approvals: **1**, stale approvals dismissed on push
   - Require conversation resolution before merging
   - Merge commits only
-- No bypass actors
+- Bypass: the repo admin (a User actor), though the approval is still the rule
 
 Not yet configured, though intended: a required `Typecheck & test` status
 check (CI does run on PRs into `production`), and a push restriction to admins.

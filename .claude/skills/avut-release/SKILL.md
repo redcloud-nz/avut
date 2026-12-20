@@ -198,14 +198,20 @@ three commands below) while it runs:
 ```bash
 git fetch origin -q --prune --tags
 sha=$(git rev-parse origin/production)
-until id=$(gh api "repos/redcloud-nz/avut/deployments?environment=Production&sha=$sha" -q '.[0].id // empty' 2>/dev/null) \
-  && [ -n "$id" ] && st=$(gh api "repos/redcloud-nz/avut/deployments/$id/statuses" -q '.[0].state' 2>/dev/null) \
-  && case "$st" in success|failure|error) true ;; *) false ;; esac; do sleep 30; done
+st=timeout
+for i in $(seq 40); do   # up to 20 minutes
+  id=$(gh api "repos/redcloud-nz/avut/deployments?environment=Production&sha=$sha" -q '.[0].id // empty' 2>/dev/null)
+  s=${id:+$(gh api "repos/redcloud-nz/avut/deployments/$id/statuses" -q '.[0].state' 2>/dev/null)}
+  case "$s" in success|failure|error|inactive) st=$s; break ;; esac
+  sleep 30
+done
 echo "$st"
 ```
 
 `success` means the deployment is Ready, and with it that the build's
-`prisma migrate deploy` succeeded. On `failure` or `error`, stop and report:
+`prisma migrate deploy` succeeded. `inactive` means a later deployment
+superseded it (a redeploy), and `timeout` that none finished in 20 minutes:
+report either and look in Vercel. On `failure` or `error`, stop and report:
 production is still serving the previous deployment, and the build log
 (`vercel inspect <url> --logs`, or the Vercel dashboard) says why. Check
 `/api/version` and the badge only after `success`:

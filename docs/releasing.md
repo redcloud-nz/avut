@@ -165,15 +165,22 @@ deployment first.** Vercel reports it to GitHub as a deployment of the
 `production` head:
 
 ```bash
+git fetch origin -q   # a stale origin/production would match the previous release's deployment
 sha=$(git rev-parse origin/production)
-until id=$(gh api "repos/redcloud-nz/avut/deployments?environment=Production&sha=$sha" -q '.[0].id // empty' 2>/dev/null) \
-  && [ -n "$id" ] && st=$(gh api "repos/redcloud-nz/avut/deployments/$id/statuses" -q '.[0].state' 2>/dev/null) \
-  && case "$st" in success|failure|error) true ;; *) false ;; esac; do sleep 30; done
+st=timeout
+for i in $(seq 40); do   # up to 20 minutes
+  id=$(gh api "repos/redcloud-nz/avut/deployments?environment=Production&sha=$sha" -q '.[0].id // empty' 2>/dev/null)
+  s=${id:+$(gh api "repos/redcloud-nz/avut/deployments/$id/statuses" -q '.[0].state' 2>/dev/null)}
+  case "$s" in success|failure|error|inactive) st=$s; break ;; esac
+  sleep 30
+done
 echo "$st"
 ```
 
 `success` means the deployment is Ready, which also means its build's
-`prisma migrate deploy` succeeded. `failure` or `error` means the build failed:
+`prisma migrate deploy` succeeded. `inactive` means a later deployment
+superseded it (a redeploy): check that one. `timeout` means no deployment
+finished in 20 minutes: look in Vercel. `failure` or `error` means the build failed:
 read its log in Vercel (`vercel inspect <url> --logs`) before anything else, as
 production is still serving the previous deployment.
 

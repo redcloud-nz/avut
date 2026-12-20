@@ -26,7 +26,7 @@ A change is Thorough on its own when it touches a migration, `src/lib/permission
 node .claude/skills/avut-ship/review-depth.ts origin/<base>...HEAD
 ```
 
-It prints the level and a reason per area it found. `--thorough` makes any branch Thorough; `--light` makes a Thorough one Standard, and the Step 6 summary says it was overridden. `/avut-develop-feature` may hand over a level it already settled from the plan: use the higher of that and the script's. Use `/avut-review-pr` on its own for someone else's PR.
+It prints the level and a reason per area it found. `--thorough` makes any branch Thorough; `--light` makes a Thorough one Standard, and the Step 6 summary says it was overridden. `/avut-develop-feature` may hand over a level it already settled from the plan: use the higher of that and the script's. An explicit `--light` or `--thorough`, from the user or passed through, beats both. Use `/avut-review-pr` on its own for someone else's PR.
 
 ## Step 1 — Preflight
 
@@ -217,7 +217,7 @@ Then **run the cleanup** below without a prompt of its own: the Step 6 yes cover
    - `package-lock.json` changed: `npm install`. Its `postinstall` runs `prisma generate`. If the install rewrites `package-lock.json`, report it; don't commit or revert it.
    - otherwise, `prisma/schema.prisma` changed: `npx prisma generate`.
    - `npx next typegen` in every case. It regenerates route types and the content collections (docs, help cards, updates), which `tsc` and the tests read.
-4. **Delete the local feature branch** with `git branch -d <branch>`. `-d` can refuse when the merge isn't in local `integration`, because step 2 was skipped. Then compare `git rev-parse <branch>` with the merged PR's head, read now: `gh pr view <n> --repo redcloud-nz/avut --json headRefOid`.
+4. **Delete the local feature branch** with `git branch -d <branch>`, unless item 1 kept the worktree it's checked out in: the caller reuses that branch, so leave it and say so. `-d` can refuse when the merge isn't in local `integration`, because step 2 was skipped. Then compare `git rev-parse <branch>` with the merged PR's head, read now: `gh pr view <n> --repo redcloud-nz/avut --json headRefOid`.
    - If they match, use `-D` and say so.
    - If they differ, there are commits that were never pushed. Keep the branch and report it.
 
@@ -234,6 +234,7 @@ Then **run the cleanup** below without a prompt of its own: the Step 6 yes cover
 - `.env.local` was repointed
 
 End with a short ship record, so whatever invoked this skill can log it: the PR number and title, the issues it closed, whether it merged, what the cleanup ran and skipped, and the follow-ups.
+
 ## Common mistakes
 
 - Reviewing in the authoring session instead of a subagent. That review shares the blind spots of the author.
