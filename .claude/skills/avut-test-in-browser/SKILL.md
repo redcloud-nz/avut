@@ -7,9 +7,9 @@ description: Use when verifying any change against the running local dev server 
 
 ## Overview
 
-Almost every route in AVUT lives under `(authenticated)` and requires a session — there is no anonymous path into the app worth testing except the sign-in page itself and the public `(public)/policies` pages. So "open the app and look at it" always starts with getting authenticated, via `window.avut` rather than clicking through the sign-in form by hand.
+Almost every route in AVUT lives under `(authenticated)` and requires a session — the exceptions are the pages under `src/app/(public)/` (marketing, `/docs`, `/auth`, invitations and the no-login `/forms`). So checking anything else always starts with getting authenticated, via `window.avut` rather than clicking through the sign-in form by hand.
 
-`window.avut` (bound by `installDevTools()` in `src/client/dev-tools.ts`, wired up in `src/components/providers.tsx`) is a dev-only console API, reachable from a browser tool (e.g. `chrome-devtools-mcp`'s `evaluate_script`). It's only bound outside production (`NODE_ENV !== "production"`).
+`window.avut` (bound by `installDevTools()` in `src/client/dev-tools.ts`, wired up in `src/components/providers/client-provider.tsx`) is a dev-only console API, reachable from a browser tool (e.g. `chrome-devtools-mcp`'s `evaluate_script`). It's only bound outside production (`NODE_ENV !== "production"`).
 
 ```ts
 interface AvutDevTools {

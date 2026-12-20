@@ -126,7 +126,7 @@ Show the user, compactly:
 - what the review found and what you did about it — especially any blocking finding you left alone
 - the PR title and body
 - the docs item and the milestone it goes to, or "no docs impact"
-- what happens next: "Push, open PR, auto-merge (merge commit) when CI is green; if CI fails, fix it and push the fix" — or without auto-merge if `--no-merge` was given or the change needs a look first (UI change not yet checked in a browser, or a migration). That look is the local dev server, or a `preview/<name>` push if it has to be on Vercel; the PR itself no longer gets a preview. Say the CI-fix part: the user's yes is what covers those later pushes.
+- what happens next: "Push, open PR, auto-merge (merge commit) when CI is green; if CI fails, fix it and push the fix" — or without auto-merge if `--no-merge` was given or the change needs a look first (UI change not yet checked in a browser, or a migration). That look is the local dev server, or a `preview/<name>` push if it has to be on Vercel; the PR itself gets no preview. Say the CI-fix part: the user's yes is what covers those later pushes.
 
 Then wait. This is the only prompt before the push — pushing is publishing, so it needs an explicit yes. (Step 8's cleanup prompt comes after the merge.) If the user wants changes, make them and show the diff again. Don't restart the review for small edits.
 

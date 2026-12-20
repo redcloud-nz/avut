@@ -123,7 +123,7 @@ After the last group, if `## Review notes` has anything in it, run `avut-impleme
 
 Keep the main session as the orchestrator. Read the reports, not the full diffs; the reviewer reads the diffs. That keeps this context small over a long feature.
 
-Report progress only at checkpoints or when blocked. Don't send an update per task.
+Tell the user in a line or two when a group starts and what its review found, and carry on. Wait for them only at a visual checkpoint or when blocked.
 
 ### L7 — Finish
 

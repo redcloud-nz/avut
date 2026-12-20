@@ -139,7 +139,7 @@ Mutations declare their cache side-effects once via `meta: { effects: ... }` (`s
 
 See the pattern docs for the full shapes, code, and rationale — read the relevant one before writing a new page or mutation dialog rather than inferring the pattern from a neighboring file, since these are exactly the details easy to get subtly wrong (and where they've drifted before):
 
-- [`docs/patterns/detail-page-data-fetching.md`](docs/patterns/detail-page-data-fetching.md) — `page.tsx`/`<entity>-content.tsx` split, `fetchQuery` vs `prefetch`+`HydrateClient`, `useSuspenseQuery`
+- [`docs/patterns/detail-page-data-fetching.md`](docs/patterns/detail-page-data-fetching.md) — `page.tsx` as a synchronous frame plus an async loader inside its `<Suspense>`, the `<entity>-content.tsx` split, `fetchQuery` vs `prefetch`+`HydrateClient`, `useSuspenseQuery`
 - [`docs/patterns/detail-page-actions.md`](docs/patterns/detail-page-actions.md) — where a detail page's actions go: the record card's pencil and ⋮ (`RecordCardEditButton`, `RecordCardMenu`), action cards in the secondary column (`ActionsCard`), hidden-not-disabled, which card owns the hotkeys
 - [`docs/patterns/mutation-dialog.md`](docs/patterns/mutation-dialog.md) — create/update/delete/confirm dialogs driven by a `?action=` search param via nuqs (`NuqsAdapter`, `useQueryState` + `parseAsStringLiteral`, `history` push-on-open/replace-on-close, controlled `…_Dialog` components)
 
@@ -243,11 +243,16 @@ Reusable layout systems in `src/components/blocks/`:
 Typical page layout. Each scope root's layout (`orgs/[slug]`, `teams/[slug]`, `user`, `system`) renders the frame through `ScopeShell` (`src/components/nav/scope-shell.tsx`): the sidebar (logo, notifications, theme and user menu in a top row level with the navbar, then the scope's menu and the version button), the one navbar (`AppNavbar`: ☰ and the scope switcher, Help) and `Std.SidebarInset`, so a page renders none of them. The page is a sheet on the grey desk of the sidebar and navbar. On a standard page (one inside `Std.Page`, which marks itself `data-sheet="standard"`) the sheet is `--sheet-width` wide (`globals.css`, a Saratoga page and its padding) and the page column scrolls, carrying the sheet up over the navbar. A page without it (`Hermes`) gets a full-width sheet that stays put and scrolls inside itself. `page.tsx` renders `Std.Page` around the client component, and the page's breadcrumb trail sits **in the page**, above its title:
 
 ```tsx
-// page.tsx
+// page.tsx — the frame awaits nothing, so it paints at once
+<Std.Page>
+    <Suspense fallback={<SaratogaList_Skeleton title="Title" />}>
+        <Loader params={props.params} />
+    </Suspense>
+</Std.Page>
+
+// Loader, in the same file: async, reads params, fetches, then returns
 <HydrateClient>
-    <Std.Page>
-        <ClientComponent />
-    </Std.Page>
+    <ClientComponent />
 </HydrateClient>
 
 // client component — a list at its module's top level, so no trail

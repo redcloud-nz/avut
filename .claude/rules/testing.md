@@ -32,7 +32,7 @@ import { createAuthenticatedMockContext } from "@/test/trpc-helpers";
 import { myRouter } from "./my-router";
 
 const ctx = createAuthenticatedMockContext({
-  user: { id: nanoId16() }, // required
+  user: { id: UserId.create() }, // required
   permissions: { thing: ["create"] }, // defaults to {}
   prisma: db, // required — inject the mock db
 });
