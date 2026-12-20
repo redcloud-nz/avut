@@ -1,6 +1,6 @@
 ---
 name: avut-ship
-description: Finish a feature branch — sync with integration, run the full check, get a fresh-context review from a subagent, fix what it finds, then (after one confirmation) push, open the PR with the review in its body, and set it to auto-merge on green CI. After the merge, offer to clean up: leave and remove the worktree, fast-forward local integration, delete the branch, and deploy any migration to the shared dev DB. Trigger when the user types /avut-ship.
+description: Finish a feature branch — sync with integration, run the full check, get a fresh-context review from a subagent, fix what it finds, then (after one confirmation) push, open the PR with the review in its body, and set it to auto-merge on green CI. After the merge, clean up under that same confirmation: leave and remove the worktree, fast-forward local integration, delete the branch; a migration deploy to the shared dev DB still asks. Trigger when the user types /avut-ship.
 effort: high
 manual: true
 ---
@@ -143,8 +143,9 @@ Show the user, compactly:
 - the PR title and body
 - the docs item and the milestone it goes to, or "no docs impact"
 - what happens next: "Push, open PR, auto-merge (merge commit) when CI is green; if CI fails, fix it and push the fix" — or, for Thorough, "Push, open PR without auto-merge, run `/avut-review-pr` on it; you merge" — or without auto-merge if `--no-merge` was given or the change needs a look first (UI change not yet checked in a browser, or a migration). That look is the local dev server, or a `preview/<name>` push if it has to be on Vercel; the PR itself gets no preview. Say the CI-fix part: the user's yes is what covers those later pushes.
+- the cleanup that runs once it merges, under this same yes (Step 8): which worktree is removed or which branch the main checkout switches back to, the branch deleted, a `db:branch` copy dropped. If the branch adds a migration, say its deploy to shared `avut` will be asked for separately.
 
-Then wait. This is the only prompt before the push — pushing is publishing, so it needs an explicit yes. (Step 8's cleanup prompt comes after the merge.) If the user wants changes, make them and show the diff again. Don't restart the review for small edits.
+Then wait. This is the only prompt before the push — pushing is publishing, so it needs an explicit yes. (The cleanup after the merge rides on this yes; only a migration deploy asks again.) If the user wants changes, make them and show the diff again. Don't restart the review for small edits.
 
 ## Step 7 — Push, open, merge
 
@@ -194,13 +195,13 @@ echo "$o"
 
 When it ends:
 
-- `MERGED`: go on to the cleanup prompt below.
+- `MERGED`: go on to the cleanup below.
 - `CLOSED`: it closed without merging. Report that and stop.
 - `OPEN BEHIND`: `integration` moved on, and GitHub won't merge until the branch is up to date. Merge `origin/<base>` into the branch and push. Then wait until `gh pr view <n> --json headRefOid` shows the pushed commit before starting the wait again, since GitHub can report `BEHIND` for a moment after the push. The Step 6 yes covers that push only when the merge is conflict-free and `npm run check -- --all` passes. Otherwise take it to the user, as in Step 1. With auto-merge set, the new CI run merges it. Without auto-merge, tell the user it's ready again.
 
 If the user says they merged it and the poll hasn't reported, check the PR's state yourself and go on; don't wait for the poll. If it stays open well after CI went green and isn't `BEHIND`, check `mergeStateStatus` and report it to the user. Don't start the cleanup on green CI alone.
 
-Then **ask once**, listing exactly what will run. A yes is the explicit permission `migrate deploy` needs (AGENTS.md → Database). The user can drop any item.
+Then **run the cleanup** below without a prompt of its own: the Step 6 yes covered it, and the user may have dropped items there. Only the migration deploy (item 5) asks, at the moment it is ready to run, because it writes the shared database and needs explicit permission each time (AGENTS.md → Database).
 
 1. **Leave the worktree, if the work was in one.**
    - Stop any dev server you started in it.
@@ -221,7 +222,7 @@ Then **ask once**, listing exactly what will run. A yes is the explicit permissi
    - If they differ, there are commits that were never pushed. Keep the branch and report it.
 
    Leave the remote branch alone: GitHub deletes it on merge, and `git fetch --prune` tidies the stale ref.
-5. **Deploy the migration to shared `avut`,** only if the branch added one. The deploy reads `prisma/migrations` from the working tree and the database from `.env.local`. So run it only when the main checkout passes both checks:
+5. **Deploy the migration to shared `avut`,** only if the branch added one. Ask first, naming the migration. The deploy reads `prisma/migrations` from the working tree and the database from `.env.local`. So run it only when the main checkout passes both checks:
    - it has `integration` checked out, at `origin/integration`
    - its `.env.local` has `POSTGRES_DATABASE="avut"`
 
@@ -232,11 +233,12 @@ Then **ask once**, listing exactly what will run. A yes is the explicit permissi
 - a migration ran
 - `.env.local` was repointed
 
+End with a short ship record, so whatever invoked this skill can log it: the PR number and title, the issues it closed, whether it merged, what the cleanup ran and skipped, and the follow-ups.
 ## Common mistakes
 
 - Reviewing in the authoring session instead of a subagent. That review shares the blind spots of the author.
 - Not merging `origin/<base>` first. That lets two separately-green PRs break `integration` when both merge.
-- Asking for confirmation at several points. There is one before the push, at Step 6, and one for the cleanup, at Step 8.
+- Asking for confirmation at several points. There is one, before the push at Step 6, and it covers the cleanup too; only a migration deploy asks again.
 - Re-reviewing the whole branch after fixes, not just the fix delta.
 - Posting the review as a separate `claude-avut` GitHub review. It belongs in the PR body; `/avut-review-pr` is the tool for a formal review.
 - Ticking a browser-verification box that wasn't done.
