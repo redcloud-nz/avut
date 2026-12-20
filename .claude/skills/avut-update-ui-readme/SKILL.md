@@ -24,6 +24,18 @@ Read the full contents of every `.tsx` file in `src/components/ui/`. For each fi
 
 If this is a large batch, delegate the read-and-summarize pass to a general-purpose subagent to keep it out of the main context — the same approach used to build the original catalogue.
 
+## Step 2b — Check new components against shadcn's stylesheet
+
+We don't depend on the `shadcn` package; `src/app/shadcn.css` holds only the parts of its shared stylesheet (`shadcn/tailwind.css`) that our components use (#687). A component added or updated with `npx shadcn add` may use a variant or utility that isn't there yet, and Tailwind silently generates nothing for it.
+
+For each file added or changed since the last catalogue:
+
+1. Fetch the current stylesheet without installing the package: `npm pack shadcn --pack-destination <scratch dir>`, then read `package/dist/tailwind.css` from the tarball.
+2. Compare the `@custom-variant` and `@utility` names it defines against `UPSTREAM_VARIANTS`, `UPSTREAM_UTILITIES` and `UPSTREAM_FUNCTIONAL_UTILITIES` in `src/app/shadcn-css.test.ts`. Add any new names there, and bump the version in the comment above them.
+3. Run `npx vitest run src/app/shadcn-css.test.ts`. It fails for each class a component uses that `shadcn.css` lacks: copy those rules (and any `@property` or `@keyframes` they rely on) from the stylesheet into `shadcn.css`.
+
+If nothing is missing, say so in the report and move on.
+
 ## Step 3 — Write the file
 
 Rewrite `src/components/ui/README.md` in place, preserving its existing structure:
@@ -37,4 +49,4 @@ Keep descriptions terse — purpose and when-to-use, not a prop list (TypeScript
 
 ## Step 4 — Report
 
-Summarize what changed: components added, removed, or whose description changed meaningfully. If nothing changed since the last version, say so — don't rewrite the file for a no-op.
+Summarize what changed: components added, removed, or whose description changed meaningfully, and anything copied into `shadcn.css` in Step 2b. If nothing changed since the last version, say so — don't rewrite the file for a no-op.

@@ -2,6 +2,8 @@
 
 Quick reference for picking the right primitive in `src/components/ui/` without opening every file. Descriptions are terse by design — check the file itself for props/usage details.
 
+Adding a component with `npx shadcn add`: we don't install the `shadcn` package, so its shared stylesheet isn't imported. `src/app/shadcn.css` holds the parts we use. If the new component uses a variant or utility from that stylesheet that isn't there, `src/app/shadcn-css.test.ts` fails and names it: copy it in. `/avut-update-ui-readme` covers this.
+
 ## Radix/shadcn primitives
 
 | File                  | Exports                                                                                                                                                                    | Purpose                                                                                                                                                                                                                                                                                                     |
