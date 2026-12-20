@@ -5,6 +5,7 @@
 
 import "server-only";
 
+import type { Prisma } from "@/generated/prisma/client";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { hasOwnerRole } from "@/lib/permissions";
 import { OrganizationRole } from "@/lib/schemas/organization-role";
@@ -17,9 +18,11 @@ import {
     type UserTeamData,
 } from "@/lib/schemas/team-user";
 import type { UserId } from "@/lib/schemas/user";
+import { revalidateOrganizationUser } from "@/server/cache/organization-user-revalidate";
 import type { LogEntryRef } from "@/server/log-entry";
 import { isUniqueViolation } from "@/server/prisma-errors";
 
+import * as OrganizationMembers from "./organization-members";
 import type { OrgServiceContext, UserServiceContext } from "./service-context";
 
 // Access grants (`TeamUser`) never `include` through the composite `organizationUser` relation:
@@ -186,12 +189,23 @@ export async function listForCaller(ctx: UserServiceContext): Promise<TeamScopeG
 }
 
 /**
- * Grant a member of the organization access to one of its teams.
+ * Grant a member of the organization access to one of its teams, and optionally replace their
+ * non-owner organization roles. `roles` is checked before anything is written, and written (and
+ * logged) only when it differs from the member's current roles, in the same transaction as the
+ * grant: either both happen or neither does.
  * @throws NotFoundError if the team isn't in the organization, or the user isn't a member of it
  * (or their account is soft-deleted).
  * @throws ConflictError if the team isn't Active, or the user already has access.
+ * @throws ValidationError if `roles` is empty and the member isn't an owner.
  */
-export async function grant(ctx: OrgServiceContext, teamId: TeamId, userId: UserId) {
+export async function grant(
+    ctx: OrgServiceContext,
+    teamId: TeamId,
+    userId: UserId,
+    roles?: OrganizationRole[],
+) {
+    const roleCheck = roles && (await OrganizationMembers.checkRoles(ctx, userId, roles));
+
     const team = await ctx.prisma.team.findUnique({
         where: { id: teamId, organizationId: ctx.organizationId },
         select: { id: true, name: true, status: true },
@@ -218,6 +232,10 @@ export async function grant(ctx: OrgServiceContext, teamId: TeamId, userId: User
     if (existing) throw alreadyGranted();
 
     const id = TeamUserId.create();
+    const roleChange: Prisma.PrismaPromise<unknown>[] =
+        roles && roleCheck?.changed
+            ? OrganizationMembers.roleWrites(ctx, userId, roleCheck, roles)
+            : [];
     // A concurrent grant can land between the check above and the insert; the unique index on
     // (teamId, userId) catches it, and it reads as the same duplicate grant.
     const [created] = await ctx.prisma
@@ -232,10 +250,13 @@ export async function grant(ctx: OrgServiceContext, teamId: TeamId, userId: User
                 description: `Granted ${member.user.name} access to team ${team.name}.`,
                 refs: grantRefs(teamId, userId),
             }),
+            ...roleChange,
         ])
         .catch((error: unknown) => {
             throw isUniqueViolation(error) ? alreadyGranted() : error;
         });
+
+    if (roleChange.length > 0) await revalidateOrganizationUser(userId);
 
     return created;
 }

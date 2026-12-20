@@ -591,10 +591,12 @@ describe("teamsRouter.listTeamMemberships", () => {
         org: OrganizationId.create(),
         user: nanoId16(),
         team: TeamId.create(),
+        binnedTeam: TeamId.create(),
         zoe: PersonId.create(),
         amy: PersonId.create(),
         amyMembership: TeamMembershipId.create(),
         zoeMembership: TeamMembershipId.create(),
+        amyBinnedMembership: TeamMembershipId.create(),
     };
 
     const db = createMockPrisma();
@@ -665,6 +667,29 @@ describe("teamsRouter.listTeamMemberships", () => {
                 status: "Active",
             },
         });
+        // A team in the Rubbish bin, with Amy's membership left as it was (#658).
+        await db.team.create({
+            data: {
+                id: T.binnedTeam,
+                organizationId: T.org,
+                name: "Binned",
+                description: "",
+                properties: {},
+                tags: [],
+                status: "Deleted",
+            },
+        });
+        await db.teamMembership.create({
+            data: {
+                id: T.amyBinnedMembership,
+                organizationId: T.org,
+                teamId: T.binnedTeam,
+                personId: T.amy,
+                tags: [],
+                properties: {},
+                status: "Active",
+            },
+        });
     });
 
     function makeCaller() {
@@ -717,6 +742,31 @@ describe("teamsRouter.listTeamMemberships", () => {
             d4hStatus: "NON_OPERATIONAL",
             d4hPosition: "Medic",
         });
+    });
+
+    it("leaves out a deleted team's memberships from a person's list", async () => {
+        const rows = await makeCaller().listTeamMemberships({
+            organizationId: T.org,
+            personId: T.amy,
+        });
+
+        expect(rows.map((r) => r.id)).toEqual([T.amyMembership]);
+    });
+
+    it("leaves out a deleted team's memberships from the organization's list", async () => {
+        const rows = await makeCaller().listTeamMemberships({ organizationId: T.org });
+
+        expect(rows.map((r) => r.id)).not.toContain(T.amyBinnedMembership);
+        expect(rows).toHaveLength(2);
+    });
+
+    it("still lists a deleted team's own memberships", async () => {
+        const rows = await makeCaller().listTeamMemberships({
+            organizationId: T.org,
+            teamId: T.binnedTeam,
+        });
+
+        expect(rows.map((r) => r.id)).toEqual([T.amyBinnedMembership]);
     });
 });
 

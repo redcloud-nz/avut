@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import * as z from "zod";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 
 import { invitationsEffects } from "@/client/invitations-effects";
 import { teamUsersEffects } from "@/client/team-users-effects";
@@ -126,7 +126,6 @@ function GrantAccess_Section({ team, onDone }: { team: TeamData; onDone: () => v
     );
     const [userId, setUserId] = useState<UserId | null>(null);
     const picked = grantableUsers.find((user) => user.id === userId) ?? null;
-    const queryClient = useQueryClient();
 
     // The resolver follows the picked user: an owner may hold no other role.
     const form = useForm({
@@ -137,14 +136,7 @@ function GrantAccess_Section({ team, onDone }: { team: TeamData; onDone: () => v
     const mutation = useMutation(
         trpc.teamUsers.grantTeamAccess.mutationOptions({
             meta: { effects: teamUsersEffects.grantTeamAccess },
-            onError(error, vars) {
-                // A role change that fails after the grant leaves the grant made, so refresh
-                // what a successful grant would have.
-                for (const effect of teamUsersEffects.grantTeamAccess(vars)) {
-                    if (effect.type === "invalidate") {
-                        void queryClient.invalidateQueries(effect.filter);
-                    }
-                }
+            onError(error) {
                 console.error("Failed to grant team access:", error);
                 toast.error(`Failed to grant team access: ${error.message}`);
             },

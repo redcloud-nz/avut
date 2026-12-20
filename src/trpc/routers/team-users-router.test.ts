@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { nanoId16 } from "@/lib/id";
 import type { Permissions } from "@/lib/permissions";
@@ -43,6 +43,7 @@ describe("teamUsersRouter", () => {
         dan: UserId.create(),
         erin: UserId.create(),
         fay: UserId.create(),
+        gus: UserId.create(),
     };
 
     const db = createMockPrisma();
@@ -72,6 +73,7 @@ describe("teamUsersRouter", () => {
             [T.dan, "Dan", "member"],
             [T.erin, "Erin", "admin,member"],
             [T.fay, "Fay", "member"],
+            [T.gus, "Gus", "member"],
         ] as const) {
             await db.user.create({
                 data: { id, name, email: `${name.toLowerCase()}@example.com` },
@@ -291,6 +293,34 @@ describe("teamUsersRouter", () => {
 
             expect(await hasGrant(T.fay)).toBe(false);
             expect(await storedRole(T.fay)).toBe("member");
+        });
+
+        describe("when the role write fails", () => {
+            afterEach(() => {
+                vi.restoreAllMocks();
+            });
+
+            it("rolls back the grant and its log entry with it", async () => {
+                // Fails only when the transaction awaits it, after the grant's own writes, as a
+                // real PrismaPromise would.
+                vi.spyOn(db.organizationUser, "update").mockImplementationOnce(
+                    () =>
+                        ({
+                            then: (_resolve: unknown, reject: (error: Error) => void) =>
+                                reject(new Error("connection lost")),
+                        }) as never,
+                );
+
+                await expect(grant(T.gus, ["member", "i3-editor"])).rejects.toThrow();
+
+                expect(await hasGrant(T.gus)).toBe(false);
+                expect(await storedRole(T.gus)).toBe("member");
+                expect(
+                    await db.logEntry.findMany({ where: { objectType: "TeamUser" } }),
+                ).not.toContainEqual(
+                    expect.objectContaining({ description: expect.stringContaining("Gus") }),
+                );
+            });
         });
     });
 });
