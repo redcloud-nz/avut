@@ -48,7 +48,9 @@ check (CI does run on PRs into `production`), and a push restriction to admins.
   against the first.
 - `production` only receives merges from a `release/*` branch cut from
   `integration` (see [`releasing.md`](releasing.md)) or a hotfix branch cut
-  from `production` itself. The required approval keeps releases deliberate.
+  from `production` itself. The required approval keeps releases deliberate:
+  the release PR is authored by `claude-avut`, and the admin approves it as a
+  second party. `/avut-release` and `releasing.md` rely on this count.
   Merging to `production` triggers
   [`manage-release-version.yml`](../.github/workflows/manage-release-version.yml),
   which tags and publishes a GitHub Release from `nz.avut.version`. Syncing the
