@@ -32,6 +32,7 @@ Each override forces a transitive package to a version its consumer doesn't ask 
 
 - **`vite`** (dev): nothing imports it. It pins vite to 7.x, which the vite security patch (#688) would otherwise have bumped to 8 through vitest's `^6 || ^7 || ^8`. Moving to 8 is noted on #687.
 - **`dotenv`** (dev): only `prisma.config.ts` imports it, as Prisma's documented setup. It reads `.env`, which we don't have; the app gets `.env.local` from Next, and scripts from `dotenv-cli` (`dotenv -e .env.local -- …` in `package.json` scripts).
+- **`@content-collections/cli`** (dev): nothing imports it, but it provides the `content-collections` command for `npx content-collections build`, the local check that help cards' `guide` anchors still exist (`content/README.md`). Without it, npx fetches an unrelated registry package named `content-collections`.
 - **`github-slugger`**: `content-collections/heading-anchors.ts` builds the table of contents with it so its ids match the ones `rehype-slug` gives the headings. Both use the same copy.
 - **`@react-email/ui` and `react-email`** (dev): pinned exactly, to the same version, for the `npm run dev-email` preview server.
 

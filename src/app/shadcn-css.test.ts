@@ -68,8 +68,8 @@ function upstreamNamesIn(token: string): string[] {
     const names: string[] = [];
 
     for (const segment of segments) {
-        // `group-data-open/name:` and `peer-data-open:` use the same custom variant.
-        const variant = segment.replace(/^(group|peer|in|has|not)-/, "").replace(/\/.*$/, "");
+        // `group-data-open/name:`, `peer-data-open:` and `group-has-data-open:` use the same custom variant.
+        const variant = segment.replace(/^((group|peer|in|has|not)-)+/, "").replace(/\/.*$/, "");
         if (UPSTREAM_VARIANTS.includes(variant)) names.push(variant);
     }
 
@@ -90,7 +90,14 @@ function isDefined(name: string) {
 describe("shadcn.css", () => {
     const usedBy = new Map<string, string>();
     for (const file of globSync("{src,content}/**/*.{ts,tsx,mdx}")) {
-        if (file.endsWith("shadcn-css.test.ts")) continue;
+        // Skip the generated Prisma client and the D4H API types: large, and never hold classes.
+        if (
+            file.endsWith("shadcn-css.test.ts") ||
+            file.startsWith("src/generated/") ||
+            file.endsWith(".d.ts")
+        ) {
+            continue;
+        }
         for (const token of readFileSync(file, "utf8").split(/[\s"'`{}(),]+/)) {
             for (const name of upstreamNamesIn(token)) {
                 if (!usedBy.has(name)) usedBy.set(name, file);
