@@ -9,11 +9,24 @@ manual: true
 
 Takes a finished feature branch to a merged PR with one human checkpoint. The review happens **before** the push, in a subagent with no authoring context, so a blocker costs one local fix rather than a push → review → fix → re-review round on GitHub. The PR is the record of that review, not the gate for it — `integration` requires CI to pass (strict: branch up to date), not an approval.
 
-`$ARGUMENTS` is optional free text: extra context for the PR description, or `--no-merge` to open the PR without auto-merge (e.g. something you want to look at on Vercel first). A feature branch gets no Vercel deployment of its own: to preview it, push it to a `preview/<name>` branch, which runs its migrations on a preview database (see [`docs/releasing.md` → Preview deployments](../../../docs/releasing.md#preview-deployments)).
+`$ARGUMENTS` is optional free text: extra context for the PR description, `--no-merge` to open the PR without auto-merge (e.g. something you want to look at on Vercel first), or `--thorough` / `--light` to set the review depth. A feature branch gets no Vercel deployment of its own: to preview it, push it to a `preview/<name>` branch, which runs its migrations on a preview database (see [`docs/releasing.md` → Preview deployments](../../../docs/releasing.md#preview-deployments)).
 
 **A track** (`/avut-develop-feature`'s several issues on one branch, one commit each) ships as one PR like any other branch. The steps below say where a track differs: the review intent, the PR title and body, and the docs item.
 
-For a PR that deserves a second, independent pass after it's open — auth, credentials, migrations, someone else's code — use `/avut-review-pr` instead of, or as well as, this. When you plan to run it as well, pass `--no-merge`. `integration` needs no approval, so auto-merge would merge on green CI before that review runs, or despite a "request changes".
+## Review depth
+
+Review depth follows risk, not size. There are two levels:
+
+- **Standard** (the default): the one fresh-context review in Step 3, the user's confirmation in Step 6, and CI. Auto-merge on green.
+- **Thorough:** everything in Standard, plus a formal `/avut-review-pr` on the open PR, and no auto-merge: the user merges once they've read it. (`/avut-develop-feature` adds a plan review and a review per group before it gets here.) `integration` needs no approval, so auto-merge would merge on green CI before that review runs, or despite a "request changes".
+
+A change is Thorough on its own when it touches a migration, `src/lib/permissions.ts`, auth or route access, `sendEmail`, D4H write calls, or deletes and purges. `review-depth.ts` checks the diff for those:
+
+```bash
+node .claude/skills/avut-ship/review-depth.ts origin/<base>...HEAD
+```
+
+It prints the level and a reason per area it found. `--thorough` makes any branch Thorough; `--light` makes a Thorough one Standard, and the Step 6 summary says it was overridden. `/avut-develop-feature` may hand over a level it already settled from the plan: use the higher of that and the script's. Use `/avut-review-pr` on its own for someone else's PR.
 
 ## Step 1 — Preflight
 
@@ -35,6 +48,8 @@ npm run check -- --all
 ```
 
 Fix what fails and commit the fixes. This is what CI runs, so a failure here is a failure there.
+
+Then settle the [review depth](#review-depth) with `review-depth.ts`.
 
 If the branch adds a Prisma migration, confirm the checkout is on a branch database (`db:branch`) and that the migration was applied there — say so in the PR body.
 
@@ -123,10 +138,11 @@ The item is posted in Step 7, once the PR number exists.
 Show the user, compactly:
 
 - the branch, base and commit list (`git log --oneline origin/<base>..HEAD`)
+- the review depth and why: `Standard`, or `Thorough (migration: prisma/migrations/…; sendEmail: src/server/services/…)`, or the override that set it
 - what the review found and what you did about it — especially any blocking finding you left alone
 - the PR title and body
 - the docs item and the milestone it goes to, or "no docs impact"
-- what happens next: "Push, open PR, auto-merge (merge commit) when CI is green; if CI fails, fix it and push the fix" — or without auto-merge if `--no-merge` was given or the change needs a look first (UI change not yet checked in a browser, or a migration). That look is the local dev server, or a `preview/<name>` push if it has to be on Vercel; the PR itself gets no preview. Say the CI-fix part: the user's yes is what covers those later pushes.
+- what happens next: "Push, open PR, auto-merge (merge commit) when CI is green; if CI fails, fix it and push the fix" — or, for Thorough, "Push, open PR without auto-merge, run `/avut-review-pr` on it; you merge" — or without auto-merge if `--no-merge` was given or the change needs a look first (UI change not yet checked in a browser, or a migration). That look is the local dev server, or a `preview/<name>` push if it has to be on Vercel; the PR itself gets no preview. Say the CI-fix part: the user's yes is what covers those later pushes.
 
 Then wait. This is the only prompt before the push — pushing is publishing, so it needs an explicit yes. (Step 8's cleanup prompt comes after the merge.) If the user wants changes, make them and show the diff again. Don't restart the review for small edits.
 
@@ -135,10 +151,12 @@ Then wait. This is the only prompt before the push — pushing is publishing, so
 ```bash
 git push -u origin HEAD
 gh pr create --repo redcloud-nz/avut --base <base> --title "<title>" --body-file <tmpfile>
-gh pr merge <n> --repo redcloud-nz/avut --auto --merge   # skip with --no-merge
+gh pr merge <n> --repo redcloud-nz/avut --auto --merge   # skip with --no-merge or Thorough
 ```
 
 Use `--body-file` (write the body to a file in the scratchpad), never inline `--body`. For a stacked PR, don't auto-merge; it merges after its parent.
+
+**Thorough:** once the PR is open, run `/avut-review-pr #<n>`, and report its verdict with the PR URL. Fix what it asks for as in Step 4 and push (the Step 6 yes covers fixes to its findings, as for CI). The user merges.
 
 **Post the docs item** if Step 5b drafted one:
 
@@ -159,7 +177,7 @@ npm run prisma migrate deploy        # apply the merged migration to avut
 
 ## Step 8 — Clean up after the merge
 
-Step 8 runs whether or not auto-merge was set. Without auto-merge (`--no-merge`, a stacked PR, a migration or UI change held back for a preview look, or an auto-merge the harness refused), the user merges on GitHub. Say so when you report the PR ("merge it when you're ready; I'll pick it up from here"), and start the merge wait below anyway. A merge on GitHub sends this session nothing, so without the wait it never learns the PR merged. If it carries a migration, also give the `db:unbranch` / `migrate deploy` commands from Step 7 as "once it merges", in case the session ends first.
+Step 8 runs whether or not auto-merge was set. Without auto-merge (`--no-merge`, Thorough, a stacked PR, a migration or UI change held back for a preview look, or an auto-merge the harness refused), the user merges on GitHub. Say so when you report the PR ("merge it when you're ready; I'll pick it up from here"), and start the merge wait below anyway. A merge on GitHub sends this session nothing, so without the wait it never learns the PR merged. If it carries a migration, also give the `db:unbranch` / `migrate deploy` commands from Step 7 as "once it merges", in case the session ends first.
 
 **Before the merge lands, while the branch still exists,** note two things for the prompt:
 

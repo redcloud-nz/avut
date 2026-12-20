@@ -37,8 +37,11 @@ check (CI does run on PRs into `production`), and a push restriction to admins.
   the push, fixes what it finds, and records the review in the PR body. A
   required approval on top would just be the same model approving under a
   second account, and each fix push would cost another review round. So the
-  gate on `integration` is CI. `/avut-review-pr` stays available for PRs
-  that deserve a separate pass after opening.
+  gate on `integration` is CI. Risky changes (migrations, permissions, auth
+  or route access, `sendEmail`, D4H writes, deletes and purges) ship at
+  _Thorough_ review depth instead: `/avut-ship` adds a formal
+  `/avut-review-pr` after opening and leaves the merge to the admin (see
+  `.claude/skills/avut-ship/SKILL.md` → Review depth).
 - "Up to date before merging" is not optional. Two PRs that are each green
   against an older `integration` can still break it when both merge (#326 and
   #327 did exactly that). Strict status checks make the second PR re-run CI

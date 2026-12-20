@@ -1,6 +1,6 @@
 ---
 name: avut-develop-feature
-description: Build a feature from a GitHub issue, a brainstorm in redcloud-nz/avut-ideas, or a plain description. Clarify it if needed, triage it into a quick path (implement in-session) or a long path (reviewed plan executed by implementer/reviewer subagents in a worktree), pause for visual checks on UI work, park side-findings as follow-ups, and finish through /avut-ship. Given several issues, build a track of quick items on one branch, one commit per issue, shipped as one PR. With --plan-only, stop once the plan is written and reviewed, on a plan/<slug> branch; given a plan (path, slug or plan/ branch), pick it up and build it. Trigger only when the user types /avut-develop-feature.
+description: Build a feature from a GitHub issue, a brainstorm in redcloud-nz/avut-ideas, or a plain description. Clarify it if needed, triage it into a quick path (implement in-session) or a long path (a plan executed by implementer subagents in a worktree), at a review depth set by risk (Standard, or Thorough with plan and group reviews), pause for visual checks on UI work, park side-findings as follow-ups, and finish through /avut-ship. Given several issues, build a track of quick items on one branch, one commit per issue, shipped as one PR. With --plan-only, stop once the plan is written and reviewed, on a plan/<slug> branch; given a plan (path, slug or plan/ branch), pick it up and build it. Trigger only when the user types /avut-develop-feature.
 effort: high
 manual: true
 ---
@@ -10,9 +10,11 @@ manual: true
 Takes a piece of work from "I want X" to a branch ready for `/avut-ship`. `$ARGUMENTS` is one of:
 
 - a GitHub issue (a bare number, `#123`, or an issue URL), a brainstorm in redcloud-nz/avut-ideas (`ideas#<n>` or its URL), or a text description of what to achieve: the full flow below
-- the first of those with **`--plan-only`**: write and review the plan, then stop. See [Plan only](#plan-only)
+- the first of those with **`--plan-only`**: write the plan (and review it, at Thorough), then stop. See [Plan only](#plan-only)
 - **a track**: several issues (`#475 #442`), or one or more with `--track <name>` or `--worktree <wt>`. Built on one branch and shipped as one PR. See [Tracks](#tracks)
 - **a plan to pick up**: a `docs/plans/…` path, a `plan/<slug>` branch, or a slug. See [Pick up a plan](#pick-up-a-plan)
+
+Any of them can carry `--thorough` or `--light` to set the [review depth](#step-3--triage).
 
 The checkpoints are deliberate, and there are few of them. Clarify only when the work is unclear. On the long path, get approval for the plan. Pause for visual checks on UI work. The final push confirmation belongs to `/avut-ship`. Between checkpoints, just work.
 
@@ -52,19 +54,21 @@ Do a superficial scoping. Look at which areas the work touches and roughly how m
 
 Otherwise, take the **quick path**. The user can override either way.
 
+**Review depth** is a separate call from the path: it follows risk, not size. **Standard** (the default) is the one review `/avut-ship` runs, the user's confirmation, and CI. **Thorough** adds a plan review (L4), a review per group (L6), and, at ship, `/avut-review-pr` on the open PR with no auto-merge. Work is Thorough on its own when it touches a migration, `src/lib/permissions.ts`, auth or route access, `sendEmail`, D4H write calls, or deletes and purges ([`avut-ship` → Review depth](../avut-ship/SKILL.md#review-depth) has the full list, and its `review-depth.ts` checks the files you expect to touch: `node .claude/skills/avut-ship/review-depth.ts --files <paths>`). `--thorough` or `--light` in the arguments overrides it. Say the level, and why, in the same message as the path, and pass it to `/avut-ship`, which checks the finished diff again and takes the higher of the two.
+
 ## Quick path
 
-1. **Say so, then start.** In one short message: "Quick path: <what you'll change, in which files/areas>". Then carry on in the same turn. The user can interrupt. Don't wait for approval.
+1. **Say so, then start.** In one short message: "Quick path, <Standard|Thorough (why)>: <what you'll change, in which files/areas>". Then carry on in the same turn. The user can interrupt. Don't wait for approval.
 2. **Branch in the current checkout,** so the dev server the user already runs shows the change live. If the tree is clean, `git fetch origin && git switch -c <type>/<slug> origin/integration`. If there are uncommitted changes or you're on another feature branch, ask first.
 3. **Implement** in this session, following `AGENTS.md`. Read the relevant `docs/patterns/` doc before writing a new page or mutation.
 4. **Visual checkpoint,** if the work changes UI. See [Visual checkpoints](#visual-checkpoints).
-5. **Finish:** run `npm run check`, commit, settle the [parked list](#side-findings-fix-now-or-park), and continue into `/avut-ship`. Tell it the docs impact (or "none"). It syncs with `integration`, runs the full check and the `avut-code-reviewer` subagent, fixes the findings, and stops for the push confirmation.
+5. **Finish:** run `npm run check`, commit, settle the [parked list](#side-findings-fix-now-or-park), and continue into `/avut-ship`. Tell it the docs impact (or "none") and the review depth. It syncs with `integration`, runs the full check and the `avut-code-reviewer` subagent, fixes the findings, and stops for the push confirmation.
 
 ## Long path
 
 ### L1 — Say why it's the long path
 
-Tell the user which of the Step 3 criteria apply and the rough shape: the areas it touches, and whether a migration is involved. Then carry on into L2 in the same turn, as the quick path does. The user can interrupt, and L5 is the real gate.
+Tell the user which of the Step 3 criteria apply and the rough shape: the areas it touches, and whether a migration is involved, plus the review depth and why. Then carry on into L2 in the same turn, as the quick path does. The user can interrupt, and L5 is the real gate.
 
 If Step 2 left design questions open, ask them here in the same `AskUserQuestion`, with the path as one more question, and wait for the answers. That's the only time L1 stops.
 
@@ -97,13 +101,15 @@ Write `docs/plans/YYYY-MM-DD-<slug>.md`, following `docs/plans/README.md`: a `**
 - **Out of scope:** what this deliberately doesn't do.
 - **Parked:** starts empty. See [Side findings](#side-findings-fix-now-or-park).
 
-### L4 — Plan review
+### L4 — Plan review (Thorough)
+
+At Standard, skip this step. Writing the plan has settled the files it touches: if `review-depth.ts --files` on them, or what a task says it does, now calls for Thorough, switch to it and say so.
 
 Run the `avut-plan-reviewer` subagent (`run_in_background: false`) with the plan path and the source (issue number or description). Fix the plan for every blocking finding and for the non-blocking ones you agree with. If a finding reopens a design question, it goes to the user in L5. Don't settle it yourself.
 
 ### L5 — Checkpoint: approve the plan
 
-Show the user the plan: the task list with one line per task (marking `visual` and `mechanical`), the review groups, the decisions, the docs impact, and what the plan review changed. **Wait for approval.** Commit the plan (`docs(plans): …`) once it's approved.
+Show the user the plan: the task list with one line per task (marking `visual` and `mechanical`), the review groups, the decisions, the docs impact, the review depth, and what the plan review changed (Thorough). **Wait for approval.** Commit the plan (`docs(plans): …`) once it's approved.
 
 ### L6 — Execute
 
@@ -113,7 +119,7 @@ Work through the plan one review group at a time. For each task in the group, in
 2. **Blocked?** If the implementer reports the plan wrong for the code, or needs a decision, fix the plan if the fix is mechanical. If it needs a decision, ask the user. Then re-run the task. A sonnet implementer that reports blocked on a `mechanical` task is a sign the tag was wrong: drop the tag and re-run it without `model`.
 3. **Tick** the task in the plan: `- [x]` and the commit's subject line (not its sha, which an amend changes). Fold the tick into that task's commit: `git commit --amend --no-edit docs/plans/<plan>.md`.
 
-At the end of the group:
+At the end of the group (steps 4–6 are Thorough only; at Standard, go straight to the visual checkpoint):
 
 4. **Review the group.** Run the `avut-code-reviewer` subagent on the group's commits (`git diff <first-sha>~1..<last-sha>`), saying what each task in the group was meant to do.
 5. **Fix blocking findings now.** Re-run `avut-implementer` with the plan path, the task the finding belongs to, and the findings. Pass `model: "sonnet"` only if that task is `mechanical`. A blocker in a data-layer or permission task is exactly where the stronger model matters. It commits the fixes as a follow-up commit. One fix round is the norm. If a second review of the fix commit still shows blocking problems, bring it to the user.
@@ -124,11 +130,11 @@ After the last group, if `## Review notes` has anything in it, run `avut-impleme
 
 Keep the main session as the orchestrator. Read the reports, not the full diffs; the reviewer reads the diffs. That keeps this context small over a long feature.
 
-Tell the user in a line or two when a group starts and what its review found, and carry on. Wait for them only at a visual checkpoint or when blocked.
+Tell the user in a line or two when a group starts and what its review found (Thorough), and carry on. Wait for them only at a visual checkpoint or when blocked.
 
 ### L7 — Finish
 
-When every task is ticked, settle the [parked list](#side-findings-fix-now-or-park), then continue into `/avut-ship`. Its whole-branch review catches problems between groups that the group reviews couldn't see.
+When every task is ticked, settle the [parked list](#side-findings-fix-now-or-park), then continue into `/avut-ship` with the review depth. Its whole-branch review is the only code review at Standard; at Thorough it catches problems between groups that the group reviews couldn't see.
 
 After the PR is open, if the user wants to start the next plan, suggest a fresh session for it. One plan per session keeps the orchestrator's context clean; chaining plans in one session has needed several compactions.
 
@@ -186,7 +192,7 @@ L5's approval happens at pickup.
 1. **Find it.** In order: a `plan/<slug>` branch (`git branch --list 'plan/*<slug>*'`), a worktree at `.claude/worktrees/<slug>`, then `git log --all --oneline -- 'docs/plans/*<slug>*'`. More than one match: ask which.
 2. **Enter the worktree.** If `.claude/worktrees/<slug>` exists, `EnterWorktree` with `path`. If not, `git worktree add .claude/worktrees/<slug> plan/<slug>` first. Then `npm run worktree:setup`.
 3. **Rename the branch:** `git branch -m plan/<slug> <type>/<slug>`, with `<type>` being `feat` or `fix` from what the plan builds (it works with the branch checked out). From here on it's an ordinary feature branch.
-4. **Check the plan is still fresh.** `git merge origin/integration`, then run Step 1's database preflight. The order matters, because the preflight compares the database with this checkout's migrations. Then compare against the plan's `Written against` commit: `git diff --stat <sha>..origin/integration -- <every file the plan names>`. If any of them changed, run `avut-plan-reviewer` again and fix the plan. If the fix is substantive, update the plan's `**Date:**` and filename prefix together, per `docs/plans/README.md`. A plan written before review groups, `mechanical` tags or a Docs impact line existed gets them added now; show them at L5.
+4. **Check the plan is still fresh.** `git merge origin/integration`, then run Step 1's database preflight. The order matters, because the preflight compares the database with this checkout's migrations. Then compare against the plan's `Written against` commit: `git diff --stat <sha>..origin/integration -- <every file the plan names>`. If any of them changed, re-read the plan against them and fix it (Thorough: run `avut-plan-reviewer` again). If the fix is substantive, update the plan's `**Date:**` and filename prefix together, per `docs/plans/README.md`. A plan written before review groups, `mechanical` tags or a Docs impact line existed gets them added now; show them at L5.
 5. **L5, then L6 and L7:** show the plan, including anything the freshness check changed, and wait for approval. Then execute and finish as on the long path. L2's migration and dev-server notes still apply.
 
 ## Visual checkpoints
@@ -211,6 +217,8 @@ If there's no dev server running for the checkout, start one as AGENTS.md → De
 - Letting an implementer's "the plan is wrong here" turn into a quiet reinterpretation.
 - Tagging a data-layer, permission or D4H task `mechanical` to save time.
 - Reviewing every task separately, or sending non-blocking findings back to the implementer group by group. Fix blockers per group; batch the rest.
+- Setting review depth by size. A one-line change to `permissions.ts` is Thorough; a ten-task UI feature can be Standard.
+- Running the plan review or group reviews at Standard, or skipping them at Thorough.
 - Writing end-user docs or re-shooting screenshots in a feature branch.
 - Building a "while we're at it" in-branch without the user saying so, or letting parked items vanish instead of filing them.
 - A visual checkpoint that hands the user a crash, or one checkpoint per UI task instead of per group.
