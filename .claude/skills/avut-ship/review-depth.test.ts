@@ -51,6 +51,18 @@ describe("classify", () => {
         ).toEqual([{ area: "D4H writes", where: "src/server/services/i3.ts" }]);
     });
 
+    it("doesn't count building a D4H sync plan as a write", () => {
+        expect(classify([], [{ file: "src/trpc/routers/teams-router.ts", text: "createD4HSyncPlan(ctx, team)" }]).level).toBe(
+            "Standard",
+        );
+    });
+
+    it("covers requireOrganization and requireSessionAllowingClosed", () => {
+        const file = "src/app/x/page.tsx";
+        expect(classify([], [], [{ file, text: "await requireOrganization(slug)" }]).level).toBe("Thorough");
+        expect(classify([], [], [{ file, text: "await requireSessionAllowingClosed()" }]).level).toBe("Thorough");
+    });
+
     it("leaves Set and Map deletes alone", () => {
         expect(classify([], [{ file: "src/modules/x/list.tsx", text: "next.delete(id)" }]).level).toBe("Standard");
     });

@@ -52,7 +52,7 @@ const PATH_RULES: { area: string; test: (path: string) => boolean }[] = [
 /** The page-level access checks. Adding or removing one changes who can reach what. */
 const ACCESS_CHECKS = {
     area: "auth or route access",
-    test: /\b(requireTeam|requireSession|requireSystemAdmin|requireOrganizationWith)\(/,
+    test: /\b(requireTeam|requireSession\w*|requireSystemAdmin|requireOrganization\w*)\(/,
 };
 
 /** Areas that make a change Thorough by what it adds to source files. */
@@ -61,7 +61,8 @@ const LINE_RULES: { area: string; test: RegExp; skip?: (path: string) => boolean
     {
         area: "D4H writes",
         // A direct call (`client.PATCH(`, `fetchClient.PATCH as …`), or a call to a write helper.
-        test: /\.(POST|PUT|PATCH|DELETE)\b|\b(patch|create|update|delete)D4H\w*\(/,
+        // `createD4H…SyncPlan` only reads the roster to build a plan.
+        test: /\.(POST|PUT|PATCH|DELETE)\b|\b(patch|create|update|delete)D4H(?!\w*SyncPlan)\w*\(/,
         // The fake D4H server answers writes; it doesn't make them.
         skip: (p) => p.startsWith("src/server/d4h-api/demo/") || p.startsWith("src/lib/demo/"),
     },
