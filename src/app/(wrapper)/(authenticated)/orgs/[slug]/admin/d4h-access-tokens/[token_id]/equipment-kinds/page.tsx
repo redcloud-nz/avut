@@ -66,6 +66,8 @@ type Props = PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]/equipmen
 export const instant = true;
 
 export default function Admin_D4HAccessToken_EquipmentKinds_Page(props: Props) {
+    if (!env.isDevelopment()) notFound();
+
     return (
         <Std.Page>
             <Suspense fallback={<SaratogaList_Skeleton breadcrumbs={2} />}>
@@ -79,8 +81,6 @@ export default function Admin_D4HAccessToken_EquipmentKinds_Page(props: Props) {
  * DEVELOPMENT ONLY PAGE
  */
 async function Admin_D4HAccessToken_EquipmentKinds_Loader(props: Props) {
-    if (!env.isDevelopment()) notFound();
-
     const { slug, token_id } = await props.params;
     const { organization } = await requireOrganizationWith(slug, { organization: ["update"] });
 

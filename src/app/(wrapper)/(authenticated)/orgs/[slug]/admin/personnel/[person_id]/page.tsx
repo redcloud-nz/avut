@@ -63,20 +63,22 @@ async function PersonLoader({ params }: Pick<Props, "params">) {
     // guards nothing.
     const { organization, roles } = await requireOrganization(slug);
 
-    await fetchQuery(
-        trpc.personnel.getPerson.queryOptions({ organizationId: organization.id, personId }),
-    );
     prefetch(
         trpc.teams.listTeamMemberships.queryOptions({ organizationId: organization.id, personId }),
     );
-    if (hasAnyRoleWithPermissions(roles, { member: ["view"] })) {
-        await fetchQuery(
-            trpc.personnel.getLinkedUser.queryOptions({
-                organizationId: organization.id,
-                personId,
-            }),
-        );
-    }
+    await Promise.all([
+        fetchQuery(
+            trpc.personnel.getPerson.queryOptions({ organizationId: organization.id, personId }),
+        ),
+        hasAnyRoleWithPermissions(roles, { member: ["view"] })
+            ? fetchQuery(
+                  trpc.personnel.getLinkedUser.queryOptions({
+                      organizationId: organization.id,
+                      personId,
+                  }),
+              )
+            : null,
+    ]);
 
     return (
         <HydrateClient>

@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "Team" };
 export default function TeamAdmin_Team_Page(props: Props) {
     return (
         <Std.Page>
-            <Suspense fallback={<SaratogaDetail_Skeleton title="Team" />}>
+            <Suspense fallback={<SaratogaDetail_Skeleton title="Team" breadcrumbs={0} />}>
                 <TeamLoader params={props.params} />
             </Suspense>
         </Std.Page>

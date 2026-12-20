@@ -21,13 +21,7 @@ export default function AdminModule_Settings_Page(props: Props) {
     return (
         <Std.Page>
             <Suspense
-                fallback={
-                    <SaratogaDetail_Skeleton
-                        title="Organisation Settings"
-                        breadcrumbs={0}
-                        secondaryCards={0}
-                    />
-                }
+                fallback={<SaratogaDetail_Skeleton title="Organisation Settings" breadcrumbs={0} />}
             >
                 <SettingsLoader params={props.params} />
             </Suspense>
