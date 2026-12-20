@@ -3,11 +3,11 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  */
 
-import { tv, type VariantProps } from "tailwind-variants";
+import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
-const headingVariants = tv({
+const headingVariants = cva("", {
     variants: {
         level: {
             // Level 1 matches `Saratoga.Title`; the rest step down from it.
@@ -24,8 +24,9 @@ const headingVariants = tv({
     },
 });
 
-type HeadingProps = React.ComponentPropsWithRef<"h1" | "h2" | "h3" | "h4" | "h5" | "h6"> &
-    VariantProps<typeof headingVariants>;
+type HeadingProps = React.ComponentPropsWithRef<"h1" | "h2" | "h3" | "h4" | "h5" | "h6"> & {
+    level?: NonNullable<VariantProps<typeof headingVariants>["level"]>;
+};
 
 export function Heading({ className, level = 1, ...props }: HeadingProps) {
     const Element: `h${typeof level}` = `h${level}`;

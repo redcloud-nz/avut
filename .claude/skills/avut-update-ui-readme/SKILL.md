@@ -40,7 +40,7 @@ If nothing is missing, say so in the report and move on.
 
 Rewrite `src/components/ui/README.md` in place, preserving its existing structure:
 
-1. A one-line intro describing the file's purpose (already present — keep or lightly adjust).
+1. A one-line intro describing the file's purpose (already present — keep or lightly adjust), the `npx shadcn add` note and the `## Variants` section (both hand-written conventions: keep them as they are).
 2. `## Radix/shadcn primitives` — a markdown table: `File | Exports | Purpose`.
 3. `## Custom/composite components` — same table format.
 4. `## Notable families` — bullet points calling out components meant to be used together, or built on top of one another.

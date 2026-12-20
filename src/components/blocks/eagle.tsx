@@ -8,8 +8,9 @@
  */
 
 import { ComponentProps } from "react";
-import { cn } from "tailwind-variants";
 import * as z from "zod";
+
+import { cn } from "@/lib/utils";
 
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 

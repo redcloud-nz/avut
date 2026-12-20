@@ -6,10 +6,10 @@
  *
  */
 
+import { cva, type VariantProps } from "class-variance-authority";
 import type { Route } from "next";
 import Link from "next/link";
 import { ComponentProps, Fragment, ReactNode } from "react";
-import { tv, VariantProps } from "tailwind-variants";
 
 import { DRILL_UP } from "@/components/drilldown-transition";
 import {
@@ -160,8 +160,7 @@ function SaratogaActions({ children, className, ...props }: ComponentProps<"div"
     );
 }
 
-const columnsVariants = tv({
-    base: "grid grid-cols-1  gap-4",
+const columnsVariants = cva("grid grid-cols-1  gap-4", {
     variants: {
         variant: {
             "2-1": "lg:grid-cols-[2fr_1fr]",
