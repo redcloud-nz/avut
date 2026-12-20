@@ -4,7 +4,7 @@
  *
  */
 
-import { tv } from "tailwind-variants";
+import { cva } from "class-variance-authority";
 
 // Color constants for speech bubble styling
 const COLORS = {
@@ -144,15 +144,17 @@ export function SpeechBubble1({
     );
 }
 
-const speechBubbleVariants = tv({
-    base: "absolute top-2 left-0 border-2 border-orange-950 shadow-md rounded-[6px] [corner-shape:scoop]",
-    variants: {
-        direction: {
-            left: "left-0",
-            right: "right-0",
+const speechBubbleVariants = cva(
+    "absolute top-2 left-0 border-2 border-orange-950 shadow-md rounded-[6px] [corner-shape:scoop]",
+    {
+        variants: {
+            direction: {
+                left: "left-0",
+                right: "right-0",
+            },
         },
     },
-});
+);
 
 export function SpeechBubble2({ direction = "left", text }: SpeechBubbleProps) {
     const variants = speechBubbleVariants({ direction });

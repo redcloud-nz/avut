@@ -1,3 +1,4 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import {
     CircleCheckIcon,
     CircleXIcon,
@@ -6,12 +7,11 @@ import {
     TriangleAlertIcon,
 } from "lucide-react";
 import { ComponentProps, ElementType } from "react";
-import { tv, VariantProps } from "tailwind-variants";
 
 import { cn } from "@/lib/utils";
 
-const alertVariants = tv({
-    base: cn(
+const alertVariants = cva(
+    cn(
         // Base styles
         "group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-xs",
 
@@ -19,22 +19,24 @@ const alertVariants = tv({
         "has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2",
         "*:[svg]:row-span-2 *:[svg]:translate-y-0 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4 ",
     ),
-
-    variants: {
-        variant: {
-            default: "bg-card text-card-foreground",
-            // Status tones: a translucent tint with tone-coloured text, the same in both themes.
-            success: "border-success/25 bg-success-subtle text-success-foreground",
-            info: "border-info/25 bg-info-subtle text-info-foreground",
-            warning: "border-warning/30 bg-warning-subtle text-warning-foreground",
-            destructive: "border-destructive/25 bg-destructive-subtle text-destructive-foreground",
-            underConstruction: "bg-pink-50 dark:bg-pink-950 text-pink-900 dark:text-pink-100",
+    {
+        variants: {
+            variant: {
+                default: "bg-card text-card-foreground",
+                // Status tones: a translucent tint with tone-coloured text, the same in both themes.
+                success: "border-success/25 bg-success-subtle text-success-foreground",
+                info: "border-info/25 bg-info-subtle text-info-foreground",
+                warning: "border-warning/30 bg-warning-subtle text-warning-foreground",
+                destructive:
+                    "border-destructive/25 bg-destructive-subtle text-destructive-foreground",
+                underConstruction: "bg-pink-50 dark:bg-pink-950 text-pink-900 dark:text-pink-100",
+            },
+        },
+        defaultVariants: {
+            variant: "default",
         },
     },
-    defaultVariants: {
-        variant: "default",
-    },
-});
+);
 
 type AlertVariant = NonNullable<VariantProps<typeof alertVariants>["variant"]>;
 
