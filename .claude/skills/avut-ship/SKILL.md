@@ -11,7 +11,7 @@ Takes a finished feature branch to a merged PR with one human checkpoint. The re
 
 `$ARGUMENTS` is optional free text: extra context for the PR description, `--no-merge` to open the PR without auto-merge (e.g. something you want to look at on Vercel first), or `--thorough` / `--light` to set the review depth. A feature branch gets no Vercel deployment of its own: to preview it, push it to a `preview/<name>` branch, which runs its migrations on a preview database (see [`docs/releasing.md` → Preview deployments](../../../docs/releasing.md#preview-deployments)).
 
-**A track** (`/avut-develop-feature`'s several issues on one branch, one commit each) ships as one PR like any other branch. The steps below say where a track differs: the review intent, the PR title and body, and the docs item.
+**A track** (`/avut-develop-feature`'s feature track: several items on one branch, each in its own commits) ships as one PR like any other branch. The steps below say where a track differs: the review intent, the PR title and body, and the docs item.
 
 ## Review depth
 
@@ -203,7 +203,7 @@ If the user says they merged it and the poll hasn't reported, check the PR's sta
 
 Then **run the cleanup** below without a prompt of its own: the Step 6 yes covered it, and the user may have dropped items there. Only the migration deploy (item 5) asks, at the moment it is ready to run, because it writes the shared database and needs explicit permission each time (AGENTS.md → Database).
 
-1. **Leave the worktree, if the work was in one.**
+1. **Leave the worktree, if the work was in one,** unless the caller asked to keep it (a track shipping at a break, which carries on there).
    - Stop any dev server you started in it.
    - `ExitWorktree` with `action: "keep"` releases the session's lock on the worktree. Without that, `git worktree remove` refuses ("cannot remove a locked working tree").
    - From the main checkout, run `npm run worktree:remove <name>`, which also drops a `db:branch` copy. If it refuses because of untracked or modified files, report them. Don't add `--force`.
