@@ -6,11 +6,15 @@
  */
 
 import { Std } from "@/components/blocks/std";
+import { DynamicMarker } from "@/components/dynamic-marker";
 
-export default async function AdminScripts_Page() {
+export const instant = true;
+
+export default function AdminScripts_Page() {
     return (
         <Std.Page>
             <Std.IndexPage title="Admin Scripts" />
+            <DynamicMarker />
         </Std.Page>
     );
 }

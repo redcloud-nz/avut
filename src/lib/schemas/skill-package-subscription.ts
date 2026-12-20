@@ -18,6 +18,8 @@ export const SkillPackageSubscriptionId = {
     ).brand<"SkillPackageSubscriptionId">(),
 
     create: () => SkillPackageSubscriptionId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => SkillPackageSubscriptionId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type SkillPackageSubscriptionId = string & z.BRAND<"SkillPackageSubscriptionId">;

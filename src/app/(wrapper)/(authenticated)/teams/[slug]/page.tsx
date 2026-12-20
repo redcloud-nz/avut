@@ -5,69 +5,55 @@
  * Path: /teams/[slug]
  */
 
+import { Suspense } from "react";
+
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { Team_Dashboard_Content } from "@/components/team/dashboard-content";
 import { enabledInSettings, isModuleUsable } from "@/lib/module-flags";
-import { hasAnyRoleWithPermissions, Permissions } from "@/lib/permissions";
+import { hasAnyRoleWithPermissions } from "@/lib/permissions";
 import { UserId } from "@/lib/schemas/user";
 import { getPersonalD4HAccessTokenForUser } from "@/server/d4h-access-token";
 import { resolveModuleFlags } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
-import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
-export default async function Team_Index_Page(props: PageProps<"/teams/[slug]">) {
-    const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids, roles and
-    // settings; it guards nothing, since each stat's procedure checks its own permission.
+type Props = PageProps<"/teams/[slug]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+
+export default function Team_Index_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaDetail_Skeleton breadcrumbs={0} />}>
+                <TeamDashboardLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+/**
+ * Every card on the dashboard is gated, so each loads in the browser. The loader settles only
+ * whether D4H's Tasks card shows, which needs the viewer's personal D4H token: `listOpenTasks`
+ * throws without one.
+ */
+async function TeamDashboardLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
+    // Cached per request, and already run by the team layout.
     const { organization, team, settings, roles, session } = await requireTeam(slug);
-    const organizationId = organization.id;
-    const ids = { organizationId, teamId: team.id };
 
-    // Prefetch exactly what the stat cards will read, each gated on the same permission as its
-    // card's `<Protect>`, so a card the viewer can't see doesn't cost a query (or fail FORBIDDEN).
-    const can = (permissions: Permissions) => hasAnyRoleWithPermissions(roles, permissions);
-
-    if (can({ team: ["view"] })) prefetch(trpc.teams.listTeamMemberships.queryOptions(ids));
-    if (can({ member: ["view"] })) prefetch(trpc.teamUsers.listTeamUsers.queryOptions(ids));
-    if (can({ member: ["update"] }))
-        prefetch(trpc.invitations.listTeamInvitations.queryOptions(ids));
-
-    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
-    const moduleFlags = await resolveModuleFlags();
-    const usable = (id: "d4h" | "skill-track") =>
-        isModuleUsable(moduleFlags, id, enabledInSettings(settings));
-
-    // D4H's Tasks card reads through the viewer's personal D4H token, and `listOpenTasks` throws
-    // without one, so the section shows only when the token is there.
     let d4hTasks = false;
     if (
         team.d4h &&
         settings.integrations.d4h.enabled &&
-        can({ d4hTask: ["view"] }) &&
-        usable("d4h")
+        hasAnyRoleWithPermissions(roles, { d4hTask: ["view"] })
     ) {
-        const userId = UserId.schema.parse(session.user.id);
-        d4hTasks = (await getPersonalD4HAccessTokenForUser(organizationId, userId)) !== null;
-        if (d4hTasks) {
-            prefetch(
-                trpc.d4hTasks.listOpenTasks.queryOptions({
-                    organizationId,
-                    teamId: team.d4h.d4hTeamId,
-                }),
-            );
+        // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+        const moduleFlags = await resolveModuleFlags();
+        if (isModuleUsable(moduleFlags, "d4h", enabledInSettings(settings))) {
+            const userId = UserId.schema.parse(session.user.id);
+            d4hTasks = (await getPersonalD4HAccessTokenForUser(organization.id, userId)) !== null;
         }
     }
 
-    if (can({ skillCheckSession: ["view"] }) && usable("skill-track"))
-        prefetch(trpc.skillCheckSessions.listSessions.queryOptions(ids));
-    if (can({ skillCheck: ["view"] }) && usable("skill-track"))
-        prefetch(trpc.skillChecks.listSkillChecks.queryOptions(ids));
-
-    return (
-        <HydrateClient>
-            <Std.Page>
-                <Team_Dashboard_Content d4hTasks={d4hTasks} />
-            </Std.Page>
-        </HydrateClient>
-    );
+    return <Team_Dashboard_Content d4hTasks={d4hTasks} />;
 }

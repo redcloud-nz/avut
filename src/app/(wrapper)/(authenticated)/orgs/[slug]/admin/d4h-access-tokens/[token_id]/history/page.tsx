@@ -6,21 +6,26 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { ProviderCredentialId } from "@/lib/schemas/provider-credential";
 import { AdminModule_D4HAccessTokenHistory_Content } from "@/modules/org-admin/components/d4h-access-tokens/access-token-history-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
-import { fetchQuery, HydrateClient, prefetch, prefetchInfinite, trpc } from "@/trpc/server";
+import { fetchQuery, HydrateClient, prefetchInfinite, trpc } from "@/trpc/server";
 
 type Props = PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]/history`>;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, token_id } = await props.params;
+    const tokenId = ProviderCredentialId.parse(token_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const tokenId = ProviderCredentialId.schema.parse(token_id);
     const accessToken = await fetchQuery(
         trpc.d4hAccessTokens.getOrganizationAccessToken.queryOptions({
             organizationId: organization.id,
@@ -34,13 +39,26 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     };
 }
 
-export default async function AdminModule_D4HAccessTokenHistory_Page(props: Props) {
-    const { slug, token_id } = await props.params;
+export default function AdminModule_D4HAccessTokenHistory_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaList_Skeleton title="D4H Access Token History" breadcrumbs={2} />
+                }
+            >
+                <AccessTokenHistoryLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function AccessTokenHistoryLoader({ params }: Pick<Props, "params">) {
+    const { slug, token_id } = await params;
+    const tokenId = ProviderCredentialId.parse(token_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const tokenId = ProviderCredentialId.schema.parse(token_id);
-
-    prefetch(
+    await fetchQuery(
         trpc.d4hAccessTokens.getOrganizationAccessToken.queryOptions({
             organizationId: organization.id,
             tokenId,
@@ -56,9 +74,7 @@ export default async function AdminModule_D4HAccessTokenHistory_Page(props: Prop
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <AdminModule_D4HAccessTokenHistory_Content tokenId={tokenId} />
-            </Std.Page>
+            <AdminModule_D4HAccessTokenHistory_Content tokenId={tokenId} />
         </HydrateClient>
     );
 }

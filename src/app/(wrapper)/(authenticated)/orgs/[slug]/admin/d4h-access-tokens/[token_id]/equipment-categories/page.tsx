@@ -5,9 +5,11 @@
 
 import { cacheLife, cacheTag } from "next/cache";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { Eagle } from "@/components/blocks/eagle";
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { env } from "@/lib/env";
 import { route } from "@/lib/routes";
@@ -55,19 +57,31 @@ async function fetchEquipmentCategories(ref: D4HCredentialRef) {
     return items;
 }
 
+type Props = PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]/equipment-categories`>;
+
+export const instant = true;
+
+export default function Admin_D4HAccessToken_EquipmentCategories_Page(props: Props) {
+    if (!env.isDevelopment()) notFound();
+
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton breadcrumbs={2} />}>
+                <Admin_D4HAccessToken_EquipmentCategories_Loader {...props} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
 /**
  * DEVELOPMENT ONLY PAGE
  */
-export default async function Admin_D4HAccessToken_EquipmentCategories_Page(
-    props: PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]/equipment-categories`>,
-) {
-    if (!env.isDevelopment()) notFound();
-
+async function Admin_D4HAccessToken_EquipmentCategories_Loader(props: Props) {
     const { slug, token_id } = await props.params;
     const { organization } = await requireOrganizationWith(slug, { organization: ["update"] });
 
     const accessToken = await getOrganizationD4HAccessToken({
-        tokenId: ProviderCredentialId.schema.parse(token_id),
+        tokenId: ProviderCredentialId.parse(token_id) ?? notFound(),
         organizationId: organization.id,
     });
 
@@ -83,35 +97,33 @@ export default async function Admin_D4HAccessToken_EquipmentCategories_Page(
     const successCount = categories.filter((i) => i.parsed.success).length;
 
     return (
-        <Std.Page>
-            <Saratoga.Root>
-                <Saratoga.Breadcrumbs
-                    items={[
-                        {
-                            label: "D4H Access Tokens",
-                            href: route("/orgs/[slug]/admin/d4h-access-tokens", { slug }),
-                        },
-                        {
-                            label: accessToken.label || accessToken.id,
-                            href: route("/orgs/[slug]/admin/d4h-access-tokens/[token_id]", {
-                                slug,
-                                token_id,
-                            }),
-                        },
-                    ]}
-                />
-                <Saratoga.Header>
-                    <Saratoga.Title>
-                        Equipment Categories ({successCount} of {categories.length})
-                    </Saratoga.Title>
-                </Saratoga.Header>
-                {categories.map((item) => (
-                    <Eagle.Section key={item.raw.id}>
-                        <Eagle.Title>{item.raw.id}</Eagle.Title>
-                        <Eagle.Content raw={item.raw} parsed={item.parsed} />
-                    </Eagle.Section>
-                ))}
-            </Saratoga.Root>
-        </Std.Page>
+        <Saratoga.Root>
+            <Saratoga.Breadcrumbs
+                items={[
+                    {
+                        label: "D4H Access Tokens",
+                        href: route("/orgs/[slug]/admin/d4h-access-tokens", { slug }),
+                    },
+                    {
+                        label: accessToken.label || accessToken.id,
+                        href: route("/orgs/[slug]/admin/d4h-access-tokens/[token_id]", {
+                            slug,
+                            token_id,
+                        }),
+                    },
+                ]}
+            />
+            <Saratoga.Header>
+                <Saratoga.Title>
+                    Equipment Categories ({successCount} of {categories.length})
+                </Saratoga.Title>
+            </Saratoga.Header>
+            {categories.map((item) => (
+                <Eagle.Section key={item.raw.id}>
+                    <Eagle.Title>{item.raw.id}</Eagle.Title>
+                    <Eagle.Content raw={item.raw} parsed={item.parsed} />
+                </Eagle.Section>
+            ))}
+        </Saratoga.Root>
     );
 }

@@ -6,21 +6,26 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { ProviderCredentialId } from "@/lib/schemas/provider-credential";
 import { AdminModule_D4HAccessToken_Content } from "@/modules/org-admin/components/d4h-access-tokens/access-token-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
-import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<`/orgs/[slug]/admin/d4h-access-tokens/[token_id]`>;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, token_id } = await props.params;
+    const tokenId = ProviderCredentialId.parse(token_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const tokenId = ProviderCredentialId.schema.parse(token_id);
     const accessToken = await fetchQuery(
         trpc.d4hAccessTokens.getOrganizationAccessToken.queryOptions({
             organizationId: organization.id,
@@ -31,13 +36,24 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: accessToken.label || `Access Token: ${accessToken.id}` };
 }
 
-export default async function AdminModule_D4HAccessToken_Page(props: Props) {
-    const { slug, token_id } = await props.params;
+export default function AdminModule_D4HAccessToken_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaDetail_Skeleton />}>
+                    <AccessTokenLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function AccessTokenLoader({ params }: Pick<Props, "params">) {
+    const { slug, token_id } = await params;
+    const tokenId = ProviderCredentialId.parse(token_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const tokenId = ProviderCredentialId.schema.parse(token_id);
-
-    prefetch(
+    await fetchQuery(
         trpc.d4hAccessTokens.getOrganizationAccessToken.queryOptions({
             organizationId: organization.id,
             tokenId,
@@ -46,11 +62,7 @@ export default async function AdminModule_D4HAccessToken_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <AdminModule_D4HAccessToken_Content tokenId={tokenId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <AdminModule_D4HAccessToken_Content tokenId={tokenId} />
         </HydrateClient>
     );
 }

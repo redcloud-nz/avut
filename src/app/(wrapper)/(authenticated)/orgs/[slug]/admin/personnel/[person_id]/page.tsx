@@ -6,7 +6,10 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -18,13 +21,15 @@ import { getOrganizationBySlug } from "@/server/cache/organization";
 import { requireOrganization } from "@/server/organization-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
-type Props = PageProps<`/orgs/[slug]/admin/personnel/[person_id]`>;
+type Props = PageProps<"/orgs/[slug]/admin/personnel/[person_id]">;
+
+export const instant = true;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, person_id } = await props.params;
+    const personId = PersonId.parse(person_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const personId = PersonId.schema.parse(person_id);
     const person = await fetchQuery(
         trpc.personnel.getPerson.queryOptions({ organizationId: organization.id, personId }),
     );
@@ -34,39 +39,53 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     };
 }
 
-export default async function AdminModule_Person_Page(props: Props) {
-    const { slug, person_id } = await props.params;
+export default function AdminModule_Person_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaDetail_Skeleton />}>
+                    <PersonLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+/**
+ * The linked user is gated (`member: ["view"]`) but fetched behind the same check, unlike most
+ * gated data: the person's menu and action card read it with `useQuery`, which would mismatch
+ * on hydration if it were still loading.
+ */
+async function PersonLoader({ params }: Pick<Props, "params">) {
+    const { slug, person_id } = await params;
+    const personId = PersonId.parse(person_id) ?? notFound();
     // Cached per request, and already loaded by the org layout. Only for the roles here: it
     // guards nothing.
     const { organization, roles } = await requireOrganization(slug);
 
-    const personId = PersonId.schema.parse(person_id);
-
-    prefetch(trpc.personnel.getPerson.queryOptions({ organizationId: organization.id, personId }));
     prefetch(
         trpc.teams.listTeamMemberships.queryOptions({ organizationId: organization.id, personId }),
     );
-    // Awaited, unlike the others: the person's menu and action card read it with `useQuery`, which
-    // would mismatch on hydration if it were still streaming. Needs `member: ["view"]`.
-    if (hasAnyRoleWithPermissions(roles, { member: ["view"] })) {
-        await fetchQuery(
-            trpc.personnel.getLinkedUser.queryOptions({
-                organizationId: organization.id,
-                personId,
-            }),
-        );
-    }
+    await Promise.all([
+        fetchQuery(
+            trpc.personnel.getPerson.queryOptions({ organizationId: organization.id, personId }),
+        ),
+        hasAnyRoleWithPermissions(roles, { member: ["view"] })
+            ? fetchQuery(
+                  trpc.personnel.getLinkedUser.queryOptions({
+                      organizationId: organization.id,
+                      personId,
+                  }),
+              )
+            : null,
+    ]);
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <AdminModule_Person_Content
-                        personId={personId}
-                        actionCards={<SkillTrack_Person_ActionsCard personId={personId} />}
-                    />
-                </Std.Page>
-            </DrilldownTransition>
+            <AdminModule_Person_Content
+                personId={personId}
+                actionCards={<SkillTrack_Person_ActionsCard personId={personId} />}
+            />
         </HydrateClient>
     );
 }

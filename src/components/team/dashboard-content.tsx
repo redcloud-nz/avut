@@ -5,12 +5,13 @@
 "use client";
 
 import { type Route } from "next";
-import { Suspense, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { ClientSuspense } from "@/components/client-only";
 import {
     ChecksActivityCard,
     ComingUpCard,
@@ -44,8 +45,8 @@ const CHECKS_VIEW: Permissions = { skillCheck: ["view"] };
  * The team scope's dashboard (`/teams/[slug]`), built like the org dashboard from
  * `dashboard-panels`: what needs attention and the team's next sessions, then its members'
  * skill checks, then its totals. Each
- * piece sits behind the same permission as the page it links to, and the page prefetches what
- * each reads.
+ * piece sits behind the same permission as the page it links to, and loads in the browser
+ * (`ClientSuspense`), so the page doesn't copy those permissions to prefetch them.
  *
  * `d4hTasks` comes from the page, which knows whether the viewer has a personal D4H token (the
  * Tasks query throws without one) as well as the module, link and permission checks.
@@ -77,7 +78,7 @@ export function Team_Dashboard_Content({ d4hTasks }: { d4hTasks: boolean }) {
             </Saratoga.Header>
 
             {showPanels && (
-                <Suspense fallback={<PanelsSkeleton />}>
+                <ClientSuspense fallback={<PanelsSkeleton />}>
                     <LoadSessions enabled={canSessions}>
                         {(sessions) => (
                             <LoadInvitations enabled={canInvitations}>
@@ -91,26 +92,26 @@ export function Team_Dashboard_Content({ d4hTasks }: { d4hTasks: boolean }) {
                             </LoadInvitations>
                         )}
                     </LoadSessions>
-                </Suspense>
+                </ClientSuspense>
             )}
 
             {canChecks && (
-                <Suspense fallback={<Skeleton className="h-48 rounded-xl" />}>
+                <ClientSuspense fallback={<Skeleton className="h-48 rounded-xl" />}>
                     <ChecksActivity now={now} />
-                </Suspense>
+                </ClientSuspense>
             )}
 
             {showTotals && (
                 <TotalsStrip>
                     {canMembers && (
-                        <Suspense fallback={<TotalSkeleton />}>
+                        <ClientSuspense fallback={<TotalSkeleton />}>
                             <MembersTotal />
-                        </Suspense>
+                        </ClientSuspense>
                     )}
                     {canUsers && (
-                        <Suspense fallback={<TotalSkeleton />}>
+                        <ClientSuspense fallback={<TotalSkeleton />}>
                             <UsersTotal />
-                        </Suspense>
+                        </ClientSuspense>
                     )}
                     {showTasks && <OpenTasksTotal d4hTeamId={team.d4h!.d4hTeamId} />}
                 </TotalsStrip>
@@ -287,9 +288,9 @@ function OpenTasksTotal({ d4hTeamId }: { d4hTeamId: number }) {
     const href = route("/teams/[slug]/d4h/tasks", { slug });
     return (
         <ErrorBoundary fallback={<Total value="—" label="Open tasks" href={href} />}>
-            <Suspense fallback={<TotalSkeleton />}>
+            <ClientSuspense fallback={<TotalSkeleton />}>
                 <OpenTasksCount d4hTeamId={d4hTeamId} href={href} />
-            </Suspense>
+            </ClientSuspense>
         </ErrorBoundary>
     );
 }

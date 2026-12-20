@@ -19,6 +19,8 @@ export const LogEntryId = {
     schema: zodNanoId16("LogEntryId expected").brand<"LogEntryId">(),
 
     create: () => LogEntryId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => LogEntryId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type LogEntryId = z.infer<typeof LogEntryId.schema>;
@@ -27,6 +29,8 @@ export const LogEntryObjectId = {
     schema: zodNanoId16("LogEntryObjectId expected").brand<"LogEntryObjectId">(),
 
     create: () => LogEntryObjectId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => LogEntryObjectId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type LogEntryObjectId = z.infer<typeof LogEntryObjectId.schema>;
@@ -35,6 +39,8 @@ export const LogBatchId = {
     schema: zodNanoId16("LogBatchId expected").brand<"LogBatchId">(),
 
     create: () => LogBatchId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => LogBatchId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type LogBatchId = z.infer<typeof LogBatchId.schema>;

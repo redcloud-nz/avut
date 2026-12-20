@@ -19,6 +19,8 @@ export const BatchUpdatePlanId = {
     schema: zodNanoId16("BatchUpdatePlanId expected").brand<"BatchUpdatePlanId">(),
 
     create: (): BatchUpdatePlanId => BatchUpdatePlanId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => BatchUpdatePlanId.schema.safeParse(value).data ?? null,
 };
 
 export type BatchUpdatePlanId = string & z.BRAND<"BatchUpdatePlanId">;

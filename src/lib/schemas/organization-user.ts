@@ -19,6 +19,8 @@ export const OrganizationUserId = {
     schema: zodNanoId16("OrganizationUserId expected").brand<"OrganizationUserId">(),
 
     create: () => OrganizationUserId.schema.parse(nanoId16()),
+    /** The id, or `null` when `value` isn't one: a malformed route param is `?? notFound()`. */
+    parse: (value: string) => OrganizationUserId.schema.safeParse(value).data ?? null,
 } as const;
 
 export type OrganizationUserId = z.infer<typeof OrganizationUserId.schema>;

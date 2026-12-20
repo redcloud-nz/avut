@@ -5,31 +5,44 @@
  * Paths: /orgs/[slug]/admin/teams
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { AdminModule_Teams_List } from "@/modules/org-admin/components/teams/teams-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/orgs/[slug]/admin/teams">;
+
+export const instant = true;
+
 export const metadata = {
     title: `Teams`,
 };
 
-export default async function AdminModule_TeamsList_Page(
-    props: PageProps<"/orgs/[slug]/admin/teams">,
-) {
-    const { slug } = await props.params;
+export default function AdminModule_TeamsList_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaList_Skeleton title="Teams" />}>
+                    <TeamsLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function TeamsLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
     const organization = await getOrganizationBySlug(slug);
 
     prefetch(trpc.teams.listTeams.queryOptions({ organizationId: organization.id }));
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <AdminModule_Teams_List />
-                </Std.Page>
-            </DrilldownTransition>
+            <AdminModule_Teams_List />
         </HydrateClient>
     );
 }

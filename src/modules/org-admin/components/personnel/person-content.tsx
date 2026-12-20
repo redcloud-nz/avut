@@ -66,8 +66,7 @@ export function AdminModule_Person_Content({
                 </Saratoga.Title>
             </Saratoga.Header>
 
-            {/* Every card in the secondary column can be absent: full width then. */}
-            <Saratoga.Columns className="has-[>[data-slot=secondary]:empty]:grid-cols-1">
+            <Saratoga.Columns>
                 <Saratoga.Column slot="main">
                     <RecordCard
                         label="Person"
@@ -108,7 +107,7 @@ export function AdminModule_Person_Content({
                         <AdminModule_Person_TeamMemberships_Section person={person} />
                     </Suspense>
                 </Saratoga.Column>
-                <Saratoga.Column slot="secondary" className="empty:hidden">
+                <Saratoga.Column slot="secondary">
                     <AdminModule_Person_ActionsCard person={person} />
                     {actionCards}
                 </Saratoga.Column>

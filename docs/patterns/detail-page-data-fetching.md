@@ -39,14 +39,23 @@ artifact.
 
 ---
 
-## `page.tsx`
+## `page.tsx`: frame plus loader
+
+`page.tsx` is split in two. The **frame** renders synchronously, so it's part of the
+prerendered shell and of every `<Link>` prefetch: a click paints it at once. The **loader**
+is an async Server Component inside the frame's `<Suspense>`, and does everything that
+needs the request: `params`, the org's id, the data.
 
 ```tsx
+type Props = PageProps<"/orgs/[slug]/admin/teams/[team_id]">;
+
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { slug, team_id } = await props.params;
+  const teamId = TeamId.parse(team_id) ?? notFound();
   const organization = await getOrganizationBySlug(slug);
 
-  const teamId = TeamId.schema.parse(team_id);
   const team = await fetchQuery(
     trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }),
   );
@@ -54,75 +63,93 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   return { title: `${team.name} ${TITLE_SEPARATOR} Teams` };
 }
 
-export default async function AdminModule_Team_Page(props: Props) {
-  const { slug, team_id } = await props.params;
+export default function AdminModule_Team_Page(props: Props) {
+  return (
+    <DrilldownTransition>
+      <Std.Page>
+        <Suspense fallback={<SaratogaDetail_Skeleton mainCards={2} secondaryCards={1} />}>
+          <TeamLoader params={props.params} />
+        </Suspense>
+      </Std.Page>
+    </DrilldownTransition>
+  );
+}
+
+/** Loads what the page always shows. The Users section is gated, so it loads in the browser. */
+async function TeamLoader({ params }: Pick<Props, "params">) {
+  const { slug, team_id } = await params;
+  const teamId = TeamId.parse(team_id) ?? notFound();
   const organization = await getOrganizationBySlug(slug);
 
-  const teamId = TeamId.schema.parse(team_id);
-
-  prefetch(trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }));
+  await fetchQuery(trpc.teams.getTeam.queryOptions({ organizationId: organization.id, teamId }));
+  prefetch(
+    trpc.teams.listTeamMemberships.queryOptions({ organizationId: organization.id, teamId }),
+  );
 
   return (
     <HydrateClient>
-      <Std.Page>
-        <AdminModule_Team_Content teamId={teamId} />
-      </Std.Page>
+      <AdminModule_Team_Content teamId={teamId} />
     </HydrateClient>
   );
 }
 ```
 
-Key points:
+A list page is the same with `SaratogaList_Skeleton title="Personnel"` and a loader that
+only `prefetch`es (`admin/personnel/page.tsx`). An index page keeps `Std.IndexPage` and its
+title in the frame and puts the links in the hole behind `IndexListSkeleton`, since they
+need the slug and most are gated (`admin/page.tsx`).
 
-- **Both `trpc` calls here are the `@/trpc/server` one** — it calls the router
-  in-process, preserving the request's session; the `@/trpc/client` one exists for
-  Client Components only. On the server it fails every call rather than fetch without the
-  session, so a client component's `useSuspenseQuery` only renders on the server from
-  data prefetched here.
-- **No permission check in `page.tsx`.** `getOrganizationBySlug` only resolves the org's
-  id; `teams.getTeam` checks the caller. See
-  [`route-access-control.md`](route-access-control.md) for why, and for the one case
-  (a read outside tRPC) that needs a check here.
-- **`generateMetadata` and the page body each resolve independently.** No shared
-  `resolveX` helper. `generateMetadata` uses `fetchQuery` (awaited) because it needs
-  the value synchronously to build the title. The page body only needs the parsed id —
-  it never reads the fetched entity itself.
-- **The page body only ever calls `prefetch`, never `fetchQuery`,** for data the
-  content component will read via `useSuspenseQuery`. This includes re-`prefetch`ing
-  the _same_ query `generateMetadata` already resolved — cheap, since both calls share
-  the same request-scoped query client (`getServerQueryClient`, `React.cache`d), so
-  it's a cache hit rather than a second round trip. `prefetch` is fire-and-forget and
-  never throws (see `src/trpc/server.tsx`); `fetchQuery` awaits and translates
-  `TRPCError` codes into Next's `notFound()`/`forbidden()` interrupts — that's still
-  worth having run once, via the metadata call.
-- **Secondary data the content component needs but that isn't title-critical** (e.g.
-  `teams.listTeamMemberships`) is `prefetch`-only, never
-  awaited in `page.tsx` at all. The exception is data read with plain `useQuery`
-  (`personnel.getLinkedUser`), which is awaited so it can't mismatch on hydration.
-- **`page.tsx` renders `Std.Page`, and nothing else of the shell.** The
-  scope's frame (`ScopeShell`, rendered by each scope's layout) already renders
-  `Std.SidebarInset` and the one navbar (`AppNavbar`), so a page renders neither, and there's no page-level navbar or
-  breadcrumb strip: the trail is part of the page body (see
-  [Page shell](#page-shell-stdpage-and-the-trail)).
-- **No `<Suspense>` wrapper here.** `Std.Page` wraps its children in its own
-  `<Suspense>` (a spinner inside the scroll area), so when the content component suspends,
-  the navbar and page background are already up and only the scroll area waits. Behind
-  it, `Std.SidebarInset`'s `<Suspense fallback={<PageLoadingSpinner />}>` catches anything
-  that suspends outside a `Std.Page` (see `src/components/blocks/std.tsx`). Don't
-  add a third.
-- **The layouts above the page don't wait.** The current user and the org reach the page as
-  promises from their layouts, so the frame is already painted when the page's data
-  suspends. An unconverted page like this one falls back to its `loading.tsx` (or the
-  `Std.Page` spinner) inside that frame. Read the current user with suspense
-  (`useCurrentUser()`, `useSuspenseQuery`), never plain `useSession()`, which renders its
-  pending state on the server and mismatches on hydration. Every reader of the org's keys
-  (`getOrganization`, `getOrganizationSettings`, `getMyRoles`) goes through
-  `useOrganization()`: a plain `useQuery` on those keys creates them empty during server
-  rendering, and the layout's seed can't fill them.
-- **A static route's frame arrives in the build-time static shell.** On `/user`,
-  `(wrapper)/loading.tsx`'s spinner is in the raw HTML, but it is swapped for the frame
-  (`$RC`) within that same static shell, so a viewer sees the frame. That's expected until
-  #487 re-checks `loading.tsx`.
+The rules:
+
+- **The frame awaits nothing.** Not `params`, not `getOrganizationBySlug`. It passes
+  `props.params` to the loader unresolved. Anything that reads `params` or the request
+  outside the `<Suspense>` ties the shell to one URL, and dev's instant-navigation
+  insight flags it.
+- **The fallback is shaped like the page,** so the swap moves nothing:
+  `SaratogaDetail_Skeleton` (trail, title, columns of cards) or `SaratogaList_Skeleton`
+  (title, search row, rows), from `blocks/saratoga-skeleton.tsx`. Pass `title` when the
+  page's `<h1>` is static, so it paints with the frame. Never a spinner.
+- **Read an id from `params` with `<Model>Id.parse(value) ?? notFound()`,** in
+  `generateMetadata` and the loader alike. A malformed id is a missing record, and
+  `notFound()` is allowed in `generateMetadata`. A throw there (a `ZodError`) surfaces as a
+  bare React error in production.
+- **The loader awaits the primary record with `fetchQuery`,** so NOT_FOUND/FORBIDDEN
+  become the not-found and Forbidden panels inside the frame. It shares the request-scoped
+  query client with `generateMetadata`'s identical call, so that's one round trip. Other
+  data the page always shows is `prefetch`ed, not awaited.
+- **Both `trpc` calls are the `@/trpc/server` one** — it calls the router in-process,
+  preserving the request's session. The `@/trpc/client` one fails every call during a
+  server render, so a client component's `useSuspenseQuery` renders on the server only
+  from data the loader fetched.
+- **No permission check in the loader.** `getOrganizationBySlug` only resolves the org's
+  id; each procedure checks the caller. See
+  [`route-access-control.md`](route-access-control.md).
+- **The loader never fetches context.** The current user's session and preferences come
+  from the authenticated layout's promise, read with suspense (`useCurrentUser()`,
+  `useSuspenseQuery`), never plain `useSession()`, which renders its pending state on the
+  server and mismatches on hydration. The org (`useOrganization()`) comes from the org
+  layout's promise; every reader of the org's keys goes through `useOrganization()`.
+- **Gated secondary data isn't prefetched,** whether it's gated by a permission (a card
+  behind `<Protect>`) or by a search param (an `?action=` dialog's body). Wrap it in
+  `ClientSuspense` (`components/client-only.tsx`) with a fallback of its shape, and it
+  fetches in the browser (the team page's Users section, the team dashboard's cards).
+  Copying the permission into the loader to prefetch it would leave two declarations to
+  keep in step. The exception is gated data the page can't load on its own: rows and tab
+  counts in the one list (the Users lists' invitations), or a value read with plain
+  `useQuery` (the person page's linked user). There the loader keeps a role-gated fetch,
+  with a comment saying why.
+- **`HydrateClient` comes last,** wrapping the content. It dehydrates in its own body, so
+  a `prefetch` started below it misses the snapshot. A loader with nothing to prefetch
+  needs none.
+- **Opt the page into validation** with `export const instant = true`, so dev flags a
+  regression. Not yet under `/teams/[slug]`: the team layout blocks on `requireTeam` until
+  #487.
+- **A page with no request-time part of its own** (`admin/scripts`, a form that reads only
+  `useOrganization()`) renders a `<DynamicMarker />` in its frame. Otherwise its scope
+  layout's `generateMetadata`, which reads `params`, blocks the navigation.
+- **Retire the module's `loading.tsx`** once every page under it is converted: each page's
+  own fallback replaces it.
+- **The frame keeps `DrilldownTransition`** outside `Std.Page`, where the page had it.
 
 ### Variant: reports and matrices
 
@@ -130,7 +157,8 @@ The skill-track reports (`skill-track/reports/*`) and the I3 bundle matrix are o
 Saratoga pages inside `Std.Page`. A matrix goes in `Glorious.Preview` below the
 header. If it's narrow enough for the page, it shows there whole and the page scrolls it; if
 not, the page shows its corner, and the button over it opens the matrix full screen
-(`?view=full`), where it scrolls both ways.
+(`?view=full`), where it scrolls both ways. In a converted page this is the loader's
+return value, behind a `SaratogaList_Skeleton` with the report's title.
 
 ```tsx
 <HydrateClient>
