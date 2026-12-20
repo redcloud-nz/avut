@@ -55,6 +55,45 @@ from that checklist. `/avut-release` lists any open
 issues in the milestone and asks before going on, and closes the milestone once
 the release is verified.
 
+#### Optional: squash churned migrations
+
+List the migrations the release will carry:
+
+```bash
+git fetch origin
+git diff --name-only --diff-filter=A origin/production origin/integration -- 'prisma/migrations/*/migration.sql'
+```
+
+If several of them create, rename and reshape the same tables (v0.14 had ten,
+taking `kit_checks` through `self_audit_*` to `i3_audit*`), they can be
+squashed into one before the release is cut. Production ends up with the same
+schema either way, so this is optional: it buys a cleaner history and a single
+migration step in production. It's done as its own PR into `integration`
+(v0.14's was #677), and it touches databases that have already applied the old
+migrations, so plan it for a quiet moment:
+
+1. In a worktree with a `db:branch` copy, delete the unreleased migration
+   folders.
+2. `npm run prisma migrate reset` on the copy. Prisma refuses this from an AI
+   agent until the user consents to that exact action in a fresh message, passed
+   in `PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION`.
+3. `npm run prisma migrate dev --name <name>` generates the single migration.
+4. Compare `pg_dump -s` of the copy with shared `avut`. Only column order may
+   differ.
+5. Open the PR. Before it merges, with no other PR merging into `integration`
+   in between, fix up the databases that applied the old migrations:
+   - **Shared `avut`:** delete the old migrations' rows from
+     `_prisma_migrations`, then `npm run prisma migrate resolve --applied <new>`.
+   - **The integration preview database:** revert it to the released schema and
+     delete the same rows, so that the `integration` deploy applies the new
+     migration itself and rehearses the production apply. (Its credentials
+     aren't available locally, so this is the admin's step.)
+   - **Other copies:** check `git ls-remote origin 'refs/heads/preview/*'` and
+     the local `avut_*` databases for any others that hold the old rows.
+
+Each of those database writes is a shared-database write: the admin's own, or
+done with their explicit permission.
+
 ### 1. Cut the release branch and open the one release PR
 
 ```bash
@@ -102,8 +141,10 @@ plus the version bump. Sanity check it — this is the whole payload going live.
   all three merge methods — the discipline is manual. Pick "Create a merge
   commit" in the UI.)
 - The PR will sit at **BLOCKED** — `production-protection` requires one approving
-  review and has no bypass actors. An admin approves it (or uses the admin
-  override) and merges **in the GitHub UI**. `gh pr merge --admin` is refused by
+  review, and stale approvals are dismissed on push. The release PR is authored
+  by `claude-avut`, so the admin reviews and approves it as a genuine second
+  party, then merges **in the GitHub UI**. (The admin is also the ruleset's
+  bypass actor and can override the block, but the approval is the rule.) `gh pr merge --admin` is refused by
   the local command classifier, so this step is not scriptable from here.
 - Expect the first release PR to be enormous — for v0.8 it was the entire ~203
   commit history, because `production` had only ever held the initial scaffold.
@@ -118,7 +159,32 @@ plus the version bump. Sanity check it — this is the whole payload going live.
   see [Release notes](#release-notes). The run fails if that notes file is
   missing.
 
-Confirm:
+The workflow finishes minutes before Vercel's production deployment does, so
+`/api/version` still reports the old version for a while. **Wait for the
+deployment first.** Vercel reports it to GitHub as a deployment of the
+`production` head:
+
+```bash
+git fetch origin -q   # a stale origin/production would match the previous release's deployment
+sha=$(git rev-parse origin/production)
+st=timeout
+for i in $(seq 40); do   # up to 20 minutes
+  id=$(gh api "repos/redcloud-nz/avut/deployments?environment=Production&sha=$sha" -q '.[0].id // empty' 2>/dev/null)
+  s=${id:+$(gh api "repos/redcloud-nz/avut/deployments/$id/statuses" -q '.[0].state' 2>/dev/null)}
+  case "$s" in success|failure|error|inactive) st=$s; break ;; esac
+  sleep 30
+done
+echo "$st"
+```
+
+`success` means the deployment is Ready, which also means its build's
+`prisma migrate deploy` succeeded. `inactive` means a later deployment
+superseded it (a redeploy): check that one. `timeout` means no deployment
+finished in 20 minutes: look in Vercel. `failure` or `error` means the build failed:
+read its log in Vercel (`vercel inspect <url> --logs`) before anything else, as
+production is still serving the previous deployment.
+
+Then confirm:
 
 ```bash
 gh release list --repo redcloud-nz/avut          # {version} - {versionName}, Latest

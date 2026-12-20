@@ -111,7 +111,7 @@ async () => {
 
 Impersonating (`window.avut.impersonateUser`) puts a **yellow "You are impersonating…" banner across
 the top of every page**, which ruins every capture. Sign in directly as the account whose role you
-need — that is what the three demo accounts are for. See [avut-test-in-browser](../avut-test-in-browser/SKILL.md)
+need — that is what the demo accounts above are for. See [avut-test-in-browser](../avut-test-in-browser/SKILL.md)
 for the `window.avut` API in general.
 
 ## Step 4 — Clean the frame
@@ -129,13 +129,13 @@ After each **hard** navigation, inject:
 ```
 
 - `nextjs-portal` is the Next dev-indicator badge — it sits bottom-left, directly over the sidebar's
-  user footer.
+  version button.
 - Killing transitions/animations stops a half-finished fade landing in the frame; killing the caret
   stops a blinking cursor showing up in an autofocused input.
 
-**The sidebar** is collapsed for desktop page shots unless the navigation is the subject. Collapse it
-once per browser profile and it now sticks — the state persists via the `sidebar_state` cookie, which
-the authenticated layout reads to seed `defaultOpen`. To toggle it without worrying about focus:
+**The sidebar** is collapsed for desktop page shots unless the navigation is the subject. Its state
+isn't saved, so every hard navigation opens it again: collapse it after each one. To toggle it without
+worrying about focus:
 
 ```js
 () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "b", metaKey: true, bubbles: true }))
@@ -190,7 +190,8 @@ the component uses. Never hand-edit the generated JSON.
 `caption` is optional. Raw Markdown `![]()` is unsupported and renders a visible red error instead.
 
 Size the shot for where its MDX renders: a guide (`content/docs/**`) only in the `/docs` prose column
-(768px), a help card (`content/help/**`) only in the in-app `?help=` sheet (480px). Cards rarely
+(768px), a help card (`content/help/**`) only in the in-app help (`?help=`), whose content is about
+350–610px wide: a card docked beside the page, or a sheet. Cards rarely
 need a screenshot (see [`content/README.md`](../../../content/README.md)).
 
 ## Step 8 — Verify

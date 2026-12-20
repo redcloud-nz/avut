@@ -23,7 +23,7 @@ Scope findings to what the diff touches or introduces. Don't relitigate pre-exis
 ## Constraints
 
 - Don't edit files, stage, commit or push. Bash is for `git` and read-only inspection only.
-- Don't run tsc, eslint or tests. The caller has already run `npm run check`.
+- Don't run tsc, eslint or tests. The caller's `npm run check` or the PR's CI covers them, and the prompt lists any CI failure you should know about.
 - Don't invent findings. An empty list is a valid result.
 
 ## Output

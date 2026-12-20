@@ -25,7 +25,7 @@ soon as CI goes green (`gh pr merge --auto --merge`).
   - Required approvals: **1**, stale approvals dismissed on push
   - Require conversation resolution before merging
   - Merge commits only
-- No bypass actors
+- Bypass: the repo admin (a User actor), though the approval is still the rule
 
 Not yet configured, though intended: a required `Typecheck & test` status
 check (CI does run on PRs into `production`), and a push restriction to admins.
@@ -37,15 +37,20 @@ check (CI does run on PRs into `production`), and a push restriction to admins.
   the push, fixes what it finds, and records the review in the PR body. A
   required approval on top would just be the same model approving under a
   second account, and each fix push would cost another review round. So the
-  gate on `integration` is CI. `/avut-review-pr` stays available for PRs
-  that deserve a separate pass after opening.
+  gate on `integration` is CI. Risky changes (migrations, permissions, auth
+  or route access, `sendEmail`, D4H writes, deletes and purges) ship at
+  _Thorough_ review depth instead: `/avut-ship` adds a formal
+  `/avut-review-pr` after opening and leaves the merge to the admin (see
+  `.claude/skills/avut-ship/SKILL.md` → Review depth).
 - "Up to date before merging" is not optional. Two PRs that are each green
   against an older `integration` can still break it when both merge (#326 and
   #327 did exactly that). Strict status checks make the second PR re-run CI
   against the first.
 - `production` only receives merges from a `release/*` branch cut from
   `integration` (see [`releasing.md`](releasing.md)) or a hotfix branch cut
-  from `production` itself. The required approval keeps releases deliberate.
+  from `production` itself. The required approval keeps releases deliberate:
+  the release PR is authored by `claude-avut`, and the admin approves it as a
+  second party. `/avut-release` and `releasing.md` rely on this count.
   Merging to `production` triggers
   [`manage-release-version.yml`](../.github/workflows/manage-release-version.yml),
   which tags and publishes a GitHub Release from `nz.avut.version`. Syncing the

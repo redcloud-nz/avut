@@ -81,9 +81,24 @@ node .claude/skills/avut-docs/milestone.ts show "$NEW"
   The milestone's `Docs: v<version>` issue counts like any other. If it's
   open, the docs pass hasn't run: suggest `/avut-docs <version>` first.
 
+**Migration check.** List the migrations going live:
+
+```bash
+git diff --name-only --diff-filter=A origin/production origin/integration -- 'prisma/migrations/*/migration.sql'
+```
+
+If several of them touch the same tables (one creates a table, a later one
+renames or reshapes it), offer a squash before the release is cut, as in
+[`docs/releasing.md` → Optional: squash churned migrations](../../../docs/releasing.md#optional-squash-churned-migrations).
+It's optional: production ends up with the same schema either way. If the
+user wants it, stop here: it's its own PR into `integration`, with database
+fix-ups that need the user (shared `avut` with their permission each time, and
+the integration preview database by their own hand). Pick the release up again
+once it has merged.
+
 Confirm the plan with the user before touching anything: old version → new
-version, codename change or not, the commit count going live, and the
-milestone's state.
+version, codename change or not, the commit count going live, the migrations
+going live (and whether to squash them), and the milestone's state.
 
 ## Step 1 — Cut the release branch and open the one release PR
 
@@ -157,24 +172,51 @@ whole payload going live, version bump included.
 ## Step 2 — Hand off the review and merge (STOP here)
 
 This PR is authored by `claude-avut`, so it's a genuine second-party artifact
-for you to review like anyone else's PR — not a rubber stamp. Note:
-`production-protection`'s required-approval count is currently 0, so GitHub
-won't structurally block a merge without your review; treat this as the
-workflow rule to honor regardless. `gh pr merge --admin` is refused by the
-local command classifier either way — merging is deliberately a human step.
+for you to review like anyone else's PR — not a rubber stamp.
+`production-protection` requires one approval (stale approvals dismissed on
+push), so the PR sits at BLOCKED until the user approves it.
+`gh pr merge --admin` is refused by the local command classifier — merging is
+deliberately a human step.
 
 Tell the user, in these words:
 
-> Release PR #<n> is open, authored by `claude-avut`. Please review it and
-> merge **in the GitHub UI** with **"Create a merge commit"** — not squash,
-> not rebase. Tell me once it's merged and Vercel has deployed.
+> Release PR #<n> is open, authored by `claude-avut`. Please review and
+> approve it, then merge **in the GitHub UI** with **"Create a merge commit"**
+> — not squash, not rebase. Tell me once it's merged.
 
 Then stop and wait. Do not poll.
 
 ## Step 3 — Verify (after the user confirms the merge)
 
+**Wait for the production deployment first.** `manage-release-version.yml`
+finishes minutes before Vercel's production deployment does; checked earlier,
+`/api/version` still reports the old version. Vercel reports the deployment to
+GitHub, so wait for its status on the `production` head. Run this with
+`run_in_background: true`, and check the workflow and the Release (the first
+three commands below) while it runs:
+
 ```bash
 git fetch origin -q --prune --tags
+sha=$(git rev-parse origin/production)
+st=timeout
+for i in $(seq 40); do   # up to 20 minutes
+  id=$(gh api "repos/redcloud-nz/avut/deployments?environment=Production&sha=$sha" -q '.[0].id // empty' 2>/dev/null)
+  s=${id:+$(gh api "repos/redcloud-nz/avut/deployments/$id/statuses" -q '.[0].state' 2>/dev/null)}
+  case "$s" in success|failure|error|inactive) st=$s; break ;; esac
+  sleep 30
+done
+echo "$st"
+```
+
+`success` means the deployment is Ready, and with it that the build's
+`prisma migrate deploy` succeeded. `inactive` means a later deployment
+superseded it (a redeploy), and `timeout` that none finished in 20 minutes:
+report either and look in Vercel. On `failure` or `error`, stop and report:
+production is still serving the previous deployment, and the build log
+(`vercel inspect <url> --logs`, or the Vercel dashboard) says why. Check
+`/api/version` and the badge only after `success`:
+
+```bash
 gh run list --repo redcloud-nz/avut --workflow=manage-release-version.yml --limit 1
 gh release list --repo redcloud-nz/avut | head -3
 git ls-remote --tags origin | grep "v$NEW"
