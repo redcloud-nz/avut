@@ -13,12 +13,14 @@ import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillPackageId } from "@/lib/schemas/skill-package";
 import { SkillTrack_Package_Content } from "@/modules/skill-track/components/package-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/skill-track/packages/[package_id]">;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, package_id } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return {};
     const organization = await getOrganizationBySlug(slug);
 
     const skillPackageId = SkillPackageId.schema.parse(package_id);
@@ -34,6 +36,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function SkillTrack_Package_Page(props: Props) {
     const { slug, package_id } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
     const skillPackageId = SkillPackageId.schema.parse(package_id);

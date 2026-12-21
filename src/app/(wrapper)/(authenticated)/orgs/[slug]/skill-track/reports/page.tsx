@@ -19,11 +19,13 @@ import {
     ItemTitle,
 } from "@/components/ui/item";
 import { route } from "@/lib/routes";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
 
 export default async function SkillsTrack_Reports_Page(
     props: PageProps<`/orgs/[slug]/skill-track/reports`>,
 ) {
     const { slug } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     return (
         <Std.Page>
             <Std.IndexPage title="Skills Reports">

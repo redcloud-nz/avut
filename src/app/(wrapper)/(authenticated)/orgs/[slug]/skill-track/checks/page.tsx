@@ -12,6 +12,7 @@ import {
     loadCheckSearchParams,
 } from "@/modules/skill-track/lib/check-search-params";
 import { getOrganizationBySlug } from "@/server/cache/organization";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 export const metadata = {
@@ -22,6 +23,7 @@ export default async function SkillTrack_Checks_Page(
     props: PageProps<"/orgs/[slug]/skill-track/checks">,
 ) {
     const { slug } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     const organization = await getOrganizationBySlug(slug);
     const params = await loadCheckSearchParams(props.searchParams);
 

@@ -14,12 +14,14 @@ import { SkillCheckSessionId } from "@/lib/schemas/skill-check-session";
 import { SkillTrack_Session_Content } from "@/modules/skill-track/components/session-content";
 import { prefetchSessionConfigDialog } from "@/modules/skill-track/lib/prefetch-session-config-dialog";
 import { getOrganizationBySlug } from "@/server/cache/organization";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/skill-track/sessions/[session_id]">;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, session_id } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return {};
     const organization = await getOrganizationBySlug(slug);
 
     const skillCheckSessionId = SkillCheckSessionId.schema.parse(session_id);
@@ -37,6 +39,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function SkillTrack_Session_Page(props: Props) {
     const { slug, session_id } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     const { action } = await props.searchParams;
     const organization = await getOrganizationBySlug(slug);
 

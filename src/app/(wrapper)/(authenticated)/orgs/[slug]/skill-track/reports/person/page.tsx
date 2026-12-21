@@ -13,6 +13,7 @@ import { route } from "@/lib/routes";
 import { PersonId } from "@/lib/schemas/person";
 import { SkillTrack_PersonCompetencyReport } from "@/modules/skill-track/components/reports/person-competency-report";
 import { getOrganizationBySlug } from "@/server/cache/organization";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 export const metadata = {
@@ -23,6 +24,7 @@ export default async function SkillTrack_ReportsPersonCompetency_Page(
     props: PageProps<"/orgs/[slug]/skill-track/reports/person">,
 ) {
     const { slug } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     const organization = await getOrganizationBySlug(slug);
     const { person, action } = await props.searchParams;
     // Flag evaluation reads the clock, which Cache Components rejects until the render is

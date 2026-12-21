@@ -9,6 +9,7 @@ import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillTrack_SkillsList } from "@/modules/skill-track/components/skills-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 export const metadata = {
@@ -19,6 +20,7 @@ export default async function SkillTrack_Skills_Page(
     props: PageProps<"/orgs/[slug]/skill-track/skills">,
 ) {
     const { slug } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
     prefetch(

@@ -10,6 +10,7 @@ import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import SkillTrack_Sessions_List from "@/modules/skill-track/components/sessions-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 export const metadata = {
@@ -20,6 +21,7 @@ export default async function SkillTrack_Sessions_Page(
     props: PageProps<"/orgs/[slug]/skill-track/sessions">,
 ) {
     const { slug } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
     prefetch(

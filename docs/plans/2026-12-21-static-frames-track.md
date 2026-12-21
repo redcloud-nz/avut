@@ -66,7 +66,7 @@ bodies). The branch merges `origin/integration` in after each issue.
 
 ### Group 1: #595 Skill Track
 
-- [ ] **Task 1: Org Skill Track gate becomes a sibling**
+- [x] **Task 1: Org Skill Track gate becomes a sibling** (refactor(skill-track): module gate renders beside the pages)
   - **Files:** `orgs/[slug]/skill-track/layout.tsx`; every `orgs/[slug]/skill-track/**/page.tsx`
     (19), checking the module only.
   - **Do:** make the layout render `children` plus an `OrganizationModuleGate` sibling, like
