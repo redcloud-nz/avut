@@ -6,7 +6,9 @@
  */
 
 import { Metadata } from "next";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -15,12 +17,26 @@ import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/orgs/[slug]/d4h/categories">;
+
+export const instant = true;
+
 export const metadata: Metadata = { title: `Equipment Categories ${TITLE_SEPARATOR} D4H` };
 
-export default async function D4HModule_Categories_Page(
-    props: PageProps<"/orgs/[slug]/d4h/categories">,
-) {
-    const { slug } = await props.params;
+export default function D4HModule_Categories_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaList_Skeleton title="Equipment Categories" />}>
+                    <CategoriesLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function CategoriesLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
@@ -29,11 +45,7 @@ export default async function D4HModule_Categories_Page(
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HModule_Categories_List />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HModule_Categories_List />
         </HydrateClient>
     );
 }

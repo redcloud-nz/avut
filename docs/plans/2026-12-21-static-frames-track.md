@@ -106,7 +106,7 @@ bodies). The branch merges `origin/integration` in after each issue.
 
 ### Group 2: #596 D4H
 
-- [ ] **Task 5: D4H org pages; retire `loading.tsx`** · `visual`
+- [x] **Task 5: D4H org pages; retire `loading.tsx`** (refactor(d4h): org D4H pages render a static frame; retire loading.tsx) · `visual`
   - **Files:** `orgs/[slug]/d4h/` `page.tsx`, `brands`, `brands/[brand_id]`, `categories`,
     `categories/[category_id]`, `models/[model_id]`, `tasks`, `teams`, `types/[type_id]` (9 pages).
     Delete `orgs/[slug]/d4h/loading.tsx`.
@@ -297,3 +297,12 @@ changes.
 
 - Lift `instantInsights.validationLevel: "manual-warning"` so public routes are validated too
   (`docs/reviews/2026-09-12-suspense-boundaries.md` §2). Decided against in this track (Decisions).
+- Skill Track session config dialogs (`SkillTrack_SessionConfigDialogs`) read their lists with
+  `useSuspenseQuery`, so the session, by-person and by-skill loaders still prefetch them from
+  `?action=` (`prefetchSessionConfigDialog`). Move the dialog bodies to `ClientSuspense` and drop
+  the prefetch, as the pattern doc says for search-param-gated data. (Task 3)
+
+## Review notes
+
+- Group 1: five team Skill Track pages lost their `Team_` export prefix (`teams/[slug]/skill-track/packages/page.tsx`, `packages/[package_id]/page.tsx`, `…/groups/[group_id]/page.tsx`, `skills/page.tsx`, `skills/[skill_id]/page.tsx`): restore `Team_SkillTrack_*`.
+- Group 1: `docs/patterns/detail-page-data-fetching.md` → "Variant: reports and matrices": the code still wraps the report in `Std.Page` inside `HydrateClient`; `Std.Page` is now in the frame.

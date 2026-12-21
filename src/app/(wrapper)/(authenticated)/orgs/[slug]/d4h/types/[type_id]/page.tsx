@@ -7,9 +7,11 @@
 
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { TRPCError } from "@trpc/server";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HModule_Type_Content } from "@/modules/d4h/components/catalogue/type-content";
@@ -18,6 +20,8 @@ import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/d4h/types/[type_id]">;
+
+export const instant = true;
 
 function parseTypeId(type_id: string) {
     const typeId = Number(type_id);
@@ -47,8 +51,22 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     }
 }
 
-export default async function D4HModule_Type_Page(props: Props) {
-    const { slug, type_id } = await props.params;
+export default function D4HModule_Type_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton breadcrumbs={2} mainCards={1} secondaryCards={0} />
+                }
+            >
+                <TypeLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function TypeLoader({ params }: Pick<Props, "params">) {
+    const { slug, type_id } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
@@ -64,9 +82,7 @@ export default async function D4HModule_Type_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HModule_Type_Content typeId={typeId} />
-            </Std.Page>
+            <D4HModule_Type_Content typeId={typeId} />
         </HydrateClient>
     );
 }

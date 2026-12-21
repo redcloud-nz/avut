@@ -7,9 +7,11 @@
 
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { TRPCError } from "@trpc/server";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -19,6 +21,8 @@ import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/d4h/categories/[category_id]">;
+
+export const instant = true;
 
 function parseCategoryId(category_id: string) {
     const categoryId = Number(category_id);
@@ -48,8 +52,24 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     }
 }
 
-export default async function D4HModule_Category_Page(props: Props) {
-    const { slug, category_id } = await props.params;
+export default function D4HModule_Category_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense
+                    fallback={
+                        <SaratogaDetail_Skeleton breadcrumbs={1} mainCards={1} secondaryCards={0} />
+                    }
+                >
+                    <CategoryLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function CategoryLoader({ params }: Pick<Props, "params">) {
+    const { slug, category_id } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
@@ -60,11 +80,7 @@ export default async function D4HModule_Category_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HModule_Category_Content categoryId={categoryId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HModule_Category_Content categoryId={categoryId} />
         </HydrateClient>
     );
 }
