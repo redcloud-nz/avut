@@ -234,7 +234,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     on the team dashboard (#594).
   - **Done when:** the dashboard paints its frame at once with no instant insight; `npm run check`
     passes. Commit `Fixes #487`.
-- [ ] **Task 18: Non-blocking team layout** · `visual`
+- [x] **Task 18: Non-blocking team layout** (refactor(team): the team layout no longer blocks on requireTeam) · `visual`
   - **Files:** `teams/[slug]/layout.tsx`, `src/hooks/use-team.tsx` (`TeamProvider`, `useTeam`,
     `useTeamSlug`), `src/components/nav/scope-switcher.tsx` (a `ScopeSwitcher_TeamName`), the team
     sidebar menus that read `useTeamSlug()`, `src/hooks/use-organization.tsx` (its docstring about

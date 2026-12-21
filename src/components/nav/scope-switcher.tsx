@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOrganization } from "@/hooks/use-organization";
+import { useTeam } from "@/hooks/use-team";
 import { isRedirectInterrupt } from "@/lib/next-interrupts";
 import { groupTeamsByOrganization } from "@/lib/org-team-groups";
 import { route } from "@/lib/routes";
@@ -121,6 +122,28 @@ export function ScopeSwitcher_OrganizationName() {
 
 function OrganizationName() {
     return <>{useOrganization().name}</>;
+}
+
+/**
+ * The current team's name, for the team scope's switcher label. Waits on the team promise, and
+ * falls back the same way as `ScopeSwitcher_OrganizationName` when it rejects (an unknown or
+ * inactive team, or no grant on it): the page's own `requireTeam` shows the 404 inside the frame.
+ */
+export function ScopeSwitcher_TeamName() {
+    return (
+        <ErrorBoundary
+            fallbackRender={({ error }) => {
+                if (isRedirectInterrupt(error)) throw error;
+                return <>Select team</>;
+            }}
+        >
+            <TeamName />
+        </ErrorBoundary>
+    );
+}
+
+function TeamName() {
+    return <>{useTeam().name}</>;
 }
 
 /**

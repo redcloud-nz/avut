@@ -39,8 +39,8 @@ const appliedPromises = new WeakSet<Promise<OrganizationContextData>>();
  *
  * The org layout doesn't await anything: it hands down the unresolved promise (what
  * `requireOrganization` loaded for its membership check), and only the components that call
- * `useOrganization()` suspend on it. The provider itself never waits. The team layout, which
- * still awaits `requireTeam`, passes an already-resolved promise.
+ * `useOrganization()` suspend on it. The provider itself never waits. The team layout does the
+ * same with the org part of its unresolved `requireTeam` promise.
  *
  * Every reader of the org's three query keys (`getOrganization`, `getOrganizationSettings`,
  * `getMyRoles`) must go through `useOrganization()`, or run after a `useOrganization()` call above
