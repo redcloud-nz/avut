@@ -6,7 +6,10 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillCheckSessionId } from "@/lib/schemas/skill-check-session";
@@ -17,12 +20,14 @@ import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/skill-track/sessions/[session_id]/checks">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, session_id } = await props.params;
     if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return {};
+    const skillCheckSessionId = SkillCheckSessionId.parse(session_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const skillCheckSessionId = SkillCheckSessionId.schema.parse(session_id);
     const session = await fetchQuery(
         trpc.skillCheckSessions.getSession.queryOptions({
             organizationId: organization.id,
@@ -33,14 +38,23 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${session.name || session.id} ${TITLE_SEPARATOR} Checks` };
 }
 
-export default async function SkillTrack_SessionChecks_Page(props: Props) {
-    const { slug, session_id } = await props.params;
+export default function SkillTrack_SessionChecks_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton title="Skill Checks" breadcrumbs={2} />}>
+                <SessionChecksLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function SessionChecksLoader({ params }: Pick<Props, "params">) {
+    const { slug, session_id } = await params;
     if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
+    const skillCheckSessionId = SkillCheckSessionId.parse(session_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const skillCheckSessionId = SkillCheckSessionId.schema.parse(session_id);
-
-    prefetch(
+    await fetchQuery(
         trpc.skillCheckSessions.getSession.queryOptions({
             organizationId: organization.id,
             skillCheckSessionId,
@@ -70,9 +84,7 @@ export default async function SkillTrack_SessionChecks_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_SessionChecks_Content sessionId={skillCheckSessionId} />
-            </Std.Page>
+            <SkillTrack_SessionChecks_Content sessionId={skillCheckSessionId} />
         </HydrateClient>
     );
 }

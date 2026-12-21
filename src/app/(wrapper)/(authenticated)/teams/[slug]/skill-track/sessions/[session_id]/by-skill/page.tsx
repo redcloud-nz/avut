@@ -6,7 +6,10 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillCheckSessionId } from "@/lib/schemas/skill-check-session";
@@ -18,12 +21,14 @@ import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/skill-track/sessions/[session_id]/by-skill">;
 
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, session_id } = await props.params;
     // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
+    const skillCheckSessionId = SkillCheckSessionId.parse(session_id) ?? notFound();
     const { organization } = await getTeamBySlug(slug);
 
-    const skillCheckSessionId = SkillCheckSessionId.schema.parse(session_id);
     const session = await fetchQuery(
         trpc.skillCheckSessions.getSession.queryOptions({
             organizationId: organization.id,
@@ -34,15 +39,34 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${session.name || session.id} ${TITLE_SEPARATOR} By Skill` };
 }
 
-export default async function Team_SkillTrack_SessionBySkill_Page(props: Props) {
-    const { slug, session_id } = await props.params;
-    const { action } = await props.searchParams;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_SkillTrack_SessionBySkill_Page(props: Props) {
+    // A plain `Std.Page`: the content renders its own full-height column when the session is
+    // locked, so the empty state centres below the trail.
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaList_Skeleton title="Assess by Skill" breadcrumbs={2} actions={1} />
+                }
+            >
+                <SessionBySkillLoader params={props.params} searchParams={props.searchParams} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function SessionBySkillLoader({
+    params,
+    searchParams,
+}: Pick<Props, "params" | "searchParams">) {
+    const { slug, session_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization } = await requireTeam(slug);
+    const { action } = await searchParams;
+    const skillCheckSessionId = SkillCheckSessionId.parse(session_id) ?? notFound();
 
-    const skillCheckSessionId = SkillCheckSessionId.schema.parse(session_id);
-
-    prefetch(
+    await fetchQuery(
         trpc.skillCheckSessions.getSession.queryOptions({
             organizationId: organization.id,
             skillCheckSessionId,
@@ -89,9 +113,7 @@ export default async function Team_SkillTrack_SessionBySkill_Page(props: Props) 
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_SessionBySkill_Content sessionId={skillCheckSessionId} />
-            </Std.Page>
+            <SkillTrack_SessionBySkill_Content sessionId={skillCheckSessionId} />
         </HydrateClient>
     );
 }

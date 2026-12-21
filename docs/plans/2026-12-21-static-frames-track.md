@@ -85,7 +85,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     `requireTeam` first in the team loaders.
   - **Done when:** every listed page has a synchronous frame and a loader; org pages export
     `instant = true`; `npm run check` passes.
-- [ ] **Task 3: Skill Track session pages, org and team** · `visual`
+- [x] **Task 3: Skill Track session pages, org and team** (refactor(skill-track): session pages render a static frame) · `visual`
   - **Files:** `sessions/[session_id]/` `page.tsx`, `by-person`, `by-skill`, `checks`, `history`,
     `review` in both scopes (12 pages).
   - **Do:** as Task 2. The by-person and by-skill pages keep the data-dependent `Std.Page` layout
