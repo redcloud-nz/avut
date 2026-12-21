@@ -249,7 +249,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     `requireTeam` first.
   - **Done when:** a team page paints the frame before `requireTeam` resolves; a user without a
     grant gets the in-frame not-found and no page data; `npm run check` passes.
-- [ ] **Task 19: Team module gates become siblings** · `visual`
+- [x] **Task 19: Team module gates become siblings** (refactor(team): team module gates render beside the pages) · `visual`
   - **Files:** `teams/[slug]/{d4h,d4h-i3,d4h-nag,skill-track}/layout.tsx`;
     `src/components/team/team-d4h-not-linked.tsx` (a variant without `Std.Page`); the D4H, I3 and Nag
     team loaders; the 19 team Skill Track pages.

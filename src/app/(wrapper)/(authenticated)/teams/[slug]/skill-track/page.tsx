@@ -22,6 +22,7 @@ import {
     ItemTitle,
 } from "@/components/ui/item";
 import { route } from "@/lib/routes";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 
 type Props = PageProps<"/teams/[slug]/skill-track">;
@@ -48,7 +49,9 @@ async function SkillTrackIndex_Links({ params }: Pick<Props, "params">) {
     const { slug } = await params;
     // Cached per request, and already run by the team layout. It is the first await so a
     // non-grantee's page content never renders.
-    await requireTeam(slug);
+    const { settings } = await requireTeam(slug);
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "skill-track"))) return null;
 
     return (
         <ItemGroup>

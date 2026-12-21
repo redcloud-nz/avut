@@ -12,6 +12,7 @@ import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillTrack_Packages_List } from "@/modules/skill-track/components/packages-list";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -39,7 +40,9 @@ async function PackagesLoader({ params }: Pick<Props, "params">) {
     const { slug } = await params;
     // Cached per request, and already run by the team layout. It is the first await so a
     // non-grantee's page content never renders; read here for the ids.
-    const { organization } = await requireTeam(slug);
+    const { organization, settings } = await requireTeam(slug);
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "skill-track"))) return null;
 
     prefetch(
         trpc.skillPackageSubscriptions.listPackages.queryOptions({

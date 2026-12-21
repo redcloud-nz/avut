@@ -14,6 +14,7 @@ import { syntheticChecksFlag } from "@/lib/flags";
 import { route } from "@/lib/routes";
 import { SkillId } from "@/lib/schemas/skill";
 import { SkillTrack_SkillCoverageReport } from "@/modules/skill-track/components/reports/skill-coverage-report";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -50,7 +51,9 @@ async function SkillCoverageLoader({
     const { slug } = await params;
     // Cached per request, and already run by the team layout. It is the first await so a
     // non-grantee's page content never renders; read here for the ids.
-    const { organization, team } = await requireTeam(slug);
+    const { organization, team, settings } = await requireTeam(slug);
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "skill-track"))) return null;
     const { skill, action } = await searchParams;
     // Flag evaluation reads the clock, which Cache Components rejects until the render is
     // marked request-time.

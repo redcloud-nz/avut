@@ -5,24 +5,21 @@
  * Path: /teams/[slug]/skill-track
  */
 
-"use client";
-
-import { useOrganization } from "@/hooks/use-organization";
-import { NotEnabledError } from "@/lib/errors";
+import { OrganizationModuleGate } from "@/components/organization-module-gate";
 
 /**
- * Still wraps the page, unlike the org-scope admin, D4H, I3 and Skill Package Builder gates (which
- * render beside it): the team layout awaits `requireTeam` and passes an already-resolved org, so
- * this gate never waits on a fetch. The team layout and its gates convert together in step 4 of the
- * static-frames rollout (#487).
+ * The module gate renders beside the page (see `OrganizationModuleGate`), reading the team's org
+ * from the team layout's context. Every page here returns `null` on the server when
+ * `isTeamModuleUsable` says the module is off, so nothing renders that the gate refuses.
  */
 export default function Team_SkillTrack_Layout(props: LayoutProps<"/teams/[slug]/skill-track">) {
-    // The team layout provides the team's org, so this reads the org's `skill-track` setting.
-    const organization = useOrganization();
-
-    if (!organization.isModuleEnabled("skill-track")) {
-        throw new NotEnabledError("The Skill Track module is not enabled for this organization.");
-    }
-
-    return props.children;
+    return (
+        <>
+            {props.children}
+            <OrganizationModuleGate
+                moduleId="skill-track"
+                message="The Skill Track module is not enabled for this organisation."
+            />
+        </>
+    );
 }

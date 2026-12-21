@@ -14,6 +14,7 @@ import {
     checkSearchInput,
     loadCheckSearchParams,
 } from "@/modules/skill-track/lib/check-search-params";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
@@ -39,7 +40,9 @@ async function ChecksLoader({ params, searchParams }: Pick<Props, "params" | "se
     const { slug } = await params;
     // Cached per request, and already run by the team layout. It is the first await so a
     // non-grantee's page content never renders; read here for the ids.
-    const { organization, team } = await requireTeam(slug);
+    const { organization, team, settings } = await requireTeam(slug);
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "skill-track"))) return null;
     const searchState = await loadCheckSearchParams(searchParams);
 
     prefetch(

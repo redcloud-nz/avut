@@ -11,6 +11,7 @@ import { Suspense } from "react";
 import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
+import { TeamD4H_NotLinked } from "@/components/team/team-d4h-not-linked";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HModule_Brands_List } from "@/modules/d4h/components/catalogue/brands-list";
 import { isTeamModuleUsable } from "@/server/module-flags";
@@ -42,10 +43,11 @@ async function BrandsLoader({ params }: Pick<Props, "params">) {
     // Cached per request, and already run by the team layout. It is the first await so a
     // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
-    // Unlinked: the client layout renders the not-linked state in place of this page.
-    if (!team.d4h) return null;
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
     if (!(await isTeamModuleUsable(settings, "d4h"))) return null;
+    // Unlinked: the page shows the not-linked state in its frame. A UX state, not access
+    // control: the procedures are the check.
+    if (!team.d4h) return <TeamD4H_NotLinked />;
 
     const teamId = team.d4h.d4hTeamId;
 
