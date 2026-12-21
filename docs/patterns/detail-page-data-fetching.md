@@ -151,6 +151,17 @@ The rules:
   own fallback replaces it.
 - **The frame keeps `DrilldownTransition`** outside `Std.Page`, where the page had it.
 
+### Variant: Hermes record pages
+
+A record page in a `Hermes` layout (a note, its History) has no frame: no `<Suspense>`
+and no `instant`. A fallback under `Hermes.Detail` would be what the record-switch
+crossfade fades to, so the page awaits its record directly (the same `fetchQuery`,
+prefetches and `HydrateClient` last) and switching records holds the old one until the
+new one is ready. The boundary goes in the route's `layout.tsx` instead, around all of
+`Hermes.Root`, with a two-pane skeleton as its fallback; that covers a hard load. A
+`not-found.tsx` beside the layout shows a missing record in the detail pane, with the
+list still beside it. See `blocks/hermes.tsx`.
+
 ### Variant: reports and matrices
 
 The skill-track reports (`skill-track/reports/*`) and the I3 bundle matrix are ordinary

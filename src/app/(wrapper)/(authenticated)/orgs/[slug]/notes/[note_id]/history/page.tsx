@@ -7,9 +7,7 @@
 
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
-import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { OrganizationNoteId } from "@/lib/schemas/organization-note";
 import { OrgNoteHistory_Content } from "@/modules/notes/components/org-note-history-content";
@@ -18,8 +16,6 @@ import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { fetchQuery, HydrateClient, prefetchInfinite, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/notes/[note_id]/history">;
-
-export const instant = true;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, note_id } = await props.params;
@@ -34,18 +30,14 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${note.title} History ${TITLE_SEPARATOR} Notes` };
 }
 
-/** The detail pane's frame. No `Std.Page`: the notes layout's `Hermes.Detail` is the page. */
-export default function Notes_NoteHistory_Page(props: Props) {
-    return (
-        <Suspense fallback={<SaratogaList_Skeleton title="Note History" breadcrumbs={2} />}>
-            <NoteHistoryLoader params={props.params} />
-        </Suspense>
-    );
-}
-
-/** Checks the module itself and loads nothing when it's off, as in `[note_id]/page.tsx`. */
-async function NoteHistoryLoader({ params }: Pick<Props, "params">) {
-    const { slug, note_id } = await params;
+/**
+ * The detail pane's content. No `Std.Page`: the notes layout's `Hermes.Detail` is the page.
+ *
+ * No `<Suspense>` and no `instant`, for the Hermes crossfade, as in `[note_id]/page.tsx` (see
+ * `hermes.tsx`). Checks the module itself and loads nothing when it's off, as that page does.
+ */
+export default async function Notes_NoteHistory_Page(props: Props) {
+    const { slug, note_id } = await props.params;
     if (!(await isOrganizationModuleUsable(slug, "notes"))) return null;
     const noteId = OrganizationNoteId.parse(note_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
