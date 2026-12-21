@@ -8,7 +8,9 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HNagRunId } from "@/lib/schemas/d4h-nag";
@@ -20,6 +22,8 @@ import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h-nag/runs/[run_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 const MODULE_TITLE = "D4H Attendance Reminders";
 
@@ -35,7 +39,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     await connection();
     if (!(await isTeamModuleUsable(settings, "d4h-nag"))) return { title: MODULE_TITLE };
 
-    const runId = D4HNagRunId.schema.parse(run_id);
+    const runId = D4HNagRunId.parse(run_id) ?? notFound();
     const run = await fetchQuery(
         trpc.d4hNag.getRun.queryOptions({ organizationId: organization.id, runId }),
     );
@@ -47,16 +51,31 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /** One run of one of the team's reminder rules. */
-export default async function Team_D4HNag_Run_Page(props: Props) {
-    const { slug, run_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4HNag_Run_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton breadcrumbs={2} mainCards={1} secondaryCards={1} />
+                }
+            >
+                <RunLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function RunLoader({ params }: Pick<Props, "params">) {
+    const { slug, run_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
     if (!(await isTeamModuleUsable(settings, "d4h-nag"))) return null;
 
-    const runId = D4HNagRunId.schema.parse(run_id);
+    const runId = D4HNagRunId.parse(run_id) ?? notFound();
 
     // Lands in the request-scoped cache, so the content's `getRun` read is a hit.
     const run = await fetchQuery(
@@ -67,9 +86,7 @@ export default async function Team_D4HNag_Run_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HNag_Run_Content runId={runId} />
-            </Std.Page>
+            <D4HNag_Run_Content runId={runId} />
         </HydrateClient>
     );
 }

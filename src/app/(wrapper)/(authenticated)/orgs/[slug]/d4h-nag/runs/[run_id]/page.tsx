@@ -6,16 +6,21 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HNagRunId } from "@/lib/schemas/d4h-nag";
 import { D4HNag_Run_Content } from "@/modules/d4h-nag/components/run-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
-import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/d4h-nag/runs/[run_id]">;
+
+export const instant = true;
 
 const MODULE_TITLE = "D4H Attendance Reminders";
 
@@ -24,10 +29,10 @@ const MODULE_TITLE = "D4H Attendance Reminders";
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, run_id } = await props.params;
-    if (!(await isOrganizationModuleUsable(slug, "d4h-nag"))) return { title: MODULE_TITLE };
+    if (!(await isOrganizationModuleUsable(slug, "d4h-nag"))) return {};
 
+    const runId = D4HNagRunId.parse(run_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
-    const runId = D4HNagRunId.schema.parse(run_id);
     const run = await fetchQuery(
         trpc.d4hNag.getRun.queryOptions({ organizationId: organization.id, runId }),
     );
@@ -37,20 +42,32 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     };
 }
 
-export default async function D4HNag_Run_Page(props: Props) {
-    const { slug, run_id } = await props.params;
+export default function D4HNag_Run_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton breadcrumbs={2} mainCards={1} secondaryCards={1} />
+                }
+            >
+                <RunLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function RunLoader({ params }: Pick<Props, "params">) {
+    const { slug, run_id } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-nag"))) return null;
+
+    const runId = D4HNagRunId.parse(run_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const runId = D4HNagRunId.schema.parse(run_id);
-
-    prefetch(trpc.d4hNag.getRun.queryOptions({ organizationId: organization.id, runId }));
+    await fetchQuery(trpc.d4hNag.getRun.queryOptions({ organizationId: organization.id, runId }));
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HNag_Run_Content runId={runId} />
-            </Std.Page>
+            <D4HNag_Run_Content runId={runId} />
         </HydrateClient>
     );
 }

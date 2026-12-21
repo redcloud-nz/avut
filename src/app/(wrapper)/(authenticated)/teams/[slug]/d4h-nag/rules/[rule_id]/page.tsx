@@ -8,7 +8,9 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -21,6 +23,8 @@ import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h-nag/rules/[rule_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 const MODULE_TITLE = "D4H Attendance Reminders";
 
@@ -36,7 +40,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     await connection();
     if (!(await isTeamModuleUsable(settings, "d4h-nag"))) return { title: MODULE_TITLE };
 
-    const ruleId = D4HNagRuleId.schema.parse(rule_id);
+    const ruleId = D4HNagRuleId.parse(rule_id) ?? notFound();
     const rule = await fetchQuery(
         trpc.d4hNag.getRule.queryOptions({ organizationId: organization.id, ruleId }),
     );
@@ -48,16 +52,33 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /** One of the team's reminder rules, with its runs. */
-export default async function Team_D4HNag_Rule_Page(props: Props) {
-    const { slug, rule_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4HNag_Rule_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense
+                    fallback={
+                        <SaratogaDetail_Skeleton breadcrumbs={1} mainCards={1} secondaryCards={1} />
+                    }
+                >
+                    <RuleLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function RuleLoader({ params }: Pick<Props, "params">) {
+    const { slug, rule_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
     if (!(await isTeamModuleUsable(settings, "d4h-nag"))) return null;
 
-    const ruleId = D4HNagRuleId.schema.parse(rule_id);
+    const ruleId = D4HNagRuleId.parse(rule_id) ?? notFound();
 
     // Started before awaiting `getRule`, so the two reads run side by side.
     prefetch(trpc.d4hNag.listRuns.queryOptions({ organizationId: organization.id, ruleId }));
@@ -71,11 +92,7 @@ export default async function Team_D4HNag_Rule_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HNag_Rule_Content ruleId={ruleId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HNag_Rule_Content ruleId={ruleId} />
         </HydrateClient>
     );
 }

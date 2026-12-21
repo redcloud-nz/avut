@@ -54,6 +54,11 @@ bodies). The branch merges `origin/integration` in after each issue.
 - **The org dashboard (`orgs/[slug]/page.tsx`) isn't in any module issue.** It goes in #487
   (Task 17), since Partial Prefetching needs every signed-in page converted.
 - **User notes (`/user/notes/…`) go with #600,** following Task 11's Hermes shape.
+- **Hermes keeps its crossfade (decided 2026-12-22).** Switching notes holds the old note and
+  crossfades straight to the new one, so the note and note-history pages get no `<Suspense>` of
+  their own and no `instant` (a comment says why). Only the notes layout has a boundary: its
+  two-pane skeleton covers the first load. A missing note shows its message in the detail pane
+  through a notes `not-found.tsx`, not the org 404.
 - **Insight validation stays `manual-warning`** (`next.config.ts`
   `experimental.instantInsights.validationLevel`). Only segments that export `instant` are
   validated. The public routes are checked by hand in Task 21, and lifting the override is parked
@@ -172,7 +177,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     before the gate passes. The detail pane's own loader follows the pattern. No `Std.Page`.
   - **Done when:** the notes routes paint both panes' skeletons at once, with no instant insight;
     with Notes off, nothing is prefetched; `npm run check` passes. Commit `Fixes #599`.
-- [ ] **Task 12: D4H Nag and D4H Today; retire `loading.tsx`** · `visual`
+- [x] **Task 12: D4H Nag and D4H Today; retire `loading.tsx`** · `visual`
   - **Files:** `orgs/[slug]/d4h-nag/` `page.tsx`, `opt-outs`, `rules/[rule_id]`, `runs/[run_id]`;
     `teams/[slug]/d4h-nag/` `page.tsx`, `rules/[rule_id]`, `runs/[run_id]`;
     `orgs/[slug]/d4h-today/page.tsx` (8 pages). Delete `teams/[slug]/d4h-nag/loading.tsx`.

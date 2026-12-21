@@ -5,6 +5,9 @@
  * Path: /orgs/[slug]/d4h-nag
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -13,12 +16,28 @@ import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/orgs/[slug]/d4h-nag">;
+
+export const instant = true;
+
 export const metadata = {
     title: `Rules ${TITLE_SEPARATOR} D4H Attendance Reminders`,
 };
 
-export default async function D4HNag_Rules_Page(props: PageProps<"/orgs/[slug]/d4h-nag">) {
-    const { slug } = await props.params;
+export default function D4HNag_Rules_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaList_Skeleton title="Rules" actions={1} />}>
+                    <RulesLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function RulesLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
 
     // The layout's `OrganizationModuleGate` renders beside the page and refuses an org that can't
     // use the module only once the browser knows, so the page renders nothing (and fetches
@@ -30,11 +49,7 @@ export default async function D4HNag_Rules_Page(props: PageProps<"/orgs/[slug]/d
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HNag_Rules_List />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HNag_Rules_List />
         </HydrateClient>
     );
 }

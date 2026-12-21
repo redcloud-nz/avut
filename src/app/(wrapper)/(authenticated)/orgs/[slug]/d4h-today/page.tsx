@@ -5,6 +5,9 @@
  * Path: /orgs/[slug]/d4h-today
  */
 
+import { Suspense } from "react";
+
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { D4HToday_Content } from "@/components/d4h-today/d4h-today-content";
 import { UserId } from "@/lib/schemas/user";
@@ -12,12 +15,35 @@ import { getPersonalD4HAccessTokenForUser } from "@/server/d4h-access-token";
 import { requireOrganization } from "@/server/organization-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/orgs/[slug]/d4h-today">;
+
+export const instant = true;
+
 export const metadata = {
     title: `Today`,
 };
 
-export default async function D4HToday_Page(props: PageProps<"/orgs/[slug]/d4h-today">) {
-    const { slug } = await props.params;
+export default function D4HToday_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton
+                        title="Have I responded to today’s training?"
+                        breadcrumbs={0}
+                        mainCards={1}
+                        secondaryCards={0}
+                    />
+                }
+            >
+                <TodayLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function TodayLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
     const { organization, settings, session } = await requireOrganization(slug);
 
     let availability: "d4h-disabled" | "no-personal-token" | "ready";
@@ -35,9 +61,7 @@ export default async function D4HToday_Page(props: PageProps<"/orgs/[slug]/d4h-t
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HToday_Content availability={availability} />
-            </Std.Page>
+            <D4HToday_Content availability={availability} />
         </HydrateClient>
     );
 }
