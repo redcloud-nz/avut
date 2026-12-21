@@ -82,6 +82,12 @@ async function SessionChecksLoader({ params }: Pick<Props, "params">) {
             scope: "all",
         }),
     );
+    prefetch(
+        trpc.skillChecks.listSkillChecks.queryOptions({
+            organizationId: organization.id,
+            sessionId: skillCheckSessionId,
+        }),
+    );
 
     return (
         <HydrateClient>
