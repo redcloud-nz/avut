@@ -115,7 +115,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     keeps its fetch, with a comment saying why.
   - **Done when:** as Task 4, checked in `demo` against the fake D4H server, and in an org with no
     D4H token (the no-token message still shows). Commit `Fixes #596`.
-- [ ] **Task 6: D4H team pages; retire `loading.tsx`** · `visual`
+- [x] **Task 6: D4H team pages; retire `loading.tsx`** (refactor(d4h): team D4H pages render a static frame; retire loading.tsx) · `visual`
   - **Files:** `teams/[slug]/d4h/` `page.tsx`, `brands`, `brands/[brand_id]`, `categories`,
     `categories/[category_id]`, `items/[item_id]`, `members`, `members/[member_id]`,
     `members/[member_id]/items/[item_id]`, `models/[model_id]`, `tasks`, `types/[type_id]`

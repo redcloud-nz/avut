@@ -8,9 +8,11 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { TRPCError } from "@trpc/server";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HModule_Model_Content } from "@/modules/d4h/components/catalogue/model-content";
@@ -21,6 +23,8 @@ import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h/models/[model_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 function parseModelId(model_id: string) {
     const modelId = Number(model_id);
@@ -61,9 +65,24 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /** A model of the linked D4H team's equipment, with the items the team owns. */
-export default async function Team_D4H_Model_Page(props: Props) {
-    const { slug, model_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4H_Model_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton breadcrumbs={2} mainCards={1} secondaryCards={0} />
+                }
+            >
+                <ModelLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function ModelLoader({ params }: Pick<Props, "params">) {
+    const { slug, model_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
@@ -83,9 +102,7 @@ export default async function Team_D4H_Model_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HModule_Model_Content modelId={modelId} />
-            </Std.Page>
+            <D4HModule_Model_Content modelId={modelId} />
         </HydrateClient>
     );
 }

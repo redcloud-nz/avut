@@ -6,7 +6,9 @@
  */
 
 import { Metadata } from "next";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -15,15 +17,30 @@ import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/teams/[slug]/d4h/categories">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+
 // The team layout's title template adds the team's name.
 export const metadata: Metadata = { title: `Equipment Categories ${TITLE_SEPARATOR} D4H` };
 
 /** The equipment categories of the team's linked D4H team. */
-export default async function Team_D4H_Categories_Page(
-    props: PageProps<"/teams/[slug]/d4h/categories">,
-) {
-    const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4H_Categories_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaList_Skeleton title="Equipment Categories" />}>
+                    <CategoriesLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function CategoriesLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
@@ -44,11 +61,7 @@ export default async function Team_D4H_Categories_Page(
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HModule_Categories_List />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HModule_Categories_List />
         </HydrateClient>
     );
 }

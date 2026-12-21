@@ -8,9 +8,11 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { TRPCError } from "@trpc/server";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -22,6 +24,8 @@ import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h/brands/[brand_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 function parseBrandId(brand_id: string) {
     const brandId = Number(brand_id);
@@ -62,9 +66,26 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /** A brand of the linked D4H team's equipment, with its models. */
-export default async function Team_D4H_Brand_Page(props: Props) {
-    const { slug, brand_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4H_Brand_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense
+                    fallback={
+                        <SaratogaDetail_Skeleton breadcrumbs={1} mainCards={1} secondaryCards={0} />
+                    }
+                >
+                    <BrandLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function BrandLoader({ params }: Pick<Props, "params">) {
+    const { slug, brand_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
@@ -83,11 +104,7 @@ export default async function Team_D4H_Brand_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HModule_Brand_Content brandId={brandId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HModule_Brand_Content brandId={brandId} />
         </HydrateClient>
     );
 }

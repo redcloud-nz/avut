@@ -6,9 +6,11 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { TRPCError } from "@trpc/server";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HI3Module_ItemReturn_Card } from "@/modules/d4h-i3/components/equipment-item/item-return-action";
@@ -71,11 +73,41 @@ export async function equipmentItemMetadata({ slug, item_id }: ItemPageParams): 
 }
 
 /**
+ * The item page's frame. A team item has no trail; a member's item shows Members and the member,
+ * so the route passes the number of crumbs for the skeleton.
+ */
+export function D4HEquipmentItemPage({
+    params,
+    breadcrumbs,
+}: {
+    params: Promise<ItemPageParams>;
+    breadcrumbs: number;
+}) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton
+                        breadcrumbs={breadcrumbs}
+                        mainCards={1}
+                        secondaryCards={1}
+                    />
+                }
+            >
+                <EquipmentItemLoader params={params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+/**
  * When D4H I3 is usable, I3's action card (Return, with its dialog) and returned badge are passed
  * in as slots: the D4H module can't import I3, but the page can.
  */
-export async function D4HEquipmentItemPage({ slug, item_id, member_id }: ItemPageParams) {
-    // Cached per request, and already run by the team layout. Read here for the ids.
+async function EquipmentItemLoader({ params }: { params: Promise<ItemPageParams> }) {
+    const { slug, item_id, member_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
@@ -129,23 +161,19 @@ export async function D4HEquipmentItemPage({ slug, item_id, member_id }: ItemPag
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HModule_EquipmentItem_Content
-                    teamId={teamId}
-                    itemId={itemId}
-                    memberId={memberId}
-                    actionCard={
-                        withI3 ? (
-                            <D4HI3Module_ItemReturn_Card teamId={teamId} itemId={itemId} />
-                        ) : null
-                    }
-                    statusBadge={
-                        withI3 ? (
-                            <D4HI3Module_ItemReturnedBadge teamId={teamId} itemId={itemId} />
-                        ) : null
-                    }
-                />
-            </Std.Page>
+            <D4HModule_EquipmentItem_Content
+                teamId={teamId}
+                itemId={itemId}
+                memberId={memberId}
+                actionCard={
+                    withI3 ? <D4HI3Module_ItemReturn_Card teamId={teamId} itemId={itemId} /> : null
+                }
+                statusBadge={
+                    withI3 ? (
+                        <D4HI3Module_ItemReturnedBadge teamId={teamId} itemId={itemId} />
+                    ) : null
+                }
+            />
         </HydrateClient>
     );
 }

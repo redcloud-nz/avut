@@ -8,9 +8,11 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { TRPCError } from "@trpc/server";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -22,6 +24,8 @@ import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h/categories/[category_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 function parseCategoryId(category_id: string) {
     const categoryId = Number(category_id);
@@ -62,9 +66,26 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /** A category of the linked D4H team's equipment, with its types. */
-export default async function Team_D4H_Category_Page(props: Props) {
-    const { slug, category_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4H_Category_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense
+                    fallback={
+                        <SaratogaDetail_Skeleton breadcrumbs={1} mainCards={1} secondaryCards={0} />
+                    }
+                >
+                    <CategoryLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function CategoryLoader({ params }: Pick<Props, "params">) {
+    const { slug, category_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
@@ -86,11 +107,7 @@ export default async function Team_D4H_Category_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HModule_Category_Content categoryId={categoryId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HModule_Category_Content categoryId={categoryId} />
         </HydrateClient>
     );
 }
