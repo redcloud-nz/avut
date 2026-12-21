@@ -33,6 +33,7 @@ export default function D4HToday_Page(props: Props) {
                         breadcrumbs={0}
                         mainCards={1}
                         secondaryCards={0}
+                        className="max-w-3xl"
                     />
                 }
             >

@@ -49,20 +49,27 @@ function HeaderSkeleton({ title, actions }: { title?: string; actions: number })
     );
 }
 
-/** A detail page: trail, title, then the main and secondary columns of cards. */
+/**
+ * A detail page: trail, title, then the main and secondary columns of cards. With no
+ * `secondaryCards`, the secondary column is empty and `Saratoga.Columns` collapses to the main
+ * column, as it does for the page. `className` goes on the root, for a page whose
+ * `Saratoga.Root` is narrower (`max-w-3xl`).
+ */
 export function SaratogaDetail_Skeleton({
     title,
     breadcrumbs = 1,
     mainCards = 2,
     secondaryCards = 1,
+    className,
 }: {
     title?: string;
     breadcrumbs?: number;
     mainCards?: number;
     secondaryCards?: number;
+    className?: string;
 }) {
     return (
-        <Saratoga.Root aria-busy="true">
+        <Saratoga.Root aria-busy="true" className={className}>
             <BreadcrumbsSkeleton count={breadcrumbs} />
             <HeaderSkeleton title={title} actions={0} />
             <Saratoga.Columns>
@@ -83,21 +90,23 @@ export function SaratogaDetail_Skeleton({
 
 /**
  * A list page (a `Ranger.List` or `Kaga.Table` under a header): trail, title, the search row,
- * then `rows` rows.
+ * then `rows` rows. `className` goes on the root, for a page whose `Saratoga.Root` is narrower.
  */
 export function SaratogaList_Skeleton({
     title,
     breadcrumbs = 0,
     actions = 0,
     rows = 8,
+    className,
 }: {
     title?: string;
     breadcrumbs?: number;
     actions?: number;
     rows?: number;
+    className?: string;
 }) {
     return (
-        <Saratoga.Root aria-busy="true">
+        <Saratoga.Root aria-busy="true" className={className}>
             <BreadcrumbsSkeleton count={breadcrumbs} />
             <HeaderSkeleton title={title} actions={actions} />
             <div className="flex flex-col gap-2">
