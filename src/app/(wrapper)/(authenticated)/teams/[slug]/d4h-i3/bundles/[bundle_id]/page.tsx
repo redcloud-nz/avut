@@ -6,8 +6,11 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -17,9 +20,11 @@ import { getOrganizationSettings } from "@/server/cache/organization-settings";
 import { getTeamBySlug } from "@/server/cache/team";
 import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
-import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h-i3/bundles/[bundle_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 const FALLBACK_TITLE = `Bundle ${TITLE_SEPARATOR} D4H I3`;
 
@@ -35,7 +40,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     await connection();
     if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return { title: FALLBACK_TITLE };
 
-    const bundleId = I3BundleId.schema.parse(bundle_id);
+    const bundleId = I3BundleId.parse(bundle_id) ?? notFound();
 
     const { bundle } = await fetchQuery(
         trpc.i3Bundles.getBundle.queryOptions({ organizationId: organization.id, bundleId }),
@@ -49,26 +54,37 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
  * A bundle, read-only, with a card linking to its comparison with the team's linked D4H team.
  * It reads no D4H data beyond optional extras, so it works without a D4H token.
  */
-export default async function Team_D4HI3_Bundle_Page(props: Props) {
-    const { slug, bundle_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4HI3_Bundle_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaDetail_Skeleton mainCards={2} secondaryCards={1} />}>
+                    <BundleLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function BundleLoader({ params }: Pick<Props, "params">) {
+    const { slug, bundle_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
     if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return null;
 
-    const bundleId = I3BundleId.schema.parse(bundle_id);
+    const bundleId = I3BundleId.parse(bundle_id) ?? notFound();
 
-    prefetch(trpc.i3Bundles.getBundle.queryOptions({ organizationId: organization.id, bundleId }));
+    await fetchQuery(
+        trpc.i3Bundles.getBundle.queryOptions({ organizationId: organization.id, bundleId }),
+    );
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HI3Module_Bundle_Content bundleId={bundleId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HI3Module_Bundle_Content bundleId={bundleId} />
         </HydrateClient>
     );
 }

@@ -6,7 +6,9 @@
  */
 
 import { Metadata } from "next";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HI3Module_TeamIssuedTypes } from "@/modules/d4h-i3/components/issued-types/team-issued-types";
@@ -14,15 +16,28 @@ import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/teams/[slug]/d4h-i3/issued-types">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+
 // The team layout's title template adds the team's name.
 export const metadata: Metadata = { title: `Issued Types ${TITLE_SEPARATOR} D4H I3` };
 
 /** The equipment types issued to the members of the team's linked D4H team. */
-export default async function Team_D4HI3_IssuedTypes_Page(
-    props: PageProps<"/teams/[slug]/d4h-i3/issued-types">,
-) {
-    const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4HI3_IssuedTypes_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton title="Issued Types" />}>
+                <IssuedTypesLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function IssuedTypesLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
@@ -42,9 +57,7 @@ export default async function Team_D4HI3_IssuedTypes_Page(
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HI3Module_TeamIssuedTypes teamId={teamId} />
-            </Std.Page>
+            <D4HI3Module_TeamIssuedTypes teamId={teamId} />
         </HydrateClient>
     );
 }

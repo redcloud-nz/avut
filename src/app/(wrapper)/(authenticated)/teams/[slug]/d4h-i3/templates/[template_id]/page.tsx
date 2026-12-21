@@ -6,8 +6,11 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -20,6 +23,8 @@ import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h-i3/templates/[template_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 const FALLBACK_TITLE = `Template ${TITLE_SEPARATOR} D4H I3`;
 
@@ -35,7 +40,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     await connection();
     if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return { title: FALLBACK_TITLE };
 
-    const templateId = I3TemplateId.schema.parse(template_id);
+    const templateId = I3TemplateId.parse(template_id) ?? notFound();
 
     const template = await fetchQuery(
         trpc.i3.getTemplate.queryOptions({ organizationId: organization.id, templateId }),
@@ -46,28 +51,37 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /** A template, read-only. It reads no D4H data beyond optional extras, so it works without a token. */
-export default async function Team_D4HI3_Template_Page(props: Props) {
-    const { slug, template_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4HI3_Template_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaDetail_Skeleton mainCards={2} secondaryCards={0} />}>
+                    <TemplateLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function TemplateLoader({ params }: Pick<Props, "params">) {
+    const { slug, template_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
     if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return null;
 
-    const templateId = I3TemplateId.schema.parse(template_id);
+    const templateId = I3TemplateId.parse(template_id) ?? notFound();
 
     const organizationId = organization.id;
-    prefetch(trpc.i3.getTemplate.queryOptions({ organizationId, templateId }));
+    await fetchQuery(trpc.i3.getTemplate.queryOptions({ organizationId, templateId }));
     prefetch(trpc.i3.listTemplateVariants.queryOptions({ organizationId, templateId }));
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HI3Module_Template_Content templateId={templateId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HI3Module_Template_Content templateId={templateId} />
         </HydrateClient>
     );
 }

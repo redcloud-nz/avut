@@ -8,9 +8,11 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { TRPCError } from "@trpc/server";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HI3Module_IssuedType_Content } from "@/modules/d4h-i3/components/issued-types/issued-type-content";
@@ -21,6 +23,8 @@ import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h-i3/issued-types/[type_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 function parseId(value: string) {
     const id = Number(value);
@@ -61,9 +65,20 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /** The items of one equipment type issued to the members of the team's linked D4H team. */
-export default async function Team_D4HI3_IssuedType_Page(props: Props) {
-    const { slug, type_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4HI3_IssuedType_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton breadcrumbs={1} />}>
+                <IssuedTypeLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function IssuedTypeLoader({ params }: Pick<Props, "params">) {
+    const { slug, type_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
@@ -89,9 +104,7 @@ export default async function Team_D4HI3_IssuedType_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HI3Module_IssuedType_Content teamId={teamId} typeId={typeId} />
-            </Std.Page>
+            <D4HI3Module_IssuedType_Content teamId={teamId} typeId={typeId} />
         </HydrateClient>
     );
 }

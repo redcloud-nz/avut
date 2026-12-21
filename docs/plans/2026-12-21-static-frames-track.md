@@ -128,7 +128,7 @@ bodies). The branch merges `origin/integration` in after each issue.
 
 ### Group 3: #597 D4H I3
 
-- [ ] **Task 7: I3 index, bundles, templates and issued types, org and team** · `visual`
+- [x] **Task 7: I3 index, bundles, templates and issued types, org and team** (refactor(d4h-i3): index, bundle, template and issued-type pages render a static frame) · `visual`
   - **Files:** `d4h-i3/page.tsx`, `bundles`, `bundles/[bundle_id]`, `templates`,
     `templates/[template_id]` in both scopes; team-only `bundles/[bundle_id]/compare`,
     `bundles/[bundle_id]/compare/members/[member_id]`, `issued-types`, `issued-types/[type_id]`
@@ -301,6 +301,9 @@ changes.
   `useSuspenseQuery`, so the session, by-person and by-skill loaders still prefetch them from
   `?action=` (`prefetchSessionConfigDialog`). Move the dialog bodies to `ClientSuspense` and drop
   the prefetch, as the pattern doc says for search-param-gated data. (Task 3)
+- `D4HModule_Teams_List` (`orgs/[slug]/d4h/teams`) reads the prefetched `listTeams` with plain
+  `useQuery`, which risks a hydration mismatch; switch it to `useSuspenseQuery`. Predates this
+  track. (Task 5)
 
 ## Review notes
 

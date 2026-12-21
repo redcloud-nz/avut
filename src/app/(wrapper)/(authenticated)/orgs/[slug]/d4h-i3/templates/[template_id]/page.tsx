@@ -6,7 +6,10 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -18,12 +21,14 @@ import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/d4h-i3/templates/[template_id]">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, template_id } = await props.params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-i3"))) return {};
+    const templateId = I3TemplateId.parse(template_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const templateId = I3TemplateId.schema.parse(template_id);
     const template = await fetchQuery(
         trpc.i3.getTemplate.queryOptions({ organizationId: organization.id, templateId }),
     );
@@ -33,25 +38,34 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 // A server page, so the `?action=` dialogs on this page don't remount it: a client page that read
 // its params with `use(props.params)` re-suspended and flashed the page spinner (#76).
-export default async function D4HI3Module_Template_Page(props: Props) {
-    const { slug, template_id } = await props.params;
+export default function D4HI3Module_Template_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaDetail_Skeleton mainCards={2} secondaryCards={0} />}>
+                    <TemplateLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function TemplateLoader({ params }: Pick<Props, "params">) {
+    const { slug, template_id } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-i3"))) return null;
+    const templateId = I3TemplateId.parse(template_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const templateId = I3TemplateId.schema.parse(template_id);
-
-    prefetch(trpc.i3.getTemplate.queryOptions({ organizationId: organization.id, templateId }));
+    await fetchQuery(
+        trpc.i3.getTemplate.queryOptions({ organizationId: organization.id, templateId }),
+    );
     prefetch(
         trpc.i3.listTemplateVariants.queryOptions({ organizationId: organization.id, templateId }),
     );
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HI3Module_Template_Content templateId={templateId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HI3Module_Template_Content templateId={templateId} />
         </HydrateClient>
     );
 }
