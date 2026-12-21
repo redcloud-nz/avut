@@ -62,10 +62,15 @@ async function NotesLoader({
     // Cached per request: `isOrganizationModuleUsable` has already loaded it.
     const { organization } = await requireOrganization(slug);
 
-    prefetch(trpc.organizationNotes.listNotes.queryOptions({ organizationId: organization.id }));
+    const listNotes = trpc.organizationNotes.listNotes.queryOptions({
+        organizationId: organization.id,
+    });
+    prefetch(listNotes);
 
+    // Only `listNotes`: the note pages render in parallel with this layout, so a page's `getNote`
+    // may be in flight here, and a missing note's would reject on the client after dehydrating.
     return (
-        <HydrateClient>
+        <HydrateClient queryKeys={[listNotes.queryKey]}>
             <Hermes.Root>
                 <Hermes.List>
                     <OrgNotes_List />

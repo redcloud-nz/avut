@@ -158,7 +158,10 @@ and no `instant`. A fallback under `Hermes.Detail` would be what the record-swit
 crossfade fades to, so the page awaits its record directly (the same `fetchQuery`,
 prefetches and `HydrateClient` last) and switching records holds the old one until the
 new one is ready. The boundary goes in the route's `layout.tsx` instead, around all of
-`Hermes.Root`, with a two-pane skeleton as its fallback; that covers a hard load. A
+`Hermes.Root`, with a two-pane skeleton as its fallback; that covers a hard load. The
+layout's `HydrateClient` passes `queryKeys` with the list's key: the record page renders in
+parallel, so its `getNote` may still be in flight there, and a missing record's would
+otherwise dehydrate as pending and reject on the client. A
 `not-found.tsx` beside the layout shows a missing record in the detail pane, with the
 list still beside it. See `blocks/hermes.tsx`.
 
