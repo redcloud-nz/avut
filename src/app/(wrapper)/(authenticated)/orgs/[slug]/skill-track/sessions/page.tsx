@@ -5,6 +5,9 @@
  * Path: /orgs/[slug]/skill-track/sessions
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -13,14 +16,30 @@ import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/orgs/[slug]/skill-track/sessions">;
+
+export const instant = true;
+
 export const metadata = {
     title: `Skill Check Sessions ${TITLE_SEPARATOR} Skills Module`,
 };
 
-export default async function SkillTrack_Sessions_Page(
-    props: PageProps<"/orgs/[slug]/skill-track/sessions">,
-) {
-    const { slug } = await props.params;
+export default function SkillTrack_Sessions_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense
+                    fallback={<SaratogaList_Skeleton title="Skill Check Sessions" actions={1} />}
+                >
+                    <SessionsLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function SessionsLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
     if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
@@ -30,11 +49,7 @@ export default async function SkillTrack_Sessions_Page(
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <SkillTrack_Sessions_List />
-                </Std.Page>
-            </DrilldownTransition>
+            <SkillTrack_Sessions_List />
         </HydrateClient>
     );
 }

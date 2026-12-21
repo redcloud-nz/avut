@@ -5,6 +5,9 @@
  * Path: /teams/[slug]/skill-track/sessions
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -12,15 +15,32 @@ import SkillTrack_Sessions_List from "@/modules/skill-track/components/sessions-
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/teams/[slug]/skill-track/sessions">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+
 export const metadata = {
     title: `Skill Check Sessions ${TITLE_SEPARATOR} Skills Module`,
 };
 
-export default async function Team_SkillTrack_Sessions_Page(
-    props: PageProps<"/teams/[slug]/skill-track/sessions">,
-) {
-    const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_SkillTrack_Sessions_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense
+                    fallback={<SaratogaList_Skeleton title="Skill Check Sessions" actions={1} />}
+                >
+                    <SessionsLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function SessionsLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team } = await requireTeam(slug);
 
     prefetch(
@@ -32,11 +52,7 @@ export default async function Team_SkillTrack_Sessions_Page(
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <SkillTrack_Sessions_List teamId={team.id} />
-                </Std.Page>
-            </DrilldownTransition>
+            <SkillTrack_Sessions_List teamId={team.id} />
         </HydrateClient>
     );
 }

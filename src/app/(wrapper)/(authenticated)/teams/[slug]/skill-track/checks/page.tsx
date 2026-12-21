@@ -5,6 +5,9 @@
  * Path: /teams/[slug]/skill-track/checks
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import SkillTrack_ChecksList from "@/modules/skill-track/components/checks-list";
 import {
@@ -14,21 +17,34 @@ import {
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/teams/[slug]/skill-track/checks">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+
 export const metadata = {
     title: "Skill Checks",
 };
 
-export default async function Team_SkillTrack_Checks_Page(
-    props: PageProps<"/teams/[slug]/skill-track/checks">,
-) {
-    const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_SkillTrack_Checks_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton title="Skill Checks" actions={1} />}>
+                <ChecksLoader params={props.params} searchParams={props.searchParams} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function ChecksLoader({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+    const { slug } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team } = await requireTeam(slug);
-    const params = await loadCheckSearchParams(props.searchParams);
+    const searchState = await loadCheckSearchParams(searchParams);
 
     prefetch(
         trpc.skillChecks.searchChecks.queryOptions(
-            checkSearchInput(organization.id, params, team.id),
+            checkSearchInput(organization.id, searchState, team.id),
         ),
     );
     // What the filters (the Session and Assessee options) and the Session column (other teams'
@@ -49,9 +65,7 @@ export default async function Team_SkillTrack_Checks_Page(
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_ChecksList />
-            </Std.Page>
+            <SkillTrack_ChecksList />
         </HydrateClient>
     );
 }

@@ -5,21 +5,37 @@
  * Path: /teams/[slug]/skill-track/skills
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillTrack_SkillsList } from "@/modules/skill-track/components/skills-list";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/teams/[slug]/skill-track/skills">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+
 export const metadata = {
     title: `Skills ${TITLE_SEPARATOR} Skill Track`,
 };
 
-export default async function Team_SkillTrack_Skills_Page(
-    props: PageProps<"/teams/[slug]/skill-track/skills">,
-) {
-    const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function SkillTrack_Skills_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton title="Skills" />}>
+                <SkillsLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function SkillsLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization } = await requireTeam(slug);
 
     prefetch(
@@ -30,9 +46,7 @@ export default async function Team_SkillTrack_Skills_Page(
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_SkillsList />
-            </Std.Page>
+            <SkillTrack_SkillsList />
         </HydrateClient>
     );
 }

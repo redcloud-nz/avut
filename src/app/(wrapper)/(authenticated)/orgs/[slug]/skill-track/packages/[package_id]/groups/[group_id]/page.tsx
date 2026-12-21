@@ -6,7 +6,10 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillGroupId } from "@/lib/schemas/skill-group";
@@ -14,17 +17,19 @@ import { SkillPackageId } from "@/lib/schemas/skill-package";
 import { SkillTrack_SkillGroup_Content } from "@/modules/skill-track/components/group-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
-import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/skill-track/packages/[package_id]/groups/[group_id]">;
+
+export const instant = true;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, package_id, group_id } = await props.params;
     if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return {};
+    const skillPackageId = SkillPackageId.parse(package_id) ?? notFound();
+    const skillGroupId = SkillGroupId.parse(group_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const skillPackageId = SkillPackageId.schema.parse(package_id);
-    const skillGroupId = SkillGroupId.schema.parse(group_id);
     const group = await fetchQuery(
         trpc.skillPackageSubscriptions.getGroup.queryOptions({
             organizationId: organization.id,
@@ -36,15 +41,28 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${group.name} ${TITLE_SEPARATOR} ${group.skillPackage.name}` };
 }
 
-export default async function SkillTrack_SkillGroup_Page(props: Props) {
-    const { slug, package_id, group_id } = await props.params;
+export default function SkillTrack_SkillGroup_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton breadcrumbs={2} mainCards={1} secondaryCards={0} />
+                }
+            >
+                <SkillGroupLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function SkillGroupLoader({ params }: Pick<Props, "params">) {
+    const { slug, package_id, group_id } = await params;
     if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
+    const skillPackageId = SkillPackageId.parse(package_id) ?? notFound();
+    const skillGroupId = SkillGroupId.parse(group_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const skillPackageId = SkillPackageId.schema.parse(package_id);
-    const skillGroupId = SkillGroupId.schema.parse(group_id);
-
-    prefetch(
+    await fetchQuery(
         trpc.skillPackageSubscriptions.getGroup.queryOptions({
             organizationId: organization.id,
             skillPackageId,
@@ -54,12 +72,10 @@ export default async function SkillTrack_SkillGroup_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_SkillGroup_Content
-                    skillPackageId={skillPackageId}
-                    skillGroupId={skillGroupId}
-                />
-            </Std.Page>
+            <SkillTrack_SkillGroup_Content
+                skillPackageId={skillPackageId}
+                skillGroupId={skillGroupId}
+            />
         </HydrateClient>
     );
 }

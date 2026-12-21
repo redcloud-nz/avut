@@ -6,23 +6,28 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillId } from "@/lib/schemas/skill";
 import { SkillTrack_Skill_Content } from "@/modules/skill-track/components/skill-content";
 import { getTeamBySlug } from "@/server/cache/team";
 import { requireTeam } from "@/server/team-access";
-import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/skill-track/skills/[skill_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, skill_id } = await props.params;
     // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
+    const skillId = SkillId.parse(skill_id) ?? notFound();
     const { organization } = await getTeamBySlug(slug);
 
-    const skillId = SkillId.schema.parse(skill_id);
     const skill = await fetchQuery(
         trpc.skillPackageSubscriptions.getSkill.queryOptions({
             organizationId: organization.id,
@@ -33,14 +38,24 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${skill.name} ${TITLE_SEPARATOR} Skills` };
 }
 
-export default async function Team_SkillTrack_Skill_Page(props: Props) {
-    const { slug, skill_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function SkillTrack_Skill_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaDetail_Skeleton mainCards={1} secondaryCards={2} />}>
+                <SkillLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function SkillLoader({ params }: Pick<Props, "params">) {
+    const { slug, skill_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization } = await requireTeam(slug);
+    const skillId = SkillId.parse(skill_id) ?? notFound();
 
-    const skillId = SkillId.schema.parse(skill_id);
-
-    prefetch(
+    await fetchQuery(
         trpc.skillPackageSubscriptions.getSkill.queryOptions({
             organizationId: organization.id,
             skillId,
@@ -49,9 +64,7 @@ export default async function Team_SkillTrack_Skill_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_Skill_Content skillId={skillId} />
-            </Std.Page>
+            <SkillTrack_Skill_Content skillId={skillId} />
         </HydrateClient>
     );
 }

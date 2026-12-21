@@ -5,6 +5,9 @@
  * Path: /orgs/[slug]/skill-track/checks
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import SkillTrack_ChecksList from "@/modules/skill-track/components/checks-list";
 import {
@@ -15,25 +18,37 @@ import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/orgs/[slug]/skill-track/checks">;
+
+export const instant = true;
+
 export const metadata = {
     title: "Skill Checks",
 };
 
-export default async function SkillTrack_Checks_Page(
-    props: PageProps<"/orgs/[slug]/skill-track/checks">,
-) {
-    const { slug } = await props.params;
+export default function SkillTrack_Checks_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton title="Skill Checks" actions={1} />}>
+                <ChecksLoader params={props.params} searchParams={props.searchParams} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function ChecksLoader({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+    const { slug } = await params;
     if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     const organization = await getOrganizationBySlug(slug);
-    const params = await loadCheckSearchParams(props.searchParams);
+    const searchState = await loadCheckSearchParams(searchParams);
 
-    prefetch(trpc.skillChecks.searchChecks.queryOptions(checkSearchInput(organization.id, params)));
+    prefetch(
+        trpc.skillChecks.searchChecks.queryOptions(checkSearchInput(organization.id, searchState)),
+    );
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_ChecksList />
-            </Std.Page>
+            <SkillTrack_ChecksList />
         </HydrateClient>
     );
 }

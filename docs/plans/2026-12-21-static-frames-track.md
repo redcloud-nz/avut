@@ -75,7 +75,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     `null` when it's off, and `generateMetadata` returns `{}`. Don't convert the pages yet.
   - **Done when:** with Skill Track off for an org, its pages show the gate's message and prefetch
     nothing; with it on, nothing changes; `npm run check` passes. Commit `Fixes #595`.
-- [ ] **Task 2: Skill Track lists and record pages, org and team** · `visual` · `mechanical`
+- [x] **Task 2: Skill Track lists and record pages, org and team** (refactor(skill-track): lists and record pages render a static frame) · `visual` · `mechanical`
   - **Files:** under `orgs/[slug]/skill-track/` and `teams/[slug]/skill-track/`: `assessors` (org
     only), `checks`, `packages`, `packages/[package_id]`, `packages/[package_id]/groups/[group_id]`,
     `skills`, `skills/[skill_id]`, `sessions` (the list), each `page.tsx` (15 pages).
