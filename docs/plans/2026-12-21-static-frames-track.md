@@ -225,7 +225,7 @@ bodies). The branch merges `origin/integration` in after each issue.
 
 ### Group 7: #487 Org dashboard and team scope
 
-- [ ] **Task 17: Org dashboard; retire `orgs/[slug]/loading.tsx`** · `visual`
+- [x] **Task 17: Org dashboard; retire `orgs/[slug]/loading.tsx`** (refactor(org-dashboard): the org dashboard renders a static frame; retire orgs/[slug]/loading.tsx) · `visual`
   - **Files:** `orgs/[slug]/page.tsx`, `src/components/organization/dashboard-content.tsx`; delete
     `orgs/[slug]/loading.tsx`. (Scratch needs nothing: `Std.SidebarInset`'s own `<Suspense>` covers
     its flag check, and there are no scratch pages on integration.)
