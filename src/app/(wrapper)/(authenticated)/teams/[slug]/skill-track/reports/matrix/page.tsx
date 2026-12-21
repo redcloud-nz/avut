@@ -6,7 +6,9 @@
  */
 
 import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { syntheticChecksFlag } from "@/lib/flags";
 import { route } from "@/lib/routes";
@@ -14,15 +16,36 @@ import { SkillTrack_SkillMatrixReport } from "@/modules/skill-track/components/r
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/teams/[slug]/skill-track/reports/matrix">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+
 export const metadata = {
     title: `Personnel × Skill Matrix Report`,
 };
 
-export default async function Team_SkillTrack_ReportsSkillMatrix_Page(
-    props: PageProps<"/teams/[slug]/skill-track/reports/matrix">,
-) {
-    const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_SkillTrack_ReportsSkillMatrix_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaList_Skeleton
+                        title="Personnel × Skill Matrix Report"
+                        breadcrumbs={1}
+                        actions={1}
+                    />
+                }
+            >
+                <SkillMatrixLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function SkillMatrixLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team } = await requireTeam(slug);
     // Flag evaluation reads the clock, which Cache Components rejects until the render is
     // marked request-time.
@@ -39,18 +62,16 @@ export default async function Team_SkillTrack_ReportsSkillMatrix_Page(
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_SkillMatrixReport
-                    syntheticChecksEnabled={syntheticChecksEnabled}
-                    team={{ id: team.id, name: team.name }}
-                    breadcrumbs={[
-                        {
-                            label: "Skills Reports",
-                            href: route("/teams/[slug]/skill-track/reports", { slug }),
-                        },
-                    ]}
-                />
-            </Std.Page>
+            <SkillTrack_SkillMatrixReport
+                syntheticChecksEnabled={syntheticChecksEnabled}
+                team={{ id: team.id, name: team.name }}
+                breadcrumbs={[
+                    {
+                        label: "Skills Reports",
+                        href: route("/teams/[slug]/skill-track/reports", { slug }),
+                    },
+                ]}
+            />
         </HydrateClient>
     );
 }

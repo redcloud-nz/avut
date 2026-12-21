@@ -92,7 +92,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     from the pattern doc. The review page's coverage cards load in the browser if they're gated,
     unless they fall under the pattern doc's exceptions.
   - **Done when:** as Task 2.
-- [ ] **Task 4: Skill Track index and reports, org and team; retire `loading.tsx`** · `visual`
+- [x] **Task 4: Skill Track index and reports, org and team; retire `loading.tsx`** (refactor(skill-track): index and report pages render a static frame; retire loading.tsx) · `visual`
   - **Files:** `skill-track/page.tsx`, `reports/page.tsx`, `reports/{matrix,person,skill,team}/page.tsx`
     in both scopes (12 pages). Delete `orgs/[slug]/skill-track/loading.tsx` and
     `teams/[slug]/skill-track/loading.tsx`.

@@ -6,7 +6,9 @@
  */
 
 import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { syntheticChecksFlag } from "@/lib/flags";
 import { route } from "@/lib/routes";
@@ -16,17 +18,40 @@ import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/orgs/[slug]/skill-track/reports/team">;
+
+export const instant = true;
+
 export const metadata = {
     title: `Team Competency Report`,
 };
 
-export default async function SkillTrack_ReportsTeamCompetency_Page(
-    props: PageProps<"/orgs/[slug]/skill-track/reports/team">,
-) {
-    const { slug } = await props.params;
+export default function SkillTrack_ReportsTeamCompetency_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaList_Skeleton
+                        title="Team Competency Report"
+                        breadcrumbs={1}
+                        actions={1}
+                    />
+                }
+            >
+                <TeamCompetencyLoader params={props.params} searchParams={props.searchParams} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function TeamCompetencyLoader({
+    params,
+    searchParams,
+}: Pick<Props, "params" | "searchParams">) {
+    const { slug } = await params;
     if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     const organization = await getOrganizationBySlug(slug);
-    const { team } = await props.searchParams;
+    const { team } = await searchParams;
     // Flag evaluation reads the clock, which Cache Components rejects until the render is
     // marked request-time.
     await connection();
@@ -57,17 +82,15 @@ export default async function SkillTrack_ReportsTeamCompetency_Page(
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_TeamCompetencyReport
-                    syntheticChecksEnabled={syntheticChecksEnabled}
-                    breadcrumbs={[
-                        {
-                            label: "Skills Reports",
-                            href: route("/orgs/[slug]/skill-track/reports", { slug }),
-                        },
-                    ]}
-                />
-            </Std.Page>
+            <SkillTrack_TeamCompetencyReport
+                syntheticChecksEnabled={syntheticChecksEnabled}
+                breadcrumbs={[
+                    {
+                        label: "Skills Reports",
+                        href: route("/orgs/[slug]/skill-track/reports", { slug }),
+                    },
+                ]}
+            />
         </HydrateClient>
     );
 }
