@@ -151,7 +151,7 @@ bodies). The branch merges `origin/integration` in after each issue.
 
 ### Group 4: #598 Skill Package Builder
 
-- [ ] **Task 10: Skill Package Builder pages; retire `loading.tsx`** · `visual` · `mechanical`
+- [x] **Task 10: Skill Package Builder pages; retire `loading.tsx`** · `visual` · `mechanical`
   - **Files:** `orgs/[slug]/skill-package-builder/` `page.tsx`, `packages/[package_id]`,
     `…/contents`, `…/history`, `…/groups/[group_id]`, `…/groups/[group_id]/history`,
     `…/skills/[skill_id]`, `…/skills/[skill_id]/history` (8 pages). Delete its `loading.tsx`.
@@ -309,3 +309,4 @@ changes.
 
 - Group 1: five team Skill Track pages lost their `Team_` export prefix (`teams/[slug]/skill-track/packages/page.tsx`, `packages/[package_id]/page.tsx`, `…/groups/[group_id]/page.tsx`, `skills/page.tsx`, `skills/[skill_id]/page.tsx`): restore `Team_SkillTrack_*`.
 - Group 1: `docs/patterns/detail-page-data-fetching.md` → "Variant: reports and matrices": the code still wraps the report in `Std.Page` inside `HydrateClient`; `Std.Page` is now in the frame.
+- Group 3: the `listDrafts` prefetch comment in `orgs|teams/[slug]/d4h-i3/audits/page.tsx` cites the "rows of the one list" exception, but the prefetch is unconditional: say it runs for everyone and is refused (harmlessly, nothing reads it) for viewers without `i3Audit: create`.
