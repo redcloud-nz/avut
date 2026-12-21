@@ -44,7 +44,9 @@ interface NoteGoneBoundaryProps {
 export function NoteGoneBoundary({ scopeId, noteId, listHref, children }: NoteGoneBoundaryProps) {
     const deleted = useIsDeletedNote(scopeId, noteId);
 
-    const deletedMessage = <NoteGone_Placeholder listHref={listHref} />;
+    const deletedMessage = (
+        <NoteGone_Placeholder listHref={listHref} message="This note was deleted." />
+    );
 
     if (deleted) return deletedMessage;
 
@@ -62,16 +64,14 @@ export function NoteGoneBoundary({ scopeId, noteId, listHref, children }: NoteGo
 }
 
 /**
- * What the detail pane shows for a note that's gone: the "Notes" crumb, then the message. Also
+ * What the detail pane shows for a note that's gone: the "Notes" crumb, then `message`. Also
  * the notes route's `not-found.tsx`, for a note id the server can't find.
  */
-export function NoteGone_Placeholder({ listHref }: { listHref: Route }) {
+export function NoteGone_Placeholder({ listHref, message }: { listHref: Route; message: string }) {
     return (
         <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2">
             <Saratoga.Breadcrumbs items={notesBreadcrumbs(listHref)} />
-            <Hermes.Placeholder className="flex h-auto flex-1">
-                This note was deleted.
-            </Hermes.Placeholder>
+            <Hermes.Placeholder className="flex h-auto flex-1">{message}</Hermes.Placeholder>
         </div>
     );
 }

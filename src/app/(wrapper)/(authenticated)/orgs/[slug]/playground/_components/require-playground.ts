@@ -13,7 +13,8 @@ import { playgroundFlag } from "@/lib/flags";
  * `<Suspense>`, so the frame stays static). Not a settings-gated module, so there is no
  * `settings.modules.*.enabled` check: when the flag is on, any signed-in org member can reach
  * the playground, and pages add their own `<Protect>` where needed. When it's off, every
- * playground URL is a 404.
+ * playground URL is not found: the not-found streams inside the page's frame, so the response is
+ * still HTTP 200.
  */
 export async function requirePlayground() {
     // Flag evaluation reads the clock, which Cache Components rejects until the render is

@@ -14,6 +14,9 @@ export function OrgNote_NotFound() {
     const organization = useOrganization();
 
     return (
-        <NoteGone_Placeholder listHref={route("/orgs/[slug]/notes", { slug: organization.slug })} />
+        <NoteGone_Placeholder
+            listHref={route("/orgs/[slug]/notes", { slug: organization.slug })}
+            message="This note doesn't exist or was deleted."
+        />
     );
 }
