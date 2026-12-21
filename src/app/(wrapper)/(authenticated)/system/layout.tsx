@@ -16,7 +16,7 @@ import { SidebarMenu_Skeleton } from "@/components/nav/sidebar-menu-boundary";
  * item, which suspends while prerendering a route with an unknown param
  * (`/system/admin/users/[user_id]`, …). So the menu waits in a boundary of its own, and the rest
  * of the frame stays in the static shell instead of falling back to `(wrapper)/loading.tsx`.
- * `system/admin/layout.tsx` is still the scope's (blocking) admin gate, below the frame.
+ * The admin gate is each `system/admin` page's own `requireSystemAdmin()`, in its loader.
  */
 export default function System_Layout(props: LayoutProps<"/system">) {
     return (

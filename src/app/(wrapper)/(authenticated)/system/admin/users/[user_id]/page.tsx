@@ -6,21 +6,26 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { UserId } from "@/lib/schemas/user";
 import { SystemAdmin_User_Content } from "@/modules/system-admin/components/users/user-content";
 import { requireSystemAdmin } from "@/server/system-admin-access";
-import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/system/admin/users/[user_id]">;
+
+export const instant = true;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     await requireSystemAdmin();
 
     const { user_id } = await props.params;
-    const userId = UserId.schema.parse(user_id);
+    const userId = UserId.parse(user_id) ?? notFound();
 
     const user = await fetchQuery(trpc.users.getUser.queryOptions({ userId }));
 
@@ -29,19 +34,28 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     };
 }
 
-export default async function SystemAdmin_User_Page(props: Props) {
+export default function SystemAdmin_User_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaDetail_Skeleton mainCards={1} secondaryCards={2} />}>
+                <SystemAdmin_User_Loader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+/** The system-admin check is the page's gate, so it comes first. */
+async function SystemAdmin_User_Loader({ params }: Pick<Props, "params">) {
     await requireSystemAdmin();
 
-    const { user_id } = await props.params;
-    const userId = UserId.schema.parse(user_id);
+    const { user_id } = await params;
+    const userId = UserId.parse(user_id) ?? notFound();
 
-    prefetch(trpc.users.getUser.queryOptions({ userId }));
+    await fetchQuery(trpc.users.getUser.queryOptions({ userId }));
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SystemAdmin_User_Content userId={userId} />
-            </Std.Page>
+            <SystemAdmin_User_Content userId={userId} />
         </HydrateClient>
     );
 }

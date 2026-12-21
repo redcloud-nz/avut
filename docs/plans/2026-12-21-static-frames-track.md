@@ -207,7 +207,7 @@ bodies). The branch merges `origin/integration` in after each issue.
   - **Do:** as Task 11. The layout's `requireSession` + `resolveUserModuleFlags` check moves into the
     hole that wraps `Hermes.Root` (the user notes router doesn't check the flag either).
   - **Done when:** as Task 11.
-- [ ] **Task 16: System pages and the system-admin gate; retire `loading.tsx`** · `visual`
+- [x] **Task 16: System pages and the system-admin gate; retire `loading.tsx`** (refactor(system-admin): pages render a static frame; the page-level check is the gate) · `visual`
   - **Files:** delete `system/admin/layout.tsx`; `system/admin/page.tsx`, `groups`,
     `groups/[groupId]`, `organizations`, `organizations/[organizationId]`,
     `organizations/[organizationId]/settings`, `rubbish-bin`, `skill-packages`, `users`,

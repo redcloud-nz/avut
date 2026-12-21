@@ -20,14 +20,14 @@ Route access is otherwise coarse, on purpose. A member can load the URL of any p
 
 ## Layouts aren't guards
 
-Four layouts do the entry checks. Two of them no longer wait for theirs; the team and system layouts still `await`:
+Three layouts do the entry checks, and the system-admin pages do their own. Two of the layouts no longer wait for theirs; the team layout still `await`s:
 
-| Layout                       | Calls                       | Effect on a full page load                                                                                                                                                                                      |
+| Where                        | Calls                       | Effect on a full page load                                                                                                                                                                                      |
 | ---------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `(authenticated)/layout.tsx` | `requireSession()`          | Not awaited: a session-gate hole and the current user's context promise each call it. Without a session, a redirect to sign-in (the proxy 307s a missing cookie)                                                |
 | `orgs/[slug]/layout.tsx`     | `requireOrganization(slug)` | Not awaited: runs inside the org's context promise, which `useOrganization()` unwraps (org, settings, roles). A non-member, or a member without `organization: ["view"]`, gets the org's 404 panel in the frame |
 | `teams/[slug]/layout.tsx`    | `requireTeam(slug)`         | Awaited. 404 unless the team is Active and granted                                                                                                                                                              |
-| `system/admin/layout.tsx`    | `requireSystemAdmin()`      | Awaited. Forbidden for a non-admin                                                                                                                                                                              |
+| `system/admin/**/page.tsx`   | `requireSystemAdmin()`      | Each page's loader awaits it first, inside its `<Suspense>`, and so does its `generateMetadata`. A non-admin gets the system scope's Forbidden panel in the frame, in place of the page's skeleton              |
 
 The two that don't wait render their frame (sidebar, navbar) straight away, so the status is 200 once the shell has streamed, and the response to a failed check arrives inside it: a client-side redirect, or the `not-found.tsx` panel. A promise's rejection reaches whichever component unwraps it, so the sidebar's menu, which sits above the org's `not-found.tsx`, has its own error boundary and shows "Couldn't load the menu." Module gates (`NotEnabledError`) are browser-only siblings of `children` in the module layouts (`OrganizationModuleGate`), so they show the org's `error.tsx` panel once the settings load.
 
@@ -74,7 +74,7 @@ When it reads data outside tRPC. Put the check next to the read, with the permis
 
 - **Org name by slug.** `getOrganizationBySlug` in `orgs/[slug]/layout.tsx`'s `generateMetadata` can put an org's name in the tab title for any signed-in user who knows its slug.
 - **Team name by slug.** `getTeamBySlug` in `teams/[slug]/layout.tsx`'s `generateMetadata` can put a team's name in the tab title for any signed-in user who knows its slug, granted or not, and whatever the team's status.
-- **`system/admin` pages repeat `requireSystemAdmin()`** in each page and its `generateMetadata`, although they read only through `systemAdminProcedure`, and the `generateMetadata` call goes against the rule above. It's redundant under this rule, and left in place. Don't copy it into new org-scoped pages.
+- **`system/admin` pages call `requireSystemAdmin()` themselves,** first in each loader and in `generateMetadata`, although they read only through `systemAdminProcedure`. With no blocking layout above them, those calls are the system scope's entry gate, like `requireTeam` for team pages: they keep a non-admin from seeing a page, the index's static links included. The `generateMetadata` call goes against the rule above, and is accepted. Don't copy it into new org-scoped pages.
 
 ---
 

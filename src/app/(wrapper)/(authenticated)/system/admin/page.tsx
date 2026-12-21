@@ -7,7 +7,9 @@
 
 import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 
+import { IndexListSkeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import {
     Item,
@@ -19,57 +21,66 @@ import {
 } from "@/components/ui/item";
 import { requireSystemAdmin } from "@/server/system-admin-access";
 
-export default async function SystemAdmin_Index_Page() {
+export const instant = true;
+
+export default function SystemAdmin_Index_Page() {
+    return (
+        <Std.Page>
+            <Std.IndexPage title="System Administration">
+                <Suspense fallback={<IndexListSkeleton items={3} />}>
+                    <SystemAdmin_Index_Links />
+                </Suspense>
+            </Std.IndexPage>
+        </Std.Page>
+    );
+}
+
+/**
+ * The module's links. They're static, but they wait for the system-admin check (the page's gate
+ * now that `system/admin` has no blocking layout), so a non-admin never sees them.
+ */
+async function SystemAdmin_Index_Links() {
     await requireSystemAdmin();
 
     return (
-        <>
-            <Std.Page>
-                <Std.IndexPage title="System Administration">
-                    <ItemGroup>
-                        <Item variant="outline" asChild>
-                            <Link href="/system/admin/organizations">
-                                <ItemContent>
-                                    <ItemTitle>Organisations</ItemTitle>
-                                    <ItemDescription>
-                                        Provision organisations, manage membership, and edit
-                                        settings site-wide.
-                                    </ItemDescription>
-                                </ItemContent>
-                                <ItemActions>
-                                    <ChevronRightIcon className="size-4" />
-                                </ItemActions>
-                            </Link>
-                        </Item>
-                        <Item variant="outline" asChild>
-                            <Link href="/system/admin/groups">
-                                <ItemContent>
-                                    <ItemTitle>Groups</ItemTitle>
-                                    <ItemDescription>
-                                        Bind organisations together as groups.
-                                    </ItemDescription>
-                                </ItemContent>
-                                <ItemActions>
-                                    <ChevronRightIcon className="size-4" />
-                                </ItemActions>
-                            </Link>
-                        </Item>
-                        <Item variant="outline" asChild>
-                            <Link href="/system/admin/users">
-                                <ItemContent>
-                                    <ItemTitle>Users</ItemTitle>
-                                    <ItemDescription>
-                                        Inspect user accounts and their organisation memberships.
-                                    </ItemDescription>
-                                </ItemContent>
-                                <ItemActions>
-                                    <ChevronRightIcon className="size-4" />
-                                </ItemActions>
-                            </Link>
-                        </Item>
-                    </ItemGroup>
-                </Std.IndexPage>
-            </Std.Page>
-        </>
+        <ItemGroup>
+            <Item variant="outline" asChild>
+                <Link href="/system/admin/organizations">
+                    <ItemContent>
+                        <ItemTitle>Organisations</ItemTitle>
+                        <ItemDescription>
+                            Provision organisations, manage membership, and edit settings site-wide.
+                        </ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                        <ChevronRightIcon className="size-4" />
+                    </ItemActions>
+                </Link>
+            </Item>
+            <Item variant="outline" asChild>
+                <Link href="/system/admin/groups">
+                    <ItemContent>
+                        <ItemTitle>Groups</ItemTitle>
+                        <ItemDescription>Bind organisations together as groups.</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                        <ChevronRightIcon className="size-4" />
+                    </ItemActions>
+                </Link>
+            </Item>
+            <Item variant="outline" asChild>
+                <Link href="/system/admin/users">
+                    <ItemContent>
+                        <ItemTitle>Users</ItemTitle>
+                        <ItemDescription>
+                            Inspect user accounts and their organisation memberships.
+                        </ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                        <ChevronRightIcon className="size-4" />
+                    </ItemActions>
+                </Link>
+            </Item>
+        </ItemGroup>
     );
 }
