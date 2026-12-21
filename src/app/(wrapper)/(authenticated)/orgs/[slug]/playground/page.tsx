@@ -7,13 +7,19 @@
 
 import type { Route } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
+import { IndexListSkeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 
+import { requirePlayground } from "./_components/require-playground";
 import { playgroundRegistry } from "./_registry";
 
-export default async function Playground_Index_Page(props: PageProps<"/orgs/[slug]/playground">) {
-    const { slug } = await props.params;
+type Props = PageProps<"/orgs/[slug]/playground">;
+
+export const instant = true;
+
+export default function Playground_Index_Page(props: Props) {
     return (
         <Std.Page>
             <div className="mx-auto w-full max-w-3xl space-y-4">
@@ -25,22 +31,32 @@ export default async function Playground_Index_Page(props: PageProps<"/orgs/[slu
                     </p>
                 </header>
 
-                <ul className="space-y-2">
-                    {playgroundRegistry.map((entry) => (
-                        <li key={entry.slug}>
-                            <Link
-                                href={`/orgs/${slug}/playground/${entry.slug}` as Route}
-                                className="block rounded-lg border p-3 transition-colors hover:bg-accent"
-                            >
-                                <div className="font-medium">{entry.title}</div>
-                                <div className="text-sm text-muted-foreground">
-                                    {entry.description}
-                                </div>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
+                <Suspense fallback={<IndexListSkeleton items={playgroundRegistry.length} />}>
+                    <PlaygroundIndexLoader params={props.params} />
+                </Suspense>
             </div>
         </Std.Page>
+    );
+}
+
+/** The flag gate, then the sandbox links, which need the slug. */
+async function PlaygroundIndexLoader({ params }: Pick<Props, "params">) {
+    await requirePlayground();
+    const { slug } = await params;
+
+    return (
+        <ul className="space-y-2">
+            {playgroundRegistry.map((entry) => (
+                <li key={entry.slug}>
+                    <Link
+                        href={`/orgs/${slug}/playground/${entry.slug}` as Route}
+                        className="block rounded-lg border p-3 transition-colors hover:bg-accent"
+                    >
+                        <div className="font-medium">{entry.title}</div>
+                        <div className="text-sm text-muted-foreground">{entry.description}</div>
+                    </Link>
+                </li>
+            ))}
+        </ul>
     );
 }

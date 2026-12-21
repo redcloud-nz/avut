@@ -183,7 +183,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     `orgs/[slug]/d4h-today/page.tsx` (8 pages). Delete `teams/[slug]/d4h-nag/loading.tsx`.
   - **Do:** as Task 5 (D4H rule).
   - **Done when:** as Task 4.
-- [ ] **Task 13: Playground; retire `loading.tsx`** · `visual`
+- [x] **Task 13: Playground; retire `loading.tsx`** · `visual`
   - **Files:** `orgs/[slug]/playground/` `layout.tsx`, `page.tsx`, `bottom-sheet`, `person-picker`,
     `select`. Delete `orgs/[slug]/playground/loading.tsx`.
   - **Do:** the layout's `playgroundFlag()` check moves into each page's loader (or a hole around

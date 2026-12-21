@@ -5,14 +5,29 @@
  * Path: /orgs/[slug]/playground/person-picker
  */
 
+import { Suspense } from "react";
+
 import { Std } from "@/components/blocks/std";
+
+import { Harness_Skeleton } from "../_components/harness-skeleton";
+import { requirePlayground } from "../_components/require-playground";
 
 import { PersonPicker_Sandbox } from "./sandbox";
 
-export default async function Playground_PersonPicker_Page() {
+export const instant = true;
+
+export default function Playground_PersonPicker_Page() {
     return (
         <Std.Page>
-            <PersonPicker_Sandbox />
+            <Suspense fallback={<Harness_Skeleton title="Person picker" />}>
+                <PersonPickerLoader />
+            </Suspense>
         </Std.Page>
     );
+}
+
+/** The flag gate; the sandbox loads nothing on the server. */
+async function PersonPickerLoader() {
+    await requirePlayground();
+    return <PersonPicker_Sandbox />;
 }
