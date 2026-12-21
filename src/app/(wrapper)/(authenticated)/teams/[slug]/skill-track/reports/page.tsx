@@ -43,7 +43,7 @@ export default function Team_SkillsTrack_Reports_Page(props: Props) {
 /** The report links: they need the slug, and they're gated by the current user's roles. */
 async function SkillTrackReports_Links({ params }: Pick<Props, "params">) {
     const { slug } = await params;
-    // Cached per request, and already run by the team layout. It is the first await so a
+    // Cached per request, and shared with the layout's promise. It is the first await so a
     // non-grantee's page content never renders.
     const { settings } = await requireTeam(slug);
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.

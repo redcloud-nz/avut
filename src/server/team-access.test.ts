@@ -8,7 +8,7 @@ import { OrganizationId } from "@/lib/schemas/organization";
 import { TeamId } from "@/lib/schemas/team";
 import { UserId } from "@/lib/schemas/user";
 
-import { requireTeam } from "./team-access";
+import { getTeamAccess, requireTeam } from "./team-access";
 
 const mocks = vi.hoisted(() => ({
     notFound: vi.fn(() => {
@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
         throw new Error("NEXT_NOT_FOUND");
     }),
     requireSession: vi.fn(),
+    getSession: vi.fn(),
     getTeamBySlug: vi.fn(),
     getOrganizationSettings: vi.fn(),
     getOrganizationUserRoles: vi.fn(),
@@ -24,13 +25,17 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound }));
 vi.mock("./prisma", () => ({ default: { teamUser: { findUnique: mocks.teamUserFindUnique } } }));
-vi.mock("./session", () => ({ requireSession: mocks.requireSession }));
+vi.mock("./session", () => ({
+    requireSession: mocks.requireSession,
+    getSession: mocks.getSession,
+    isAccountClosed: (session: { user: { status?: string } }) => session.user.status === "Deleted",
+}));
 vi.mock("./cache/team", () => ({ getTeamBySlug: mocks.getTeamBySlug }));
 vi.mock("./cache/organization-settings", () => ({
     getOrganizationSettings: mocks.getOrganizationSettings,
 }));
 vi.mock("./cache/organization-user", () => ({
-    getOrganizationUserRoles: mocks.getOrganizationUserRoles,
+    getOrganizationUserRolesOrNull: mocks.getOrganizationUserRoles,
 }));
 
 const orgId = OrganizationId.create();
@@ -56,6 +61,7 @@ describe("requireTeam", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.requireSession.mockResolvedValue({ user: { id: userId } });
+        mocks.getSession.mockResolvedValue({ user: { id: userId } });
         mocks.getOrganizationSettings.mockResolvedValue(settings);
         mocks.getOrganizationUserRoles.mockResolvedValue(["member"]);
         mocks.teamUserFindUnique.mockResolvedValue({ team: { status: "Active", slug: "alpha" } });
@@ -146,5 +152,56 @@ describe("requireTeam", () => {
         releaseSettings(settings);
         releaseRoles(["member"]);
         await expect(pending).resolves.toMatchObject({ roles: ["member"] });
+    });
+
+    it("calls notFound() when the caller isn't a member of the team's org", async () => {
+        mocks.getTeamBySlug.mockResolvedValue({ ...teamRow(), organization });
+        mocks.getOrganizationUserRoles.mockResolvedValue(null);
+
+        await expect(requireTeam("non-member")).rejects.toThrow("NEXT_NOT_FOUND");
+        expect(mocks.notFound).toHaveBeenCalledOnce();
+    });
+});
+
+describe("getTeamAccess", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.getSession.mockResolvedValue({ user: { id: userId } });
+        mocks.getOrganizationSettings.mockResolvedValue(settings);
+        mocks.getOrganizationUserRoles.mockResolvedValue(["member"]);
+        mocks.teamUserFindUnique.mockResolvedValue({ team: { status: "Active", slug: "alpha" } });
+        mocks.getTeamBySlug.mockResolvedValue({ ...teamRow(), organization });
+    });
+
+    it("returns the access for a granted Active team", async () => {
+        await expect(getTeamAccess("alpha")).resolves.toMatchObject({ roles: ["member"] });
+    });
+
+    it("returns null, without throwing, when the caller holds no grant", async () => {
+        mocks.teamUserFindUnique.mockResolvedValue(null);
+
+        await expect(getTeamAccess("no-grant")).resolves.toBeNull();
+        expect(mocks.notFound).not.toHaveBeenCalled();
+    });
+
+    it("returns null with no session, without redirecting or checking the grant", async () => {
+        mocks.getSession.mockResolvedValue(null);
+
+        await expect(getTeamAccess("signed-out")).resolves.toBeNull();
+        expect(mocks.requireSession).not.toHaveBeenCalled();
+        expect(mocks.teamUserFindUnique).not.toHaveBeenCalled();
+    });
+
+    it("returns null for a closed account", async () => {
+        mocks.getSession.mockResolvedValue({ user: { id: userId, status: "Deleted" } });
+
+        await expect(getTeamAccess("closed")).resolves.toBeNull();
+    });
+
+    it("returns null for a caller who isn't a member of the team's org", async () => {
+        mocks.getOrganizationUserRoles.mockResolvedValue(null);
+
+        await expect(getTeamAccess("non-member-2")).resolves.toBeNull();
+        expect(mocks.notFound).not.toHaveBeenCalled();
     });
 });

@@ -57,7 +57,7 @@ The `prefetch` path costs a user without permission one extra failed request and
 
 Client Component pages (`"use client"`) can't hold a server check at all. They fetch through tRPC like everything else.
 
-`generateMetadata` follows the same rule: `getOrganizationBySlug` plus `fetchQuery`. Avoid a `require…` call there: it can redirect, which `generateMetadata` mustn't do (see the comment in `orgs/[slug]/layout.tsx`). The team layout does the same with `getTeamBySlug(slug)` (`src/server/cache/team.ts`): a cached lookup that checks nothing. The entry gate is `requireTeam`, in the layout itself.
+`generateMetadata` follows the same rule: `getOrganizationBySlug` plus `fetchQuery`. Avoid a `require…` call there: it can redirect, which `generateMetadata` mustn't do (see the comment in `orgs/[slug]/layout.tsx`). The team layout does the same with `getTeamBySlug(slug)` (`src/server/cache/team.ts`): a cached lookup that checks nothing. The entry gate is `requireTeam`, which every team page's loader awaits first. A team page's `generateMetadata` that reads a record checks `getTeamAccess(slug)` (`src/server/team-access.ts`) first instead: the same check without the throws, which returns `null` for a refused viewer, so their title names no record.
 
 ---
 

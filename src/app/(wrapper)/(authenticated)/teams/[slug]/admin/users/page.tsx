@@ -39,7 +39,7 @@ export default function TeamAdmin_Users_Page(props: Props) {
  */
 async function UsersLoader({ params }: Pick<Props, "params">) {
     const { slug } = await params;
-    // Cached per request, and already run by the team layout. Read here for the ids and roles; it
+    // Cached per request, and shared with the layout's promise. Read here for the ids and roles; it
     // guards nothing, since `listTeamUsers` checks `member: ["view"]` itself.
     const { organization, team, roles } = await requireTeam(slug);
     const ids = { organizationId: organization.id, teamId: team.id };

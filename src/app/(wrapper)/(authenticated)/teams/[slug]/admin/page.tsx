@@ -22,6 +22,7 @@ import {
     ItemTitle,
 } from "@/components/ui/item";
 import { route } from "@/lib/routes";
+import { requireTeam } from "@/server/team-access";
 
 type Props = PageProps<"/teams/[slug]/admin">;
 
@@ -46,6 +47,9 @@ export default function TeamAdmin_Index_Page(props: Props) {
 /** The links: they need the slug, and each is gated by the current user's roles. */
 async function TeamAdmin_Index_Links({ params }: Pick<Props, "params">) {
     const { slug } = await params;
+    // Cached per request, and shared with the layout's promise. It is the first await so a
+    // non-grantee's page content never renders.
+    await requireTeam(slug);
 
     return (
         <ItemGroup>

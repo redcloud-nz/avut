@@ -42,7 +42,7 @@ export default function Team_D4HNag_Rules_Page(props: Props) {
 
 async function RulesLoader({ params }: Pick<Props, "params">) {
     const { slug } = await params;
-    // Cached per request, and already run by the team layout. It is the first await so a
+    // Cached per request, and shared with the layout's promise. It is the first await so a
     // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.

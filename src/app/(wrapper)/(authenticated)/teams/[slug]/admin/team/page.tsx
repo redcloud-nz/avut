@@ -34,7 +34,7 @@ export default function TeamAdmin_Team_Page(props: Props) {
 /** The Related section's Users tile is gated (`member: ["view"]`), so it loads in the browser. */
 async function TeamLoader({ params }: Pick<Props, "params">) {
     const { slug } = await params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+    // Cached per request, and shared with the layout's promise. Read here for the ids.
     const { organization, team } = await requireTeam(slug);
     const ids = { organizationId: organization.id, teamId: team.id };
 

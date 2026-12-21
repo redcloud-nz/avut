@@ -5,7 +5,6 @@
 
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { TRPCError } from "@trpc/server";
@@ -17,10 +16,8 @@ import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HI3Module_ItemReturn_Card } from "@/modules/d4h-i3/components/equipment-item/item-return-action";
 import { D4HI3Module_ItemReturnedBadge } from "@/modules/d4h-i3/components/equipment-item/item-returned-badge";
 import { D4HModule_EquipmentItem_Content } from "@/modules/d4h/components/items/equipment-item-content";
-import { getOrganizationSettings } from "@/server/cache/organization-settings";
-import { getTeamBySlug } from "@/server/cache/team";
 import { isTeamModuleUsable } from "@/server/module-flags";
-import { requireTeam } from "@/server/team-access";
+import { getTeamAccess, requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 /**
@@ -41,14 +38,18 @@ function parseId(value: string) {
 }
 
 export async function equipmentItemMetadata({ slug, item_id }: ItemPageParams): Promise<Metadata> {
-    // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
-    const { organization, d4h } = await getTeamBySlug(slug);
+    // Not `requireTeam`: metadata must not redirect. A viewer the team refuses gets the page's
+    // 404, so the title reads no record for them.
+    const access = await getTeamAccess(slug);
+    if (!access) return {};
+    const {
+        organization,
+        settings,
+        team: { d4h },
+    } = access;
     if (!d4h) return {};
 
     // D4H off for the org: the client gate shows that, so don't fetch (and throw) here.
-    const settings = await getOrganizationSettings(organization.id);
-    // Flag evaluation uses `Math.random()`, which prerendering rejects until the render is dynamic.
-    await connection();
     if (!(await isTeamModuleUsable(settings, "d4h"))) {
         return { title: `Item #${item_id} ${TITLE_SEPARATOR} D4H` };
     }
@@ -107,7 +108,7 @@ export function D4HEquipmentItemPage({
  */
 async function EquipmentItemLoader({ params }: { params: Promise<ItemPageParams> }) {
     const { slug, item_id, member_id } = await params;
-    // Cached per request, and already run by the team layout. It is the first await so a
+    // Cached per request, and shared with the layout's promise. It is the first await so a
     // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.

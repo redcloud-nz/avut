@@ -33,7 +33,7 @@ export default function TeamAdmin_Members_Page(props: Props) {
 
 async function MembersLoader({ params }: Pick<Props, "params">) {
     const { slug } = await params;
-    // Cached per request, and already run by the team layout. Read here for the ids; it guards
+    // Cached per request, and shared with the layout's promise. Read here for the ids; it guards
     // nothing, since both queries check `team: ["view"]` themselves.
     const { organization, team } = await requireTeam(slug);
     const ids = { organizationId: organization.id, teamId: team.id };

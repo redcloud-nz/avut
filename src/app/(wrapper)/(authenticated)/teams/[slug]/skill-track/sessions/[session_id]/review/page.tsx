@@ -7,7 +7,6 @@
 
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
@@ -15,10 +14,8 @@ import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillCheckSessionId } from "@/lib/schemas/skill-check-session";
 import { SkillTrack_SessionReview_Content } from "@/modules/skill-track/components/session-review-content";
-import { getOrganizationSettings } from "@/server/cache/organization-settings";
-import { getTeamBySlug } from "@/server/cache/team";
 import { isTeamModuleUsable } from "@/server/module-flags";
-import { requireTeam } from "@/server/team-access";
+import { getTeamAccess, requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/skill-track/sessions/[session_id]/review">;
@@ -27,13 +24,13 @@ type Props = PageProps<"/teams/[slug]/skill-track/sessions/[session_id]/review">
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, session_id } = await props.params;
-    // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
     const skillCheckSessionId = SkillCheckSessionId.parse(session_id) ?? notFound();
-    const { organization } = await getTeamBySlug(slug);
+    // Not `requireTeam`: metadata must not redirect. A viewer the team refuses gets the page's
+    // 404, so the title reads no record for them.
+    const access = await getTeamAccess(slug);
+    if (!access) return {};
+    const { organization, settings } = access;
     // Skill Track off for the org: the client gate shows that, so don't fetch (and throw) here.
-    const settings = await getOrganizationSettings(organization.id);
-    // Flag evaluation uses `Math.random()`, which prerendering rejects until the render is dynamic.
-    await connection();
     if (!(await isTeamModuleUsable(settings, "skill-track"))) return {};
 
     const session = await fetchQuery(
@@ -65,7 +62,7 @@ export default function Team_SkillTrack_SessionReview_Page(props: Props) {
  */
 async function SessionReviewLoader({ params }: Pick<Props, "params">) {
     const { slug, session_id } = await params;
-    // Cached per request, and already run by the team layout. It is the first await so a
+    // Cached per request, and shared with the layout's promise. It is the first await so a
     // non-grantee's page content never renders; read here for the ids.
     const { organization, settings } = await requireTeam(slug);
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
