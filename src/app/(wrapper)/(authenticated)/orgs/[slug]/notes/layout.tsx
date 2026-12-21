@@ -51,6 +51,8 @@ async function NotesLoader({
         return (
             <>
                 <NotesPanes_Skeleton placeholder={INDEX_PLACEHOLDER} />
+                {/* Each page returns `null` when the module is off; rendered for its request-time part. */}
+                {children}
                 <OrganizationModuleGate
                     moduleId="notes"
                     message="The Notes module is not enabled for this organisation."
