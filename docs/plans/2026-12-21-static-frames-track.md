@@ -201,7 +201,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     done too.
   - **Do:** as Task 2 (D4H rule for the access-token page).
   - **Done when:** as Task 2. Commit `Fixes #600`.
-- [ ] **Task 15: User notes** · `visual`
+- [x] **Task 15: User notes** (refactor(user-notes): personal notes render a static frame; retire user/loading.tsx) · `visual`
   - **Files:** `user/notes/layout.tsx`, `notes/page.tsx`, `notes/[note_id]`, `notes/[note_id]/history`;
     delete `user/loading.tsx`.
   - **Do:** as Task 11. The layout's `requireSession` + `resolveUserModuleFlags` check moves into the

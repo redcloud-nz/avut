@@ -13,38 +13,34 @@ import { UserNoteId } from "@/lib/schemas/user-note";
 import { UserNoteHistory_Content } from "@/modules/user-notes/components/user-note-history-content";
 import { resolveUserModuleFlags } from "@/server/module-flags";
 import { requireSession } from "@/server/session";
-import { fetchQuery, HydrateClient, prefetch, prefetchInfinite, trpc } from "@/trpc/server";
+import { fetchQuery, HydrateClient, prefetchInfinite, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/user/notes/[note_id]/history">;
 
-/**
- * Parse the note id, after checking personal notes are available, as in `[note_id]/page.tsx`:
- * the layout's `notFound()` doesn't stop this page rendering alongside it, so the check is
- * repeated here to keep the note and its history out of a page that's about to 404.
- */
-async function resolveNoteId(props: Props): Promise<UserNoteId> {
-    const { note_id } = await props.params;
-
-    await requireSession();
-    const userModuleFlags = await resolveUserModuleFlags();
-    if (!userModuleFlags["user-notes"]) notFound();
-
-    return UserNoteId.schema.parse(note_id);
-}
-
 export async function generateMetadata(props: Props): Promise<Metadata> {
-    const noteId = await resolveNoteId(props);
+    const { note_id } = await props.params;
+    await requireSession();
+    if (!(await resolveUserModuleFlags())["user-notes"]) return {};
+    const noteId = UserNoteId.parse(note_id) ?? notFound();
+
     const note = await fetchQuery(trpc.userNotes.getNote.queryOptions({ noteId }));
 
-    return {
-        title: `${note.title} History ${TITLE_SEPARATOR} Notes`,
-    };
+    return { title: `${note.title} History ${TITLE_SEPARATOR} Notes` };
 }
 
+/**
+ * The detail pane's content. No `Std.Page`: the notes layout's `Hermes.Detail` is the page.
+ *
+ * No `<Suspense>` and no `instant`, for the Hermes crossfade, as in `[note_id]/page.tsx` (see
+ * `hermes.tsx`). Checks the flag itself and loads nothing when it's off, as that page does.
+ */
 export default async function UserNotes_NoteHistory_Page(props: Props) {
-    const noteId = await resolveNoteId(props);
+    const { note_id } = await props.params;
+    await requireSession();
+    if (!(await resolveUserModuleFlags())["user-notes"]) return null;
+    const noteId = UserNoteId.parse(note_id) ?? notFound();
 
-    prefetch(trpc.userNotes.getNote.queryOptions({ noteId }));
+    await fetchQuery(trpc.userNotes.getNote.queryOptions({ noteId }));
     // Same input as `ObjectHistory`'s client query (no `limit`), so the keys match.
     prefetchInfinite(
         trpc.history.listOwnObjectHistory.infiniteQueryOptions(
