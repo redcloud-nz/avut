@@ -5,32 +5,47 @@
  * Path: /orgs/[slug]/d4h-i3/audits
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { D4HI3Module_AuditList } from "@/modules/d4h-i3/components/audits/audit-list";
 import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/orgs/[slug]/d4h-i3/audits">;
+
+export const instant = true;
+
 export const metadata = {
     title: "Audits",
 };
 
 // The procedures check `i3Audit: view`, so this page doesn't.
-export default async function D4HI3Module_AuditList_Page(
-    props: PageProps<"/orgs/[slug]/d4h-i3/audits">,
-) {
-    const { slug } = await props.params;
+export default function D4HI3Module_AuditList_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton title="Audits" actions={1} />}>
+                <AuditListLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function AuditListLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-i3"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
     prefetch(trpc.i3Audits.listAudits.queryOptions({ organizationId: organization.id }));
+    // Drafts are the list's default tab, shown only to those who can start an audit, so they're
+    // rows of the one list: prefetched, not left to load in the browser.
     prefetch(trpc.i3Audits.listDrafts.queryOptions({ organizationId: organization.id }));
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HI3Module_AuditList />
-            </Std.Page>
+            <D4HI3Module_AuditList />
         </HydrateClient>
     );
 }

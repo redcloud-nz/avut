@@ -8,7 +8,9 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
@@ -20,6 +22,8 @@ import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 const FALLBACK_TITLE = `Needs Report ${TITLE_SEPARATOR} Audit Campaigns`;
 
@@ -35,7 +39,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     await connection();
     if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return { title: FALLBACK_TITLE };
 
-    const campaignId = I3AuditCampaignId.schema.parse(campaign_id);
+    const campaignId = I3AuditCampaignId.parse(campaign_id) ?? notFound();
     const campaign = await fetchQuery(
         trpc.i3AuditCampaigns.getCampaign.queryOptions({
             organizationId: organization.id,
@@ -52,16 +56,31 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /** A team campaign's needs report. `i3AuditCampaigns` checks the caller's org roles. */
-export default async function Team_D4HI3_AuditCampaignNeeds_Page(props: Props) {
-    const { slug, campaign_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4HI3_AuditCampaignNeeds_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaList_Skeleton title="Needs Report" breadcrumbs={2} actions={1} />
+                }
+            >
+                <AuditCampaignNeedsLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function AuditCampaignNeedsLoader({ params }: Pick<Props, "params">) {
+    const { slug, campaign_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
     if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return null;
 
-    const campaignId = I3AuditCampaignId.schema.parse(campaign_id);
+    const campaignId = I3AuditCampaignId.parse(campaign_id) ?? notFound();
     const organizationId = organization.id;
 
     // Lands in the request-scoped cache, so the content's `getCampaign` read is a hit.
@@ -75,9 +94,7 @@ export default async function Team_D4HI3_AuditCampaignNeeds_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HI3Module_AuditCampaignNeeds campaignId={campaignId} />
-            </Std.Page>
+            <D4HI3Module_AuditCampaignNeeds campaignId={campaignId} />
         </HydrateClient>
     );
 }

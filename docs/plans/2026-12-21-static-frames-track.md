@@ -136,7 +136,7 @@ bodies). The branch merges `origin/integration` in after each issue.
   - **Do:** as Tasks 2 and 4, under the D4H rule. The bundle matrix uses the _reports and matrices_
     variant and builds its own trail.
   - **Done when:** as Task 2. Commit `Fixes #597`.
-- [ ] **Task 8: I3 audits and audit campaigns, org and team** · `visual`
+- [x] **Task 8: I3 audits and audit campaigns, org and team** (refactor(d4h-i3): audit and audit-campaign pages render a static frame) · `visual`
   - **Files:** `audits`, `audits/[audit_id]`, `audits/drafts/[instance_id]`, `audit-campaigns`,
     `audit-campaigns/[campaign_id]`, `…/differences`, `…/needs`, `…/members/[request_id]` in both
     scopes (16 pages).

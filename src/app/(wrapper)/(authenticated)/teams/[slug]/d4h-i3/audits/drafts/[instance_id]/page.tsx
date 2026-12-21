@@ -8,7 +8,9 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
@@ -20,6 +22,8 @@ import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h-i3/audits/drafts/[instance_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
 
 const FALLBACK_TITLE = `Audit ${TITLE_SEPARATOR} D4H I3`;
 
@@ -35,7 +39,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     await connection();
     if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return { title: FALLBACK_TITLE };
 
-    const formInstanceId = FormInstanceId.schema.parse(instance_id);
+    const formInstanceId = FormInstanceId.parse(instance_id) ?? notFound();
     const draft = await fetchQuery(
         trpc.i3Audits.getDraft.queryOptions({ organizationId: organization.id, formInstanceId }),
     );
@@ -47,16 +51,27 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /** One of the caller's draft audits for the team. `i3Audits` checks the caller's org roles. */
-export default async function Team_D4HI3_DraftAudit_Page(props: Props) {
-    const { slug, instance_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4HI3_DraftAudit_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaDetail_Skeleton mainCards={1} secondaryCards={0} />}>
+                <DraftAuditLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function DraftAuditLoader({ params }: Pick<Props, "params">) {
+    const { slug, instance_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
     if (!(await isTeamModuleUsable(settings, "d4h-i3"))) return null;
 
-    const formInstanceId = FormInstanceId.schema.parse(instance_id);
+    const formInstanceId = FormInstanceId.parse(instance_id) ?? notFound();
 
     // Lands in the request-scoped cache, so the content's `getDraft` read is a hit.
     const draft = await fetchQuery(
@@ -67,9 +82,7 @@ export default async function Team_D4HI3_DraftAudit_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HI3Module_DraftAudit_Content formInstanceId={formInstanceId} />
-            </Std.Page>
+            <D4HI3Module_DraftAudit_Content formInstanceId={formInstanceId} />
         </HydrateClient>
     );
 }

@@ -6,7 +6,10 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { I3AuditCampaignId } from "@/lib/schemas/i3-audit";
@@ -17,12 +20,14 @@ import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/d4h-i3/audit-campaigns/[campaign_id]/needs">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, campaign_id } = await props.params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-i3"))) return {};
+    const campaignId = I3AuditCampaignId.parse(campaign_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const campaignId = I3AuditCampaignId.schema.parse(campaign_id);
     const campaign = await fetchQuery(
         trpc.i3AuditCampaigns.getCampaign.queryOptions({
             organizationId: organization.id,
@@ -36,31 +41,35 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 // The procedures check `i3Audit: view`, so this page doesn't.
-export default async function D4HI3Module_AuditCampaignNeeds_Page(props: Props) {
-    const { slug, campaign_id } = await props.params;
+export default function D4HI3Module_AuditCampaignNeeds_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaList_Skeleton title="Needs Report" breadcrumbs={2} actions={1} />
+                }
+            >
+                <AuditCampaignNeedsLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function AuditCampaignNeedsLoader({ params }: Pick<Props, "params">) {
+    const { slug, campaign_id } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-i3"))) return null;
+    const campaignId = I3AuditCampaignId.parse(campaign_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
+    const organizationId = organization.id;
 
-    const campaignId = I3AuditCampaignId.schema.parse(campaign_id);
-
-    prefetch(
-        trpc.i3AuditCampaigns.getCampaign.queryOptions({
-            organizationId: organization.id,
-            campaignId,
-        }),
+    await fetchQuery(
+        trpc.i3AuditCampaigns.getCampaign.queryOptions({ organizationId, campaignId }),
     );
-    prefetch(
-        trpc.i3AuditCampaigns.getNeedsReport.queryOptions({
-            organizationId: organization.id,
-            campaignId,
-        }),
-    );
+    prefetch(trpc.i3AuditCampaigns.getNeedsReport.queryOptions({ organizationId, campaignId }));
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HI3Module_AuditCampaignNeeds campaignId={campaignId} />
-            </Std.Page>
+            <D4HI3Module_AuditCampaignNeeds campaignId={campaignId} />
         </HydrateClient>
     );
 }
