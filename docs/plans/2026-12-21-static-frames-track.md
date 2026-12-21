@@ -142,7 +142,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     scopes (16 pages).
   - **Do:** as Task 7.
   - **Done when:** as Task 2.
-- [ ] **Task 9: I3 forms, org and team; retire `loading.tsx`** · `visual`
+- [x] **Task 9: I3 forms, org and team; retire `loading.tsx`** (refactor(d4h-i3): form pages render a static frame; retire loading.tsx) · `visual`
   - **Files:** `forms/issue-items`, `forms/issue-items/[instance_id]`, `forms/return-items`,
     `forms/return-items/[instance_id]` in both scopes (8 pages). Delete both `d4h-i3/loading.tsx`.
   - **Do:** as Task 7.

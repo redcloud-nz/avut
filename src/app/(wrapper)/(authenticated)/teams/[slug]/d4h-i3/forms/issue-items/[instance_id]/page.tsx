@@ -7,7 +7,9 @@
 
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { I3IssueItemsFormData } from "@/forms/i3-issue-items/schema";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -19,15 +21,32 @@ import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/teams/[slug]/d4h-i3/forms/issue-items/[instance_id]">;
+
+// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+
 // The team layout's title template adds the team's name.
 export const metadata: Metadata = { title: `Issue Items ${TITLE_SEPARATOR} D4H I3` };
 
 /** One of the caller's Issue Items forms, for a member of the team's linked D4H team. */
-export default async function Team_D4HI3_IssueItems_Form_Page(
-    props: PageProps<"/teams/[slug]/d4h-i3/forms/issue-items/[instance_id]">,
-) {
-    const { slug, instance_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4HI3_IssueItems_Form_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton title="Issue Items" mainCards={1} secondaryCards={0} />
+                }
+            >
+                <FormInstanceLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function FormInstanceLoader({ params }: Pick<Props, "params">) {
+    const { slug, instance_id } = await params;
+    // Cached per request, and already run by the team layout. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
     // Unlinked: the client layout renders the not-linked state in place of this page.
     if (!team.d4h) return null;
@@ -36,9 +55,7 @@ export default async function Team_D4HI3_IssueItems_Form_Page(
 
     const teamId = team.d4h.d4hTeamId;
 
-    const parsedId = FormInstanceId.schema.safeParse(instance_id);
-    if (!parsedId.success) notFound();
-    const instanceId = parsedId.data;
+    const instanceId = FormInstanceId.parse(instance_id) ?? notFound();
 
     // Awaited, so a missing (or another user's) form is a 404 rather than a client-side throw.
     const instanceQuery = trpc.forms.getFormInstance.queryOptions({
@@ -56,9 +73,7 @@ export default async function Team_D4HI3_IssueItems_Form_Page(
 
         return (
             <HydrateClient>
-                <Std.Page>
-                    <D4HI3Module_IssueItems_SubmittedView instanceId={instanceId} />
-                </Std.Page>
+                <D4HI3Module_IssueItems_SubmittedView instanceId={instanceId} />
             </HydrateClient>
         );
     }
@@ -77,12 +92,7 @@ export default async function Team_D4HI3_IssueItems_Form_Page(
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HI3Module_IssueItems_FormInstance_Content
-                    instanceId={instanceId}
-                    teamId={teamId}
-                />
-            </Std.Page>
+            <D4HI3Module_IssueItems_FormInstance_Content instanceId={instanceId} teamId={teamId} />
         </HydrateClient>
     );
 }
