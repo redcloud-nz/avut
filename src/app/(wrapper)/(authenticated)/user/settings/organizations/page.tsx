@@ -5,22 +5,36 @@
  * Path: /user/settings/organizations
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { UserSettings_Organizations_List } from "@/modules/user-settings/components/organizations-list";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
+
+export const instant = true;
 
 export const metadata = {
     title: "Organisations",
 };
 
-export default async function UserSettings_Organizations_Page() {
+export default function UserSettings_Organizations_Page() {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton title="Organisations" />}>
+                <UserSettings_Organizations_Loader />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+/** Loads the user's memberships. */
+async function UserSettings_Organizations_Loader() {
     prefetch(trpc.user.listMemberships.queryOptions());
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <UserSettings_Organizations_List />
-            </Std.Page>
+            <UserSettings_Organizations_List />
         </HydrateClient>
     );
 }

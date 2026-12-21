@@ -194,7 +194,7 @@ bodies). The branch merges `origin/integration` in after each issue.
 
 ### Group 6: #600 User and system pages
 
-- [ ] **Task 14: User pages; retire `loading.tsx`** · `visual`
+- [x] **Task 14: User pages; retire `loading.tsx`** (refactor(user): user dashboard and settings pages render a static frame) · `visual`
   - **Files:** `user/page.tsx`, `settings/account`, `settings/preferences`, `settings/d4h`,
     `settings/d4h/access-tokens/[token_id]`, `settings/organizations`,
     `settings/organizations/[organization_id]` (7 pages). Delete `user/loading.tsx` once Task 15 is
