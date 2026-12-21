@@ -162,7 +162,7 @@ bodies). The branch merges `origin/integration` in after each issue.
 
 ### Group 5: #599 Notes, D4H Nag, D4H Today, playground
 
-- [ ] **Task 11: Notes (Hermes)** · `visual`
+- [x] **Task 11: Notes (Hermes)** · `visual`
   - **Files:** `orgs/[slug]/notes/layout.tsx`, `notes/page.tsx`, `notes/[note_id]/page.tsx`,
     `notes/[note_id]/history/page.tsx`; Hermes pane skeletons in `src/components/blocks/` or
     `src/components/notes/`.
@@ -310,3 +310,4 @@ changes.
 - Group 1: five team Skill Track pages lost their `Team_` export prefix (`teams/[slug]/skill-track/packages/page.tsx`, `packages/[package_id]/page.tsx`, `…/groups/[group_id]/page.tsx`, `skills/page.tsx`, `skills/[skill_id]/page.tsx`): restore `Team_SkillTrack_*`.
 - Group 1: `docs/patterns/detail-page-data-fetching.md` → "Variant: reports and matrices": the code still wraps the report in `Std.Page` inside `HydrateClient`; `Std.Page` is now in the frame.
 - Group 3: the `listDrafts` prefetch comment in `orgs|teams/[slug]/d4h-i3/audits/page.tsx` cites the "rows of the one list" exception, but the prefetch is unconditional: say it runs for everyone and is refused (harmlessly, nothing reads it) for viewers without `i3Audit: create`.
+- Group 4: Skill Package Builder package, group and skill skeletons use `mainCards={1}` but each page shows a RecordCard plus a contents list: use `mainCards={2}`. The index fallback draws `actions={2}` though both buttons are behind `skillPackage: create` (fine as the common case; leave unless the user objects).

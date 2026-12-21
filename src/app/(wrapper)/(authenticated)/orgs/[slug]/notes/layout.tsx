@@ -5,38 +5,73 @@
  * Path: /orgs/[slug]/notes
  */
 
+import { ReactNode, Suspense } from "react";
+
 import { Hermes } from "@/components/blocks/hermes";
-import { Notes_ModuleGate } from "@/modules/notes/components/notes-module-gate";
+import { NotesPanes_Skeleton } from "@/components/notes/notes-skeleton";
+import { OrganizationModuleGate } from "@/components/organization-module-gate";
 import { OrgNotes_List } from "@/modules/notes/components/org-notes-list";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { requireOrganization } from "@/server/organization-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
-export default async function Notes_Layout(props: LayoutProps<"/orgs/[slug]/notes">) {
-    const { slug } = await props.params;
-    const { organization } = await requireOrganization(slug);
+/** The index page's placeholder, which the skeleton's detail pane shows on the index route. */
+const INDEX_PLACEHOLDER = "Select a note, or create a new one.";
 
-    // Checked here as well as in `Notes_ModuleGate`, so nothing is prefetched (and dehydrated into
-    // the page) for an org that can't use the module.
-    if (await isOrganizationModuleUsable(slug, "notes")) {
-        prefetch(
-            trpc.organizationNotes.listNotes.queryOptions({ organizationId: organization.id }),
+/**
+ * The notes frame: awaits nothing, so both panes' skeletons paint at once. Everything that needs
+ * the request is in `NotesLoader`, inside the hole.
+ *
+ * The gate wraps all of `Hermes.Root`, list pane included, because the `organizationNotes` router
+ * doesn't check the module: nothing may prefetch or render notes before the check passes. It's a
+ * server check in the hole rather than a client gate around the panes (whose `useOrganization()`
+ * would hold the panes back on the org promise for nothing, since the hole has the answer by
+ * then). When the module is off, the hole keeps the skeleton and renders `OrganizationModuleGate`
+ * to throw `NotEnabledError` in the browser, where `describeError` recognises it. The pages render
+ * in parallel with this layout, so each one checks the module again and returns `null`.
+ */
+export default function Notes_Layout(props: LayoutProps<"/orgs/[slug]/notes">) {
+    return (
+        <Suspense fallback={<NotesPanes_Skeleton placeholder={INDEX_PLACEHOLDER} />}>
+            <NotesLoader params={props.params}>{props.children}</NotesLoader>
+        </Suspense>
+    );
+}
+
+async function NotesLoader({
+    params,
+    children,
+}: {
+    params: LayoutProps<"/orgs/[slug]/notes">["params"];
+    children: ReactNode;
+}) {
+    const { slug } = await params;
+
+    if (!(await isOrganizationModuleUsable(slug, "notes"))) {
+        return (
+            <>
+                <NotesPanes_Skeleton placeholder={INDEX_PLACEHOLDER} />
+                <OrganizationModuleGate
+                    moduleId="notes"
+                    message="The Notes module is not enabled for this organisation."
+                />
+            </>
         );
     }
 
-    // The gate still wraps the page, unlike the admin, D4H, I3 and Skill Package Builder gates
-    // (which render beside it): this layout awaits `requireOrganization` anyway, so the page waits
-    // for the org regardless. Both convert in step 3 of the static-frames rollout (#552).
+    // Cached per request: `isOrganizationModuleUsable` has already loaded it.
+    const { organization } = await requireOrganization(slug);
+
+    prefetch(trpc.organizationNotes.listNotes.queryOptions({ organizationId: organization.id }));
+
     return (
-        <Notes_ModuleGate>
-            <HydrateClient>
-                <Hermes.Root>
-                    <Hermes.List>
-                        <OrgNotes_List />
-                    </Hermes.List>
-                    <Hermes.Detail>{props.children}</Hermes.Detail>
-                </Hermes.Root>
-            </HydrateClient>
-        </Notes_ModuleGate>
+        <HydrateClient>
+            <Hermes.Root>
+                <Hermes.List>
+                    <OrgNotes_List />
+                </Hermes.List>
+                <Hermes.Detail>{children}</Hermes.Detail>
+            </Hermes.Root>
+        </HydrateClient>
     );
 }
