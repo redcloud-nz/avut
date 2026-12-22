@@ -271,7 +271,7 @@ bodies). The branch merges `origin/integration` in after each issue.
     `requireTeam` description.
   - **Do:** as listed.
   - **Done when:** no instant insight on any team page; `npx next build` and `npm run check` pass.
-- [ ] **Task 21: Turn on Partial Prefetching** · `visual`
+- [x] **Task 21: Turn on Partial Prefetching** · `visual` (feat(next): turn on Partial Prefetching)
   - **Files:** `next.config.ts` (remove `partialPrefetching: false`), any `<Link>` that needs
     `prefetch={true}`.
   - **Do:** follow `node_modules/next/dist/docs/01-app/02-guides/adopting-partial-prefetching.md`.

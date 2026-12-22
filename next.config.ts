@@ -155,9 +155,10 @@ const nextConfig: NextConfig = {
         ];
     },
     cacheComponents: true,
-    // Next 16.4's Partial Prefetching changes what every <Link> prefetches. Kept off until
-    // it's adopted on purpose (node_modules/next/dist/docs/01-app/02-guides/adopting-partial-prefetching.md).
-    partialPrefetching: false,
+    // A <Link> prefetches its destination's App Shell: the static frame every signed-in page
+    // renders around its loader (docs/patterns/detail-page-data-fetching.md). The record data is
+    // uncached, so it streams in after the click either way, and no link needs `prefetch={true}`.
+    partialPrefetching: true,
     ...(environment === "development" ? { allowedDevOrigins: localNetworkHostnames() } : {}),
     images: {
         // Product screenshots served from the Vercel Blob store (see
