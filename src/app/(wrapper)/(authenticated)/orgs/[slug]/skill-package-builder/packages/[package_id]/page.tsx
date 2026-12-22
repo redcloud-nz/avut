@@ -43,7 +43,7 @@ export default function SkillPackageBuilder_Package_Page(props: Props) {
     return (
         <DrilldownTransition>
             <Std.Page>
-                <Suspense fallback={<SaratogaDetail_Skeleton mainCards={1} secondaryCards={1} />}>
+                <Suspense fallback={<SaratogaDetail_Skeleton mainCards={2} secondaryCards={1} />}>
                     <PackageLoader params={props.params} />
                 </Suspense>
             </Std.Page>

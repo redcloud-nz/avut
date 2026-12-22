@@ -43,7 +43,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${skill.name} ${TITLE_SEPARATOR} Skills` };
 }
 
-export default function SkillTrack_Skill_Page(props: Props) {
+export default function Team_SkillTrack_Skill_Page(props: Props) {
     return (
         <Std.Page>
             <Suspense fallback={<SaratogaDetail_Skeleton mainCards={1} secondaryCards={2} />}>

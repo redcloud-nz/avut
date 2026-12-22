@@ -161,6 +161,24 @@ describe("requireTeam", () => {
         await expect(requireTeam("non-member")).rejects.toThrow("NEXT_NOT_FOUND");
         expect(mocks.notFound).toHaveBeenCalledOnce();
     });
+
+    // `getTeamAccess` settles (null) before `requireSession` rejects, yet the sign-in redirect
+    // still wins: a signed-out or closed account is sent to sign in, never shown a not-found.
+    it.each([
+        ["no session", null],
+        ["a closed account", { user: { id: userId, status: "Deleted" } }],
+    ])("redirects rather than calling notFound() with %s", async (_label, session) => {
+        mocks.getTeamBySlug.mockResolvedValue({ ...teamRow(), organization });
+        mocks.getSession.mockResolvedValue(session);
+        mocks.requireSession.mockReturnValue(
+            new Promise((_, reject) => setTimeout(() => reject(new Error("NEXT_REDIRECT")), 0)),
+        );
+
+        await expect(requireTeam(`signed-out-${String(session === null)}`)).rejects.toThrow(
+            "NEXT_REDIRECT",
+        );
+        expect(mocks.notFound).not.toHaveBeenCalled();
+    });
 });
 
 describe("getTeamAccess", () => {

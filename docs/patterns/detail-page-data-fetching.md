@@ -124,9 +124,12 @@ The rules:
 - **No permission check in the loader.** `getOrganizationBySlug` only resolves the org's
   id; each procedure checks the caller. See
   [`route-access-control.md`](route-access-control.md).
-- **A team page's loader awaits `requireTeam(slug)` first,** before any prefetch. The team
-  layout doesn't wait for it, so that call is what keeps a viewer without a grant from
-  seeing the page's content: they get the team's not-found panel in the frame instead.
+- **The one exception is the team entry gate: a team page's loader awaits
+  `requireTeam(slug)` first,** before any prefetch. The team layout doesn't wait for it, so
+  that call is what keeps a viewer without a grant from seeing the page's content: they get
+  the team's not-found panel in the frame instead. The page's
+  `generateMetadata` uses `getTeamAccess` instead (`requireTeam` without the throws, since
+  metadata must not redirect) and returns `{}` when it's `null`.
 - **The loader never fetches context.** The current user's session and preferences come
   from the authenticated layout's promise, read with suspense (`useCurrentUser()`,
   `useSuspenseQuery`), never plain `useSession()`, which renders its pending state on the
@@ -174,18 +177,18 @@ Saratoga pages inside `Std.Page`. A matrix goes in `Glorious.Preview` below the
 header. If it's narrow enough for the page, it shows there whole and the page scrolls it; if
 not, the page shows its corner, and the button over it opens the matrix full screen
 (`?view=full`), where it scrolls both ways. In a converted page this is the loader's
-return value, behind a `SaratogaList_Skeleton` with the report's title.
+return value, behind a `SaratogaList_Skeleton` with the report's title; `Std.Page` stays in
+the frame around the `<Suspense>`, as on any other page.
 
 ```tsx
+// the loader's return value
 <HydrateClient>
-  <Std.Page>
-    <SkillTrack_SkillMatrixReport
-      syntheticChecksEnabled={syntheticChecksEnabled}
-      breadcrumbs={[
-        { label: "Skills Reports", href: route("/orgs/[slug]/skill-track/reports", { slug }) },
-      ]}
-    />
-  </Std.Page>
+  <SkillTrack_SkillMatrixReport
+    syntheticChecksEnabled={syntheticChecksEnabled}
+    breadcrumbs={[
+      { label: "Skills Reports", href: route("/orgs/[slug]/skill-track/reports", { slug }) },
+    ]}
+  />
 </HydrateClient>
 ```
 

@@ -49,8 +49,9 @@ async function AuditListLoader({ params }: Pick<Props, "params">) {
     prefetch(
         trpc.i3Audits.listAudits.queryOptions({ organizationId: organization.id, teamId: team.id }),
     );
-    // Drafts are the list's default tab, shown only to those who can start an audit, so they're
-    // rows of the one list: prefetched, not left to load in the browser.
+    // Drafts are the list's default tab for those who can start an audit. The prefetch runs for
+    // everyone: for a viewer without `i3Audit: create` the procedure refuses it, harmlessly, as
+    // their page never reads it.
     prefetch(
         trpc.i3Audits.listDrafts.queryOptions({ organizationId: organization.id, teamId: team.id }),
     );

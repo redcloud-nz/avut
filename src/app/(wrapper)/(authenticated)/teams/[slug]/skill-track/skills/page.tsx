@@ -23,7 +23,7 @@ export const metadata = {
     title: `Skills ${TITLE_SEPARATOR} Skill Track`,
 };
 
-export default function SkillTrack_Skills_Page(props: Props) {
+export default function Team_SkillTrack_Skills_Page(props: Props) {
     return (
         <Std.Page>
             <Suspense fallback={<SaratogaList_Skeleton title="Skills" />}>

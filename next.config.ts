@@ -184,10 +184,10 @@ const nextConfig: NextConfig = {
         // permission failure can carry its own copy into production.
         authInterrupts: true,
         // Cache Components' default ("warning") implicitly validates every Page/layout
-        // segment for instant navigation, which flags routes we haven't restructured yet
-        // (e.g. the whole authenticated tree, blocked on `requireSession()`). Switch to
-        // only validating segments that opt in explicitly via `export const instant`, so
-        // the warning stops firing app-wide and we can turn it on route-by-route instead.
+        // segment for instant navigation. Every authenticated page now renders a static
+        // frame and opts in with `export const instant`, but the public routes haven't been
+        // converted, so validation stays on the opt-in level until they are; lifting it is
+        // parked as a follow-up.
         instantInsights: {
             validationLevel: "manual-warning",
         },

@@ -44,7 +44,7 @@ export default function SkillPackageBuilder_Skill_Page(props: Props) {
         <Std.Page>
             <Suspense
                 fallback={
-                    <SaratogaDetail_Skeleton breadcrumbs={3} mainCards={1} secondaryCards={0} />
+                    <SaratogaDetail_Skeleton breadcrumbs={3} mainCards={2} secondaryCards={0} />
                 }
             >
                 <SkillLoader params={props.params} />

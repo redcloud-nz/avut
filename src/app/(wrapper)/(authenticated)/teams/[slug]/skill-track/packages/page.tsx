@@ -24,7 +24,7 @@ export const metadata = {
     title: `Packages ${TITLE_SEPARATOR} Skill Track`,
 };
 
-export default function SkillTrack_Packages_Page(props: Props) {
+export default function Team_SkillTrack_Packages_Page(props: Props) {
     return (
         <DrilldownTransition>
             <Std.Page>

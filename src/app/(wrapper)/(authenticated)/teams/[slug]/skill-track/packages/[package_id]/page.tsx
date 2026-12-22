@@ -44,7 +44,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${skillPackage.name} ${TITLE_SEPARATOR} Packages` };
 }
 
-export default function SkillTrack_Package_Page(props: Props) {
+export default function Team_SkillTrack_Package_Page(props: Props) {
     return (
         <DrilldownTransition>
             <Std.Page>
