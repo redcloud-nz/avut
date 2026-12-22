@@ -20,7 +20,7 @@ import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/skill-track/skills/[skill_id]">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, skill_id } = await props.params;

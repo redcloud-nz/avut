@@ -22,7 +22,7 @@ import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h-i3/issued-types/[type_id]">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 function parseId(value: string) {
     const id = Number(value);

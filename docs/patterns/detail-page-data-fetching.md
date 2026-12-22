@@ -124,6 +124,9 @@ The rules:
 - **No permission check in the loader.** `getOrganizationBySlug` only resolves the org's
   id; each procedure checks the caller. See
   [`route-access-control.md`](route-access-control.md).
+- **A team page's loader awaits `requireTeam(slug)` first,** before any prefetch. The team
+  layout doesn't wait for it, so that call is what keeps a viewer without a grant from
+  seeing the page's content: they get the team's not-found panel in the frame instead.
 - **The loader never fetches context.** The current user's session and preferences come
   from the authenticated layout's promise, read with suspense (`useCurrentUser()`,
   `useSuspenseQuery`), never plain `useSession()`, which renders its pending state on the
@@ -142,8 +145,7 @@ The rules:
   a `prefetch` started below it misses the snapshot. A loader with nothing to prefetch
   needs none.
 - **Opt the page into validation** with `export const instant = true`, so dev flags a
-  regression. Not yet under `/teams/[slug]`: the team layout blocks on `requireTeam` until
-  #487.
+  regression.
 - **A page with no request-time part of its own** (`admin/scripts`, a form that reads only
   `useOrganization()`) renders a `<DynamicMarker />` in its frame. Otherwise its scope
   layout's `generateMetadata`, which reads `params`, blocks the navigation.

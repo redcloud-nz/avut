@@ -28,7 +28,7 @@ import { requireTeam } from "@/server/team-access";
 
 type Props = PageProps<"/teams/[slug]/d4h-i3">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 // The team layout's title template adds the team's name.
 export const metadata: Metadata = { title: "D4H I3" };

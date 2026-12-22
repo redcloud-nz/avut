@@ -26,7 +26,7 @@ import { requireTeam } from "@/server/team-access";
 
 type Props = PageProps<"/teams/[slug]/skill-track/reports">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 export default function Team_SkillsTrack_Reports_Page(props: Props) {
     return (

@@ -19,7 +19,7 @@ import { requireTeam } from "@/server/team-access";
 
 type Props = PageProps<"/teams/[slug]">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 export default function Team_Index_Page(props: Props) {
     return (

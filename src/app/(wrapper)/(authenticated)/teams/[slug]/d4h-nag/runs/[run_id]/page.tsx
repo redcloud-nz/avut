@@ -21,7 +21,7 @@ import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h-nag/runs/[run_id]">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 const MODULE_TITLE = "D4H Attendance Reminders";
 

@@ -263,7 +263,7 @@ bodies). The branch merges `origin/integration` in after each issue.
 
 ### Group 8: #487 Instant team pages and Partial Prefetching
 
-- [ ] **Task 20: `instant` on team pages; retire the team and wrapper `loading.tsx`**
+- [x] **Task 20: `instant` on team pages; retire the team and wrapper `loading.tsx`** (refactor(team): team pages export instant; retire the team and wrapper loading.tsx)
   - **Files:** every `teams/[slug]/**/page.tsx` (add `instant = true`, drop the "not yet" comment);
     delete `teams/[slug]/loading.tsx`; `(wrapper)/loading.tsx`, which exists for the team layout's
     `requireTeam`: delete it if `npx next build` passes, otherwise update its comment. Pattern doc:

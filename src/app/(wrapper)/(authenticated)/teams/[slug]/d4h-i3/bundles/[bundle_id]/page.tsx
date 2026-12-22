@@ -22,7 +22,7 @@ import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h-i3/bundles/[bundle_id]">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 const FALLBACK_TITLE = `Bundle ${TITLE_SEPARATOR} D4H I3`;
 

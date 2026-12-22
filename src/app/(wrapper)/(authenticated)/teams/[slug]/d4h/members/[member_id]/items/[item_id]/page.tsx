@@ -14,7 +14,7 @@ import {
 
 type Props = PageProps<"/teams/[slug]/d4h/members/[member_id]/items/[item_id]">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     return equipmentItemMetadata(await props.params);

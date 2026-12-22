@@ -18,7 +18,7 @@ import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/skill-track/packages">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 export const metadata = {
     title: `Packages ${TITLE_SEPARATOR} Skill Track`,
