@@ -300,15 +300,16 @@ changes.
 
 ## Parked
 
-- Lift `instantInsights.validationLevel: "manual-warning"` so public routes are validated too
+- Dropped (2026-12-22): Lift `instantInsights.validationLevel: "manual-warning"` so public routes are validated too
   (`docs/reviews/2026-09-12-suspense-boundaries.md` §2). Decided against in this track (Decisions).
-- Skill Track session config dialogs (`SkillTrack_SessionConfigDialogs`) read their lists with
+- Filed #696: Skill Track session config dialogs (`SkillTrack_SessionConfigDialogs`) read their lists with
   `useSuspenseQuery`, so the session, by-person and by-skill loaders still prefetch them from
   `?action=` (`prefetchSessionConfigDialog`). Move the dialog bodies to `ClientSuspense` and drop
   the prefetch, as the pattern doc says for search-param-gated data. (Task 3)
-- `D4HModule_Teams_List` (`orgs/[slug]/d4h/teams`) reads the prefetched `listTeams` with plain
+- Filed #697 (with the no-token error page on D4H org reference pages): `D4HModule_Teams_List` (`orgs/[slug]/d4h/teams`) reads the prefetched `listTeams` with plain
   `useQuery`, which risks a hydration mismatch; switch it to `useSuspenseQuery`. Predates this
   track. (Task 5)
+- Filed #698: Skill Track Checks and Sessions are linked for viewers without the permission (403 page; predates this track).
 
 ## Review notes
 
