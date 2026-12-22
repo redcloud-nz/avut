@@ -12,8 +12,8 @@ import { useOptionalTeam } from "@/hooks/use-team";
  * The D4H team the current scope reads, for the `teamId` input of the D4H catalogue and task
  * procedures: the linked `d4hTeamId` in team scope, `undefined` (every team the token reaches)
  * anywhere else. In a team scope with no D4H link it is `null`. Callers may fold `null` into
- * `undefined` (every team): an unlinked team's D4H pages never render their content (the page
- * returns `null` and the layout shows the not-linked state), so the fold never reaches a query.
+ * `undefined` (every team): an unlinked team's D4H pages never render their content (the page's
+ * loader renders the not-linked state instead), so the fold never reaches a query.
  */
 export function useScopeD4HTeamId(): number | null | undefined {
     const current = useCurrentScope();

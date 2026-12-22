@@ -186,8 +186,7 @@ const nextConfig: NextConfig = {
         // Cache Components' default ("warning") implicitly validates every Page/layout
         // segment for instant navigation. Every authenticated page now renders a static
         // frame and opts in with `export const instant`, but the public routes haven't been
-        // converted, so validation stays on the opt-in level until they are; lifting it is
-        // parked as a follow-up.
+        // converted, so validation stays on the opt-in level (decided in the static-frames track).
         instantInsights: {
             validationLevel: "manual-warning",
         },

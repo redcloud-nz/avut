@@ -23,7 +23,8 @@ import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 /**
  * A D4H equipment item's page in team scope, shared by the team-level route and the member-scoped
  * one. Only the breadcrumbs differ, so the member-scoped route passes `member_id` through. The D4H
- * team is the AVUT team's linked one; the client layout gates the module and an unlinked team.
+ * team is the AVUT team's linked one; the loader returns `null` when the module is
+ * off and renders the not-linked state for an unlinked team.
  */
 type ItemPageParams = {
     slug: string;
