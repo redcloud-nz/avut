@@ -6,7 +6,10 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
@@ -18,6 +21,8 @@ import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/d4h-nag/rules/[rule_id]">;
 
+export const instant = true;
+
 const MODULE_TITLE = "D4H Attendance Reminders";
 
 // As on the rules page, nothing renders or is fetched for an org that can't use the module; the
@@ -25,10 +30,10 @@ const MODULE_TITLE = "D4H Attendance Reminders";
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, rule_id } = await props.params;
-    if (!(await isOrganizationModuleUsable(slug, "d4h-nag"))) return { title: MODULE_TITLE };
+    if (!(await isOrganizationModuleUsable(slug, "d4h-nag"))) return {};
 
+    const ruleId = D4HNagRuleId.parse(rule_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
-    const ruleId = D4HNagRuleId.schema.parse(rule_id);
     const rule = await fetchQuery(
         trpc.d4hNag.getRule.queryOptions({ organizationId: organization.id, ruleId }),
     );
@@ -38,23 +43,36 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     };
 }
 
-export default async function D4HNag_Rule_Page(props: Props) {
-    const { slug, rule_id } = await props.params;
+export default function D4HNag_Rule_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense
+                    fallback={
+                        <SaratogaDetail_Skeleton breadcrumbs={1} mainCards={1} secondaryCards={1} />
+                    }
+                >
+                    <RuleLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function RuleLoader({ params }: Pick<Props, "params">) {
+    const { slug, rule_id } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-nag"))) return null;
+
+    const ruleId = D4HNagRuleId.parse(rule_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const ruleId = D4HNagRuleId.schema.parse(rule_id);
-
-    prefetch(trpc.d4hNag.getRule.queryOptions({ organizationId: organization.id, ruleId }));
+    // Started before awaiting `getRule`, so the two reads run side by side.
     prefetch(trpc.d4hNag.listRuns.queryOptions({ organizationId: organization.id, ruleId }));
+    await fetchQuery(trpc.d4hNag.getRule.queryOptions({ organizationId: organization.id, ruleId }));
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <D4HNag_Rule_Content ruleId={ruleId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <D4HNag_Rule_Content ruleId={ruleId} />
         </HydrateClient>
     );
 }

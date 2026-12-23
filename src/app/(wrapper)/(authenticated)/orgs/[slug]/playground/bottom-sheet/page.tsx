@@ -5,14 +5,29 @@
  * Path: /orgs/[slug]/playground/bottom-sheet
  */
 
+import { Suspense } from "react";
+
 import { Std } from "@/components/blocks/std";
+
+import { Harness_Skeleton } from "../_components/harness-skeleton";
+import { requirePlayground } from "../_components/require-playground";
 
 import { BottomSheet_Sandbox } from "./sandbox";
 
-export default async function Playground_BottomSheet_Page() {
+export const instant = true;
+
+export default function Playground_BottomSheet_Page() {
     return (
         <Std.Page>
-            <BottomSheet_Sandbox />
+            <Suspense fallback={<Harness_Skeleton title="Dialogues on mobile" />}>
+                <BottomSheetLoader />
+            </Suspense>
         </Std.Page>
     );
+}
+
+/** The flag gate; the sandbox loads nothing on the server. */
+async function BottomSheetLoader() {
+    await requirePlayground();
+    return <BottomSheet_Sandbox />;
 }

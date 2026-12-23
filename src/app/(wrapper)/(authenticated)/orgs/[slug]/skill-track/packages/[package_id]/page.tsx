@@ -6,22 +6,29 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillPackageId } from "@/lib/schemas/skill-package";
 import { SkillTrack_Package_Content } from "@/modules/skill-track/components/package-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
-import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
+import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/skill-track/packages/[package_id]">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, package_id } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return {};
+    const skillPackageId = SkillPackageId.parse(package_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const skillPackageId = SkillPackageId.schema.parse(package_id);
     const skillPackage = await fetchQuery(
         trpc.skillPackageSubscriptions.getPackage.queryOptions({
             organizationId: organization.id,
@@ -32,13 +39,25 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${skillPackage.name} ${TITLE_SEPARATOR} Packages` };
 }
 
-export default async function SkillTrack_Package_Page(props: Props) {
-    const { slug, package_id } = await props.params;
+export default function SkillTrack_Package_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaDetail_Skeleton mainCards={2} secondaryCards={1} />}>
+                    <PackageLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function PackageLoader({ params }: Pick<Props, "params">) {
+    const { slug, package_id } = await params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
+    const skillPackageId = SkillPackageId.parse(package_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const skillPackageId = SkillPackageId.schema.parse(package_id);
-
-    prefetch(
+    await fetchQuery(
         trpc.skillPackageSubscriptions.getPackage.queryOptions({
             organizationId: organization.id,
             skillPackageId,
@@ -47,11 +66,7 @@ export default async function SkillTrack_Package_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <SkillTrack_Package_Content skillPackageId={skillPackageId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <SkillTrack_Package_Content skillPackageId={skillPackageId} />
         </HydrateClient>
     );
 }

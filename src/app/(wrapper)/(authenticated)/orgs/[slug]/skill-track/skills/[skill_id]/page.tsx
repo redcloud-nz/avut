@@ -6,21 +6,28 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillId } from "@/lib/schemas/skill";
 import { SkillTrack_Skill_Content } from "@/modules/skill-track/components/skill-content";
 import { getOrganizationBySlug } from "@/server/cache/organization";
-import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
+import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/skill-track/skills/[skill_id]">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, skill_id } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return {};
+    const skillId = SkillId.parse(skill_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const skillId = SkillId.schema.parse(skill_id);
     const skill = await fetchQuery(
         trpc.skillPackageSubscriptions.getSkill.queryOptions({
             organizationId: organization.id,
@@ -31,13 +38,23 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${skill.name} ${TITLE_SEPARATOR} Skills` };
 }
 
-export default async function SkillTrack_Skill_Page(props: Props) {
-    const { slug, skill_id } = await props.params;
+export default function SkillTrack_Skill_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaDetail_Skeleton mainCards={1} secondaryCards={2} />}>
+                <SkillLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function SkillLoader({ params }: Pick<Props, "params">) {
+    const { slug, skill_id } = await params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
+    const skillId = SkillId.parse(skill_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const skillId = SkillId.schema.parse(skill_id);
-
-    prefetch(
+    await fetchQuery(
         trpc.skillPackageSubscriptions.getSkill.queryOptions({
             organizationId: organization.id,
             skillId,
@@ -46,9 +63,7 @@ export default async function SkillTrack_Skill_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_Skill_Content skillId={skillId} />
-            </Std.Page>
+            <SkillTrack_Skill_Content skillId={skillId} />
         </HydrateClient>
     );
 }

@@ -5,55 +5,33 @@
  * Path: /orgs/[slug]
  */
 
+import { Suspense } from "react";
+
 import { Std } from "@/components/blocks/std";
+import { DynamicMarker } from "@/components/dynamic-marker";
 import { GlyphPage } from "@/components/glyph-page";
-import { Organization_Dashboard_Content } from "@/components/organization/dashboard-content";
-import { enabledInSettings, isModuleUsable } from "@/lib/module-flags";
-import { hasAnyRoleWithPermissions, Permissions } from "@/lib/permissions";
-import { resolveModuleFlags } from "@/server/module-flags";
-import { requireOrganization } from "@/server/organization-access";
-import { HydrateClient, prefetch, trpc } from "@/trpc/server";
+import {
+    Organization_Dashboard_Content,
+    Organization_Dashboard_Skeleton,
+} from "@/components/organization/dashboard-content";
 
-export default async function Organization_Index_Page(props: PageProps<"/orgs/[slug]">) {
-    const { slug } = await props.params;
-    const { organization, settings, roles } = await requireOrganization(slug);
-    // After the session read: flag evaluation calls `Math.random()`, which prerendering rejects.
-    const moduleFlags = await resolveModuleFlags();
-    const organizationId = organization.id;
+export const instant = true;
 
-    // Prefetch exactly what the stat cards will read — each gated on the same permission as
-    // its card's `<Protect>`, so a card the viewer can't see doesn't cost a query. Without
-    // this the cards' `useSuspenseQuery` calls run during SSR through the HTTP client, which
-    // carries no session and gets a 401 before the browser retries.
-    const can = (permissions: Permissions) => hasAnyRoleWithPermissions(roles, permissions);
-
-    if (can({ person: ["view"] }))
-        prefetch(trpc.personnel.listPersonnel.queryOptions({ organizationId }));
-    if (can({ team: ["view"] })) prefetch(trpc.teams.listTeams.queryOptions({ organizationId }));
-    if (can({ member: ["view"] }))
-        prefetch(trpc.organizations.listMembers.queryOptions({ organizationId }));
-    if (can({ invitation: ["view"] }))
-        prefetch(trpc.invitations.listInvitations.queryOptions({ organizationId }));
-
-    if (isModuleUsable(moduleFlags, "skill-track", enabledInSettings(settings))) {
-        if (can({ skillPackageSubscription: ["view"] }))
-            prefetch(
-                trpc.skillPackageSubscriptions.listAssessableSkills.queryOptions({
-                    organizationId,
-                }),
-            );
-        if (can({ skillCheckSession: ["view"] }))
-            prefetch(trpc.skillCheckSessions.listSessions.queryOptions({ organizationId }));
-        if (can({ skillCheck: ["view"] }))
-            prefetch(trpc.skillChecks.listSkillChecks.queryOptions({ organizationId }));
-    }
-
+/**
+ * Every card on the dashboard is gated, so each loads in the browser, and the rest reads only the
+ * org (`useOrganization()`, the org layout's promise). So there's no loader: the content suspends
+ * on the org.
+ */
+export default function Organization_Index_Page() {
     return (
-        <HydrateClient>
+        <>
             <GlyphPage />
             <Std.Page>
-                <Organization_Dashboard_Content />
+                <Suspense fallback={<Organization_Dashboard_Skeleton />}>
+                    <Organization_Dashboard_Content />
+                </Suspense>
+                <DynamicMarker />
             </Std.Page>
-        </HydrateClient>
+        </>
     );
 }

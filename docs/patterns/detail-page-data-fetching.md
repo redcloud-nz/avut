@@ -124,6 +124,12 @@ The rules:
 - **No permission check in the loader.** `getOrganizationBySlug` only resolves the org's
   id; each procedure checks the caller. See
   [`route-access-control.md`](route-access-control.md).
+- **The one exception is the team entry gate: a team page's loader awaits
+  `requireTeam(slug)` first,** before any prefetch. The team layout doesn't wait for it, so
+  that call is what keeps a viewer without a grant from seeing the page's content: they get
+  the team's not-found panel in the frame instead. The page's
+  `generateMetadata` uses `getTeamAccess` instead (`requireTeam` without the throws, since
+  metadata must not redirect) and returns `{}` when it's `null`.
 - **The loader never fetches context.** The current user's session and preferences come
   from the authenticated layout's promise, read with suspense (`useCurrentUser()`,
   `useSuspenseQuery`), never plain `useSession()`, which renders its pending state on the
@@ -142,14 +148,27 @@ The rules:
   a `prefetch` started below it misses the snapshot. A loader with nothing to prefetch
   needs none.
 - **Opt the page into validation** with `export const instant = true`, so dev flags a
-  regression. Not yet under `/teams/[slug]`: the team layout blocks on `requireTeam` until
-  #487.
+  regression.
 - **A page with no request-time part of its own** (`admin/scripts`, a form that reads only
   `useOrganization()`) renders a `<DynamicMarker />` in its frame. Otherwise its scope
   layout's `generateMetadata`, which reads `params`, blocks the navigation.
 - **Retire the module's `loading.tsx`** once every page under it is converted: each page's
   own fallback replaces it.
 - **The frame keeps `DrilldownTransition`** outside `Std.Page`, where the page had it.
+
+### Variant: Hermes record pages
+
+A record page in a `Hermes` layout (a note, its History) has no frame: no `<Suspense>`
+and no `instant`. A fallback under `Hermes.Detail` would be what the record-switch
+crossfade fades to, so the page awaits its record directly (the same `fetchQuery`,
+prefetches and `HydrateClient` last) and switching records holds the old one until the
+new one is ready. The boundary goes in the route's `layout.tsx` instead, around all of
+`Hermes.Root`, with a two-pane skeleton as its fallback; that covers a hard load. The
+layout's `HydrateClient` passes `queryKeys` with the list's key: the record page renders in
+parallel, so its `getNote` may still be in flight there, and a missing record's would
+otherwise dehydrate as pending and reject on the client. A
+`not-found.tsx` beside the layout shows a missing record in the detail pane, with the
+list still beside it. See `blocks/hermes.tsx`.
 
 ### Variant: reports and matrices
 
@@ -158,18 +177,18 @@ Saratoga pages inside `Std.Page`. A matrix goes in `Glorious.Preview` below the
 header. If it's narrow enough for the page, it shows there whole and the page scrolls it; if
 not, the page shows its corner, and the button over it opens the matrix full screen
 (`?view=full`), where it scrolls both ways. In a converted page this is the loader's
-return value, behind a `SaratogaList_Skeleton` with the report's title.
+return value, behind a `SaratogaList_Skeleton` with the report's title; `Std.Page` stays in
+the frame around the `<Suspense>`, as on any other page.
 
 ```tsx
+// the loader's return value
 <HydrateClient>
-  <Std.Page>
-    <SkillTrack_SkillMatrixReport
-      syntheticChecksEnabled={syntheticChecksEnabled}
-      breadcrumbs={[
-        { label: "Skills Reports", href: route("/orgs/[slug]/skill-track/reports", { slug }) },
-      ]}
-    />
-  </Std.Page>
+  <SkillTrack_SkillMatrixReport
+    syntheticChecksEnabled={syntheticChecksEnabled}
+    breadcrumbs={[
+      { label: "Skills Reports", href: route("/orgs/[slug]/skill-track/reports", { slug }) },
+    ]}
+  />
 </HydrateClient>
 ```
 

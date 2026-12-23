@@ -6,26 +6,55 @@
  */
 
 import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { syntheticChecksFlag } from "@/lib/flags";
 import { route } from "@/lib/routes";
 import { PersonId } from "@/lib/schemas/person";
 import { SkillTrack_PersonCompetencyReport } from "@/modules/skill-track/components/reports/person-competency-report";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
+
+type Props = PageProps<"/teams/[slug]/skill-track/reports/person">;
+
+export const instant = true;
 
 export const metadata = {
     title: `Personnel Competency Report`,
 };
 
-export default async function Team_SkillTrack_ReportsPersonCompetency_Page(
-    props: PageProps<"/teams/[slug]/skill-track/reports/person">,
-) {
-    const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
-    const { organization, team } = await requireTeam(slug);
-    const { person } = await props.searchParams;
+export default function Team_SkillTrack_ReportsPersonCompetency_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaList_Skeleton
+                        title="Personnel Competency Report"
+                        breadcrumbs={1}
+                        actions={1}
+                    />
+                }
+            >
+                <PersonCompetencyLoader params={props.params} searchParams={props.searchParams} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function PersonCompetencyLoader({
+    params,
+    searchParams,
+}: Pick<Props, "params" | "searchParams">) {
+    const { slug } = await params;
+    // Cached per request, and shared with the layout's promise. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
+    const { organization, team, settings } = await requireTeam(slug);
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "skill-track"))) return null;
+    const { person } = await searchParams;
     // Flag evaluation reads the clock, which Cache Components rejects until the render is
     // marked request-time.
     await connection();
@@ -58,18 +87,16 @@ export default async function Team_SkillTrack_ReportsPersonCompetency_Page(
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_PersonCompetencyReport
-                    syntheticChecksEnabled={syntheticChecksEnabled}
-                    team={{ id: team.id, name: team.name }}
-                    breadcrumbs={[
-                        {
-                            label: "Skills Reports",
-                            href: route("/teams/[slug]/skill-track/reports", { slug }),
-                        },
-                    ]}
-                />
-            </Std.Page>
+            <SkillTrack_PersonCompetencyReport
+                syntheticChecksEnabled={syntheticChecksEnabled}
+                team={{ id: team.id, name: team.name }}
+                breadcrumbs={[
+                    {
+                        label: "Skills Reports",
+                        href: route("/teams/[slug]/skill-track/reports", { slug }),
+                    },
+                ]}
+            />
         </HydrateClient>
     );
 }

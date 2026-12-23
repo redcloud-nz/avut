@@ -14,11 +14,13 @@ import {
 
 type Props = PageProps<"/teams/[slug]/d4h/items/[item_id]">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     return equipmentItemMetadata(await props.params);
 }
 
 /** A D4H equipment item: the canonical page, which every item link goes to by default. */
-export default async function Team_D4H_EquipmentItem_Page(props: Props) {
-    return <D4HEquipmentItemPage {...await props.params} />;
+export default function Team_D4H_EquipmentItem_Page(props: Props) {
+    return <D4HEquipmentItemPage params={props.params} breadcrumbs={0} />;
 }

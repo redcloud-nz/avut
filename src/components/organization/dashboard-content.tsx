@@ -5,11 +5,12 @@
 "use client";
 
 import { type Route } from "next";
-import { Suspense, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Saratoga } from "@/components/blocks/saratoga";
+import { ClientSuspense } from "@/components/client-only";
 import {
     ChecksActivityCard,
     ComingUpCard,
@@ -42,7 +43,8 @@ const SKILLS_VIEW: Permissions = { skillPackageSubscription: ["view"] };
 /**
  * The organization dashboard (`/orgs/[slug]`): what needs someone's attention and what's coming
  * up first, then the recent run of skill checks, then the organization's totals as a strip of
- * links. Every panel reads a query the page prefetches, behind the same permission.
+ * links. Each piece sits behind the same permission as the page it links to, and loads in the
+ * browser (`ClientSuspense`), so the page doesn't copy those permissions to prefetch them.
  */
 export function Organization_Dashboard_Content() {
     const organization = useOrganization();
@@ -62,7 +64,7 @@ export function Organization_Dashboard_Content() {
             {/* Only for someone who can see what the panels read: an empty Needs attention
                 would claim nothing is waiting when they just can't see it. */}
             {(canSessions || canInvitations) && (
-                <Suspense fallback={<PanelsSkeleton />}>
+                <ClientSuspense fallback={<PanelsSkeleton />}>
                     <LoadSessions enabled={canSessions}>
                         {(sessions) => (
                             <LoadInvitations enabled={canInvitations}>
@@ -76,13 +78,13 @@ export function Organization_Dashboard_Content() {
                             </LoadInvitations>
                         )}
                     </LoadSessions>
-                </Suspense>
+                </ClientSuspense>
             )}
 
             {canChecks && (
-                <Suspense fallback={<Skeleton className="h-48 rounded-xl" />}>
+                <ClientSuspense fallback={<Skeleton className="h-48 rounded-xl" />}>
                     <ChecksActivity now={now} />
-                </Suspense>
+                </ClientSuspense>
             )}
 
             <Totals skillTrack={skillTrack} />
@@ -200,24 +202,24 @@ function Totals({ skillTrack }: { skillTrack: boolean }) {
     return (
         <TotalsStrip>
             {canPersonnel && (
-                <Suspense fallback={<TotalSkeleton />}>
+                <ClientSuspense fallback={<TotalSkeleton />}>
                     <PersonnelTotal />
-                </Suspense>
+                </ClientSuspense>
             )}
             {canTeams && (
-                <Suspense fallback={<TotalSkeleton />}>
+                <ClientSuspense fallback={<TotalSkeleton />}>
                     <TeamsTotal />
-                </Suspense>
+                </ClientSuspense>
             )}
             {canMembers && (
-                <Suspense fallback={<TotalSkeleton />}>
+                <ClientSuspense fallback={<TotalSkeleton />}>
                     <UsersTotal />
-                </Suspense>
+                </ClientSuspense>
             )}
             {canSkills && (
-                <Suspense fallback={<TotalSkeleton />}>
+                <ClientSuspense fallback={<TotalSkeleton />}>
                     <SkillTotals />
-                </Suspense>
+                </ClientSuspense>
             )}
         </TotalsStrip>
     );
@@ -282,5 +284,23 @@ function SkillTotals() {
                 href={route("/orgs/[slug]/skill-track/skills", { slug })}
             />
         </>
+    );
+}
+
+/** The page's fallback: the header, then the panels, the checks card and the totals strip. */
+export function Organization_Dashboard_Skeleton() {
+    return (
+        <Saratoga.Root aria-busy="true" className="space-y-6">
+            <Saratoga.Header>
+                <Skeleton className="h-9 w-64 max-w-full" />
+            </Saratoga.Header>
+            <PanelsSkeleton />
+            <Skeleton className="h-48 rounded-xl" />
+            <TotalsStrip>
+                <TotalSkeleton />
+                <TotalSkeleton />
+                <TotalSkeleton />
+            </TotalsStrip>
+        </Saratoga.Root>
     );
 }

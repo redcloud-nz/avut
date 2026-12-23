@@ -14,6 +14,11 @@ import { TeamData, TeamId } from "@/lib/schemas/team";
 
 import { useSkillTrackScope } from "./use-skill-track-scope";
 
+/** A promise `use()` reads at once, as React marks one it has already seen resolve. */
+function fulfilled<T>(value: T): Promise<T> {
+    return Object.assign(Promise.resolve(value), { status: "fulfilled", value });
+}
+
 const team = TeamData.schema.parse({
     id: TeamId.create(),
     name: "Rescue Team",
@@ -30,7 +35,7 @@ const team = TeamData.schema.parse({
 describe("useSkillTrackScope", () => {
     it("is team scope, with the team, under a TeamProvider", () => {
         const wrapper = ({ children }: { children: ReactNode }) => (
-            <TeamProvider team={team} teamSlug="rescue">
+            <TeamProvider team={fulfilled(team)} teamSlug={fulfilled("rescue")}>
                 {children}
             </TeamProvider>
         );

@@ -5,23 +5,46 @@
  * Path: /teams/[slug]/skill-track/sessions
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import SkillTrack_Sessions_List from "@/modules/skill-track/components/sessions-list";
+import { isTeamModuleUsable } from "@/server/module-flags";
 import { requireTeam } from "@/server/team-access";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
+
+type Props = PageProps<"/teams/[slug]/skill-track/sessions">;
+
+export const instant = true;
 
 export const metadata = {
     title: `Skill Check Sessions ${TITLE_SEPARATOR} Skills Module`,
 };
 
-export default async function Team_SkillTrack_Sessions_Page(
-    props: PageProps<"/teams/[slug]/skill-track/sessions">,
-) {
-    const { slug } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
-    const { organization, team } = await requireTeam(slug);
+export default function Team_SkillTrack_Sessions_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense
+                    fallback={<SaratogaList_Skeleton title="Skill Check Sessions" actions={1} />}
+                >
+                    <SessionsLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function SessionsLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
+    // Cached per request, and shared with the layout's promise. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
+    const { organization, team, settings } = await requireTeam(slug);
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "skill-track"))) return null;
 
     prefetch(
         trpc.skillCheckSessions.listSessions.queryOptions({
@@ -32,11 +55,7 @@ export default async function Team_SkillTrack_Sessions_Page(
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <SkillTrack_Sessions_List teamId={team.id} />
-                </Std.Page>
-            </DrilldownTransition>
+            <SkillTrack_Sessions_List teamId={team.id} />
         </HydrateClient>
     );
 }

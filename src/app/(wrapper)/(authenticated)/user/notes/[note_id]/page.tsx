@@ -13,39 +13,40 @@ import { UserNoteId } from "@/lib/schemas/user-note";
 import { UserNote_Content } from "@/modules/user-notes/components/user-note-content";
 import { resolveUserModuleFlags } from "@/server/module-flags";
 import { requireSession } from "@/server/session";
-import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/user/notes/[note_id]">;
 
-/**
- * Parse the note id, after checking personal notes are available. The notes layout also calls
- * `notFound()` when they aren't, but a page renders alongside its layout, so the check is repeated
- * here to keep the note out of a page that's about to 404. Both calls are cached per request, and
- * run in sequence for the reason given in the layout.
- */
-async function resolveNoteId(props: Props): Promise<UserNoteId> {
-    const { note_id } = await props.params;
-
-    await requireSession();
-    const userModuleFlags = await resolveUserModuleFlags();
-    if (!userModuleFlags["user-notes"]) notFound();
-
-    return UserNoteId.schema.parse(note_id);
-}
-
 export async function generateMetadata(props: Props): Promise<Metadata> {
-    const noteId = await resolveNoteId(props);
+    const { note_id } = await props.params;
+    await requireSession();
+    if (!(await resolveUserModuleFlags())["user-notes"]) return {};
+    const noteId = UserNoteId.parse(note_id) ?? notFound();
+
     const note = await fetchQuery(trpc.userNotes.getNote.queryOptions({ noteId }));
 
-    return {
-        title: `${note.title} ${TITLE_SEPARATOR} Notes`,
-    };
+    return { title: `${note.title} ${TITLE_SEPARATOR} Notes` };
 }
 
+/**
+ * The detail pane's content. No `Std.Page`: the notes layout's `Hermes.Detail` is the page.
+ *
+ * No `<Suspense>` and no `instant`, unlike other record pages: a fallback here would be what the
+ * Hermes crossfade fades to. Without one, switching notes holds the old note until this one is
+ * ready (see `hermes.tsx`); a hard load gets the notes layout's skeleton.
+ *
+ * Renders in parallel with the notes layout, whose check can't stop it, so it checks the flag
+ * itself (in sequence, for the reason given in the layout) and loads nothing when it's off (the
+ * layout's `notFound()` shows the 404). `listNotes` is the layout's prefetch. A missing note
+ * reaches the notes `not-found.tsx`, in the detail pane.
+ */
 export default async function UserNotes_Note_Page(props: Props) {
-    const noteId = await resolveNoteId(props);
+    const { note_id } = await props.params;
+    await requireSession();
+    if (!(await resolveUserModuleFlags())["user-notes"]) return null;
+    const noteId = UserNoteId.parse(note_id) ?? notFound();
 
-    prefetch(trpc.userNotes.getNote.queryOptions({ noteId }));
+    await fetchQuery(trpc.userNotes.getNote.queryOptions({ noteId }));
 
     return (
         <HydrateClient>

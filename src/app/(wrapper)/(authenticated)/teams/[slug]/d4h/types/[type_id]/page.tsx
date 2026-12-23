@@ -7,20 +7,22 @@
 
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { TRPCError } from "@trpc/server";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
+import { TeamD4H_NotLinked } from "@/components/team/team-d4h-not-linked";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { D4HModule_Type_Content } from "@/modules/d4h/components/catalogue/type-content";
-import { getOrganizationSettings } from "@/server/cache/organization-settings";
-import { getTeamBySlug } from "@/server/cache/team";
 import { isTeamModuleUsable } from "@/server/module-flags";
-import { requireTeam } from "@/server/team-access";
+import { getTeamAccess, requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/d4h/types/[type_id]">;
+
+export const instant = true;
 
 function parseTypeId(type_id: string) {
     const typeId = Number(type_id);
@@ -30,14 +32,18 @@ function parseTypeId(type_id: string) {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, type_id } = await props.params;
-    // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
-    const { organization, d4h } = await getTeamBySlug(slug);
+    // Not `requireTeam`: metadata must not redirect. A viewer the team refuses gets the page's
+    // 404, so the title reads no record for them.
+    const access = await getTeamAccess(slug);
+    if (!access) return {};
+    const {
+        organization,
+        settings,
+        team: { d4h },
+    } = access;
     if (!d4h) return {};
 
     // D4H off for the org: the client gate shows that, so don't fetch (and throw) here.
-    const settings = await getOrganizationSettings(organization.id);
-    // Flag evaluation uses `Math.random()`, which prerendering rejects until the render is dynamic.
-    await connection();
     if (!(await isTeamModuleUsable(settings, "d4h"))) return {};
 
     const typeId = parseTypeId(type_id);
@@ -61,14 +67,30 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /** A type of the linked D4H team's equipment, with the items the team owns. */
-export default async function Team_D4H_Type_Page(props: Props) {
-    const { slug, type_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
+export default function Team_D4H_Type_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton breadcrumbs={2} mainCards={1} secondaryCards={0} />
+                }
+            >
+                <TypeLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function TypeLoader({ params }: Pick<Props, "params">) {
+    const { slug, type_id } = await params;
+    // Cached per request, and shared with the layout's promise. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
     const { organization, team, settings } = await requireTeam(slug);
-    // Unlinked: the client layout renders the not-linked state in place of this page.
-    if (!team.d4h) return null;
     // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
     if (!(await isTeamModuleUsable(settings, "d4h"))) return null;
+    // Unlinked: the page shows the not-linked state in its frame. A UX state, not access
+    // control: the procedures are the check.
+    if (!team.d4h) return <TeamD4H_NotLinked />;
 
     const teamId = team.d4h.d4hTeamId;
     const typeId = parseTypeId(type_id);
@@ -86,9 +108,7 @@ export default async function Team_D4H_Type_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HModule_Type_Content typeId={typeId} />
-            </Std.Page>
+            <D4HModule_Type_Content typeId={typeId} />
         </HydrateClient>
     );
 }

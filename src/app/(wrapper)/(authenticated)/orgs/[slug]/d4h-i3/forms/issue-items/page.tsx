@@ -5,6 +5,9 @@
  * Path: /orgs/[slug]/d4h-i3/forms/issue-items
  */
 
+import { Suspense } from "react";
+
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { I3IssueItemsForm } from "@/lib/forms";
 import { D4HI3Module_IssueItems_FormInstanceList } from "@/modules/d4h-i3/components/issue-items-form-list";
@@ -12,12 +15,27 @@ import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, prefetchInfinite, trpc } from "@/trpc/server";
 
-export default async function D4HI3Module_Issue_FormInstanceList_Page(
-    props: PageProps<"/orgs/[slug]/d4h-i3/forms/issue-items">,
-) {
-    const { slug } = await props.params;
-    const { tab } = await props.searchParams;
+type Props = PageProps<"/orgs/[slug]/d4h-i3/forms/issue-items">;
+
+export const instant = true;
+
+export default function D4HI3Module_Issue_FormInstanceList_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaList_Skeleton title="Issue Items" actions={1} />}>
+                <FormInstanceListLoader params={props.params} searchParams={props.searchParams} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function FormInstanceListLoader({
+    params,
+    searchParams,
+}: Pick<Props, "params" | "searchParams">) {
+    const { slug } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-i3"))) return null;
+    const { tab } = await searchParams;
     const organization = await getOrganizationBySlug(slug);
 
     prefetch(
@@ -39,9 +57,7 @@ export default async function D4HI3Module_Issue_FormInstanceList_Page(
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HI3Module_IssueItems_FormInstanceList />
-            </Std.Page>
+            <D4HI3Module_IssueItems_FormInstanceList />
         </HydrateClient>
     );
 }

@@ -5,18 +5,35 @@
  * Path: /user/settings/preferences
  */
 
+import { Suspense } from "react";
+
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
+import { DynamicMarker } from "@/components/dynamic-marker";
 import { UserSettings_PreferencesContent } from "@/modules/user-settings/components/user-settings-content";
-import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
-export default async function UserSettings_Preferences_Page() {
-    prefetch(trpc.settings.getUserSettings.queryOptions());
+export const instant = true;
 
+/**
+ * Reads only the user's settings, which the authenticated layout already loads (context), so
+ * there's no loader: the content suspends on the layout's promise.
+ */
+export default function UserSettings_Preferences_Page() {
     return (
-        <HydrateClient>
-            <Std.Page>
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton
+                        title="Preferences"
+                        breadcrumbs={0}
+                        mainCards={2}
+                        secondaryCards={0}
+                    />
+                }
+            >
                 <UserSettings_PreferencesContent />
-            </Std.Page>
-        </HydrateClient>
+            </Suspense>
+            <DynamicMarker />
+        </Std.Page>
     );
 }

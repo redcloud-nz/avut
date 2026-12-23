@@ -6,25 +6,35 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillCheckSessionId } from "@/lib/schemas/skill-check-session";
 import { SkillTrack_Session_Content } from "@/modules/skill-track/components/session-content";
 import { prefetchSessionConfigDialog } from "@/modules/skill-track/lib/prefetch-session-config-dialog";
-import { getTeamBySlug } from "@/server/cache/team";
-import { requireTeam } from "@/server/team-access";
+import { isTeamModuleUsable } from "@/server/module-flags";
+import { getTeamAccess, requireTeam } from "@/server/team-access";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/skill-track/sessions/[session_id]">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, session_id } = await props.params;
-    // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
-    const { organization } = await getTeamBySlug(slug);
+    const skillCheckSessionId = SkillCheckSessionId.parse(session_id) ?? notFound();
+    // Not `requireTeam`: metadata must not redirect. A viewer the team refuses gets the page's
+    // 404, so the title reads no record for them.
+    const access = await getTeamAccess(slug);
+    if (!access) return {};
+    const { organization, settings } = access;
+    // Skill Track off for the org: the client gate shows that, so don't fetch (and throw) here.
+    if (!(await isTeamModuleUsable(settings, "skill-track"))) return {};
 
-    const skillCheckSessionId = SkillCheckSessionId.schema.parse(session_id);
     const session = await fetchQuery(
         trpc.skillCheckSessions.getSession.queryOptions({
             organizationId: organization.id,
@@ -37,15 +47,29 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     };
 }
 
-export default async function Team_SkillTrack_Session_Page(props: Props) {
-    const { slug, session_id } = await props.params;
-    const { action } = await props.searchParams;
-    // Cached per request, and already run by the team layout. Read here for the ids.
-    const { organization } = await requireTeam(slug);
+export default function Team_SkillTrack_Session_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaDetail_Skeleton mainCards={1} secondaryCards={2} />}>
+                    <SessionLoader params={props.params} searchParams={props.searchParams} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
 
-    const skillCheckSessionId = SkillCheckSessionId.schema.parse(session_id);
+async function SessionLoader({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+    const { slug, session_id } = await params;
+    // Cached per request, and shared with the layout's promise. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
+    const { organization, settings } = await requireTeam(slug);
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "skill-track"))) return null;
+    const { action } = await searchParams;
+    const skillCheckSessionId = SkillCheckSessionId.parse(session_id) ?? notFound();
 
-    prefetch(
+    await fetchQuery(
         trpc.skillCheckSessions.getSession.queryOptions({
             organizationId: organization.id,
             skillCheckSessionId,
@@ -81,11 +105,7 @@ export default async function Team_SkillTrack_Session_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <SkillTrack_Session_Content sessionId={skillCheckSessionId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <SkillTrack_Session_Content sessionId={skillCheckSessionId} />
         </HydrateClient>
     );
 }

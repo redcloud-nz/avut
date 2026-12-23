@@ -16,7 +16,7 @@ import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/admin/members">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 // The team layout's title template adds the team's name.
 export const metadata: Metadata = { title: "Members" };
@@ -33,8 +33,8 @@ export default function TeamAdmin_Members_Page(props: Props) {
 
 async function MembersLoader({ params }: Pick<Props, "params">) {
     const { slug } = await params;
-    // Cached per request, and already run by the team layout. Read here for the ids; it guards
-    // nothing, since both queries check `team: ["view"]` themselves.
+    // Cached per request, and shared with the layout's promise. It is the team entry gate, so it comes
+    // first: both queries check org roles, not the grant. Also read here for the ids.
     const { organization, team } = await requireTeam(slug);
     const ids = { organizationId: organization.id, teamId: team.id };
 

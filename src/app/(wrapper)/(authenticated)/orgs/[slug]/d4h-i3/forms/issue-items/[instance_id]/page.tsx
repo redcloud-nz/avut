@@ -6,7 +6,9 @@
  */
 
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { I3IssueItemsForm } from "@/lib/forms";
 import { FormInstanceId } from "@/lib/schemas/form-instance";
@@ -16,16 +18,30 @@ import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
-export default async function D4HI3Module_Issue_FormInstance_Page(
-    props: PageProps<"/orgs/[slug]/d4h-i3/forms/issue-items/[instance_id]">,
-) {
-    const { slug, instance_id } = await props.params;
+type Props = PageProps<"/orgs/[slug]/d4h-i3/forms/issue-items/[instance_id]">;
+
+export const instant = true;
+
+export default function D4HI3Module_Issue_FormInstance_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaDetail_Skeleton title="Issue Items" mainCards={1} secondaryCards={0} />
+                }
+            >
+                <FormInstanceLoader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function FormInstanceLoader({ params }: Pick<Props, "params">) {
+    const { slug, instance_id } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-i3"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
-    const parsedId = FormInstanceId.schema.safeParse(instance_id);
-    if (!parsedId.success) notFound();
-    const instanceId = parsedId.data;
+    const instanceId = FormInstanceId.parse(instance_id) ?? notFound();
 
     // Awaited, so a missing (or another user's) form is a 404 rather than a client-side throw.
     const instanceQuery = trpc.forms.getFormInstance.queryOptions({
@@ -40,9 +56,7 @@ export default async function D4HI3Module_Issue_FormInstance_Page(
 
         return (
             <HydrateClient>
-                <Std.Page>
-                    <D4HI3Module_IssueItems_SubmittedView instanceId={instanceId} />
-                </Std.Page>
+                <D4HI3Module_IssueItems_SubmittedView instanceId={instanceId} />
             </HydrateClient>
         );
     }
@@ -61,9 +75,7 @@ export default async function D4HI3Module_Issue_FormInstance_Page(
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <D4HI3Module_IssueItems_FormInstance_Content instanceId={instanceId} />
-            </Std.Page>
+            <D4HI3Module_IssueItems_FormInstance_Content instanceId={instanceId} />
         </HydrateClient>
     );
 }

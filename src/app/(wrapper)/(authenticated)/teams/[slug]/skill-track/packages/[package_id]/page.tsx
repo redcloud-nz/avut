@@ -6,24 +6,34 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillPackageId } from "@/lib/schemas/skill-package";
 import { SkillTrack_Package_Content } from "@/modules/skill-track/components/package-content";
-import { getTeamBySlug } from "@/server/cache/team";
-import { requireTeam } from "@/server/team-access";
-import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
+import { isTeamModuleUsable } from "@/server/module-flags";
+import { getTeamAccess, requireTeam } from "@/server/team-access";
+import { fetchQuery, HydrateClient, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/teams/[slug]/skill-track/packages/[package_id]">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, package_id } = await props.params;
-    // Not `requireTeam`: metadata must not redirect, and the team layout is the entry gate.
-    const { organization } = await getTeamBySlug(slug);
+    const skillPackageId = SkillPackageId.parse(package_id) ?? notFound();
+    // Not `requireTeam`: metadata must not redirect. A viewer the team refuses gets the page's
+    // 404, so the title reads no record for them.
+    const access = await getTeamAccess(slug);
+    if (!access) return {};
+    const { organization, settings } = access;
+    // Skill Track off for the org: the client gate shows that, so don't fetch (and throw) here.
+    if (!(await isTeamModuleUsable(settings, "skill-track"))) return {};
 
-    const skillPackageId = SkillPackageId.schema.parse(package_id);
     const skillPackage = await fetchQuery(
         trpc.skillPackageSubscriptions.getPackage.queryOptions({
             organizationId: organization.id,
@@ -34,14 +44,28 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${skillPackage.name} ${TITLE_SEPARATOR} Packages` };
 }
 
-export default async function Team_SkillTrack_Package_Page(props: Props) {
-    const { slug, package_id } = await props.params;
-    // Cached per request, and already run by the team layout. Read here for the ids.
-    const { organization } = await requireTeam(slug);
+export default function Team_SkillTrack_Package_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaDetail_Skeleton mainCards={2} secondaryCards={1} />}>
+                    <PackageLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
 
-    const skillPackageId = SkillPackageId.schema.parse(package_id);
+async function PackageLoader({ params }: Pick<Props, "params">) {
+    const { slug, package_id } = await params;
+    // Cached per request, and shared with the layout's promise. It is the first await so a
+    // non-grantee's page content never renders; read here for the ids.
+    const { organization, settings } = await requireTeam(slug);
+    // After `requireTeam`'s session read: flag evaluation needs a dynamic render.
+    if (!(await isTeamModuleUsable(settings, "skill-track"))) return null;
+    const skillPackageId = SkillPackageId.parse(package_id) ?? notFound();
 
-    prefetch(
+    await fetchQuery(
         trpc.skillPackageSubscriptions.getPackage.queryOptions({
             organizationId: organization.id,
             skillPackageId,
@@ -50,11 +74,7 @@ export default async function Team_SkillTrack_Package_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <SkillTrack_Package_Content skillPackageId={skillPackageId} />
-                </Std.Page>
-            </DrilldownTransition>
+            <SkillTrack_Package_Content skillPackageId={skillPackageId} />
         </HydrateClient>
     );
 }

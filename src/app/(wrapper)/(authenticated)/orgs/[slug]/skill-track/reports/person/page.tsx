@@ -6,25 +6,52 @@
  */
 
 import { connection } from "next/server";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { syntheticChecksFlag } from "@/lib/flags";
 import { route } from "@/lib/routes";
 import { PersonId } from "@/lib/schemas/person";
 import { SkillTrack_PersonCompetencyReport } from "@/modules/skill-track/components/reports/person-competency-report";
 import { getOrganizationBySlug } from "@/server/cache/organization";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
+
+type Props = PageProps<"/orgs/[slug]/skill-track/reports/person">;
+
+export const instant = true;
 
 export const metadata = {
     title: `Personnel Competency Report`,
 };
 
-export default async function SkillTrack_ReportsPersonCompetency_Page(
-    props: PageProps<"/orgs/[slug]/skill-track/reports/person">,
-) {
-    const { slug } = await props.params;
+export default function SkillTrack_ReportsPersonCompetency_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaList_Skeleton
+                        title="Personnel Competency Report"
+                        breadcrumbs={1}
+                        actions={1}
+                    />
+                }
+            >
+                <PersonCompetencyLoader params={props.params} searchParams={props.searchParams} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function PersonCompetencyLoader({
+    params,
+    searchParams,
+}: Pick<Props, "params" | "searchParams">) {
+    const { slug } = await params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
     const organization = await getOrganizationBySlug(slug);
-    const { person, action } = await props.searchParams;
+    const { person, action } = await searchParams;
     // Flag evaluation reads the clock, which Cache Components rejects until the render is
     // marked request-time.
     await connection();
@@ -53,17 +80,15 @@ export default async function SkillTrack_ReportsPersonCompetency_Page(
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_PersonCompetencyReport
-                    syntheticChecksEnabled={syntheticChecksEnabled}
-                    breadcrumbs={[
-                        {
-                            label: "Skills Reports",
-                            href: route("/orgs/[slug]/skill-track/reports", { slug }),
-                        },
-                    ]}
-                />
-            </Std.Page>
+            <SkillTrack_PersonCompetencyReport
+                syntheticChecksEnabled={syntheticChecksEnabled}
+                breadcrumbs={[
+                    {
+                        label: "Skills Reports",
+                        href: route("/orgs/[slug]/skill-track/reports", { slug }),
+                    },
+                ]}
+            />
         </HydrateClient>
     );
 }

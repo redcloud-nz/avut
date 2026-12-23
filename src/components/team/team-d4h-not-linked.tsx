@@ -6,7 +6,6 @@
 
 import Link from "next/link";
 
-import { Std } from "@/components/blocks/std";
 import { Protect } from "@/components/protect";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,10 +19,10 @@ import { useTeamSlug } from "@/hooks/use-team";
 import { route } from "@/lib/routes";
 
 /**
- * Shown by the team-scope D4H and D4H I3 layouts in place of their pages when the team has no
- * linked D4H team, and by the D4H Attendance Reminders layout. A UX state, not access control: the
- * procedures are the check. `description` says what the module needs the link for; it defaults
- * to the D4H pages' wording.
+ * Shown by a team-scope D4H or D4H I3 page's loader in place of its content when the team has no
+ * linked D4H team. It renders inside the page's `Std.Page`, so the frame stays. A UX state, not
+ * access control: the procedures are the check. `description` says what the module needs the
+ * link for; it defaults to the D4H pages' wording.
  */
 export function TeamD4H_NotLinked({
     description = "Its D4H pages show the linked D4H team's members and equipment, so there's nothing to show here until the team is linked.",
@@ -33,22 +32,27 @@ export function TeamD4H_NotLinked({
     const slug = useTeamSlug();
 
     return (
-        <Std.Page>
-            <Empty>
-                <EmptyHeader>
-                    <EmptyTitle>This team isn&apos;t linked to a D4H team</EmptyTitle>
-                    <EmptyDescription>{description}</EmptyDescription>
-                </EmptyHeader>
-                <Protect permissions={{ team: ["update"] }}>
-                    <EmptyContent>
-                        <Button variant="outline" asChild>
-                            <Link href={route("/teams/[slug]/admin/team", { slug })}>
-                                Link in Team Admin
-                            </Link>
-                        </Button>
-                    </EmptyContent>
-                </Protect>
-            </Empty>
-        </Std.Page>
+        <Empty>
+            <EmptyHeader>
+                <EmptyTitle>This team isn&apos;t linked to a D4H team</EmptyTitle>
+                <EmptyDescription>{description}</EmptyDescription>
+            </EmptyHeader>
+            <Protect permissions={{ team: ["update"] }}>
+                <EmptyContent>
+                    <Button variant="outline" asChild>
+                        <Link href={route("/teams/[slug]/admin/team", { slug })}>
+                            Link in Team Admin
+                        </Link>
+                    </Button>
+                </EmptyContent>
+            </Protect>
+        </Empty>
+    );
+}
+
+/** {@link TeamD4H_NotLinked} for the D4H Attendance Reminders pages. */
+export function TeamD4HNag_NotLinked() {
+    return (
+        <TeamD4H_NotLinked description="Reminders go to the linked D4H team's members about its exercises, so they can't be set up until the team is linked." />
     );
 }

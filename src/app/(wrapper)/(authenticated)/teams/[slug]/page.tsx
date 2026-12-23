@@ -19,7 +19,7 @@ import { requireTeam } from "@/server/team-access";
 
 type Props = PageProps<"/teams/[slug]">;
 
-// No `export const instant = true` yet: the team layout still blocks on `requireTeam` until #487.
+export const instant = true;
 
 export default function Team_Index_Page(props: Props) {
     return (
@@ -38,7 +38,7 @@ export default function Team_Index_Page(props: Props) {
  */
 async function TeamDashboardLoader({ params }: Pick<Props, "params">) {
     const { slug } = await params;
-    // Cached per request, and already run by the team layout.
+    // Cached per request, and shared with the layout's promise.
     const { organization, team, settings, roles, session } = await requireTeam(slug);
 
     let d4hTasks = false;

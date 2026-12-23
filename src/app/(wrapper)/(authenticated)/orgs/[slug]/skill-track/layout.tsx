@@ -5,23 +5,21 @@
  * Path: /orgs/[slug]/skill-track
  */
 
-"use client";
-
-import { useOrganization } from "@/hooks/use-organization";
-import { NotEnabledError } from "@/lib/errors";
+import { OrganizationModuleGate } from "@/components/organization-module-gate";
 
 /**
- * Still wraps the page, unlike the admin, D4H, I3 and Skill Package Builder gates (which render
- * beside it): none of Skill Track's pages checks the module on the server, so a sibling gate would
- * render, and prefetch, a disabled module's page before throwing. It becomes a sibling in step 3
- * of the static-frames rollout (#552), when its pages gain that check.
+ * The module gate renders beside the page (see `OrganizationModuleGate`). Every page here returns
+ * `null` on the server when `isOrganizationModuleUsable` says the module is off, so nothing renders
+ * that the gate refuses.
  */
 export default function SkillTrack_Layout(props: LayoutProps<"/orgs/[slug]/skill-track">) {
-    const organization = useOrganization();
-
-    if (!organization.isModuleEnabled("skill-track")) {
-        throw new NotEnabledError("The Skill Track module is not enabled for this organization.");
-    }
-
-    return props.children;
+    return (
+        <>
+            {props.children}
+            <OrganizationModuleGate
+                moduleId="skill-track"
+                message="The Skill Track module is not enabled for this organisation."
+            />
+        </>
+    );
 }

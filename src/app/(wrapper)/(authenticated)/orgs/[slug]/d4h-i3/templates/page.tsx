@@ -5,7 +5,10 @@
  * Path: /orgs/[slug]/d4h-i3/templates
  */
 
+import { Suspense } from "react";
+
 import { Saratoga } from "@/components/blocks/saratoga";
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { DrilldownTransition } from "@/components/drilldown-transition";
 import { Protect } from "@/components/protect";
@@ -15,14 +18,28 @@ import { getOrganizationBySlug } from "@/server/cache/organization";
 import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { HydrateClient, prefetch, trpc } from "@/trpc/server";
 
+type Props = PageProps<"/orgs/[slug]/d4h-i3/templates">;
+
+export const instant = true;
+
 export const metadata = {
     title: "I3 Templates",
 };
 
-export default async function D4HI3Module_TemplateList_Page(
-    props: PageProps<"/orgs/[slug]/d4h-i3/templates">,
-) {
-    const { slug } = await props.params;
+export default function D4HI3Module_TemplateList_Page(props: Props) {
+    return (
+        <DrilldownTransition>
+            <Std.Page>
+                <Suspense fallback={<SaratogaList_Skeleton title="I3 Templates" actions={1} />}>
+                    <TemplatesLoader params={props.params} />
+                </Suspense>
+            </Std.Page>
+        </DrilldownTransition>
+    );
+}
+
+async function TemplatesLoader({ params }: Pick<Props, "params">) {
+    const { slug } = await params;
     if (!(await isOrganizationModuleUsable(slug, "d4h-i3"))) return null;
     const organization = await getOrganizationBySlug(slug);
 
@@ -30,21 +47,17 @@ export default async function D4HI3Module_TemplateList_Page(
 
     return (
         <HydrateClient>
-            <DrilldownTransition>
-                <Std.Page>
-                    <Saratoga.Root>
-                        <Saratoga.Header>
-                            <Saratoga.Title>I3 Templates</Saratoga.Title>
-                            <Saratoga.Actions>
-                                <Protect permissions={{ i3Template: ["create"] }}>
-                                    <D4HI3Module_CreateTemplate_Dialog />
-                                </Protect>
-                            </Saratoga.Actions>
-                        </Saratoga.Header>
-                        <D4HI3Module_TemplateList />
-                    </Saratoga.Root>
-                </Std.Page>
-            </DrilldownTransition>
+            <Saratoga.Root>
+                <Saratoga.Header>
+                    <Saratoga.Title>I3 Templates</Saratoga.Title>
+                    <Saratoga.Actions>
+                        <Protect permissions={{ i3Template: ["create"] }}>
+                            <D4HI3Module_CreateTemplate_Dialog />
+                        </Protect>
+                    </Saratoga.Actions>
+                </Saratoga.Header>
+                <D4HI3Module_TemplateList />
+            </Saratoga.Root>
         </HydrateClient>
     );
 }

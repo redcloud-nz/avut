@@ -6,7 +6,10 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaDetail_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { OrganizationId } from "@/lib/schemas/organization";
@@ -17,11 +20,13 @@ import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/system/admin/organizations/[organizationId]">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     await requireSystemAdmin();
 
     const { organizationId: raw } = await props.params;
-    const organizationId = OrganizationId.schema.parse(raw);
+    const organizationId = OrganizationId.parse(raw) ?? notFound();
 
     const organization = await fetchQuery(
         trpc.organizations.getOrganizationAsAdmin.queryOptions({ organizationId }),
@@ -32,25 +37,34 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     };
 }
 
-export default async function SystemAdmin_Organization_Page(props: Props) {
+export default function SystemAdmin_Organization_Page(props: Props) {
+    return (
+        <Std.Page>
+            <Suspense fallback={<SaratogaDetail_Skeleton mainCards={3} secondaryCards={1} />}>
+                <SystemAdmin_Organization_Loader params={props.params} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+/** The system-admin check is the page's gate, so it comes first. */
+async function SystemAdmin_Organization_Loader({ params }: Pick<Props, "params">) {
     await requireSystemAdmin();
 
-    const { organizationId: raw } = await props.params;
-    const organizationId = OrganizationId.schema.parse(raw);
+    const { organizationId: raw } = await params;
+    const organizationId = OrganizationId.parse(raw) ?? notFound();
 
-    prefetch(trpc.organizations.getOrganizationAsAdmin.queryOptions({ organizationId }));
+    await fetchQuery(trpc.organizations.getOrganizationAsAdmin.queryOptions({ organizationId }));
     prefetch(trpc.organizationGroups.listGroupsForOrganization.queryOptions({ organizationId }));
 
     const moduleFlags = await resolveModuleFlags();
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SystemAdmin_Organization_Content
-                    organizationId={organizationId}
-                    moduleFlags={moduleFlags}
-                />
-            </Std.Page>
+            <SystemAdmin_Organization_Content
+                organizationId={organizationId}
+                moduleFlags={moduleFlags}
+            />
         </HydrateClient>
     );
 }

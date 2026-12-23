@@ -155,9 +155,10 @@ const nextConfig: NextConfig = {
         ];
     },
     cacheComponents: true,
-    // Next 16.4's Partial Prefetching changes what every <Link> prefetches. Kept off until
-    // it's adopted on purpose (node_modules/next/dist/docs/01-app/02-guides/adopting-partial-prefetching.md).
-    partialPrefetching: false,
+    // A <Link> prefetches its destination's App Shell: the static frame every signed-in page
+    // renders around its loader (docs/patterns/detail-page-data-fetching.md). The record data is
+    // uncached, so it streams in after the click either way, and no link needs `prefetch={true}`.
+    partialPrefetching: true,
     ...(environment === "development" ? { allowedDevOrigins: localNetworkHostnames() } : {}),
     images: {
         // Product screenshots served from the Vercel Blob store (see
@@ -183,10 +184,9 @@ const nextConfig: NextConfig = {
         // permission failure can carry its own copy into production.
         authInterrupts: true,
         // Cache Components' default ("warning") implicitly validates every Page/layout
-        // segment for instant navigation, which flags routes we haven't restructured yet
-        // (e.g. the whole authenticated tree, blocked on `requireSession()`). Switch to
-        // only validating segments that opt in explicitly via `export const instant`, so
-        // the warning stops firing app-wide and we can turn it on route-by-route instead.
+        // segment for instant navigation. Every authenticated page now renders a static
+        // frame and opts in with `export const instant`, but the public routes haven't been
+        // converted, so validation stays on the opt-in level (decided in the static-frames track).
         instantInsights: {
             validationLevel: "manual-warning",
         },

@@ -5,24 +5,15 @@
  * Path: /orgs/[slug]/playground
  */
 
-import { notFound } from "next/navigation";
-
-import { playgroundFlag } from "@/lib/flags";
-
 export const metadata = {
     title: "Playground",
 };
 
-// No `requireOrganization` call here — its result was unused, kept only for the org-access
-// side effect, and every page under `playground/` already calls it independently (same as
-// every other module's pages). Dropping it here removes a blocking DB round trip from every
-// navigation into this module without weakening the actual security gate. See issue #212.
-export default async function Playground_Layout(props: LayoutProps<"/orgs/[slug]/playground">) {
-    // Flag-only gate — not a settings-gated module, so there is no
-    // `settings.modules.*.enabled` check. When the flag is on, any signed-in org
-    // member can reach the playground; individual pages add their own <Protect>
-    // if they need to render something a plain member shouldn't.
-    if (!(await playgroundFlag())) notFound();
-
+// Awaits nothing, so each page's static frame paints at once. The `playground` flag gate is
+// `requirePlayground()` (`_components/require-playground.ts`), the first await in every page's
+// loader, inside the page's `<Suspense>`. A loader per page rather than one hole here: a
+// `<Suspense>` in the layout would hide every page's own frame behind a single fallback. No
+// `requireOrganization` either; the procedures each page calls are the access check (#212).
+export default function Playground_Layout(props: LayoutProps<"/orgs/[slug]/playground">) {
     return props.children;
 }

@@ -6,22 +6,29 @@
  */
 
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { SaratogaList_Skeleton } from "@/components/blocks/saratoga-skeleton";
 import { Std } from "@/components/blocks/std";
 import { TITLE_SEPARATOR } from "@/lib/constants";
 import { SkillCheckSessionId } from "@/lib/schemas/skill-check-session";
 import { SkillTrack_SessionBySkill_Content } from "@/modules/skill-track/components/session-by-skill-content";
 import { prefetchSessionConfigDialog } from "@/modules/skill-track/lib/prefetch-session-config-dialog";
 import { getOrganizationBySlug } from "@/server/cache/organization";
+import { isOrganizationModuleUsable } from "@/server/module-flags";
 import { fetchQuery, HydrateClient, prefetch, trpc } from "@/trpc/server";
 
 type Props = PageProps<"/orgs/[slug]/skill-track/sessions/[session_id]/by-skill">;
 
+export const instant = true;
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
     const { slug, session_id } = await props.params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return {};
+    const skillCheckSessionId = SkillCheckSessionId.parse(session_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const skillCheckSessionId = SkillCheckSessionId.schema.parse(session_id);
     const session = await fetchQuery(
         trpc.skillCheckSessions.getSession.queryOptions({
             organizationId: organization.id,
@@ -32,14 +39,33 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return { title: `${session.name || session.id} ${TITLE_SEPARATOR} By Skill` };
 }
 
-export default async function SkillTrack_SessionBySkill_Page(props: Props) {
-    const { slug, session_id } = await props.params;
-    const { action } = await props.searchParams;
+export default function SkillTrack_SessionBySkill_Page(props: Props) {
+    // A plain `Std.Page`: the content renders its own full-height column when the session is
+    // locked, so the empty state centres below the trail.
+    return (
+        <Std.Page>
+            <Suspense
+                fallback={
+                    <SaratogaList_Skeleton title="Assess by Skill" breadcrumbs={2} actions={1} />
+                }
+            >
+                <SessionBySkillLoader params={props.params} searchParams={props.searchParams} />
+            </Suspense>
+        </Std.Page>
+    );
+}
+
+async function SessionBySkillLoader({
+    params,
+    searchParams,
+}: Pick<Props, "params" | "searchParams">) {
+    const { slug, session_id } = await params;
+    if (!(await isOrganizationModuleUsable(slug, "skill-track"))) return null;
+    const { action } = await searchParams;
+    const skillCheckSessionId = SkillCheckSessionId.parse(session_id) ?? notFound();
     const organization = await getOrganizationBySlug(slug);
 
-    const skillCheckSessionId = SkillCheckSessionId.schema.parse(session_id);
-
-    prefetch(
+    await fetchQuery(
         trpc.skillCheckSessions.getSession.queryOptions({
             organizationId: organization.id,
             skillCheckSessionId,
@@ -86,9 +112,7 @@ export default async function SkillTrack_SessionBySkill_Page(props: Props) {
 
     return (
         <HydrateClient>
-            <Std.Page>
-                <SkillTrack_SessionBySkill_Content sessionId={skillCheckSessionId} />
-            </Std.Page>
+            <SkillTrack_SessionBySkill_Content sessionId={skillCheckSessionId} />
         </HydrateClient>
     );
 }

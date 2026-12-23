@@ -8,8 +8,10 @@ import { connection } from "next/server";
 import { cache, type ReactNode } from "react";
 
 import {
+    defaultShouldDehydrateQuery,
     dehydrate,
     HydrationBoundary,
+    matchQuery,
     type FetchInfiniteQueryOptions,
     type FetchQueryOptions,
     type QueryKey,
@@ -137,16 +139,40 @@ export async function fetchQuery<TQueryFnData, TError, TData, TQueryKey extends 
  * body, so a `HydrateClient` in a layout captures only what that layout prefetched — a page
  * that prefetches needs its own.
  *
+ * Pass `queryKeys` to dehydrate only the queries under those keys (prefix match), for a layout
+ * whose page renders in parallel with it. Without them, a layout dehydrates whatever its page has
+ * in flight at that moment too: a page's `fetchQuery` that then fails (a `notFound()` record) left
+ * a pending query in the layout's payload that rejected on the client ("A query that was
+ * dehydrated as pending ended up rejecting").
+ *
  * `dehydrate()` stamps each query with `dataUpdatedAt` (`Date.now()`), which Cache Components
  * flags as an unstable value if it's evaluated while building the static prerender shell.
  * The `connection()` call forces this component to run at request time regardless of where
  * an ancestor boundary happens to sit, rather than relying on every call site nesting it
  * correctly under a `<Suspense>`.
  */
-export async function HydrateClient({ children }: { children: ReactNode }) {
+export async function HydrateClient({
+    children,
+    queryKeys,
+}: {
+    children: ReactNode;
+    queryKeys?: QueryKey[];
+}) {
     await connection();
 
-    return (
-        <HydrationBoundary state={dehydrate(getServerQueryClient())}>{children}</HydrationBoundary>
+    const queryClient = getServerQueryClient();
+    const shouldDehydrateQuery =
+        queryClient.getDefaultOptions().dehydrate?.shouldDehydrateQuery ??
+        defaultShouldDehydrateQuery;
+
+    const state = dehydrate(
+        queryClient,
+        queryKeys && {
+            shouldDehydrateQuery: (query) =>
+                queryKeys.some((queryKey) => matchQuery({ queryKey }, query)) &&
+                shouldDehydrateQuery(query),
+        },
     );
+
+    return <HydrationBoundary state={state}>{children}</HydrationBoundary>;
 }

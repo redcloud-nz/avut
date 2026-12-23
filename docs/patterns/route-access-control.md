@@ -10,9 +10,9 @@ Who may open a page under `(authenticated)`, and where that is enforced. Read th
 
 A page, layout or `generateMetadata` that reads data **outside tRPC** (Prisma, a `src/server` helper, a D4H client) is its own data layer. It needs its own check, right next to the read, requiring the same permission the equivalent procedure would.
 
-Team pages (`/teams/[slug]`) are gated **on entry only**. `requireTeam(slug)` in the team layout lets the caller in when the team is Active and they hold a `TeamUser` grant on it. The pages get the team itself from `requireTeam` (through `TeamProvider`), and read everything else through the ordinary org procedures (`teams.listTeamMemberships`, …) with the team's `organizationId` and `teamId`, and those check the caller's org roles, not the grant. So the grant isn't a data boundary: a member who can view teams can read any team's data through those procedures, in or out of team scope.
+Team pages (`/teams/[slug]`) are gated **on entry only**. `requireTeam(slug)` lets the caller in when the team is Active and they hold a `TeamUser` grant on it; every team page's loader awaits it first, and the team layout passes it down unawaited. The pages get the team itself from `requireTeam` (through `TeamProvider`), and read everything else through the ordinary org procedures (`teams.listTeamMemberships`, …) with the team's `organizationId` and `teamId`, and those check the caller's org roles, not the grant. So the grant isn't a data boundary: a member who can view teams can read any team's data through those procedures, in or out of team scope.
 
-The org scope (`/orgs/[slug]`) is gated on entry the same way. `requireOrganization(slug)`, which the org layout and every org page call, gives a 404 unless the caller is a member holding `organization: ["view"]` (#528). `member`, `i3-editor` and `skills-assessor` don't hold it: their work is in team scope. It too keeps people out of the pages, not away from the data: the org procedures check org roles, never `organization: ["view"]`, because team pages call them too. Don't add it to a procedure as a membership check.
+The org scope (`/orgs/[slug]`) is gated on entry the same way. `requireOrganization(slug)`, which the org layout calls and every org page either calls (directly or through `isOrganizationModuleUsable`) or reads through the layout's promise before rendering anything, gives a 404 unless the caller is a member holding `organization: ["view"]` (#528). `member`, `i3-editor` and `skills-assessor` don't hold it: their work is in team scope. It too keeps people out of the pages, not away from the data: the org procedures check org roles, never `organization: ["view"]`, because team pages call them too. Don't add it to a procedure as a membership check.
 
 Route access is otherwise coarse, on purpose. A member can load the URL of any page in their org. If they lack the permission behind its data, the page shows "Not permitted" instead of the data.
 
@@ -20,16 +20,16 @@ Route access is otherwise coarse, on purpose. A member can load the URL of any p
 
 ## Layouts aren't guards
 
-Four layouts do the entry checks. Two of them no longer wait for theirs; the team and system layouts still `await`:
+Three layouts do the entry checks, and the system-admin pages do their own. None of the layouts waits for its check:
 
-| Layout                       | Calls                       | Effect on a full page load                                                                                                                                                                                      |
+| Where                        | Calls                       | Effect on a full page load                                                                                                                                                                                      |
 | ---------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `(authenticated)/layout.tsx` | `requireSession()`          | Not awaited: a session-gate hole and the current user's context promise each call it. Without a session, a redirect to sign-in (the proxy 307s a missing cookie)                                                |
 | `orgs/[slug]/layout.tsx`     | `requireOrganization(slug)` | Not awaited: runs inside the org's context promise, which `useOrganization()` unwraps (org, settings, roles). A non-member, or a member without `organization: ["view"]`, gets the org's 404 panel in the frame |
-| `teams/[slug]/layout.tsx`    | `requireTeam(slug)`         | Awaited. 404 unless the team is Active and granted                                                                                                                                                              |
-| `system/admin/layout.tsx`    | `requireSystemAdmin()`      | Awaited. Forbidden for a non-admin                                                                                                                                                                              |
+| `teams/[slug]/layout.tsx`    | `requireTeam(slug)`         | Not awaited: runs inside the team's context promise, which `useTeam()` unwraps. Each page's loader awaits it first too. A team that isn't Active or granted gets the team's 404 panel in the frame              |
+| `system/admin/**/page.tsx`   | `requireSystemAdmin()`      | Each page's loader awaits it first, inside its `<Suspense>`, and so does its `generateMetadata`. A non-admin gets the system scope's Forbidden panel in the frame, in place of the page's skeleton              |
 
-The two that don't wait render their frame (sidebar, navbar) straight away, so the status is 200 once the shell has streamed, and the response to a failed check arrives inside it: a client-side redirect, or the `not-found.tsx` panel. A promise's rejection reaches whichever component unwraps it, so the sidebar's menu, which sits above the org's `not-found.tsx`, has its own error boundary and shows "Couldn't load the menu." Module gates (`NotEnabledError`) are browser-only siblings of `children` in the module layouts (`OrganizationModuleGate`), so they show the org's `error.tsx` panel once the settings load.
+The three layouts render their frame (sidebar, navbar) straight away, so the status is 200 once the shell has streamed, and the response to a failed check arrives inside it: a client-side redirect, or the `not-found.tsx` panel. A promise's rejection reaches whichever component unwraps it, so the sidebar's menu, which sits above the org's `not-found.tsx`, has its own error boundary and shows "Couldn't load the menu." Module gates (`NotEnabledError`) are browser-only siblings of `children` in the module layouts (`OrganizationModuleGate`), so they show the org's `error.tsx` panel once the settings load.
 
 They give the right response on a full page load and load what the shell needs. They don't protect the pages below them, because a layout doesn't run again on client-side navigation. From Next's authentication guide (`node_modules/next/dist/docs/01-app/02-guides/authentication.md`):
 
@@ -57,7 +57,7 @@ The `prefetch` path costs a user without permission one extra failed request and
 
 Client Component pages (`"use client"`) can't hold a server check at all. They fetch through tRPC like everything else.
 
-`generateMetadata` follows the same rule: `getOrganizationBySlug` plus `fetchQuery`. Avoid a `require…` call there: it can redirect, which `generateMetadata` mustn't do (see the comment in `orgs/[slug]/layout.tsx`). The team layout does the same with `getTeamBySlug(slug)` (`src/server/cache/team.ts`): a cached lookup that checks nothing. The entry gate is `requireTeam`, in the layout itself.
+`generateMetadata` follows the same rule: `getOrganizationBySlug` plus `fetchQuery`. Avoid a `require…` call there: it can redirect, which `generateMetadata` mustn't do (see the comment in `orgs/[slug]/layout.tsx`). The team layout does the same with `getTeamBySlug(slug)` (`src/server/cache/team.ts`): a cached lookup that checks nothing. The entry gate is `requireTeam`, which every team page's loader awaits first. A team page's `generateMetadata` that reads a record checks `getTeamAccess(slug)` (`src/server/team-access.ts`) first instead: the same check without the throws, which returns `null` for a refused viewer, so their title names no record.
 
 ---
 
@@ -74,7 +74,7 @@ When it reads data outside tRPC. Put the check next to the read, with the permis
 
 - **Org name by slug.** `getOrganizationBySlug` in `orgs/[slug]/layout.tsx`'s `generateMetadata` can put an org's name in the tab title for any signed-in user who knows its slug.
 - **Team name by slug.** `getTeamBySlug` in `teams/[slug]/layout.tsx`'s `generateMetadata` can put a team's name in the tab title for any signed-in user who knows its slug, granted or not, and whatever the team's status.
-- **`system/admin` pages repeat `requireSystemAdmin()`** in each page and its `generateMetadata`, although they read only through `systemAdminProcedure`, and the `generateMetadata` call goes against the rule above. It's redundant under this rule, and left in place. Don't copy it into new org-scoped pages.
+- **`system/admin` pages call `requireSystemAdmin()` themselves,** first in each loader and in `generateMetadata`, although they read only through `systemAdminProcedure`. With no blocking layout above them, those calls are the system scope's entry gate, like `requireTeam` for team pages: they keep a non-admin from seeing a page, the index's static links included. The `generateMetadata` call goes against the rule above, and is accepted. Don't copy it into new org-scoped pages.
 
 ---
 
