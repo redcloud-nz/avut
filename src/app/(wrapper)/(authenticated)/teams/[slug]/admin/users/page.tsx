@@ -39,8 +39,8 @@ export default function TeamAdmin_Users_Page(props: Props) {
  */
 async function UsersLoader({ params }: Pick<Props, "params">) {
     const { slug } = await params;
-    // Cached per request, and shared with the layout's promise. Read here for the ids and roles; it
-    // guards nothing, since `listTeamUsers` checks `member: ["view"]` itself.
+    // Cached per request, and shared with the layout's promise. It is the team entry gate, so it comes
+    // first: `listTeamUsers` checks org roles, not the grant. Also read here for the ids and roles.
     const { organization, team, roles } = await requireTeam(slug);
     const ids = { organizationId: organization.id, teamId: team.id };
 
